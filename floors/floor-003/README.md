@@ -23,6 +23,15 @@ human_curator: "@BearTechnician"
 
 > 第 2 層的風是乾的，第 3 層的空氣是濕的。走上轉移門前的石階，抬頭找不到天空：數十公尺高的古木把天穹切成細碎的光斑，樹皮上的青苔在腳邊冒著水氣。往南看，整片森林沉在一層乳白色的霧裡，像有什麼東西正屏住呼吸。
 
+
+| 茲姆福特巨樹城 | 迷霧森林與指標鈴 |
+| :---: | :---: |
+| ![茲姆福特：三棵掏空的巨型猴麵包樹](./assets/01-zumfut-tree-city.jpg) | ![迷霧森林：霧中的指標鈴與蜘蛛影](./assets/02-wavering-mists-bells.jpg) |
+| **黑暗精靈營地的霧界線** | **守層 Boss：邪惡樹人・涅里烏斯** |
+| ![黑暗精靈營地：霧牆後的帳篷與墓地](./assets/03-dark-elf-camp-mist-edge.jpg) | ![涅里烏斯：纏住鋼柱的邪惡樹人與地面毒霧](./assets/04-nerius-evil-treant.jpg) |
+
+> 概念圖為本專案原創，以 FLUX.1 [schnell]（Apache-2.0）依本層規格生成、經層主篩選；僅為氛圍參考，**不是原作官方視覺設定**。
+
 ---
 
 ## 0. 原著錨點與本專案擴寫的界線（Canon vs. Extension）
@@ -161,6 +170,7 @@ human_curator: "@BearTechnician"
 | [`npcs/`](./npcs/) | 4 張 AI NPC 人格卡（3 原創、1 原著） |
 | [`items/`](./items/) | 4 件道具，數值對齊第一幕階梯 |
 | [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md) | 原著正典、本專案原創與異聞辨偽的分界 |
+| [`assets/`](./assets/) | 4 張概念圖：茲姆福特、迷霧森林指標鈴、黑暗精靈營地、涅里烏斯 |
 | 跨層長線 | 新增《精靈戰爭：翡翠秘鑰之路》（F003→F009），見 [`CROSS_FLOOR_THREADS.md`](../../lore/CROSS_FLOOR_THREADS.md) |
 
 ---
