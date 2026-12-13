@@ -31,7 +31,7 @@ human_curator: "@BearTechnician"
 | ![黑暗精靈營地：霧牆後的帳篷與墓地](./assets/03-dark-elf-camp-mist-edge.jpg) | ![涅里烏斯：纏住鋼柱的邪惡樹人與地面毒霧](./assets/04-nerius-evil-treant.jpg) |
 
 > 概念圖為本專案原創，以 FLUX.1 [schnell]（Apache-2.0）依本層規格生成、經層主篩選；僅為氛圍參考，**不是原作官方視覺設定**。
-> ⚠️ 目前為手繪風草稿；將依 [`ART_DIRECTION_BIBLE.md`](../../ART_DIRECTION_BIBLE.md) 的「日系半寫實電影級 3D」畫風鎖定詞重生後替換。
+> 畫風依 [`ART_DIRECTION_BIBLE.md`](../../ART_DIRECTION_BIBLE.md)：提示詞結尾皆加上「日系半寫實電影級 3D」統一畫風鎖定詞。
 
 ---
 
