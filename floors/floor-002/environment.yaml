@@ -1,0 +1,114 @@
+# 第 2 層全感官環境規格（Floor 2 Sensory Environment Spec）
+# 原著錨點：桌狀台地、火口城烏爾巴斯、地下伏流、牛系巨獸生態。所有數值為本專案擴寫。
+floor: 2
+zone_id: "floor-002-urbus-and-mesa-savanna"
+zone_name: "烏爾巴斯與桌岩莽原"
+human_curator: "community-starter"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  # 比第 1 層略高一層樓的海拔，氣壓微降
+  atmospheric_pressure_kpa: 100.6
+  air_density_kg_m3: 1.198
+
+climate:
+  base_temp_c:
+    day: 29.5
+    night: 14.0
+  humidity_percent: 28
+  wind:
+    dominant_direction: "S"
+    speed_m_s_range: [2.5, 8.0]
+    gust_character: "乾燥溫熱、夾帶細小礦物粉塵的莽原風；穿過台地之間的峽谷時被擠壓成一陣陣尖銳的強風，南方高山頂則終年有從斷崖下方灌上來的上升氣流"
+  weather_cycle:
+    - state: "clear_dry"
+      probability: 0.66
+    - state: "dust_haze"
+      probability: 0.18
+    - state: "afternoon_thunderstorm"
+      probability: 0.12
+      note: "短暫猛烈的午後雷雨，雷聲在台地群之間反覆迴盪；與 Boss 雷電吐息的支線傳說呼應"
+    - state: "night_fog_in_canyons"
+      probability: 0.04
+
+lighting:
+  sky_dome_ceiling_height_m: 410
+  sunlight_kelvin_noon: 6100
+  sunset_kelvin: 2500
+  night_ambient_source: "人工天幕星海、烏爾巴斯火口內壁窗戶透出的油燈光、塔朗深井旁的篝火"
+  steel_castle_visibility: "莽原開闊，抬頭時第 3 層底盤的岩層與鋼鐵桁架清晰可見；台地頂部離天穹較近，站上去時會產生天花板壓在頭頂的錯覺"
+  special_light_events:
+    - "日落時金褐色長草被逆光染成一片銅紅，台地的陰影可拉長到數百公尺"
+    - "烏爾巴斯火口城在正午陽光直射時整座城幾乎沒有陰影，入夜後則完全浸在火口岩壁的陰影中，比外面早約 40 分鐘天黑"
+
+terrain:
+  mesa_count_estimate: 40
+  mesa_height_m_range: [30, 160]
+  canyon_width_m_range: [6, 40]
+  underground_river_temp_c: 12.0
+  note: "北半部開闊、南半部台地密集而狹窄（原著錨點）；具體數字為本專案擴寫"
+
+sensory_details:
+  olfactory_scents:
+    - source: "開闊莽原"
+      intensity: 0.60
+      note: "曬乾的長草與塵土的乾燥甜味，風向轉北時夾雜淡淡的牛群氣味"
+    - source: "烏爾巴斯北門市場"
+      intensity: 0.70
+      note: "熟成乾酪、煙燻牛肉、新鞣的皮革與鍛造爐的炭火味"
+    - source: "伏流洞系"
+      intensity: 0.55
+      note: "潮濕的石灰岩、冷水與青苔，和洞外的乾熱形成強烈反差"
+    - source: "午後雷雨過後"
+      intensity: 0.80
+      note: "雨水打在熱石頭上蒸起的土腥味，混著空氣中微弱的臭氧"
+    - source: "第 2 層迷宮區"
+      intensity: 0.68
+      note: "砂岩粉塵、陳舊的稻草墊與牛頭人系怪物身上的獸臭"
+  tactile_surfaces:
+    - material: "烏爾巴斯火口岩鋪石"
+      friction: 0.80
+      temperature_feel: "正午被曬得發燙，隔著鞋底都感覺得到；入夜後迅速轉涼"
+      footstep_feedback: "表面粗糙、顆粒感明顯，奔跑時抓地力極佳"
+    - material: "烏爾巴斯屋頂（陶瓦與石板混合）"
+      friction: 0.58
+      temperature_feel: "比街道更燙，邊緣的瓦片略為鬆動"
+      footstep_feedback: "落地時陶瓦會發出空洞的喀啦聲，提醒玩家踩到的是屋頂而非地面"
+    - material: "莽原乾草地"
+      friction: 0.66
+      temperature_feel: "草葉乾燥扎手，貼地處溫熱"
+      footstep_feedback: "每一步都伴隨乾草折斷的沙沙聲，難以潛行"
+    - material: "伏流洞淺灘"
+      friction: 0.35
+      temperature_feel: "冰冷刺骨的地下水淹過腳踝"
+      footstep_feedback: "長滿水苔的石面極滑，戰鬥中需要放低重心"
+    - material: "體術任務巨岩"
+      friction: 0.45
+      temperature_feel: "被風沙磨得光滑，表面恆常微涼"
+      footstep_feedback: "徒手擊打時回饋極其沉重，像是打在整座山上"
+  soundscape_layers:
+    ambient_bed: "持續不斷的莽原風聲、長草摩擦的沙沙聲、遠處牛群低沉的哞叫"
+    midground_events:
+      - "風胡蜂群接近時越來越高的嗡鳴"
+      - "水牛群受驚時此起彼落的跺地聲，可以從腳底感覺到"
+      - "烏爾巴斯北門市場的叫賣聲與鍛造攤的敲鐵聲"
+      - "午後雷雨的雷聲在台地之間反覆反射，形成長達數秒的滾雷"
+    spatial_acoustics: "烏爾巴斯火口城像一只石碗，城內所有聲音都會被岩壁反射回來，形成溫暖而略帶回音的城市聲場；莽原極度開闊、聲音衰減快；伏流洞內滴水聲與流水聲的殘響可達 3 秒以上"
+
+sub_zones:
+  - zone_id: "floor-002-urbus-crater-city"
+    name: "烏爾巴斯火口城"
+    temp_offset_c: -1.5
+    wind_speed_factor: 0.3
+    note: "火口岩壁擋住大部分的風，城內比莽原安靜、悶熱但陰涼得早"
+  - zone_id: "floor-002-underground-rivers"
+    name: "伏流洞系"
+    temp_offset_c: -14.0
+    humidity_percent: 92
+    note: "莽原正午的避暑點"
+  - zone_id: "floor-002-martial-arts-summit"
+    name: "南方高山・體術師父小屋"
+    temp_offset_c: -6.0
+    wind_speed_factor: 1.8
+    note: "斷崖下方灌上來的強勁上升氣流；泉水的潺潺聲與孤樹葉片的拍打聲是唯一的聲響"
