@@ -12,8 +12,8 @@ import { move } from './stonework.js';
 /** The floor is 7 km wide (floors/floor-031/README.md). */
 export const RIM = 3500;
 /** The true height is 400 m (environment.yaml). That far away it would stand 6.5 degrees high and hide the underside, so it is stretched. */
-export const CEILING = 780;
-export const PILLARS = 24;
+export const CEILING = 900;
+export const PILLARS = 10;
 const LOOKOUT = Math.atan2(YARDS.lookout.z, YARDS.lookout.x);
 
 /**
@@ -33,33 +33,43 @@ export const FAR_STEEL = /* glsl */ `
     float flat_ = max(length(way.xz), 0.0001); vec2 d = way.xz / flat_; vec2 o = eye.xz; float up = min(eye.y, 300.0);
     float b = dot(o, d); float reach = -b + sqrt(max(b * b - dot(o, o) + R * R, 0.0));   // to the rim
     float y = up + way.y / flat_ * reach; float blur = pixel * reach;
-    float toward = max(dot(way, sunWay), 0.0);
-    vec3 steel = mix(tone, vec3(dot(tone, vec3(0.3, 0.55, 0.15))), 0.3);
-    // pillars: thinner than they are far, broad at head and foot, sunk in the mist below
+    float toward = max(dot(way, sunWay), 0.0) * (1.0 - smoothstep(0.65, 0.3, sunWay.y));   // a low sun stands in the gap, not on the lid
+    vec3 stone = mix(tone, vec3(dot(tone, vec3(0.3, 0.55, 0.15))), 0.3);
+    float low = 1.0 - smoothstep(0.3, 0.65, sunWay.y);            // 1 = the sun shines in from the side, through the gap
+    float facing = dot(d, normalize(sunWay.xz)); float glow = low * pow(max(facing, 0.0), 3.0); float dim = 1.0 - 0.42 * low * smoothstep(0.35, -0.8, facing);
+    // the open strip between the floors: bright sky with banks of white cloud that rise out of the haze
+    float high = clamp(y / H, 0.0, 1.0); vec3 brink = tone * 1.3 + 0.04 + (sunGlow * vec3(1.0, 1.25, 1.1) * glow * 0.75 + vec3(0.5, 0.36, 0.16) * low * pow(max(facing, 0.0), 40.0)) * (1.0 - 0.5 * haze);   // the horizon, with the sunset in the gap
+    vec3 col = mix(sky, brink, 0.85 * exp(min(way.y, 0.0) * 30.0));   // the sea of clouds dissolves into it
+    if (way.y > 0.0) {
+      col = mix(brink, tone * vec3(0.86, 0.98, 1.06), smoothstep(0.0, 0.75, high));
+      float angle = atan(o.y + d.y * reach, o.x + d.x * reach) / TURN; vec2 c = vec2(angle * 60.0, y / 330.0);
+      float heap = puff(c) * 0.5 + puff(c * 2.1 + 4.0) * 0.26 + puff(c * 4.3 + 9.0) * 0.15 + puff(c * 8.9) * 0.09;
+      float bank = smoothstep(0.0, 0.16, heap - 0.31 - 0.62 * high) * smoothstep(-20.0, 130.0, y); float crest = clamp(0.5 + 1.3 * (puff(c * 2.1 + 4.0) - puff(c * 2.1 + vec2(4.0, 4.45))), 0.0, 1.0);
+      vec3 white = tone * mix(0.86, 1.06, smoothstep(0.25, 0.7, heap)) + sunGlow * mix(0.22, 0.46, crest) * (0.55 + 0.45 * max(facing, 0.0));
+      col = mix(col, white, bank * (0.88 - 0.6 * haze));
+      col = mix(brink, col, smoothstep(0.0, 0.03, way.y));
+    }
+    // pillars: few, vast and smooth, pale with distance, broad where they meet the next floor
     float a = (atan(o.y + d.y * reach, o.x + d.x * reach) - ${LOOKOUT.toFixed(5)}) / TURN * N;
     float off = (fract(a) - 0.5) * TURN * R / N;
-    float wide = 34.0 + 34.0 * smoothstep(H - 110.0, H - 30.0, y) + 14.0 * (1.0 - smoothstep(20.0, 60.0, y));
+    float wide = 62.0 + 46.0 * pow(smoothstep(H - 170.0, H, y), 2.0);
     float side = clamp(off / wide, -1.0, 1.0); vec2 across = vec2(-d.y, d.x);
     float lit = dot(normalize(across * side - d * sqrt(1.0 - side * side)), normalize(sunWay.xz));
-    float shaft = clamp((wide - abs(off)) / blur + 0.5, 0.0, 1.0) * step(y, H) * smoothstep(-90.0, 240.0, y) * (0.72 - 0.5 * haze);
-    vec3 col = mix(sky, steel * (0.72 + 0.16 * lit - 0.08 * bars(y / 116.0, 0.06, blur / 116.0)), shaft);
-    // edge beam of the next floor
-    float beam = clamp((y - (H - 38.0)) / blur + 0.5, 0.0, 1.0) * clamp((H - y) / blur + 0.5, 0.0, 1.0);
-    col = mix(col, steel * 0.66, beam * (0.8 - 0.5 * haze));
-    // underside, with the artificial sky and its clouds on it
+    float shaft = clamp((wide - abs(off)) / blur + 0.5, 0.0, 1.0) * step(y, H) * smoothstep(-60.0, 330.0, y) * (0.86 - 0.5 * haze);
+    col = mix(col, (stone * (0.86 + 0.2 * lit) + sunGlow * 0.1 * max(lit, 0.0)) * (1.0 - 0.05 * bars(y / 225.0, 0.03, blur / 225.0)) + sunGlow * glow * 0.12, shaft);
+    // underside of the next floor: one smooth lid of stone and steel, pale at the rim, with the artificial sky on it
     float under = clamp((y - H) / blur + 0.5, 0.0, 1.0);
     if (under > 0.0) {
-      float far = (H - up) / max(way.y, 0.02); vec2 p = o + way.xz * far; float r = length(p); float away = smoothstep(700.0, 3500.0, far);
-      float along = pixel * far; float turn = atan(p.y, p.x) / TURN; float step_ = along / (TURN * max(r, 1.0));
-      // rings, main beams, and between them lighter ones that end before they crowd together overhead
-      float grid = max(bars(r / 480.0, 0.07, along / max(way.y, 0.1) / 480.0) * step(240.0, r), max(bars(turn * 12.0, 0.018, step_ * 12.0) * smoothstep(430.0, 500.0, r), bars(turn * 48.0, 0.05, step_ * 48.0) * smoothstep(1380.0, 1460.0, r)));
-      vec2 q = p * 0.0011; float cloud = puff(q + 3.0) * 0.55 + puff(q * 2.7) * 0.3 + puff(q * 6.1 + 7.0) * 0.15;
-      vec3 plate = mix(sky, steel * 0.86, mix(0.42, 0.8, away));
-      plate = mix(plate, tone * 1.16 + 0.02, smoothstep(0.5, 0.82, cloud) * mix(0.5, 0.3, away));
-      plate *= 1.0 - 0.13 * grid * (1.0 - 0.6 * haze);
-      plate += sunGlow * (0.10 * pow(toward, 6.0) + 0.55 * pow(toward, 160.0)) * (1.0 - 0.7 * haze);
+      float far = (H - up) / max(way.y, 0.02); vec2 p = o + way.xz * far; float r = length(p); float away = smoothstep(600.0, 3700.0, far);
+      float along = pixel * far; float ring = max(bars((r - 180.0) / 830.0, 0.03, along / max(way.y, 0.1) / 830.0) * step(1400.0, r), smoothstep(R - 150.0, R - 110.0, r));
+      vec2 q = p * vec2(0.0008, 0.0013); float cloud = puff(q + 3.0) * 0.5 + puff(q * 2.3) * 0.27 + puff(q * 5.2 + 7.0) * 0.15 + puff(q * 11.0) * 0.08;
+      vec3 plate = mix(sky, stone * 1.04, mix(0.25, 0.86, away));
+      plate = mix(plate, tone * 1.02 + sunGlow * 0.16, smoothstep(0.46, 0.8, cloud) * mix(0.62, 0.3, away));
+      plate *= 1.0 - 0.07 * ring * (1.0 - 0.6 * haze);
+      plate += sunGlow * ((0.10 * pow(toward, 6.0) + 0.55 * pow(toward, 160.0)) * (1.0 - 0.7 * haze) + glow * 0.3 * away);
       col = mix(col, plate, under);
     }
+    col *= mix(1.0, dim, smoothstep(-0.02, 0.05, way.y));
     return col;
   }
 `;

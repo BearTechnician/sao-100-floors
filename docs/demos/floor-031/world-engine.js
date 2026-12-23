@@ -404,7 +404,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
+        gl_Position = projectionMatrix * viewMatrix * wp; gl_Position.z = gl_Position.w * 0.999999; // behind everything
       }
     `,
     fragmentShader: /* glsl */ `
@@ -434,6 +434,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
   });
   const sky = new THREE.Mesh(skyGeo, skyMat);
   sky.frustumCulled = false;
+  sky.renderOrder = 100; // last of the solid things, so that only the sky one can see is worked out
   scene.add(sky);
 
   // Sky reflections (PMREM), rebuilt from the same sky shader whenever the weather changes.
