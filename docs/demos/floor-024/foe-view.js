@@ -5,7 +5,7 @@ import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { near } from './mover.js';
 import { dressSlime } from './slime.js';
 import { lightBeast } from './people-light.js';
-import { loadBodies, share as shareOut, triangles } from './foe-bodies.js';
+import { loadBodies, nearestOf, share as shareOut, triangles } from './foe-bodies.js';
 
 const closeBy = 15, farOff = 32, flashing = 7; // metres for the fine model, metres for every picture, pictures a blow stays bright
 const most = 40000; // triangles of all bodies of a group together; its shadows come on top
@@ -16,7 +16,7 @@ function still(clip) {
   for (const track of clip.tracks) if (track.name === 'root.position') for (let i = 0; i < track.values.length; i += 3) { track.values[i] = 0; track.values[i+2] = 0; }
   return clip;
 }
-// `sparing` leaves the fine model to the nearest one only, for grounds that are costly themselves.
+// `sparing`, for grounds that are costly themselves, leaves the fine model to the nearest one only, and on phones the near model as well (but see `plainFar`).
 export async function createFoeView(scene, crowd, {sparing = false} = {}) {
   const files = new Map(), loader = getSmartGltfLoader();
   const load = name => {
@@ -27,6 +27,7 @@ export async function createFoeView(scene, crowd, {sparing = false} = {}) {
   for (const {spec} of crowd) if (!bodies.has(spec.file)) bodies.set(spec.file,loadBodies(T,load,spec));
   await Promise.all(bodies.values());
   const from = ({x,z}, {position:p}) => Math.hypot(x-p.x,z-p.z);
+  const nearest = nearestOf(crowd);
   let first = null;
   const views = await Promise.all(crowd.map(async foe => {
     const body = await bodies.get(foe.spec.file);
@@ -39,7 +40,7 @@ export async function createFoeView(scene, crowd, {sparing = false} = {}) {
     // rest is the part of a step that has not run yet, aimed the one the player faces. `light`, for phones, leaves out every
     // fine model, and all shadows but that of the nearest where a monster has no light one.
     draw(dt, rest, camera, aimed, light = false) {
-      if (sparing) for (const foe of crowd) if (!foe.gone && foe !== first && (!first || first.gone || from(foe,camera) < from(first,camera)-.5)) first = foe;
+      if (sparing) first = nearest(foe => from(foe,camera),dt);
       const near = [];
       if (!light) crowd.forEach((foe,i) => {
         const cost = costs[i], away = from(foe,camera);
@@ -47,7 +48,7 @@ export async function createFoeView(scene, crowd, {sparing = false} = {}) {
         near.push(Object.assign(cost,views[i].cost,{away,shown:cost.fine}));
       });
       shareOut(near,most);
-      crowd.forEach((foe,i) => views[i].draw(dt,rest,camera,aimed,!light && costs[i].fine && (!sparing || foe === first),!light || foe === first || !sparing && views[i].light));
+      crowd.forEach((foe,i) => views[i].draw(dt,rest,camera,aimed,!light && costs[i].fine && (!sparing || foe === first),!light || foe === first || !sparing && views[i].light,!light || !sparing || foe === first || views[i].plainFar));
     },
     async dispose() {
       for (const view of views) view.dispose();
@@ -151,8 +152,8 @@ function createOne(scene, foe, bodies) {
     eye.material.emissiveIntensity = eye.bright*(b[0] > a[0] ? T.MathUtils.lerp(a[1],b[1],T.MathUtils.clamp((foe.time-a[0])/(b[0]-a[0]),0,1)) : b[1]);
   }
   return {
-    holder, light:bodies.light, cost:{full:triangles(bodies.full),near:triangles(bodies.near)},
-    draw(dt, rest, camera, aimed, fineOne, shades) {
+    holder, light:bodies.light, plainFar:bodies.plainFar, cost:{full:triangles(bodies.full),near:triangles(bodies.near)},
+    draw(dt, rest, camera, aimed, fineOne, shades, nearOne) {
       holder.visible = !foe.gone;
       if (foe.gone) return;
       const x = foe.px+(foe.x-foe.px)*rest, y = foe.py+(foe.y-foe.py)*rest, z = foe.pz+(foe.z-foe.pz)*rest, far = Math.hypot(camera.position.x-x,camera.position.z-z);
@@ -161,7 +162,7 @@ function createOne(scene, foe, bodies) {
       // Leans about its feet, the way a blow pushed it.
       const [lx,lz] = foe.tilt, lean = Math.hypot(lx,lz);
       if (lean > .001) holder.quaternion.premultiply(tip.setFromAxisAngle(axis.set(lz/lean,0,-lx/lean),lean));
-      const use = far >= closeBy+(shown === remote ? 0 : 1.5) ? remote : fineOne ? detailed : plain;
+      const use = !nearOne || far >= closeBy+(shown === remote ? 0 : 1.5) ? remote : fineOne ? detailed : plain;
       if (use !== shown) {
         for (const {model} of copies.values()) model.visible = model === use.model;
         shown = use;

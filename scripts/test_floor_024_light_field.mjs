@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as T from '../docs/demos/floor-041/three.module.min.js';
 import { foes } from '../docs/demos/floor-024/foe-data.js';
-import { filesOf, loadBodies, share } from '../docs/demos/floor-024/foe-bodies.js';
+import { filesOf, loadBodies, nearestOf, share } from '../docs/demos/floor-024/foe-bodies.js';
 
 const base = new URL('../docs/demos/floor-024/',import.meta.url);
 const read = file => { const b = readFileSync(new URL(file,base)), n = b.readUInt32LE(12); return {bytes:b.length,...JSON.parse(b.subarray(20,20+n))}; };
@@ -36,6 +36,25 @@ test('the nearest is always full, and who has the full body keeps it for a while
   assert.deepEqual([a.fine,b.fine],[false,true]);
   assert.deepEqual(share([{away:4,full:90,near:10,shown:false},{away:5,full:90,near:10,shown:true}],100).map(f => f.fine),[false,true]);
   assert.deepEqual(share([{away:4,full:900,near:10,shown:false}],100).map(f => f.fine),[true]);
+});
+
+test('two monsters at about the same distance do not take turns as the nearest',() => {
+  const a = {at:5}, b = {at:6}, c = {at:30}, first = nearestOf([a,b,c]), dt = 1/60;
+  let last = first(f => f.at,dt), changes = 0;
+  assert.equal(last,a);
+  for (let i=0;i<1200;i++) {
+    a.at = 5+Math.sin(i*.2)*.7; b.at = 5-Math.sin(i*.2)*.7;
+    const now = first(f => f.at,dt);
+    if (now !== last) changes++;
+    last = now;
+  }
+  assert.equal(changes,0);
+  a.at = 9; b.at = 5;
+  assert.equal(first(f => f.at,dt),b,'clearly nearer');
+  a.at = 1;
+  assert.equal(first(f => f.at,dt),b,'not back within a second');
+  b.gone = true;
+  assert.equal(first(f => f.at,dt),a,'at once when it is gone');
 });
 
 const body = (name, material, shift = 0) => {

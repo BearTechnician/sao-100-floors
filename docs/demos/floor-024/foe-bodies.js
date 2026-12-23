@@ -23,7 +23,7 @@ function wear(body, full) {
 }
 export const triangles = root => { let sum = 0; root.traverse(o => { if (o.isMesh) { const {index,attributes,drawRange} = o.geometry; sum += Math.min(drawRange.count,(index ?? attributes.position).count)/3; } }); return sum; };
 
-/** {fine, near, far, handlers}: the scenes of a kind. What of the lighter files cannot be had is replaced by the older ones. */
+/** {fine, near, far, handlers}: the scenes of a kind. `plainFar`: its far body shows as one within 15 m, so it is for beyond that only. What of the lighter files cannot be had is replaced by the older ones. */
 export async function loadBodies(T, load, spec) {
   const files = filesOf(spec), extra = file => file ? load(file).then(g => g.scene).catch(() => null) : null;
   const [fine,near,own,shade] = await Promise.all([load(spec.file),extra(files.near),files.far === spec.far ? null : extra(files.far),extra(files.shade)]);
@@ -46,7 +46,7 @@ export async function loadBodies(T, load, spec) {
     for (const o of all) o.userData.shadeless = o !== host;
     casters.set(host.geometry,host.geometry.userData.shade);
   }
-  return {fine,full,near:plain,far,light:casters.size > 0,
+  return {fine,full,near:plain,far,plainFar:Boolean(files.closed),light:casters.size > 0,
     // A copy of a body shares its geometry; what splits the passes has to be hung on it anew.
     dress(o) { const hooks = casters.get(o.geometry); if (hooks) [o.onBeforeShadow,o.onAfterShadow] = hooks; }};
 }
@@ -61,4 +61,16 @@ export function share(foes, most) {
     if (f.fine) left -= more;
   }
   return foes;
+}
+
+/** Who of a crowd is the nearest. He stays it for a second at least, and until another is clearly nearer or he is gone: two at about the
+    same distance do not take turns. `away(foe)` in metres, `dt` in seconds since the last call. */
+export function nearestOf(crowd, clearly = 1.5, least = 1) {
+  let first = null, since = 0;
+  return (away, dt) => {
+    since += dt;
+    const next = crowd.reduce((best,foe) => !foe.gone && (!best || away(foe) < away(best)) ? foe : best,null);
+    if (next && next !== first && (!first || first.gone || since > least && away(next) < away(first)-clearly)) { first = next; since = 0; }
+    return first;
+  };
 }

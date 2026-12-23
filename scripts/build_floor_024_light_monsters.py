@@ -123,8 +123,8 @@ def write(glb, bodies, path, one=False):
         for n in drawn:
             if n is not keep:
                 n.pop("mesh"), n.pop("skin", None)
-        keep["mesh"], g["meshes"] = 0, [{"name": "Shade", "primitives": [prim(bodies[0], True)]}]
-        g.pop("materials")
+        keep["mesh"], g["meshes"] = 0, [{"name": "Shade", "primitives": [prim(bodies[0], True) | {"material": 0}]}]
+        g["materials"] = [{"name": "Shade", "pbrMetallicRoughness": {"metallicFactor": 0}}]  # without one, glTF says bare metal
     else:
         rest = iter(bodies)
         for n in drawn:
