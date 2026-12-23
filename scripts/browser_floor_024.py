@@ -103,10 +103,16 @@ def instrument(route):
 
 def ready(page, url):
     """Opens the page and waits until it can be played. If it never can, the message says what was missing."""
-    waiting, broken, errors = [], [], []  # for the message only: leaving a page cancels requests too
+    waiting, broken, errors = [], [], []
+
+    def lost(r):
+        # Leaving the page before cancels its downloads; only what this load asked for counts.
+        if r.url in waiting:
+            waiting.remove(r.url)
+            broken.append(f"{r.url} {r.failure}")
+
     seen = dict(request=lambda r: waiting.append(r.url), requestfinished=lambda r: waiting.remove(r.url) if r.url in waiting else None,
-                requestfailed=lambda r: (waiting.remove(r.url) if r.url in waiting else None, broken.append(f"{r.url} {r.failure}")),
-                crash=lambda _: broken.append("page crashed"), pageerror=lambda error: errors.append(str(error)),
+                requestfailed=lost, crash=lambda _: broken.append("page crashed"), pageerror=lambda error: errors.append(str(error)),
                 console=lambda msg: errors.append(msg.text) if msg.type == "error" else None)
     for event, note in seen.items():
         page.on(event,note)
