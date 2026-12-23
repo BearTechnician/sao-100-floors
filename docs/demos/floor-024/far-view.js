@@ -5,12 +5,14 @@
 import { shadowIndex } from './fewer.js';
 
 /** The body for afar: a townsperson has one of his own (<name>_far.glb) on both levels, a hero wears the phone's, if not on it already. */
+/** The body between close by and afar on a laptop: the phone's. Its triangles lie on the same picture, so it wears the near body's own. */
+export const midFile = file => /\/(folk|npc)_/.test(file) && !/_low\.glb$/.test(file) ? file.replace(/\.glb$/, '_low.glb') : null;
 export const farFile = file => /\/(folk|npc|crowd)_/.test(file) ? file.replace(/(_low)?\.glb$/, '_far.glb')
   : /_low\.glb$/.test(file) ? null : file.replace(/\.glb$/, '_low.glb');
 /** Pixels on the screen below which a thing is left out. */
 export const smallest = 3;
-/** Metres to the player at which a person changes body, and to which people cast a shadow (the sun's shadows reach about 13 m). */
-export const talking = 15, casting = 16;
+/** Metres to the player within which a person wears his full body, those beyond which he wears the one for afar, and to which people cast a shadow (the sun's shadows reach about 13 m). */
+export const close = 6, talking = 15, casting = 16;
 
 /** Metres at which `size` metres fill `pixels` of a picture `height` pixels high, seen with a field of view of `fov` degrees. */
 export const reachOf = (size, height, fov, pixels = smallest) => size*height/(2*Math.tan(fov*Math.PI/360)*pixels);
@@ -65,7 +67,7 @@ export function createFarView(T) {
     update(camera, height) {
       camera.getWorldPosition(spot);
       for (const t of things) {
-        const d = t.at.distanceTo(spot), seen = within(d,reachOf(t.size,height,camera.fov),t.seen) && !hidden(t), near = !t.stand || within(d,t.swap,t.near);
+        const d = t.at.distanceTo(spot), seen = within(d,reachOf(t.size,height,camera.fov),t.seen) && !hidden(t), near = !t.stand || within(d,t.swap,t.near,Math.max(1,t.swap*.05));
         if (seen === t.seen && near === t.near) continue;
         t.seen = seen;
         t.near = near;
@@ -112,12 +114,17 @@ export function createLightBodies(T, load, joined) {
       people.add({body,caster:shade(body,body),near:true,light:null});
     },
     /** Gives `body` its twin from `file`. `swap` false keeps the full body on the screen at every distance (the heroes). */
-    async add(body, file, {swap = true, finish = () => {}} = {}) {
+    async add(body, file, {swap = true, mid = null, finish = () => {}} = {}) {
       const low = joined((await load(file)).scene), bones = m => m.skeleton.bones.map(b => b.name).join();
       if (bones(low) !== bones(body)) throw Error(file+' 的骨架與原模型不同');
       finish(low);
       const caster = shade(body,low);
-      people.add({body,caster,near:true,full:[body.geometry,body.material],light:swap ? [low.geometry,low.material] : null});
+      const person = {body,caster,near:true,close:true,full:[body.geometry,body.material],mid:null,light:swap ? [low.geometry,low.material] : null};
+      people.add(person);
+      if (!swap || !mid) return;
+      const between = joined((await load(mid)).scene);
+      if (bones(between) !== bones(body)) throw Error(mid+' 的骨架與原模型不同');
+      person.mid = [between.geometry,body.material];
     },
     update(player) {
       for (const p of people) {
@@ -127,10 +134,10 @@ export function createLightBodies(T, load, joined) {
         p.body.castShadow = false;
         p.caster.castShadow = within(d,casting,p.caster.castShadow,2);
         if (!p.light) continue;
-        const near = within(d,talking,p.near,2);
-        if (near === p.near) continue;
-        p.near = near;
-        [p.body.geometry,p.body.material] = near ? p.full : p.light;
+        p.near = within(d,talking,p.near,2);
+        p.close = within(d,close,p.close,1.5);
+        const wear = !p.near ? p.light : p.close || !p.mid ? p.full : p.mid;
+        if (wear[0] !== p.body.geometry) [p.body.geometry,p.body.material] = wear;
       }
     }
   };

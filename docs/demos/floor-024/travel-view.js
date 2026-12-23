@@ -40,7 +40,7 @@ function rippleMaterial(uniforms) {
 // Test hook: the loaded glow material.
 export const stoneGlow = {of:() => null};
 
-export function createTravelView(scene, points) {
+export function createTravelView(scene, points, placed = () => {}) {
   const uniforms = {tTime:{value:0},tNight:{value:0}};
   const ids = points().filter(({place}) => place.open && !place.gate).map(({place}) => place.id);
   const lit = new T.InstancedBufferAttribute(new Float32Array(ids.length),1);
@@ -74,6 +74,8 @@ export function createTravelView(scene, points) {
         for (const m of [o.material].flat()) if (m?.name === 'CausewayStone_Glow') glow = m;
       });
       scene.add(stone);
+      stone.updateWorldMatrix(true,true);
+      placed(stone);
     }).catch(() => {});
   stoneGlow.of = () => glow;
   return (time, night, shade) => {

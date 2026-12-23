@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../docs/demos/floor-041/three.module.min.js';
-import { casting, createFarView, lookouts, reachOf, smallest, talking, within } from '../docs/demos/floor-024/far-view.js';
+import { casting, close, createFarView, createLightBodies, lookouts, midFile, reachOf, smallest, talking, within } from '../docs/demos/floor-024/far-view.js';
 
 test('a thing leaves the picture when it is smaller than three pixels, later on a finer screen', () => {
   const far = reachOf(1.8,900,48);
@@ -20,8 +20,20 @@ test('what is shown stays a little longer, so nothing flickers on the line', () 
   assert.ok(changes <= 1,`${changes} changes`);
 });
 
-test('nobody changes body within talking distance, and shadows reach past the sun\'s 13 m', () => {
+test('close by the full body, then the phone\'s, then the one for afar; shadows reach past the sun\'s 13 m', async () => {
   assert.ok(talking >= 12 && casting >= 13);
+  assert.ok(close >= 5 && close < talking);
+  assert.equal(midFile('./folk_baker.glb'),'./folk_baker_low.glb');
+  assert.equal(midFile('./folk_baker_low.glb'),null);
+  const person = n => { const body = new T.SkinnedMesh(new T.BoxGeometry(1,1,1,n,n,n),new T.MeshBasicMaterial()), bone = new T.Bone(); body.add(bone); body.bind(new T.Skeleton([bone])); return body; };
+  const files = {mid:person(2),far:person(1)}, lights = createLightBodies(T,async f => ({scene:files[f]}),x => x), body = person(3), near = [body.geometry,body.material];
+  new T.Group().add(body);
+  await lights.add(body,'far',{mid:'mid'});
+  const at = d => { lights.update(new T.Vector3(d,0,0)); return body.geometry === near[0] ? 'full' : body.geometry === files.mid.geometry ? 'mid' : 'far'; };
+  // Out and back again: each change comes back later than it went, so nobody flickers on the line.
+  assert.deepEqual([5,7,8,12,16,18,16,14,7,5].map(at),['full','full','mid','mid','mid','far','far','mid','mid','full']);
+  at(12);
+  assert.equal(body.material,near[1]); // the same picture, so no new texture
 });
 
 test('the lookouts enclose the thing with room to spare on every side', () => {

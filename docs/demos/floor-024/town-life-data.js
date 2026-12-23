@@ -31,8 +31,8 @@ export const crowdCap = {laptop:18,phone:8};
 export const crowdPool = 110;
 // Bodies of the crowd. The laptop adds two of the walking townspeople's bodies (porter, matron: no named story NPC), always in
 // crowd clothes so they never read as the walker himself, and the four passers-by made for the crowd (two children, two old
-// people) as their _low files. The phone keeps four kits (one draw each): two light stand-ins, a girl and an old man.
-export const crowdModels = {laptop:['crowd_f1','crowd_f2','crowd_m1','crowd_m2','folk_porter','folk_matron',
+// people), all six as their _low files. The phone keeps four kits (one draw each): two light stand-ins, a girl and an old man.
+export const crowdModels = {laptop:['crowd_f1','crowd_f2','crowd_m1','crowd_m2','folk_porter_low','folk_matron_low',
   'folk_kid_boy_low','folk_kid_girl_low','folk_elder_man_low','folk_elder_woman_low'],
   phone:['crowd_f1','crowd_m1','folk_kid_girl_low','folk_elder_man_low']};
 // Clothes of a lakeside town, as [light cloth (shirt, blouse, apron), dark cloth (trousers, vest, skirt)], and hair. Only cloth and

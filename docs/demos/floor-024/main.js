@@ -99,7 +99,7 @@ import { mergeFlat } from './flat-merge.js';
 import { landmarks } from './landmarks.js';
 import { shadowProxy, farShape } from './shadow-proxies.js';
 import { distant, lightShadow } from './fewer.js';
-import { createFarView, talking as apart } from './far-view.js';
+import { close, createFarView, talking as apart } from './far-view.js';
 import { lookAtHero } from './see-through.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { createHeroes } from './heroes.js';
@@ -230,7 +230,7 @@ export async function start() {
   farView.add(swell,{size:Infinity,stand:still,swap:70});
   const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:underfoot({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),seen:farView.person(camera),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
   const harbor = await loadHarbor(scene,land);
-  const lightPath = landmarks(scene,world,land,harbor,level,(object,stand) => farView.add(object,{stand,swap:350}));
+  const lightPath = landmarks(scene,world,land,harbor,level,(object,stand) => farView.add(object,{stand,swap:350,wall:(...line) => behindHouses(...line)}));
   const townKit = (await getSmartGltfLoader().loadAsync('./town.glb')).scene;
   const town = buildCity(scene,city,townKit,[...land.props,...dummyPieces(yard.objects)]);
   const shopHouses = await placeShopHouses(scene,city);
@@ -273,7 +273,7 @@ export async function start() {
   farView.add(stall,{...stallFar,wall:behindHouses});
   // Trays and fish of a few centimetres: nothing of them shows across the lake.
   const stallDress = farView.add(dressStall(T,scene),{wall:behindHouses,detail:.5});
-  const ledger = prop('Ledger',scene,[-430.05,1.81,-2.86],.08);
+  const ledger = farView.add(prop('Ledger',scene,[-430.05,1.81,-2.86],.08));
   farView.add(prop('Inkwell',scene,[-429.62,1.81,-2.92]));
   const [deskX,deskY] = desk.center;
   const table = farView.add(lightShadow(T,prop('Table',scene,[deskX,.8,-deskY],-Math.PI/2),.05));
@@ -288,6 +288,8 @@ export async function start() {
   scene.add(buoy);
   prop('Buoy',buoy,[0,0,0]);
   prop('Pennant',buoy,[0,1.68,0],Math.PI/2);
+  buoy.position.set(-434,0,7.5); // where the waves lift it, below
+  farView.add(buoy,{wall:behindHouses});
   scene.add(boat);
   const ferry = boat.clone();
   scene.add(ferry);
@@ -376,9 +378,12 @@ const nearLayer = createNearLayer({scene,camera});
     place(scene, '../../demos/floor-024/'+lodFile('gate.glb',level), 6, 0, -4.5),
     place(scene, '../../demos/floor-024/'+lodFile('npc_gate_guard.glb',level), 1.78, 3.7, -3.1),
     place(scene, '../../demos/floor-024/prop_guild_quest_board_low.glb', 2.8, -16.5, 18.5, 2.52),
-    place(scene, '../../demos/floor-024/npc_gate_guard_far.glb', 1.78, 3.7, -3.1)
+    place(scene, '../../demos/floor-024/npc_gate_guard_far.glb', 1.78, 3.7, -3.1),
+    ...level === 'laptop' ? [place(scene, '../../demos/floor-024/npc_gate_guard_low.glb', 1.78, 3.7, -3.1)] : []
   ]);
   for (const guard of [results[1].value,results[3].value]) if (guard) lightPeople(guard);
+  // The body between lies on the same pictures as the full one, so it wears the same material.
+  if (results[4]?.value) results[1].value?.traverse(o => { if (o.isMesh) results[4].value.traverse(l => { if (l.isMesh) l.material = o.material; }); });
   const questBoard = results[2].value;
   const failures = results.filter(r => r.status === 'rejected');
   for (const failure of failures) console.error(failure.reason);
@@ -407,7 +412,7 @@ const nearLayer = createNearLayer({scene,camera});
   const miniCanvas = document.createElement('canvas'), fullCanvas = document.createElement('canvas');
   let fight, groupPhoto = null;
   const travel = createTravel({stops:travelStops,store,key:'floor-024:stops',all:allOpen(location.search),map,prepare:id => Promise.all([sunken.prepare(id) ?? reed.prepare(id) ?? chamber.prepare(id) ?? updateIsle.prepare(id) ?? updateMist.prepare(id),wilds?.prepare(id)]),move:arrive,at:() => [player.position.x,-player.position.z],busy:() => fight?.trouble ?? ''});
-  const updateTravel = createTravelView(scene,travel.points);
+  const updateTravel = createTravelView(scene,travel.points,stone => farView.add(stone,{wall:behindHouses}));
   // Which quest givers have something to offer now; filled in once the board and the pets exist.
   let questOffers = () => false;
   const charts = createMapView(map,miniCanvas,fullCanvas,city,travel.points,() => [...serviceMarks(id => questOffers(id),life.marks()),...stairsMark(name => readFlags(store,{review,listed:params.get('flag')}).has(name))]);
@@ -651,6 +656,8 @@ const nearLayer = createNearLayer({scene,camera});
   const clerkPosition = new T.Vector3(-430,.8,-3);
   const turnBoard = await makeClerk(scene,notice,prop,level);
   farView.add(turnBoard.model,{size:1.8});
+  farView.add(notice,{wall:behindHouses});
+  farView.add(turnBoard.rope,{wall:behindHouses});
   const board = new T.Group();
   board.position.set(-10,3.75,-8);
   board.rotation.y = -.67;
@@ -799,6 +806,16 @@ const nearLayer = createNearLayer({scene,camera});
         swap = apart;
       }
       stand = afar;
+      const between = results[4]?.value;
+      if (between) {
+        // Measured from the camera, which follows almost 6 m behind the player.
+        between.traverse(o => { o.castShadow = false; });
+        const middle = new T.Group();
+        middle.add(afar,between);
+        farView.add(between,{stand:afar,swap});
+        stand = middle;
+        swap = close+5;
+      }
     }
     scene.add(stand);
     farView.add(model,{stand,swap,wall:behindHouses});

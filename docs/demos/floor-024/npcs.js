@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { lightPeople } from './people-light.js';
-import { createLightBodies, farFile } from './far-view.js';
+import { createLightBodies, farFile, midFile } from './far-view.js';
 import { joined } from './joined.js';
 
 // The light twins of the people and heroes (far-view.js); main.js updates them once a frame.
@@ -10,7 +10,7 @@ export const lightBodies = createLightBodies(T, file => getSmartGltfLoader().loa
 export function lighten(body, file, options) {
   const twin = farFile(file);
   if (!twin) { lightBodies.plain(body); return; }
-  lightBodies.add(body, twin, {finish: low => { low.material.onBeforeCompile = body.material.onBeforeCompile; }, ...options})
+  lightBodies.add(body, twin, {mid: midFile(file), finish: low => { low.material.onBeforeCompile = body.material.onBeforeCompile; }, ...options})
     .catch(error => console.warn('輕量人物載入失敗 ' + file, error));
 }
 
