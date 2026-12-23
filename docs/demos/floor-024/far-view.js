@@ -11,8 +11,8 @@ export const farFile = file => /\/(folk|npc|crowd)_/.test(file) ? file.replace(/
   : /_low\.glb$/.test(file) ? null : file.replace(/\.glb$/, '_low.glb');
 /** Pixels on the screen below which a thing is left out. */
 export const smallest = 3;
-/** Metres to the player within which a person wears his full body, those beyond which he wears the one for afar, and to which people cast a shadow (the sun's shadows reach about 13 m). */
-export const close = 6, talking = 15, casting = 16;
+/** Metres to the player within which a person wears his full body, those beyond which he wears the one for afar (nearer on a phone), and to which people cast a shadow (the sun's shadows reach about 13 m). */
+export const close = 5, talking = 15, talkingPhone = 5.5, casting = 16;
 
 /** Metres at which `size` metres fill `pixels` of a picture `height` pixels high, seen with a field of view of `fov` degrees. */
 export const reachOf = (size, height, fov, pixels = smallest) => size*height/(2*Math.tan(fov*Math.PI/360)*pixels);
@@ -79,7 +79,7 @@ export function createFarView(T) {
 }
 
 /** Metres within which the points of a shadow body are joined: the shadow map shows nothing finer. */
-const shadowCell = .045;
+const shadowCell = .045, shadowCellPhone = .08;
 
 /** Bodies with a light twin. `load(file)` gives a glTF; `joined(scene)` its one skinned mesh. */
 export function createLightBodies(T, load, joined) {
@@ -89,7 +89,8 @@ export function createLightBodies(T, load, joined) {
   function shade(body, low) {
     const shape = new T.BufferGeometry(), light = low.geometry;
     for (const [name,attribute] of Object.entries(light.attributes)) shape.setAttribute(name,attribute);
-    shape.setIndex(shadowIndex(T,light,shadowCell));
+    const shapes = [shadowCell,shadowCellPhone].map(cell => shadowIndex(T,light,cell));
+    shape.setIndex(shapes[0]);
     shape.morphAttributes = light.morphAttributes;
     shape.morphTargetsRelative = light.morphTargetsRelative;
     const rest = () => shape.setDrawRange(shape.index.count+3,0);
@@ -105,6 +106,7 @@ export function createLightBodies(T, load, joined) {
     caster.frustumCulled = body.frustumCulled;
     caster.onBeforeShadow = () => shape.setDrawRange(0,Infinity);
     caster.onAfterShadow = rest;
+    caster.userData.phone = phone => { if (shape.index !== shapes[+phone]) { shape.setIndex(shapes[+phone]); rest(); } };
     return caster;
   }
   return {
@@ -126,16 +128,19 @@ export function createLightBodies(T, load, joined) {
       if (bones(between) !== bones(body)) throw Error(mid+' 的骨架與原模型不同');
       person.mid = [between.geometry,body.material];
     },
-    update(player) {
+    /** `phone` brings the change nearer. While `hold`, a conversation, whoever is near keeps the body he wears. */
+    update(player, {phone = false, hold = false} = {}) {
+      const far = phone ? talkingPhone : talking, slack = phone ? 1.5 : 2;
       for (const p of people) {
         // Not before the first frame, so that nothing which goes through a figure while the page is built (the glow of a quest) counts it.
         if (!p.caster.parent) p.body.parent.add(p.caster);
         const d = p.body.getWorldPosition(spot).distanceTo(player);
         p.body.castShadow = false;
+        if (p.light) p.caster.userData.phone(phone); // a hero keeps his
         p.caster.castShadow = within(d,casting,p.caster.castShadow,2);
         if (!p.light) continue;
-        p.near = within(d,talking,p.near,2);
-        p.close = within(d,close,p.close,1.5);
+        if (!(hold && p.near)) p.near = within(d,far,p.near,slack);
+        if (!(hold && p.close)) p.close = within(d,close,p.close,1.5);
         const wear = !p.near ? p.light : p.close || !p.mid ? p.full : p.mid;
         if (wear[0] !== p.body.geometry) [p.body.geometry,p.body.material] = wear;
       }

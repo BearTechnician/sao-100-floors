@@ -79,8 +79,8 @@ def instrument(route):
     assert code.count(draw) == 1, "main.js must render the frame once through pipeline.render(scene, camera);"
     # Count every pass of a frame and allow a fixed review camera.
     # The review camera is set before the scene decides what is too far or hidden, or it would decide for the player's own camera.
-    far = "lightBodies.update(player.position);"
-    assert code.count(far) == 1, "main.js must call lightBodies.update(player.position) once, before it draws"
+    far = "lightBodies.update(player.position,"
+    assert code.count(far) == 1, "main.js must call lightBodies.update(player.position, ...) once, before it draws"
     code = code.replace(far, """
       if (window.shotCamera) {
         camera.position.set(...shotCamera[0]); camera.lookAt(...shotCamera[1]); camera.updateMatrixWorld();

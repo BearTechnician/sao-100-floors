@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { local, deckHeight } from './city-map.js';
 import { groundMaterial } from './ground.js';
 import { markThin, seeThrough } from './see-through.js';
-import { caster, distant, plainHouse } from './fewer.js';
+import { caster, distant, plainHouse, smallCoarse, wholeBars, partsWhere } from './fewer.js';
 import { createHidden } from './hidden-houses.js';
 import { liftShade, marks, stoneLight } from './shade-lift.js';
 
@@ -169,7 +169,12 @@ const propModel = {'quay-crane':['crane',90],'scout-notice':['notice',0],'sign-n
 const thin = {lamp:700,bridge:1100};
 // Metres from which a far model gives way to its form for the horizon, on a laptop and on a phone: a lamp by coarse points, a gabled house
 // as plain walls and roof, a bridge or the quay of an islet by points of its own cells.
-const horizons = {lamp:[140,140],bridge:[260,200],house:[700,700]};
+const horizons = {lamp:[140,140],bridge:[260,170],house:[700,390]};
+// Metres from which the small things of a near model (fish, fruit, flowers) are drawn coarser.
+const coarser = [23,8];
+// On a phone a stone bridge farther than this has no thin rails and posts: they are less than a line on its screen.
+const slimFrom = 70, stoneBridge = /^bridge-.*(arch|small|north|dock)/;
+const thick = ({min, max}) => { const s = [0,1,2].map(k => max.getComponent(k)-min.getComponent(k)).sort((a,b) => a-b); return s[2] > 5 || s[2] > .5 && s[0] >= .08 && (s[1] >= .15 || s[2] > 2); };
 const crossing = /^(bridge-(?!gate)|quay-islet)/;
 const furnitureRange = 48, castRange = 16, white = new T.Color(1,1,1);
 
@@ -190,6 +195,11 @@ function models(scene, city, kit, outside) {
     marks[name]?.(o.geometry.attributes.color);
     const kind = name.replace(/-far$/,'');
     extra[name] = name !== kind ? {distant:city.types[kind]?.roof.startsWith('gable') && !city.types[kind].open ? plainHouse(T,o.geometry,city.types[kind]) : distant(T,o.geometry,kind === 'lamp' ? .25 : .8)} : parts[name+'-far'] && !/^(lamp|stall)$/.test(name) ? {cast:caster(T,o.geometry)} : crossing.test(name) ? {distant:distant(T,o.geometry,.6)} : {};
+    const plain = name !== kind ? null : crossing.test(name) ? wholeBars(T,o.geometry) : smallCoarse(T,o.geometry);
+    if (plain) extra[name].middle = plain;
+    if (stoneBridge.test(name)) extra[name].slim = partsWhere(T,plain ?? o.geometry,thick);
+    // An open hall has no far model; its posts, beams and roof are what throws a shadow.
+    if (name === 'market-hall') extra[name].cast = caster(T,o.geometry);
     for (const g of [o.geometry,...Object.values(extra[name])]) {
       vertices += g.attributes.position.count;
       indices += g.index.count;
@@ -236,11 +246,11 @@ function models(scene, city, kit, outside) {
     }
     if (crossing.test(b.model)) {
       const c = box.getCenter(new T.Vector3());
-      swaps.push({id,x:c.x,z:c.z,reach:0,near,far:near,distant:ids[b.model+'-distant'],from:horizons.bridge,now:near});
+      swaps.push({id,x:c.x,z:c.z,reach:30,near,far:ids[b.model+'-middle'] ?? near,distant:ids[b.model+'-distant'],slim:ids[b.model+'-slim'],from:horizons.bridge,now:near});
     }
     if (!b.range) return;
     if (far === undefined) batch.setVisibleAt(id,false);
-    swaps.push({id,x:b.center[0],z:-b.center[1],reach:b.range,near,far,distant:ids[b.model+'-far-distant'],from:b.model === 'lamp' ? horizons.lamp : horizons.house,cast:ids[b.model+'-cast'],now:far});
+    swaps.push({id,x:b.center[0],z:-b.center[1],reach:b.range,near,far,distant:ids[b.model+'-far-distant'],from:b.model === 'lamp' ? horizons.lamp : horizons.house,cast:b.model === 'stall' ? far : ids[b.model+'-cast'],middle:ids[b.model+'-middle'],now:far});
   });
   scene.add(batch);
   // Only for the shadow a near house takes its plain form, or its far model when it stands off the lit square round the player.
@@ -248,13 +258,13 @@ function models(scene, city, kit, outside) {
   let shaded = [], behind = null, was = null;
   const gone = new Set();
   batch.onBeforeShadow = (...all) => {
-    for (const h of shaded) batch.setGeometryIdAt(h.id,h.away > castRange ? h.far : h.cast);
+    for (const h of shaded) batch.setGeometryIdAt(h.id,h.away > castRange ? h.far ?? h.cast : h.cast);
     // A house out of sight can still throw a shadow into the picture.
     const back = hideable.filter(h => h.hidden && !gone.has(h.id));
     for (const h of back) batch.setVisibleAt(h.id,true);
     cast.apply(batch,all);
     for (const h of back) batch.setVisibleAt(h.id,false);
-    for (const h of shaded) batch.setGeometryIdAt(h.id,h.near);
+    for (const h of shaded) batch.setGeometryIdAt(h.id,h.now);
   };
   function hide(eye) {
     const now = behind?.update(eye) ?? null;
@@ -273,14 +283,14 @@ function models(scene, city, kit, outside) {
     const scale = quality === 'laptop' ? 1 : .62, device = quality === 'laptop' ? 0 : 1;
     for (const h of swaps) {
       // A few metres of slack stop a model from flickering at the edge of the range.
-      const away = h.away = Math.hypot(h.x-p.x,h.z-p.z), close = away < h.reach*scale+(h.now === h.near ? 4 : 0);
-      const now = close ? h.near : away > h.from[device]+(h.now === h.distant ? 0 : 20) ? h.distant : h.far;
+      const away = h.away = Math.hypot(h.x-p.x,h.z-p.z), close = away < h.reach*scale+(h.now === h.near || h.now !== undefined && h.now === h.middle ? 4 : 0);
+      const now = close ? h.middle !== undefined && away > coarser[device]-(h.now === h.middle ? 2 : 0) ? h.middle : h.near : away > h.from[device]+(h.now === h.distant ? 0 : 20) ? h.distant : h.slim !== undefined && device && away > slimFrom+(h.now === h.slim ? 0 : 20) ? h.slim : h.far;
       if (now === h.now) continue;
       h.now = now;
       if (h.far === undefined) batch.setVisibleAt(h.id,close);
-      else batch.setGeometryIdAt(h.id,now);
+      if (now !== undefined) batch.setGeometryIdAt(h.id,now);
     }
-    shaded = swaps.filter(h => h.now === h.near && h.near !== h.far && h.cast !== undefined);
+    shaded = swaps.filter(h => (h.now === h.near || h.now === h.middle) && h.near !== h.far && h.cast !== undefined);
     for (const o of outs) {
       const seen = Math.hypot(o.x-p.x,o.z-p.z) < o.out+(o.seen ? 20 : 0);
       if (seen === o.seen) continue;

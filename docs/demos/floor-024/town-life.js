@@ -3,6 +3,7 @@ import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { compile as peopleShader, lightPeople } from './people-light.js';
 import { joined } from './joined.js';
 import { lighten, lodFile } from './npcs.js';
+import { talking, talkingPhone } from './far-view.js';
 import { chat, createTownCrowd, createWalker, crowdShare, fit, routeFrom, stopsFor } from '../../shared/town-life/index.js';
 import { fir } from './xmas-data.js';
 import { crowdCap, crowdEntry, crowdHair, crowdModels, crowdOutfits, crowdPool, crowdRoutes, walkers as walkerData } from './town-life-data.js';
@@ -31,6 +32,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     models: {laptop:crowdModels.laptop.map(crowdEntry),phone:crowdModels.phone.map(crowdEntry)},
     load: url => getSmartGltfLoader().loadAsync(url),
     ground: (x,z,last) => ground(x,z) ?? last ?? .8,
+    detail: level => level === 'laptop' ? talking : talkingPhone+1.5,
     caps: crowdCap, pool: crowdPool, outfits: crowdOutfits, hair: crowdHair, shader: peopleShader
   });
   let time = 0, loading = false, level = null;

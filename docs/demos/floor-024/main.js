@@ -99,7 +99,7 @@ import { mergeFlat } from './flat-merge.js';
 import { landmarks } from './landmarks.js';
 import { shadowProxy, farShape } from './shadow-proxies.js';
 import { distant, lightShadow } from './fewer.js';
-import { close, createFarView, talking as apart } from './far-view.js';
+import { close, createFarView, talking as apart, talkingPhone } from './far-view.js';
 import { lookAtHero } from './see-through.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { createHeroes } from './heroes.js';
@@ -384,7 +384,23 @@ const nearLayer = createNearLayer({scene,camera});
   for (const guard of [results[1].value,results[3].value]) if (guard) lightPeople(guard);
   // The body between lies on the same pictures as the full one, so it wears the same material.
   if (results[4]?.value) results[1].value?.traverse(o => { if (o.isMesh) results[4].value.traverse(l => { if (l.isMesh) l.material = o.material; }); });
-  const questBoard = results[2].value;
+  // Gate and board from 16 m on: no picture, the colours of the full model at the corners.
+  const afar = await Promise.all(['gate','prop_guild_quest_board'].map(async (name,i) => {
+    const model = results[[0,2][i]].value;
+    if (!model) return null;
+    const far = await getSmartGltfLoader().loadAsync(`./${name}_far.glb`).then(g => g.scene,error => { console.error(error); return null; });
+    if (!far) return null;
+    far.position.copy(model.position); far.quaternion.copy(model.quaternion); far.scale.copy(model.scale);
+    far.traverse(o => { o.userData.flat = true; o.receiveShadow = true; });
+    return far;
+  }));
+  const questBoard = results[2].value && new T.Group();
+  if (questBoard) {
+    questBoard.add(results[2].value);
+    if (afar[1]) questBoard.add(afar[1]);
+    farView.add(results[2].value,{stand:afar[1],swap:16});
+    scene.add(questBoard);
+  }
   const failures = results.filter(r => r.status === 'rejected');
   for (const failure of failures) console.error(failure.reason);
   const eye = new T.Vector3(), direction = new T.Vector3();
@@ -794,6 +810,13 @@ const nearLayer = createNearLayer({scene,camera});
     model.traverse(o => { o.castShadow = false; });
     scene.add(shadowProxy(name));
     let stand = farShape(name), swap = 260;
+    if (name === 'gate' && afar[0]) {
+      const middle = new T.Group();
+      middle.add(afar[0],stand);
+      farView.add(afar[0],{stand,swap});
+      stand = middle;
+      swap = level === 'laptop' ? 30 : 16; // its carving shows longer on the larger picture
+    }
     if (name === 'guard') {
       // Three bodies: the full one near, the one for afar beyond talking distance, and the plain shape across the plaza.
       const twin = results[3].value, afar = new T.Group();
@@ -803,7 +826,7 @@ const nearLayer = createNearLayer({scene,camera});
         twin.traverse(o => { o.castShadow = false; });
         afar.add(twin);
         farView.add(twin,{stand,swap});
-        swap = apart;
+        swap = level === 'laptop' ? apart : talkingPhone+7; // from the camera again
       }
       stand = afar;
       const between = results[4]?.value;
@@ -1022,7 +1045,7 @@ const nearLayer = createNearLayer({scene,camera});
     updateTravel(elapsed,evening,travel.view().dark);
     const lampNear = town.update(player.position,level,evening,groundWetness,quayLight);
     shopHouses.update(player.position,level);
-  gearHouses.update(player.position,level,dt,id => smithy.at === id);
+  gearHouses.update(player.position,level,dt,id => smithy.at === id,camera.position);
     if (!lampNear) quayLight.position.set(-432,4.4,6);
     quayLight.intensity = evening*(lampNear ? 26 : 12);
     reed.update(player.position,camera.position,{level,time:elapsed,hours,evening,wind,wet:groundWetness,fog:scene.fog.color,sun,lamp:quayLight});
@@ -1035,7 +1058,7 @@ const nearLayer = createNearLayer({scene,camera});
     present();
     shoot?.aim();
     groupPhoto?.update(dt);
-    lightBodies.update(player.position);
+    lightBodies.update(player.position,{phone:level !== 'laptop',hold:talking});
     farView.update(camera,renderer.domElement.height);
     harbor.cull(camera);
     town.hide(camera.position);

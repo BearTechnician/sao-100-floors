@@ -31,7 +31,12 @@ test('close by the full body, then the phone\'s, then the one for afar; shadows 
   await lights.add(body,'far',{mid:'mid'});
   const at = d => { lights.update(new T.Vector3(d,0,0)); return body.geometry === near[0] ? 'full' : body.geometry === files.mid.geometry ? 'mid' : 'far'; };
   // Out and back again: each change comes back later than it went, so nobody flickers on the line.
-  assert.deepEqual([5,7,8,12,16,18,16,14,7,5].map(at),['full','full','mid','mid','mid','far','far','mid','mid','full']);
+  assert.deepEqual([4,6,7,12,16,18,16,14,6,4].map(at),['full','full','mid','mid','mid','far','far','mid','mid','full']);
+  // On a phone the change to the body for afar comes at 7 m, and back at 5.5; whoever is being talked to keeps the better one.
+  const phone = (d,hold) => { lights.update(new T.Vector3(d,0,0),{phone:true,hold}); return body.geometry === files.far.geometry; };
+  assert.deepEqual([4,6.5,7.5,6,5].map(d => phone(d)),[false,false,true,true,false]);
+  assert.equal(phone(8,true),false);
+  assert.equal(phone(8,false),true);
   at(12);
   assert.equal(body.material,near[1]); // the same picture, so no new texture
 });

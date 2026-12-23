@@ -2,6 +2,7 @@
 // A gray box (deck, skirt and low parapet) is drawn at once; once causeway-kit.glb has loaded, the modules of the kit take its place:
 // stone and timber 8 m pieces with rails on both sides, a mooring platform half way, drawn as instances by distance.
 import { ribbon } from './land.js';
+import { onlyInView } from './in-view.js';
 
 const every = 10, parapet = .9, skirt = 1.6, lift = .015, bare = 8; // metres; `bare` keeps the ends free of parapet
 
@@ -85,7 +86,7 @@ export function makeCauseway(T, scene, land) {
     mesh.receiveShadow = true;
     mesh.userData.flat = true;
     mesh.userData.gray = true;
-    mesh.frustumCulled = false;
+    onlyInView(T,mesh);
     group.add(mesh);
   }
   scene.add(group);

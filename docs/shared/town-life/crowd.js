@@ -86,7 +86,7 @@ export async function bakeCrowdModel(gltf, {clip = 'Walk',frames = 12,neck = .84
 }
 
 // The crowd. `models` is {laptop:[{name,url,neck?}], phone:[...]} (phone a subset); `routes` are built with routeFrom and fit;
-// A model may name a lighter twin, `low` (same clip): members farther than `detail` metres wear it. `seen(x, y, z)` (optional, scene metres)
+// A model may name a lighter twin, `low` (same clip): members farther than `detail` metres (a number, or a function of the level) wear it. `seen(x, y, z)` (optional, scene metres)
 // says whether a person standing there can be in the picture; who cannot is not drawn.
 // `load(url)` returns a glTF ({scene, animations}); `ground(x,z,last)` is the height to stand on (null keeps the last one).
 export function createTownCrowd({
@@ -128,6 +128,7 @@ export function createTownCrowd({
     me.x = player.x; me.y = -player.z;
     crowd.update(dt,hours,me,others);
     for (const e of all) if (!names.includes(e.name)) for (const key of [e.name,twin(e.name)]) { const m = meshes.get(key); if (m) { m.count = 0; m.visible = false; } }
+    const from = typeof detail === 'function' ? detail(level) : detail;
     const bins = names.map(() => []), near = [];
     drawn = [];
     let moved = 0;
@@ -152,7 +153,7 @@ export function createTownCrowd({
         const [d,m] = one, y = ground(m.x,-m.y,m.h) ?? m.h ?? 0;
         m.h = y;
         // Two metres of slack, so nobody changes body back and forth on the line.
-        m.away = d > detail-(m.away ? 2 : 0);
+        m.away = d > from-(m.away ? 2 : 0);
         const l = crowdLook(m.index,names,{kinds,outfits:cloth.length,hairs:hairs.length});
         drawn.push(`${entry.name}|${l.outfit}|${l.hair}`);
         if (seen(m.x,y,-m.y)) (low && m.away ? away : close).push([d,m,l]);

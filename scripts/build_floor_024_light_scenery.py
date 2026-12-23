@@ -38,6 +38,17 @@ PLAN = {
                                              "Knot": (20, 20), "Steps": (700, 380), "Bell": (800, 420), "Rubble0": (560, 300), "Rubble1": (300, 160)}),
     "skiff": (DEMO / "skiff.glb", "hold", {"Dawn skiff": (1300, 640)}),
 }
+# What a gate or a board looks like from 16 m on, <name>_far.glb: no picture at all, every corner in the colour the full model has there.
+AFAR = {"gate": 2600, "prop_guild_quest_board": 1400}
+# The front of the board from afar is a wall of planks and these notices, as outlines in thousandths of the scan of the full model from the
+# front (x from -.8, y down from .75, 1.6 units wide): thinning the carved front itself cuts across the edges of the notices.
+NOTICES = [
+    [(184, 245), (296, 245), (293, 390), (285, 400), (190, 407)], [(341, 237), (438, 247), (433, 391), (330, 381)],
+    [(571, 247), (625, 238), (676, 247), (661, 382), (572, 394)], [(437, 346), (556, 348), (553, 501), (441, 502)],
+    [(667, 335), (740, 330), (787, 339), (798, 473), (694, 475), (671, 440)], [(152, 497), (244, 482), (295, 631), (157, 647)],
+    [(376, 525), (454, 546), (431, 650), (340, 633), (345, 560)], [(565, 547), (542, 543), (555, 492), (600, 484), (665, 500), (670, 640), (555, 638)],
+    [(739, 492), (814, 474), (814, 573), (801, 573), (798, 647), (722, 640)], [(253, 421), (317, 409), (374, 421), (376, 566), (262, 570), (252, 558)]]
+PLANKS = [(158, 200), (200, 290), (290, 358), (358, 440), (440, 516), (516, 600), (600, 674)]
 KIND = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
@@ -471,8 +482,98 @@ def unpacked(path):
     return read(plain)
 
 
+def front():
+    """The planks and the notices in front of them, as corners of triangles; the first faces are the planks."""
+    out = []
+    planks = [([(113, a), (902, a), (902, b), (113, b)], -.004) for a, b in PLANKS]
+    for polygon, depth in [*planks, *((n, .032 if n is NOTICES[-1] else .02) for n in NOTICES)]:
+        points = [(-.8 + x * .0016, .75 - y * .0016, depth) for x, y in polygon]
+        for i in range(1, len(points) - 1):
+            out += [points[0], points[i + 1], points[i]]
+    return np.array(out)
+
+
+def painted(gltf, body, corners, light, planks=range(0)):
+    """The colour of the full model at every corner, read inside its own face so that the edge of a notice stays an edge. Linear, for COLOR_0."""
+    paint = gltf["materials"][0]["pbrMetallicRoughness"]
+
+    def sheet_of(texture):
+        texture = gltf["textures"][texture["index"]]
+        number = texture.get("source", texture.get("extensions", {}).get("EXT_texture_webp", {}).get("source"))
+        image = bpy.data.images.load(str(save(Path(bpy.app.tempdir), gltf, body, number)), check_existing=False)
+        image.colorspace_settings.name = "Non-Color"
+        return np.array(image.pixels[:]).reshape(image.size[1], image.size[0], 4)[::-1, :, :3]
+    sheet, metal = sheet_of(paint["baseColorTexture"]), sheet_of(paint["metallicRoughnessTexture"])[:, :, 2]
+    sheet = np.where(sheet <= .04045, sheet / 12.92, ((sheet + .055) / 1.055) ** 2.4)
+    high, wide = metal.shape
+    if sheet.shape[:2] == metal.shape:  # metal shows little colour of its own
+        sheet = sheet * (1 - .75 * metal * paint.get("metallicFactor", 1))[:, :, None]
+    else:
+        high, wide = sheet.shape[:2]
+    old, uv = corners["POSITION"].reshape(-1, 3, 3), corners["TEXCOORD_0"].reshape(-1, 3, 2)
+    side = np.linalg.pinv(np.stack([old[:, 1] - old[:, 0], old[:, 2] - old[:, 0]], 2))
+    tree = BVHTree.FromPolygons(old.reshape(-1, 3).tolist(), np.arange(len(old) * 3).reshape(-1, 3).tolist())
+    faces, out = light["POSITION"].reshape(-1, 3, 3), np.empty((len(light["POSITION"]), 3))
+    for f, face in enumerate(faces):
+        flat = np.cross(face[1] - face[0], face[2] - face[0])
+        flat /= np.linalg.norm(flat) or 1
+        seen = []
+        for spot in SAMPLES @ face:
+            hit = tree.ray_cast(Vector(spot + flat * .03), Vector(-flat), .06)
+            at, number = (hit[0], hit[2]) if hit[0] else tree.find_nearest(Vector(spot))[0:3:2]
+            a, b = np.clip(side[number] @ (np.array(at) - old[number, 0]), 0, 1)
+            u, v = np.clip(uv[number, 0] + a * (uv[number, 1] - uv[number, 0]) + b * (uv[number, 2] - uv[number, 0]), 0, .9999)
+            seen.append(sheet[int(v * high), int(u * wide)])
+        seen = np.array(seen)
+        light_ = seen.sum(axis=1)
+        same = np.abs(light_ - np.median(light_)) < .15 + .3 * np.median(light_)  # a plank keeps the notice in front of it out of its own colour
+        if f in planks:
+            same = light_ <= np.quantile(light_, .35)  # not the notices in front of it
+        for c in range(3):
+            near = SAMPLES[:, c] ** 2 * same
+            out[f * 3 + c] = near @ seen / near.sum()
+    return out
+
+
+def afar(name):
+    source, _, plan = PLAN[name]
+    gltf, body = unpacked(source)
+    node = next(iter(plan))
+    number = next(n["mesh"] for n in gltf["nodes"] if n.get("name") == node)
+    corners, part = full(gltf, body, gltf["meshes"][number])
+    board, rest, left = name == "prop_guild_quest_board", corners, part
+    if board:
+        faces = corners["POSITION"].reshape(-1, 3, 3)
+        middle, flat = faces.mean(axis=1), np.cross(faces[:, 1] - faces[:, 0], faces[:, 2] - faces[:, 0])
+        (x0, y0), (x1, y1) = (-.8 + 113 * .0016, .75 - 674 * .0016), (-.8 + 902 * .0016, .75 - 158 * .0016)
+        gone = (flat[:, 2] > 0) & (np.abs(middle[:, 2] - .03) < .06) & (middle[:, 0] > x0) & (middle[:, 0] < x1) & (middle[:, 1] > y0) & (middle[:, 1] < y1)
+        rest, left = {k: v[np.repeat(~gone, 3)] for k, v in corners.items()}, part[~gone]
+    light, parts = lighter(rest, left, AFAR[name], "far")
+    first = len(parts)
+    if board:
+        light = {"POSITION": np.concatenate([light["POSITION"], front()])}
+        parts = np.zeros(len(light["POSITION"]) // 3, np.int64)
+    color = painted(gltf, body, corners, light, range(first, first + 2 * len(PLANKS)) if board else range(0))
+    light = {"POSITION": light["POSITION"], "NORMAL": even(light["POSITION"]), "COLOR_0": np.concatenate([color, np.ones((len(color), 1))], 1)}
+    plain = {**gltf, "materials": [{"name": f"{name} afar", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": .85}}],
+             "accessors": [*gltf["accessors"], {"componentType": 5123, "normalized": True, "type": "VEC4"}]}
+    for key in ("images", "textures", "samplers", "extensionsUsed", "extensionsRequired"):
+        plain.pop(key, None)
+    plain["extensionsUsed"] = plain["extensionsRequired"] = ["KHR_mesh_quantization"]
+    mesh = gltf["meshes"][number]
+    at = {k: mesh["primitives"][0]["attributes"][k] for k in ("POSITION", "NORMAL")}
+    plain["meshes"] = [{"name": node, "primitives": [{"attributes": {**at, "COLOR_0": len(gltf["accessors"])}, "material": 0}]}]
+    plain["nodes"] = [{**n, "mesh": 0} if "mesh" in n else n for n in gltf["nodes"]]
+    plain["asset"] = {**gltf["asset"], "copyright": "CC BY-SA 4.0", "extras": {"source": source.relative_to(ROOT).as_posix()}}
+    write(DEMO / f"{name}_far.glb", plain, body, {0: (light, np.zeros(len(parts), np.int64))}, {})
+    print(f"AFAR {name}: {len(part)} -> {len(parts)}", flush=True)
+
+
 def main(names):
     for name in names:
+        if name.endswith("_far"):
+            afar(name[:-4])
+            continue
         source, how, plan = PLAN[name]
         gltf, body = unpacked(source)
         if gltf["asset"].get("extras", {}).get("light"):
