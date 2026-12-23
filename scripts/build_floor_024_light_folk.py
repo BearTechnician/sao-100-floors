@@ -1,6 +1,6 @@
 """The light bodies of the people of Floor 24, derived from their approved models.
 
-  python scripts/build_floor_024_light_folk.py [name ...] [--blender PATH]
+  python scripts/build_floor_024_light_folk.py [name ...] [--tiers _low,_far] [--work FOLDER] [--blender PATH]
 
 Three files per person, body, clothes and what he carries in one mesh with one material:
   <name>.glb       near on a laptop, at most 8,000 triangles
@@ -11,7 +11,11 @@ The approved models are read from git (SOURCE_REV), so running this again never 
 no pose shows (the body under the clothes) and collapses edges, the eyes and the mouth least of all. Skeleton, clips, expressions and
 colour pictures are carried over from the source; relief and gloss are halved, and Cheng and Hoen have no relief on the phone, where it
 is as good as flat. The far body has the colours alone, at 256 pixels. All of them take about five minutes, the first run (which looks
-for what no pose shows) about ten more; give names to rebuild a few."""
+for what no pose shows) about ten more; give names to rebuild a few, and --tiers to leave
+the near bodies as they are.
+
+An apron over a skirt must not let the skirt through while its wearer walks: the light bodies lose the apron's lining and the skirt right
+under it, and the strip of skirt at the hem moves with the apron. scripts/test_floor_024_light_folk.mjs looks at the whole walk."""
 import argparse
 import io
 import json
