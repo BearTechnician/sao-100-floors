@@ -1,4 +1,4 @@
-// Draws of a large still thing only the patches that can be seen: not those behind the camera, not those turned away from it, and from
+// Draws of a large still thing only the triangles that can be seen: not those behind the camera, not those turned away from it, and from
 // afar the lighter copy of each part. One geometry and one draw call for all of it; what changes is its list of triangles. No approved
 // shape is touched. Any place may use it: T comes from the caller.
 
@@ -45,8 +45,17 @@ export function turnedAway({middle,radius,axis,back}, eye, slack) {
   return x*axis[0]+y*axis[1]+z*axis[2] > back*(Math.hypot(x,y,z)+slack)+radius*(1+back)+slack;
 }
 
-/** Copies the triangles of a patch that the shadow map holds, the sides turned away from the sun, into `list` from place `n` on. `to`: the
-    way to the sun, of length one. Returns the next free place. */
+/** Copies the triangles of a patch that turn their front to `eye`, or to a point within `slack` metres of it, into `list` from place `n`
+    on. Returns the next free place. */
+export function facing({list:from,planes}, {x,y,z}, list, n, slack) {
+  for (let t=0,k=0;t<from.length;t+=3,k+=4) {
+    if (planes[k]*x+planes[k+1]*y+planes[k+2]*z+planes[k+3] < -slack) continue;
+    list[n++] = from[t]; list[n++] = from[t+1]; list[n++] = from[t+2];
+  }
+  return n;
+}
+
+/** The same for the shadow map, which holds the sides turned away from the sun. `to`: the way to the sun, of length one. */
 export function shaded({list:from,planes}, to, list, n) {
   for (let t=0,k=0;t<from.length;t+=3,k+=4) {
     if (planes[k]*to.x+planes[k+1]*to.y+planes[k+2]*to.z > .02) continue;
@@ -106,9 +115,7 @@ export function onlySeen(T, geometry, material, ranges, {sun = null, twoSided = 
       const x = p.middle[0], y = p.middle[1], z = p.middle[2], away = Math.hypot(x-eye.x,y-eye.y,z-eye.z), wide = -p.radius-step-turn*away;
       if (away > p.limit) continue;
       for (let k=0;k<6;k++) { const {normal:a,constant} = frustum.planes[k]; if (a.x*x+a.y*y+a.z*z+constant < wide) continue each; }
-      if (!twoSided && turnedAway(p,eye,step)) continue;
-      list.array.set(p.list,n);
-      n += p.list.length;
+      if (twoSided) { list.array.set(p.list,n); n += p.list.length; } else if (!turnedAway(p,eye,step)) n = facing(p,eye,list.array,n,step);
     }
     drawn = n-dark;
     list.clearUpdateRanges();

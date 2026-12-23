@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../docs/demos/floor-041/three.module.min.js';
-import { onlySeen, patches, shaded, turnedAway } from '../docs/demos/floor-024/only-seen.js';
+import { facing, onlySeen, patches, shaded, turnedAway } from '../docs/demos/floor-024/only-seen.js';
 
 // Simplified: a plain stand-in for a Three.js geometry; what the renderer does with the list is checked in browser_floor_024_sunken.py.
 const boxes = [[0,0,0],[9,0,3],[-14,2,20]], position = [], index = [];
@@ -26,7 +26,9 @@ test('nothing that turns its front to the camera is left out, wherever the camer
   const {patches:all} = patches(geometry,[range]);
   let left = 0;
   for (let k=0;k<400;k++) {
-    const eye = {x:30*Math.sin(k*1.7),y:8*Math.sin(k*.9),z:30*Math.cos(k*2.3)}, list = all.filter(p => !turnedAway(p,eye,.4)).flatMap(p => [...p.list]);
+    const eye = {x:30*Math.sin(k*1.7),y:8*Math.sin(k*.9),z:30*Math.cos(k*2.3)}, list = [];
+    let n = 0;
+    for (const p of all) if (!turnedAway(p,eye,.4)) n = facing(p,eye,list,n,.4);
     const kept = new Set(triangles(list)), near = [eye.x+.22*Math.sin(k),eye.y+.22,eye.z+.22*Math.cos(k)];
     for (const name of whole) {
       const t = name.split(',').map(Number), m = normal(t), a = at(t[0]);
@@ -34,7 +36,7 @@ test('nothing that turns its front to the camera is left out, wherever the camer
     }
     left += whole.length-kept.size;
   }
-  assert.ok(left/400 > whole.length*.3,'most of what shows its back is gone');
+  assert.ok(left/400 > whole.length*.4,'about half of a closed thing shows its back');
 });
 
 test('the shadow keeps every side turned away from the sun',() => {
