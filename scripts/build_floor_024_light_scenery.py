@@ -254,7 +254,36 @@ def normals(corners, points, tree):
     return out, {k: new for k, (_, new) in colors.items()}
 
 
-def baked(gltf, body, corners, light, size):
+def even(points, edge=.77):
+    """Normals of the light shape itself, joined over its gentle edges only (about 40 degrees). A relief drawn against these says how far
+    the full model leans away from them; the full model's own normals, picked at a few far corners, leave creases that no relief takes out."""
+    faces = points.reshape(-1, 3, 3)
+    wide = np.cross(faces[:, 1] - faces[:, 0], faces[:, 2] - faces[:, 0])
+    flat = wide / np.maximum(np.linalg.norm(wide, axis=1), 1e-12)[:, None]
+    _, at = np.unique(np.round(points, 5), axis=0, return_inverse=True)
+    round_, out = [[] for _ in range(at.max() + 1)], np.empty_like(points)
+    for corner, point in enumerate(at.ravel()):
+        round_[point].append(corner // 3)
+    for corner, point in enumerate(at.ravel()):
+        near = np.array(round_[point])
+        total = wide[near[flat[near] @ flat[corner // 3] > edge]].sum(axis=0)
+        size = np.linalg.norm(total)
+        out[corner] = total / size if size > 1e-12 else flat[corner // 3]
+    return out
+
+
+def share(mesh):
+    """How much of the picture each face of the board gets: the stones and the side with the notices more, what stands on the ground none."""
+    at, normal = np.array([p.center for p in mesh.polygons]), np.array([p.normal for p in mesh.polygons])
+    out = np.ones(len(at))
+    out[normal[:, 1] < -.7] = .5
+    out[(normal[:, 1] < -.7) & (at[:, 1] < -.9)] = .05
+    out[(normal[:, 1] > .7) & (at[:, 1] < -.85)] = 1.7
+    out[(normal[:, 2] > .7) & (np.abs(at[:, 1] - .15) < .5)] = 1.6
+    return out
+
+
+def baked(gltf, body, corners, light, size, share=None):
     """Lays the light mesh out anew and draws the pictures of the full model on it. Gives the bytes of the file's pictures in their order."""
     scene = bpy.context.scene
     scene.render.engine, scene.cycles.samples, scene.cycles.device = "CYCLES", 4, "CPU"
@@ -289,6 +318,15 @@ def baked(gltf, body, corners, light, size):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=1.1, island_margin=.002, area_weight=.2)
     bpy.ops.object.mode_set(mode="OBJECT")
+    if share:
+        uv = np.empty(len(mesh.loops) * 2)
+        mesh.uv_layers[0].data.foreach_get("uv", uv)
+        mesh.uv_layers[0].data.foreach_set("uv", (uv.reshape(-1, 2) * np.repeat(share(mesh), 3)[:, None]).ravel())
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.select_all(action="SELECT")
+        bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=.002)
+        bpy.ops.object.mode_set(mode="OBJECT")
     mesh.normals_split_custom_set(light["NORMAL"].tolist())
     pictures_ = [bpy.data.images.load(str(save(folder, gltf, body, n)), check_existing=False) for n in order]
     source = bpy.data.materials.new("full")
@@ -446,8 +484,12 @@ def main(names):
             corners, part = full(gltf, body, gltf["meshes"][nodes[node]])
             for k in range(len(wanted)):
                 made[k][nodes[node]] = lighter(corners, part, wanted[k], how, (gltf, body) if name == "prop_guild_quest_board" else None)
+                if name == "prop_guild_quest_board":
+                    light = made[k][nodes[node]][0]
+                    light["NORMAL"] = even(light["POSITION"])
                 if how == "bake":
-                    images[k] = baked(gltf, body, corners, made[k][nodes[node]][0], (1536, 1024)[k] if len(wanted) > 1 else 1024)
+                    images[k] = baked(gltf, body, corners, made[k][nodes[node]][0], (1536, 1024)[k] if len(wanted) > 1 else 1024,
+                                      share if name == "prop_guild_quest_board" else None)
             print(f"LIGHT {name} {node}: {len(part)} -> {[len(m[nodes[node]][1]) for m in made if m]}", flush=True)
         if not made[1]:
             gltf["asset"].update(copyright="CC BY-SA 4.0", extras={"source": source.relative_to(ROOT).as_posix()})
