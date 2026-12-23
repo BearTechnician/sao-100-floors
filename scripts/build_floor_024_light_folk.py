@@ -60,6 +60,8 @@ SHARES["folk_kid_girl"] = [dict(at=(-.219, .53, .214), _far=40), dict(at=(-.23, 
 SHARES["folk_herbalist"] = [dict(at=(-.274, 1.45, 0), _far=70)]
 SHARES["folk_merchant"] = [dict(at=(-.228, 1.66, 0), _far=70)]
 SHARES["crowd_m2"] = SHARES["crowd_m1"]
+# Whose hair, ears or cap a collapse pulls out into spikes on the far body.
+SPIKY = ["folk_elder_woman", "folk_matron", "crowd_f1", "crowd_f2"]
 # Their aprons have a lining a millimetre beneath the cloth, which on a light body comes through it; the skirt fills the place behind.
 APRONS = ["folk_matron", "folk_baker", "folk_flower", "folk_elder_woman"]
 # Who wears one layer of skirt under another; on the rest, taking out what lies under a cuff or a boot only opens gaps.
@@ -650,12 +652,12 @@ def settle(data, q, tri, uv):
     return np.stack([np.bincount(to, uv[:, k]) for k in (0, 1)], 1)[to] / np.bincount(to)[to][:, None]
 
 
-def light(data, names, *rest, target, frozen=None, shares=(), flex=None, loose=None):
+def light(data, names, *rest, target, frozen=None, shares=(), flex=None, loose=None, spiky=False):
     """`thin`, past which the `frozen` faces go as they are: even a collapse at the highest price takes some of them."""
     data.setdefault("strip", np.zeros(len(data["p"])))
     if frozen is None or not frozen.any():
-        return thin(data, names, *rest, target, flex=flex, shares=shares, light=frozen is not None, loose=loose)
-    out = thin(data | {"f": data["f"][~frozen]}, names, *rest, target - int(frozen.sum()), flex=flex, light=True, loose=loose,
+        return thin(data, names, *rest, target, flex=flex, shares=shares, light=frozen is not None, loose=loose, spiky=spiky)
+    out = thin(data | {"f": data["f"][~frozen]}, names, *rest, target - int(frozen.sum()), flex=flex, light=True, loose=loose, spiky=spiky,
                shares=[(mine[~frozen], stay) for mine, stay in shares])
     used, to = np.unique(data["f"][frozen], return_inverse=True)
     order = np.argsort(-data["w"][used], axis=1)[:, :4]
@@ -664,7 +666,7 @@ def light(data, names, *rest, target, frozen=None, shares=(), flex=None, loose=N
     return {k: np.concatenate([out[k], own[k]]) for k in own} | {"f": np.concatenate([out["f"], to.reshape(-1, 3) + len(out["p"])])}
 
 
-def thin(data, names, head, hands, face_care, core, share, face, target, shares=(), flex=None, light=False, loose=None):
+def thin(data, names, head, hands, face_care, core, share, face, target, shares=(), flex=None, light=False, loose=None, spiky=False):
     """Collapses edges until `target` triangles are left. `flex` is what two opposite strides add to each point: with it a cloth that is
     flat at rest but bends over the knee counts as bent, and keeps the points to bend with. Weights, moves and normals ride along as vertex groups, so they stay
     with their own layer of cloth or lid."""
@@ -786,6 +788,14 @@ def thin(data, names, head, hands, face_care, core, share, face, target, shares=
             got[v.index, e.group] = e.weight
     carried = got[:, bones + size - 6:bones + size] * span + base
     q = carried[:, :3] + q - carried[:, 3:]
+    if spiky:
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        tree = BVHTree.FromPolygons(p.tolist(), f.tolist())
+        for i in np.flatnonzero(got[:, head] > .5):
+            place, _, _, away = tree.find_nearest(Vector(q[i]))
+            if away > .004:
+                q[i] = place
     tri = np.empty(len(me.polygons) * 3, np.int64)
     me.polygons.foreach_get("vertices", tri) if all(len(x.vertices) == 3 for x in me.polygons) else None
     tri = tri.reshape(-1, 3)
@@ -919,7 +929,8 @@ def in_blender(jobs):
                     if tier in spec:
                         shares.append((mine, spec[tier]))
             out = light(body, names, head, hands, care, core, share, face, target=target, frozen=frozen, shares=shares, flex=flex,
-                        loose=strands(body, names[0]) if tier == "_far" and name in ("folk_mender", "folk_kid_girl") else None)
+                        loose=strands(body, names[0]) if tier == "_far" and name in ("folk_mender", "folk_kid_girl") else None,
+                        spiky=tier == "_far" and name in SPIKY)
             out = held_back(out, walk) if tier else {k: v for k, v in out.items() if k != "strip"}
             np.savez(job.with_name(job.name.replace(".in.npz", tier + ".out.npz")), **out)
 
