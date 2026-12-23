@@ -82,7 +82,7 @@ def run(names, extra=(), start=start, say=lambda *text: print(*text, flush=True)
         if code:
             failed.append(name)
             say(output.rstrip())
-            say(f"FAIL {name}", took)
+            say(f"FAIL {name}", took, f"exit code {code}")
         else:
             for line in output.splitlines():  # a check that was skipped says so
                 if line.strip() and line != f"PASS {name}":

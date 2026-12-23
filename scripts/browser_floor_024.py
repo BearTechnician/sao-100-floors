@@ -102,8 +102,21 @@ def instrument(route):
 
 
 def ready(page, url):
-    page.goto(url)
-    page.wait_for_function("window.test24 && document.querySelector('output').textContent.includes('WASD')",timeout=90000)
+    """Opens the page and waits until it can be played. If it never can, the message says what was missing."""
+    waiting, broken, errors = [], [], []  # for the message only: leaving a page cancels requests too
+    seen = dict(request=lambda r: waiting.append(r.url), requestfinished=lambda r: waiting.remove(r.url) if r.url in waiting else None,
+                requestfailed=lambda r: (waiting.remove(r.url) if r.url in waiting else None, broken.append(f"{r.url} {r.failure}")),
+                crash=lambda _: broken.append("page crashed"), pageerror=lambda error: errors.append(str(error)),
+                console=lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+    for event, note in seen.items():
+        page.on(event,note)
+    try:
+        page.goto(url)
+        page.wait_for_function("window.test24 && document.querySelector('output').textContent.includes('WASD')",timeout=90000)
+    except Exception as error:
+        raise AssertionError(f"page not ready, waiting for {waiting}, failed {broken}, errors {errors}") from error
+    for event, note in seen.items():
+        page.remove_listener(event,note)
 
 
 @contextmanager
@@ -116,16 +129,7 @@ def opened(browser, url, **options):
     page.route("**/floor-024/main.js", instrument)
     if MG_DIR:
         page.route("**/floor-024/minigame-flag.js", lambda route: route.fulfill(status=200, content_type="text/javascript", body="export const minigames = true;"))
-    waiting, broken = [], []  # for the message only: leaving a page cancels requests too
-    page.on("request", lambda r: waiting.append(r.url))
-    for done in ("requestfinished", "requestfailed"):
-        page.on(done, lambda r: waiting.remove(r.url) if r.url in waiting else None)
-    page.on("requestfailed", lambda r: broken.append(f"{r.url} {r.failure}"))
-    page.on("crash", lambda _: broken.append("page crashed"))
-    try:
-        ready(page,url)
-    except Exception as error:
-        raise AssertionError(f"page not ready, waiting for {waiting}, failed {broken}, errors {errors}") from error
+    ready(page,url)
     yield page
     assert not errors, errors
     ctx.close()
@@ -255,7 +259,7 @@ def failures(browser,url):
     expect(page.locator("#summary")).to_contain_text("東北步橋")
     page.route("**/world/data.json", lambda route: route.fulfill(status=503,body="unavailable"))
     page.goto(url)
-    expect(page.locator("output")).to_contain_text("地圖資料讀取失敗 503")
+    expect(page.locator("output")).to_contain_text("地圖資料讀取失敗 503",timeout=90000)  # a whole page load, as in ready()
     page.close()
     print("PASS quota and HTTP 503",flush=True)
 
