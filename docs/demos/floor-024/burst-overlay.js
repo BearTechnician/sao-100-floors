@@ -26,12 +26,25 @@ const css = `
 #burst-cinema.cut .slash{opacity:.9}
 @keyframes burst-spin{to{transform:rotate(7deg)}}
 #burst-cinema.calm .lines{animation:none}
-/* A chief is called below his face, clear of the buttons, and nothing is drawn over him. */
+/* A chief is called at the foot of the picture, on the lower bar, so that nothing is drawn over him; the HUD is away meanwhile and cannot
+   be pressed. A press anywhere is heard below. */
+.chief-shown body>:not(canvas):not(#burst-cinema){opacity:0!important;pointer-events:none!important;transition:opacity .2s}
+.chief-shown body>:not(canvas):not(#burst-cinema) *{pointer-events:none!important}
+.chief-back body>:not(canvas):not(#burst-cinema){animation:chief-back .3s ease-out}
+@keyframes chief-back{from{opacity:0}}
 #burst-cinema.chief .lines{display:none}
-.chief-shown :is(aside,output){visibility:hidden}
-#burst-cinema.chief .name,#burst-cinema.chief .slash{top:64%}
-#burst-cinema.chief .slash{opacity:.45;height:clamp(60px,14vw,150px)}
-#burst-cinema.chief .name b{font-size:clamp(34px,9vmin,92px)}
+#burst-cinema.chief :is(.name,.slash){top:auto;bottom:calc(4vh + env(safe-area-inset-bottom,0px));z-index:1}
+#burst-cinema.chief .slash{opacity:.4;height:clamp(56px,15vh,110px)}
+#burst-cinema.chief .name b{font-size:clamp(32px,8vmin,72px);line-height:1.1}
+#burst-cinema.chief .name i{font-size:clamp(13px,2.4vmin,22px);line-height:1.2;margin-top:.25em}
+#burst-cinema.chief .flash{background:var(--c)}
+#burst-cinema .hint{display:none}
+#burst-cinema.chief .hint{display:block;position:absolute;z-index:1;top:calc(12px + env(safe-area-inset-top,0px));right:calc(16px + env(safe-area-inset-right,0px));font-size:13px;color:#cfdde0;opacity:.75;animation:chief-back .2s .2s ease-out backwards}
+/* On a phone the quest panel folds while a chief is fought: only what is said in the fight stays, beside his name and bar. */
+@media(pointer:coarse),(max-width:640px){
+  .chief-fight aside>:not(#heroMessage){display:none!important}
+  .chief-fight aside:not(:has(#heroMessage:not(:empty))){visibility:hidden}}
+@media(pointer:coarse) and (max-height:520px){.chief-fight:not([data-hud=shared]) aside{left:12px!important;right:auto!important;top:146px!important;max-width:min(270px,32vw)!important;max-height:76px!important}}
 `;
 
 // `press(on)` hears of every finger and button that goes down or up: during the close-up of a chief it ends it.
@@ -40,23 +53,30 @@ export function createBurstOverlay(doc = document, press = null) {
   const style = doc.createElement('style');
   style.textContent = css;
   doc.head.append(style);
-  const root = doc.createElement('div');
+  const html = doc.documentElement, root = doc.createElement('div');
   root.id = 'burst-cinema';
   root.setAttribute('aria-hidden','true');
-  root.innerHTML = '<div class="lines"></div><div class="vignette"></div><div class="slash"></div><div class="name"><b></b><i></i></div><div class="flash"></div><div class="bar top"></div><div class="bar bottom"></div>';
+  root.innerHTML = '<div class="lines"></div><div class="vignette"></div><div class="slash"></div><div class="name"><b></b><i></i></div><div class="flash"></div><div class="bar top"></div><div class="bar bottom"></div><div class="hint">點擊跳過</div>';
   // First in the body, like the skill tint: over the canvas, under every positioned piece of the HUD, so the HUD keeps its
   // brightness and its buttons stay live during a burst.
   doc.body.prepend(root);
   const [name,reading] = root.querySelectorAll('.name b, .name i'), flash = root.querySelector('.flash'), slash = root.querySelector('.slash');
-  let shown = '';
+  let shown = '', chief = false, back = 0;
   return {
-    // view is fight.cinema, or null to hide everything.
-    render(view) {
+    // view is fight.cinema, or null to hide everything; `fought` while a chief is.
+    render(view, fought = false) {
+      html.classList.toggle('chief-fight',fought);
       const phase = view?.phase ?? '';
       if (phase !== shown) {
         shown = phase;
         root.style.display = phase ? 'block' : 'none';
-        doc.documentElement.classList.toggle('chief-shown',Boolean(view?.foe));
+        if (chief !== Boolean(view?.foe)) {
+          chief = !chief;
+          html.classList.toggle('chief-shown',chief);
+          html.classList.toggle('chief-back',!chief);
+          clearTimeout(back);
+          if (!chief) back = setTimeout(() => html.classList.remove('chief-back'),350);
+        }
         root.className = phase ? phase+(view.calm ? ' calm' : '')+(view.foe ? ' chief' : '') : '';
       }
       if (!view) return;
@@ -65,10 +85,11 @@ export function createBurstOverlay(doc = document, press = null) {
         if (name.textContent !== view.name) { name.textContent = view.name; reading.textContent = view.reading; }
         // The name slides in from the right and settles, then holds.
         const s = view.share, enter = Math.min(1,s/.25), out = Math.max(0,(s-.88)/.12);
-        name.parentElement.style.transform = `translate(${view.calm ? 0 : (1-enter)**3*40}%,-50%) scale(${1+(1-enter)*.4})`;
+        name.parentElement.style.transform = `translate(${view.calm ? 0 : (1-enter)**3*40}%,${view.foe ? 0 : -50}%) scale(${1+(1-enter)*.4})`;
         name.parentElement.style.opacity = String(enter*(1-out));
-        slash.style.transform = `translateY(-50%) skewY(-4deg) scaleX(${enter})`;
-        flash.style.opacity = view.calm ? '0' : String(Math.max(0,1-s/.12)*.7+out*.9);
+        slash.style.transform = `translateY(${view.foe ? 0 : -50}%) skewY(-4deg) scaleX(${enter})`;
+        // Before a chief only a dim tint, so that the room stays in sight.
+        flash.style.opacity = view.calm ? '0' : String(view.foe ? Math.max(0,1-s/.06)*.22+Math.max(0,(s-.95)/.05)*.22 : Math.max(0,1-s/.12)*.7+out*.9);
       } else flash.style.opacity = String(view.flash*view.peak);
     }
   };

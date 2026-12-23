@@ -722,6 +722,8 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     get cinema() { return cinema.view(); },
     // The close-up of a chief: while it lasts, and what a finger or button going down or up does to it.
     get entering() { return cinema.entering; },
+    // While one of those with a close-up is fought.
+    get chief() { return !down && Boolean(foes.engaged && foes.foes?.all.some(foe => entrances[foe.kind] && foe.fighting && foe.state !== 'calm')); },
     press:on => cinema.press(on),
     get notice() { return clock-told < reading ? message : ''; },
     // Numbers float at a share of the picture's width and height.

@@ -1009,7 +1009,7 @@ const nearLayer = createNearLayer({scene,camera});
     dayBoard.update(dt);
     if (elapsed >= mapDue) { mapDue = elapsed+1/15; drawMap(false); }
     fight.light(paused() && !book.open ? 0 : dt,camera);
-    burstOverlay.render(paused() ? null : fight.cinema);
+    burstOverlay.render(paused() ? null : fight.cinema,fight.chief);
     present();
     shoot?.aim();
     groupPhoto?.update(dt);
