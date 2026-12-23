@@ -111,6 +111,7 @@ import { createFight } from './fight.js';
 import { createBurstOverlay } from './burst-overlay.js';
 import { fitCamera } from './camera-clip.js';
 import { viewOf } from './entrance.js';
+import { pickTurn } from './burst-cinema.js';
 import { feel } from './feel.js';
 import { dummyPieces } from './dummies.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
@@ -766,7 +767,9 @@ const nearLayer = createNearLayer({scene,camera});
     const held = fight.cinema?.phase === 'cut' || book.open, shook = feel.shake.step(dt,held), fov = baseFov+(held ? 0 : wide*2/deg-feel.punch.step(dt));
     if (!held && feel.shake.trauma > 0) { camera.position.x += shook.x; camera.position.y += shook.y; camera.position.z += shook.z; camera.rotateZ(shook.roll); }
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    if (fight.cinema?.phase === 'cut' && !book.open) fight.cinema.foe ? showChief(fight.cinema) : closeUp(fight.cinema.share);
+    const cut = fight.cinema?.phase === 'cut' ? fight.cinema : null;
+    if (!cut) side = null;
+    if (cut && !book.open) cut.foe ? showChief(cut) : closeUp(cut.share);
     if (book.open) besideBook();
     const point = [p.x,-p.z];
     zone = zones.at(point,zone?.id);
@@ -775,10 +778,16 @@ const nearLayer = createNearLayer({scene,camera});
     placeLabel = (road ? [road.name,road.stop ?? (road.to && '距'+road.to+' '+Math.round(road.left)+' m')]
       : [zone.name || '帕納雷澤',city.islands.find(i => inside(point,i.polygon))?.name]).filter(Boolean).join(' · ');
   }
-  // The cut-in of a burst: the camera stands before the hero, a little to his right, and creeps closer to the face.
+  // The cut-in of a burst: the camera stands before the hero, a little to one side where no wall and no foe hides the face, and creeps closer.
+  let side = null;
   function closeUp(share) {
-    const p = player.position, a = player.rotation.y+.6, far = 1.75-.35*Math.min(1,share);
+    const p = player.position, all = foes.foes?.all ?? [];
     target.set(p.x,p.y+1.5,p.z);
+    side ??= pickTurn(turn => {
+      const a = player.rotation.y+turn, x = -Math.cos(a), z = Math.sin(a);
+      return rayHit(target,direction.set(x,0,z),2.05) >= 1.9 && !all.some(f => !f.gone && [.7,1.2,1.9].some(d => Math.hypot(f.x-p.x-x*d,f.z-p.z-z*d) < (f.radius ?? .5)+.5));
+    });
+    const a = player.rotation.y+side, far = 1.75-.35*Math.min(1,share);
     offset.set(-far*Math.cos(a),.05,far*Math.sin(a));
     camera.position.copy(target).add(offset.setLength(Math.max(.6,Math.min(far,rayHit(target,direction.copy(offset).normalize(),far+.3)-.15))));
     camera.lookAt(target);

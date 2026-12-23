@@ -74,7 +74,7 @@ def run(session):
             page.evaluate("tick(2,() => {},true)")
             strip(page, name, "after")
             panel = page.evaluate(PANEL)
-            assert panel["bars"] and not panel["over"] and panel["board"] == (name == "laptop") and "chief-shown" not in panel["classes"], panel
+            assert panel["bars"] and not panel["over"] and panel["board"] == (name == "laptop") and "burst-cinema-shown" not in panel["classes"], panel
             assert panel["photo"] and "撞鐘背甲醒了" in panel["said"] and "提示：" not in panel["said"] and "新手教學" not in panel["said"], panel
             assert row < 10 and not after["entering"] and after["shown"] == "none" and after["state"] == "wake", (row, after)
             assert after["ahead"] > .97 and after["toHero"] < 8 and after["turned"] > .95, after

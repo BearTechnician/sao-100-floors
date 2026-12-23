@@ -10,7 +10,7 @@ import { createSkillFx } from './skill-fx.js';
 import { createStrikeSound } from './strike-sound.js';
 import { createStrikeDebug } from './strike-debug.js';
 import { createCombo } from './combo.js';
-import { createCinema } from './burst-cinema.js';
+import { createCinema, createShown } from './burst-cinema.js';
 import { createMeetings, entrances, short } from './entrance.js';
 import { createDummies } from './dummies.js';
 import { createGait, gaits } from './gait.js';
@@ -41,12 +41,12 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
   const arms = await loadWeapons(heroes), dummiesHere = createDummies(pieces,field), targets = [...dummiesHere,...foes.targets];
   const calm = matchMedia('(prefers-reduced-motion:reduce)'), fx = createStrikeFx(scene,{calm:calm.matches}), skillFx = createSkillFx(scene,{calm:calm.matches,quality});
   const dust = createRollDust(scene,{calm:calm.matches}), stands = footing(ground);
-  const sound = createStrikeSound(line), cinema = createCinema({calm:calm.matches}), combo = createCombo(), meetings = createMeetings(), tracing = debug ? createStrikeDebug(scene,targets) : null;
+  const sound = createStrikeSound(line), cinema = createCinema({calm:calm.matches}), shown = createShown(), combo = createCombo(), meetings = createMeetings(), tracing = debug ? createStrikeDebug(scene,targets) : null;
   const posers = new Map(), strikes = new Map(), rules = new Map(), kick = new T.Vector3(), mover = createMover(), screen = new T.Vector3();
   let spec, poser, gear, gait, drawing, clock = 0, drawn = 0, shares = {torso:0,arms:0,body:0};
   let strike, stop = 0, hits = 0, swings = 0, carried = null, seen = 0, numbers = [];
   let combat = false, mode = 'walk', held = false, asked = -buffer, dash = null, rested = 0, told = -reading, message = '';
-  let pending = null; // a burst whose cut-in is over, cast at the next chance
+  let pending = null, brisk = false; // a burst whose cut-in is over, cast at the next chance; whether the last one had none
   let down = 0, spared = 0; // steps on the knee, and steps in which nothing hurts
   let aim = targets[0] ?? nobody, skills, flinch = 0, shove = null, title = null, focus = 0, blow = null, tags = 0, since = Infinity, show = null, owed = 0, twin = 0, trails = [false,false], tumbling = false, narrow = 0, grade = 0;
 
@@ -445,6 +445,8 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
   }
   // A chief who has just woken is shown, see entrance.js.
   function chief() {
+    // A burst that has begun goes first: the two never overlap.
+    if (pending || strike.play?.confirmed && strike.play.raw.slot === 'burst') return false;
     const foe = !down && foes.entrance?.foe, length = foe ? meetings.ask(foe.kind,calm.matches) : 0;
     if (!length) return false;
     if (strike.play) endAttack(true);
@@ -622,6 +624,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       since++;
       kick.multiplyScalar(.76);
       vitals.step(foes.engaged,foes.safe);
+      if (!cinema.cutting) shown.step(foes.engaged);
       combat = foes.engaged || targets.length > 0 && inRange();
       drawn = Math.min(lengthOf(spec.draw),Math.max(0,drawn+(combat || strike.play ? 1 : -1)));
       carry();
@@ -630,7 +633,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       if (title && ++title.age >= shownFor) title = null;
       let lowered = false;
       for (const r of rules.values()) if (r.step() && r === skills) lowered = true;
-      const burst = cinema.cutting || strike.play?.raw.fixed && strike.play.t < strike.play.move.windup+strike.play.move.active;
+      const burst = cinema.cutting || strike.play?.raw.fixed && !(brisk && strike.play.raw.slot === 'burst') && strike.play.t < strike.play.move.windup+strike.play.move.active;
       if (!calm.matches) focus = clamp(focus+(burst ? .08 : -.05),0,1);
       if (stop > 0) { stop--; return; }
       // The cut-in of a burst: the fight waits, foes too, until the name has been called.
@@ -663,8 +666,13 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
           if (!queued && raw.slot === 'burst' && !show) {
             if (strike.play) endAttack(true);
             strike.forget();
-            cinema.start(raw,looks[raw.light ?? spec.id]?.color ?? looks[spec.id].color);
-            sound.shout(spec.id);
+            // Once in a fight for each hero; after that it starts at once and the camera stays where it is.
+            brisk = !shown.first(spec.id,foes.engaged);
+            if (brisk) cast(raw,stick);
+            else {
+              cinema.start(raw,looks[raw.light ?? spec.id]?.color ?? looks[spec.id].color);
+              sound.shout(spec.id);
+            }
           } else cast(raw,stick);
         }
       }
