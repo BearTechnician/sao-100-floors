@@ -450,8 +450,73 @@ export function createPoser(body, hero, {sole}) {
       bone.quaternion.premultiply(q0(bone,new T.Quaternion().setFromUnitVectors(was.normalize(),now.normalize())));
     }
   }
+  // The tails of a coat give way to the calf and the boot that a step kicks up behind. Seen from the side, a tail is the line
+  // through its joints down to the hem; whatever would stand out behind that line bends it back, first at the hips, then lower down.
+  // All its hinges turn about the same axis, so this is worked out on plain numbers and the bones are turned once at the end.
+  let give = 0, boots = null, kicked = 0, kick = null;
+  const tails = coat.filter(c => c.name === 'Back' && c.bones.length > 1);
+  const shares = {2:[.45,1],3:[.3,.6,1]}, thick = .05, below = .24, seen = new T.Matrix4();
+  // Points within a centimetre of one another say the same.
+  const sparse = points => points.filter((p,i) => !points.slice(0,i).some(q => q.distanceTo(p) < .01));
+  // Where the skin of calves and boots is: x, y, z of one point after another.
+  function kicks() {
+    if (!boots) {
+      boots = ['calfR','footR','toeR','calfL','footL','toeL'].filter(k => bones[k]).map(k => [bones[k],sparse(hulls.get(bones[k]) ?? []).flatMap(p => p.toArray())]);
+      kick = new Float64Array(boots.reduce((sum,[,at]) => sum+at.length,0));
+    }
+    kicked = 0;
+    let above;
+    for (const [bone,at] of boots) {
+      bone.updateWorldMatrix(bone.parent !== above,false);
+      above = bone;
+      const e = seen.multiplyMatrices(inverse,bone.matrixWorld).elements;
+      for (let i = 0; i < at.length; i += 3) for (let row = 0; row < 3; row++) kick[kicked++] = e[row]*at[i]+e[4+row]*at[i+1]+e[8+row]*at[i+2]+e[12+row];
+    }
+  }
+  // The joints of a tail and its hem.
+  function trace(c) {
+    c.hem ??= Math.max(...hulls.get(c.bones.at(-1)).map(p => p.y));
+    c.line = c.bones.map((bone,i) => { bone.updateWorldMatrix(!i,false); return where(bone).applyMatrix4(inverse); });
+    c.line.push(V(0,c.hem,0).applyMatrix4(c.bones.at(-1).matrixWorld).applyMatrix4(inverse));
+  }
+  function push(c, i, by) {
+    const {line} = c, {y,z} = line[i], cos = Math.cos(by), sin = Math.sin(by);
+    for (let j = i+1; j < line.length; j++) {
+      const p = line[j], u = p.y-y, v = p.z-z;
+      p.y = y+u*cos-v*sin;
+      p.z = z+u*sin+v*cos;
+    }
+    c.held[i] += by;
+  }
+  const away = [];
+  function yieldTo(c, share) {
+    const {line} = c, end = line.length-1;
+    for (let i = 0; i < end; i++) {
+      const from = line[i], aside = (from.x+line[end].x)/2;
+      for (let j = i; j <= end; j++) away[j] = line[j].distanceTo(from);
+      const far = away[end];
+      let most = 0;
+      for (let n = 0; n < kicked; n += 3) {
+        const y = kick[n+1]-from.y, beside = Math.abs(kick[n]-aside);
+        if (y > -.05 || beside > .25) continue;
+        const z = kick[n+2]-from.z, long = Math.sqrt(y*y+z*z);
+        if (long > far+below) continue;
+        // Where the line is as far from the joint as the point.
+        let k = i+1;
+        while (k < end && away[k] < long) k++;
+        const a = line[k-1], b = line[k], t = clamp((long-away[k-1])/(away[k]-away[k-1]),0,1), u = a.y+(b.y-a.y)*t-from.y, v = a.z+(b.z-a.z)*t-from.z;
+        // Well inside the tail: most points are, and need no angle.
+        const cross = u*z-v*y, dot = u*y+v*z;
+        if (dot > 0 && cross < -2*thick*long) continue;
+        // Free below the hem and beside the tail.
+        const lack = Math.atan2(cross,dot)+thick/long;
+        if (lack > most) most = Math.max(most,lack*(1-smoothstep(long,far,far+below))*(1-smoothstep(beside,.15,.25)));
+      }
+      if (most > 0) push(c,i,Math.min(most*shares[end][i]*share,1.2));
+    }
+  }
   let sway = 0, speed = 0, last = null, taken = 0, shown = [];
-  function cloth(pose, dt) {
+  function cloth(pose, dt, calm) {
     const swing = Object.fromEntries(['L','R'].map(s => {
       const thigh = point(bones['calf'+s]).sub(point(bones['thigh'+s]));
       return [s,{ahead:Math.atan2(thigh.z,-thigh.y),aside:Math.atan2(thigh.x*(s === 'R' ? -1 : 1),Math.hypot(thigh.y,thigh.z))}];
@@ -510,6 +575,20 @@ export function createPoser(body, hero, {sole}) {
       // What a bone cannot reach at its own hinge the whole panel does.
       if (roll) spread(c.bones[0],.004,c.bones);
     }
+    // Only for steps: standing, a move of the sword and a roll have their own cloth.
+    give = roll ? 0 : clamp(give+clamp((calm && tails.length ? smoothstep(Math.abs(pose.flow ?? 0),.02,.08) : 0)-give,-8*dt,8*dt),0,1);
+    if (!give) { for (const c of tails) c.held = null; return; }
+    if (!hulls) measure();
+    kicks();
+    for (const c of tails) {
+      // It falls back no faster than cloth does.
+      const before = c.held ?? c.bones.map(() => 0);
+      c.held = c.bones.map(() => 0);
+      trace(c);
+      before.forEach((by,i) => { if (by > 5*dt) push(c,i,(by-5*dt)*Math.min(1,give*4)); });
+      for (let pass = 0; pass < 2; pass++) yieldTo(c,give);
+      c.bones.forEach((bone,i) => { if (c.held[i]) bone.quaternion.premultiply(q0(bone,about(1,0,0,c.held[i]/rad))); });
+    }
   }
   // Turns a model-space rotation into the space of the bone's parent.
   const q0 = (bone, q) => { const parent = heading(bone.parent); return parent.clone().invert().multiply(q).multiply(parent); };
@@ -566,7 +645,7 @@ export function createPoser(body, hero, {sole}) {
         spread(limb[0],0,limb);
       }
       taken = arms;
-      cloth(pose,dt);
+      cloth(pose,dt,calm);
     },
     // Where the sword really is, in the same terms as bladeAt: [grip, tip] in character space.
     blade(length) {
