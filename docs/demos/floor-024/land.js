@@ -76,7 +76,13 @@ export function createLand({places,routes}, city, fields = []) {
     }
     return h;
   };
-  const clearance = (x,y) => Math.min(...solids.map(s => distance([x,y],s)));
+  const clearance = (x,y) => {
+    const p = [x,y];
+    let best = Infinity;
+    // A circle that is farther off along x alone than the nearest one so far cannot be nearer.
+    for (const s of solids) if (s.length || !(Math.abs(x-s.center[0])-s.radius >= best)) best = Math.min(best,distance(p,s));
+    return best;
+  };
   const on = (x,y) => surfaces.some(({ring,box:[[x0,x1],[y0,y1]]}) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && inside([x,y],ring));
   const ground = (x,y) => on(x,y) || Math.abs((city?.surface(x,y) ?? -9)-level) < .35;
   // The climbing road under a point whose height the walker can step to, or null.
