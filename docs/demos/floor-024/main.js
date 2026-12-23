@@ -110,6 +110,7 @@ import { heroes as fighters } from './combat-data.js';
 import { createFight } from './fight.js';
 import { createBurstOverlay } from './burst-overlay.js';
 import { fitCamera } from './camera-clip.js';
+import { viewOf } from './entrance.js';
 import { feel } from './feel.js';
 import { dummyPieces } from './dummies.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
@@ -729,7 +730,7 @@ const nearLayer = createNearLayer({scene,camera});
     const held = fight.cinema?.phase === 'cut' || book.open, shook = feel.shake.step(dt,held), fov = baseFov-(held ? 0 : feel.punch.step(dt));
     if (!held && feel.shake.trauma > 0) { camera.position.x += shook.x; camera.position.y += shook.y; camera.position.z += shook.z; camera.rotateZ(shook.roll); }
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    if (fight.cinema?.phase === 'cut' && !book.open) closeUp(fight.cinema.share);
+    if (fight.cinema?.phase === 'cut' && !book.open) fight.cinema.foe ? showChief(fight.cinema) : closeUp(fight.cinema.share);
     if (book.open) besideBook();
     const point = [p.x,-p.z];
     zone = zones.at(point,zone?.id);
@@ -746,6 +747,27 @@ const nearLayer = createNearLayer({scene,camera});
     camera.position.copy(target).add(offset.setLength(Math.max(.6,Math.min(far,rayHit(target,direction.copy(offset).normalize(),far+.3)-.15))));
     camera.lookAt(target);
   }
+  // The close-up of a chief as he wakes. Behind it the usual camera already faces him from behind the hero.
+  function showChief({foe,share,brief}) {
+    const p = player.position, {eye,look} = viewOf(foe.kind,share,foe,{aspect:camera.aspect,brief});
+    actions.face(Math.atan2(foe.z-p.z,p.x-foe.x));
+    target.copy(look);
+    offset.copy(eye).sub(target);
+    const far = offset.length();
+    camera.position.copy(target).add(offset.setLength(Math.max(1.2,Math.min(far,rayHit(target,direction.copy(offset).normalize(),far+.3)-.3))));
+    camera.lookAt(target);
+  }
+  // In that close-up only the room (without what is `bare`) and the chief are drawn, with the shadows as they were a moment ago. Lights stay, or every
+  // material would be made anew. Returns the way back.
+  function closedSet({room,bare = []}) {
+    const away = [], kept = renderer.shadowMap.autoUpdate, lit = o => o.isLight || o.children.some(lit), hide = o => { if (o.visible && !o.isLight) if (lit(o)) o.children.forEach(hide); else away.push(o); };
+    for (const o of scene.children) if (!room.includes(o.name)) hide(o);
+    for (const name of bare) { const o = scene.getObjectByName(name); if (o?.visible) away.push(o); }
+    for (const o of away) o.visible = false;
+    renderer.shadowMap.autoUpdate = false;
+    return () => { for (const o of away) o.visible = true; renderer.shadowMap.autoUpdate = kept; };
+  }
+  for (const [type,on] of [['pointerdown',true],['pointerup',false],['pointercancel',false]]) addEventListener(type,() => fight.press(on),true);
   // The hero stands in the part of the picture the page leaves free, seen from the side that has the most room.
   function besideBook() {
     const {x,y,share} = hud.stage(), p = player.position, far = 3/(share*Math.tan(camera.fov*Math.PI/360))/2;
@@ -874,7 +896,7 @@ const nearLayer = createNearLayer({scene,camera});
     travel.step(dt);
     sail.step(dt);
     ride(dt);
-    if (!paused()) status.step(dt);
+    if (!paused() && !fight.entering) status.step(dt);
     carried = paused() ? 0 : carried+dt;
     while (carried >= step) {
       follow(step);
@@ -996,7 +1018,9 @@ const nearLayer = createNearLayer({scene,camera});
     farView.update(camera,renderer.domElement.height);
     harbor.cull(camera);
     town.hide(camera.position);
+    const back = fight.entering && foes.entrance ? closedSet(foes.entrance) : null;
     pipeline.render(scene, camera);
+    back?.();
   }
   function resetTime() {
     carried = 0;

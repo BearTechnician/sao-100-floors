@@ -1,0 +1,105 @@
+"""The close-up of a chief as his fight begins, on the real page in exact steps of 1/60 s: it plays once, short after a defeat, a press
+skips it without an attack, nothing is hurt and no clock runs, and the camera ends behind the hero with the chief ahead.
+F024_ENTRANCE_SHOTS=<folder> keeps a film strip of each kind of screen."""
+import os
+from pathlib import Path
+
+from browser_floor_024_combo import STEPS
+
+SHOTS = os.environ.get("F024_ENTRANCE_SHOTS")
+VIEWS = {"laptop": {}, "portrait": dict(viewport=dict(width=390, height=844), has_touch=True, is_mobile=True),
+         "landscape": dict(viewport=dict(width=844, height=390), has_touch=True, is_mobile=True)}
+MOST = {"laptop": 120000, "portrait": 50000, "landscape": 50000}
+CHIEF = "test24.foes.foes?.all.find(f => f.phase !== undefined)"
+STATE = """() => { const {fight,camera,player,vitals} = test24, f = """ + CHIEF + """, d = camera.getWorldDirection(camera.position.clone()), far = Math.hypot(f.x-camera.position.x,f.z-camera.position.z);
+  return {entering:fight.entering,state:f.state,t:f.t,hp:vitals.now,swings:fight.probe().swings,skills:JSON.stringify(fight.view(camera)?.skills ?? null),
+    share:fight.cinema?.share ?? null,name:document.querySelector('#burst-cinema .name b').textContent,shown:getComputedStyle(document.querySelector('#burst-cinema')).display,
+    ahead:(d.x*(f.x-camera.position.x)+d.z*(f.z-camera.position.z))/far/Math.hypot(d.x,d.z),toHero:camera.position.distanceTo(player),music:test24.music.playing}; }"""
+# Walks in from the south stairs until the chief wakes.
+MEET = """() => { test24.player.set(0,5.2,-2972.8); let n = 0; for (; n < 40 && !test24.fight.entering; n++) tick(1); return n; }"""
+
+
+def strip(page, name, label):
+    if SHOTS:
+        Path(SHOTS).mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(Path(SHOTS) / f"{name}-{label}.jpg"), type="jpeg", quality=85)
+
+
+def run(session):
+    for name, options in VIEWS.items():
+        with session(**options) as page:
+            page.evaluate("test24.teleport(0,-2925)")
+            page.wait_for_function(f"Boolean({CHIEF})", timeout=90000)
+            page.evaluate(STEPS)
+            page.evaluate("tick(60)")
+            page.evaluate(MEET)
+            first = page.evaluate(STATE)
+            assert first["entering"] and first["name"] in ("", "撞鐘背甲"), first
+            strip(page, name, 0)
+            worst = 0
+            for i in range(1, 8):
+                n = page.evaluate("() => { window.samples = []; tick(20,() => {},true); const n = Math.max(...samples.map(s => s[2])); window.samples = null; return n; }")
+                worst = max(worst, n)
+                strip(page, name, i)
+                if i == 4:
+                    held = page.evaluate(STATE)
+                    box = page.evaluate("() => { const r = document.querySelector('#burst-cinema .name b').getBoundingClientRect(); return [r.left,r.right,innerWidth]; }")
+                    assert box[0] >= 0 and box[1] <= box[2], box
+            assert held["entering"] and held["shown"] == "block" and held["name"] == "撞鐘背甲", held
+            assert held["hp"] == first["hp"] and held["skills"] == first["skills"] and held["swings"] == first["swings"], (first, held)
+            row = page.evaluate("() => { let n = 0; for (; n < 40 && test24.fight.entering; n++) tick(1); tick(2,() => {},true); return n; }")
+            after = page.evaluate(STATE)
+            strip(page, name, "after")
+            assert row < 10 and not after["entering"] and after["shown"] == "none" and after["state"] == "wake", (row, after)
+            assert after["ahead"] > .97 and after["toHero"] < 8, after
+            assert after["hp"] == first["hp"], after
+            print(f"  {name}: once, {worst} triangles at most in the close-up, camera back {after['toHero']:.1f} m behind him, music {after['music']}", flush=True)
+            # Out and in again: it wakes again without a close-up.
+            again = page.evaluate("() => { test24.player.set(0,5.2,-2941); tick(5); const s = " + CHIEF + ".state; test24.player.set(0,5.2,-2972.8); let seen = false; tick(40,() => { seen ||= test24.fight.entering; }); return [s,seen," + CHIEF + ".state]; }")
+            assert again == ["sleep", False, "wake"], again
+            # A defeat, and a short one on the next try; a real press skips it and does nothing else.
+            page.evaluate("() => { test24.vitals.hurt(1e9); }")
+            down = page.evaluate("() => { const foe = " + CHIEF + "; foe.t = 180; let n = 0; for (; n < 3000 && test24.fight.trouble !== 'down'; n++) { test24.player.set(foe.x+Math.sin(foe.yaw)*3.2,5.2,foe.z+Math.cos(foe.yaw)*3.2); tick(1); } return [n,test24.fight.trouble]; }")
+            assert down[1] == "down", down
+            for _ in range(40):
+                page.evaluate("tick(60)")
+                page.wait_for_timeout(200)
+                if page.evaluate("!test24.travel.moving && !test24.fight.trouble"):
+                    break
+            else:
+                raise AssertionError(page.evaluate(STATE))
+            page.evaluate("() => { test24.teleport(0,-2925); tick(5); }")
+            for _ in range(100):
+                page.evaluate("tick(5)")
+                page.wait_for_timeout(200)
+                if page.evaluate(f"Boolean({CHIEF})"):
+                    break
+            page.evaluate("tick(60)")
+            page.evaluate(MEET)
+            short = page.evaluate("() => { let n = 0; for (; n < 200 && test24.fight.entering; n++) tick(1); return n; }")
+            assert 30 <= short <= 37, short
+            assert worst <= MOST[name], (name, worst)
+        with session(**options) as page:
+            page.evaluate("test24.teleport(0,-2925)")
+            page.wait_for_function(f"Boolean({CHIEF})", timeout=90000)
+            page.evaluate(STEPS)
+            page.evaluate("tick(60)")
+            page.evaluate(MEET)
+            page.evaluate("tick(30)")
+            before = page.evaluate(STATE)
+            assert before["entering"], before
+            x, y = page.viewport_size["width"] / 2, page.viewport_size["height"] * .45
+            if options:
+                page.touchscreen.tap(x, y)
+            else:
+                page.mouse.move(x, y)
+                page.mouse.down()
+                page.evaluate("tick(3)")
+                page.mouse.up()
+            page.wait_for_timeout(400)
+            row = page.evaluate("() => { tick(2); const at = test24.fight.entering; tick(60); return [at,test24.fight.probe().swings,test24.fight.probe().skill ?? null]; }")
+            assert row == [False, before["swings"], None], (name, before, row)
+            # The next press is an attack again.
+            page.evaluate("() => { test24.actions.dispatch({id:'combat.attack',phase:'start'}); test24.actions.dispatch({id:'combat.attack',phase:'stop'}); tick(40); }")
+            assert page.evaluate("test24.fight.probe().swings") > before["swings"], "attacks work after a skip"
+    print("  short after a defeat, skipped by a press that does not attack", flush=True)

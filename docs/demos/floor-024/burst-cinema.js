@@ -17,9 +17,16 @@ export const softFinal = {length:6,peak:.35};
 const peakOf = (last, soft) => last ? soft ? softFinal.peak : 1 : .45;
 
 export function createCinema({calm = false} = {}) {
-  let cut = null, play = null, flash = null;
+  let cut = null, play = null, flash = null, quiet = 0, pressed = false;
   return {
     get cutting() { return Boolean(cut); },
+    // The close-up of a chief (entrance.js) takes the same bars and lettering; no skill follows it. `foe` is whom it shows.
+    enter({name,reading,color}, length, foe, brief) { cut = {skill:{name},reading,color,age:0,length,foe,brief}; play = flash = null; },
+    get entering() { return Boolean(cut?.foe); },
+    // Ends the close-up of a chief at the next step. The press that did it does nothing else, however long it is held.
+    skip() { if (!cut?.foe) return false; cut.age = cut.length; quiet = 6; return true; },
+    press(on) { if (on && cut?.foe) { pressed = true; this.skip(); } else if (!on && pressed) { pressed = false; quiet = 6; } },
+    get deaf() { return Boolean(cut?.foe) || pressed || quiet > 0; },
     // A burst begins: its cut-in starts. color is the CSS colour of its light.
     start(skill, color) {
       cut = {skill,color,age:0,length:calm ? cinema.calm : cinema.length};
@@ -29,10 +36,12 @@ export function createCinema({calm = false} = {}) {
     // One step. Returns the skill once its cut-in is over, to be cast now.
     step() {
       if (flash && ++flash.age >= flash.length) flash = null;
+      if (quiet && !cut) quiet--;
       if (!cut) return null;
       if (++cut.age < cut.length) return null;
-      const {skill,color} = cut;
+      const {skill,color,foe} = cut;
       cut = null;
+      if (foe) return null;
       play = {skill,color};
       return skill;
     },
@@ -46,12 +55,12 @@ export function createCinema({calm = false} = {}) {
     // The burst is over (or broken off).
     end() { play = null; },
     stop:value => calm ? value : Math.round(value*cinema.stop),
-    clear() { cut = play = flash = null; },
+    clear() { cut = play = flash = null; quiet = 0; pressed = false; },
     // What the overlay shows. share runs 0 to 1 over the cut-in; flash runs 1 to 0 and peak is its full strength.
     view() {
       if (cut) {
         const [reading] = notes[cut.skill.id] ?? [];
-        return {phase:'cut',name:cut.skill.name,reading:reading && reading !== '—' ? reading : '',color:cut.color,share:cut.age/cut.length,calm};
+        return {phase:'cut',name:cut.skill.name,reading:cut.reading ?? (reading && reading !== '—' ? reading : ''),color:cut.color,share:Math.min(1,cut.age/cut.length),calm,...cut.foe && {foe:cut.foe,brief:cut.brief}};
       }
       if (play || flash) return {phase:'burst',color:(flash ?? play).color,flash:flash && !calm ? 1-flash.age/flash.length : 0,peak:flash?.peak ?? 0,last:Boolean(flash?.last),calm};
       return null;

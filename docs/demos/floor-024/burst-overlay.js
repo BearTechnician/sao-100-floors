@@ -26,6 +26,11 @@ const css = `
 #burst-cinema.cut .slash{opacity:.9}
 @keyframes burst-spin{to{transform:rotate(7deg)}}
 #burst-cinema.calm .lines{animation:none}
+/* A chief is called below his face, clear of the buttons, and nothing is drawn over him. */
+#burst-cinema.chief .lines{display:none}
+#burst-cinema.chief .name,#burst-cinema.chief .slash{top:64%}
+#burst-cinema.chief .slash{opacity:.45;height:clamp(60px,14vw,150px)}
+#burst-cinema.chief .name b{font-size:clamp(34px,9vmin,92px)}
 `;
 
 export function createBurstOverlay(doc = document) {
@@ -48,7 +53,7 @@ export function createBurstOverlay(doc = document) {
       if (phase !== shown) {
         shown = phase;
         root.style.display = phase ? 'block' : 'none';
-        root.className = phase ? phase+(view.calm ? ' calm' : '') : '';
+        root.className = phase ? phase+(view.calm ? ' calm' : '')+(view.foe ? ' chief' : '') : '';
       }
       if (!view) return;
       root.style.setProperty('--c',view.color);

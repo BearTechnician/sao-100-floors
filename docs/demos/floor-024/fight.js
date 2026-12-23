@@ -11,6 +11,7 @@ import { createStrikeSound } from './strike-sound.js';
 import { createStrikeDebug } from './strike-debug.js';
 import { createCombo } from './combo.js';
 import { createCinema } from './burst-cinema.js';
+import { createMeetings, entrances, short } from './entrance.js';
 import { createDummies } from './dummies.js';
 import { createGait, gaits } from './gait.js';
 import { createMover, dodge, dodgeStep, near, wish } from './mover.js';
@@ -37,7 +38,7 @@ const each = (value, i) => Array.isArray(value) ? value[i] : value;
 export async function createFight({quality = () => 'laptop', player, hero, scene, pieces, field, ground, line, skillsOf, debug, foes, vitals, struck = () => {}, status = null, kit = null, edge = {attack:() => 1, guard:() => 1}, wear = () => {}, fallen, learn = {cast() {}, parried() {}}}) {
   const arms = await loadWeapons(heroes), dummiesHere = createDummies(pieces,field), targets = [...dummiesHere,...foes.targets];
   const calm = matchMedia('(prefers-reduced-motion:reduce)'), fx = createStrikeFx(scene,{calm:calm.matches}), skillFx = createSkillFx(scene,{calm:calm.matches,quality});
-  const sound = createStrikeSound(line), cinema = createCinema({calm:calm.matches}), combo = createCombo(), tracing = debug ? createStrikeDebug(scene,targets) : null;
+  const sound = createStrikeSound(line), cinema = createCinema({calm:calm.matches}), combo = createCombo(), meetings = createMeetings(), tracing = debug ? createStrikeDebug(scene,targets) : null;
   const posers = new Map(), strikes = new Map(), rules = new Map(), kick = new T.Vector3(), mover = createMover(), screen = new T.Vector3();
   let spec, poser, gear, gait, drawing, clock = 0, drawn = 0, shares = {torso:0,arms:0,body:0};
   let strike, stop = 0, hits = 0, swings = 0, carried = null, seen = 0, numbers = [];
@@ -439,6 +440,18 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       for (const {point} of sweep(target.drill.swept,[body],target.struck,reach.enemy)) meet(target,point);
     }
   }
+  // A chief who has just woken is shown, see entrance.js.
+  function chief() {
+    const foe = !down && foes.entrance?.foe, length = foe ? meetings.ask(foe.kind,calm.matches) : 0;
+    if (!length) return false;
+    if (strike.play) endAttack(true);
+    strike.forget();
+    skills.lower();
+    pending = null;
+    combat = true;
+    cinema.enter(entrances[foe.kind],length,foe,length === short);
+    return true;
+  }
   // Two bodies never stand in one another, but a dodge goes past.
   function part() {
     if (!dash && foes.pushed(out)) slide(player.position,out[0],out[1],ground);
@@ -510,6 +523,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     }
   }
   function ask(i) {
+    if (cinema.deaf) { cinema.skip(); return; }
     const refusal = combat ? skills.ask(i) : '這裡不能戰鬥';
     if (refusal) tell(refusal);
   }
@@ -533,6 +547,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
   return {
     handlers:{
       'combat.attack'({phase}) {
+        if (cinema.deaf) { if (phase === 'start' || phase === 'fire') cinema.skip(); return true; }
         if (!combat && phase !== 'cancel') {
           if (phase !== 'start') tell('這裡不能戰鬥');
           if (phase === 'fire') return true;
@@ -549,6 +564,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       'combat.parry'({phase}) { if (phase === 'start') ask(2); else skills.release(); },
       // Held it runs. In a fight only the moment of pressing counts, and it dodges.
       'move.sprint'({phase}) {
+        if (cinema.deaf && phase !== 'stop' && phase !== 'cancel') { cinema.skip(); return true; }
         if (phase === 'start') held = true;
         else if (phase !== 'fire') { held = false; return true; }
         if (combat) asked = clock;
@@ -558,6 +574,8 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     step(stick) {
       const dt = 1/60;
       equip();
+      // The close-up of a chief: nothing moves but him, and no clock runs.
+      if (cinema.entering) { cinema.step(); foes.entrance?.tick(); return; }
       clock++;
       since++;
       kick.multiplyScalar(.76);
@@ -586,8 +604,9 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       for (const target of dummiesHere) target.step(dt);
       if (!strike.play?.confirmed) look();
       enemies();
+      if (chief()) return;
       if (stop > 0) return;
-      if (down && ++down === kneeling) fallen();
+      if (down && ++down === kneeling) { for (const foe of foes.foes?.all ?? []) if (foe.fighting) meetings.lost(foe.kind); fallen(); }
       if (flinch) flinch--;
       const on = strike.play, {windup,active} = on?.move ?? {};
       const over = !on?.confirmed || !on.raw.fixed && on.t >= windup+active, loose = over || !on.raw.fixed && on.t < windup;
@@ -664,7 +683,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
         yaw:calmer(stance.yaw),tilt:calmer(stance.tilt),bank:calmer(stance.bank)},shares.arms,stop ? 0 : dt,!play);
       for (const target of dummiesHere) target.draw();
       const frozen = stop || cinema.cutting;
-      foes.draw(frozen ? 0 : dt,frozen ? 1 : rest,camera,aim);
+      foes.draw(frozen && !cinema.entering ? 0 : dt,frozen ? 1 : rest,camera,aim);
       const light = (play?.raw ?? strike.rest?.raw)?.light;
       gear.glow(shine(),light && looks[light].color);
       gear.reveal(twin,shine(),light && looks[light].color);
@@ -701,13 +720,16 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     get focus() { return focus; },
     // The cut-in and the full-screen light of a burst, see burst-cinema.js; null when there is none.
     get cinema() { return cinema.view(); },
+    // The close-up of a chief: while it lasts, and what a finger or button going down or up does to it.
+    get entering() { return cinema.entering; },
+    press:on => cinema.press(on),
     get notice() { return clock-told < reading ? message : ''; },
     // Numbers float at a share of the picture's width and height.
     view:camera => combat || combo.count || numbers.length ? {ready:combat,skills:skills.view(),title:title && named(camera),count:combo.count,left:combo.left,numbers:numbers.map(({id,point,value,heavy,miss = false,age}) => {
       // A miss drifts up less, and not at all when motion is to be kept down.
       const {x,y} = screen.copy(point).setY(point.y+age*(miss ? calm.matches ? 0 : .004 : .008)).project(camera);
       return {id,value,heavy,miss,x:x*.5+.5,y:.5-y*.5,age:age/floating};
-    }),foes:foes.bars(camera,aim)} : null,
+    }),foes:cinema.entering ? [] : foes.bars(camera,aim)} : null,
     get engaged() { return combat; },
     probe:() => ({id:spec.id,confirmed:Boolean(strike.play?.confirmed),move:strike.play?.index,next:strike.next,settling:Boolean(strike.rest),count:combo.count,stop,hits,swings,drawn:ready(),shares,poser,gait,mode,combat,target:aim.foot,skill:strike.play?.raw.name ?? null,guard:skills.guard,energy:skills.energy,rules:skills,blow,flinch,drill:targets.find(t => t.drill)?.drill,targets,down,foes:foes.foes,
       safe:Boolean(dash && dash.age >= dodge.safe[0] && dash.age <= dodge.safe[1]),
