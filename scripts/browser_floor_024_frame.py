@@ -14,10 +14,10 @@ VIEWS = {
     "isle": ((394, -699, .8), ((388, 3.4, -694), (400, 3, -700)), False),
 }
 SUNKEN_YAW = .45
-# The highest frame of three runs, by day and without the year-end decorations.
+# The highest frame of several runs, by day and without the year-end decorations.
 MEASURED = {
-    "laptop": {"plaza": 130_281, "market": 98_917, "north canal": 121_722, "sunken town": 131_114, "harbor": 94_505, "isle": 107_097},
-    "phone": {"plaza": 53_682, "market": 53_786, "north canal": 53_223, "sunken town": 59_921, "harbor": 38_128, "isle": 42_530},
+    "laptop": {"plaza": 120_580, "market": 94_065, "north canal": 108_703, "sunken town": 125_796, "harbor": 84_808, "isle": 107_099},
+    "phone": {"plaza": 52_898, "market": 53_786, "north canal": 50_963, "sunken town": 57_043, "harbor": 38_128, "isle": 42_530},
 }
 SCREENS = {"laptop": dict(viewport=dict(width=1600, height=900)),
            "phone": dict(viewport=dict(width=844, height=390), device_scale_factor=2, has_touch=True, is_mobile=True)}
@@ -60,6 +60,10 @@ def measure(session, level):
     got = {}
     with session(**SCREENS[level]) as page:
         page.add_init_script(SEED)
+        asked = set()
+        page.on("request", lambda q: asked.add(q))
+        for done in ("requestfinished", "requestfailed"):
+            page.on(done, lambda q: asked.discard(q))
         page.goto(page.url.split("?")[0] + f"?winter=off&travel=all&flag=flag_f024_channel_open&quality={level}")
         page.wait_for_function("window.test24 && document.querySelector('output').textContent.includes('WASD')", timeout=90000)
         for name, ((x, z, y), camera, town) in VIEWS.items():
@@ -67,6 +71,14 @@ def measure(session, level):
                           [x, y, z, camera, SUNKEN_YAW])
             page.evaluate(PEOPLE, town)
             page.wait_for_timeout(6000)  # people and the place's own scenery arrive
+            # A busy machine needs longer: the isle was once measured before its tree and stones were there, 31,914 for 42,530.
+            for _ in range(120):
+                if not asked:
+                    break
+                page.wait_for_timeout(500)
+            else:
+                raise AssertionError(f"{name}: still loading {[q.url for q in asked]}")
+            page.wait_for_timeout(2000)
             got[name] = settled(page, name)
     return got
 
