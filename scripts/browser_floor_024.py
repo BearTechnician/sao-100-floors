@@ -1,9 +1,11 @@
 """Playwright smoke tests. Run with --walk for real-time keyboard and touch round trips.
 
 Each scripts/browser_floor_024_<module>.py adds its own checks in run(session), where
-session(**context options) opens a ready page with window.test24 and fails on page errors."""
+session(**context options) opens a ready page with window.test24 and fails on page errors.
+scripts/parts_floor_024.py runs each of them on its own, with a new browser."""
 import argparse
 import os
+import sys
 from base64 import b64decode
 from contextlib import contextmanager
 from functools import partial
@@ -23,6 +25,11 @@ MAIN = ROOT / "docs/demos/floor-024/main.js"
 
 class Server(ThreadingHTTPServer):
     request_queue_size = 128  # the default of 5 refuses some of the modules a page asks for at once
+
+    def handle_error(self, request, client_address):
+        # A page that is left drops its open downloads; that is no error, and it would bury the real one.
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -488,7 +495,7 @@ if __name__ == "__main__":
     parser.add_argument("--walk",action="store_true")
     parser.add_argument("--perf",action="store_true")
     parser.add_argument("--review",type=Path,metavar="DIR",help="write fixed day and night stills to DIR and check the frame budget")
-    parser.add_argument("--only",metavar="MODULE",help="run just scripts/browser_floor_024_MODULE.py")
+    parser.add_argument("--only",metavar="MODULE",help="run just scripts/browser_floor_024_MODULE.py, or core for the checks before the modules")
     parser.add_argument("--clip",type=Path,metavar="FILE",help="record a short WebM in a visible window and report its frame rate")
     parser.add_argument("--channel",default="msedge")
     parser.add_argument("--headed",action="store_true",help="run with visible browser window (vsync on)")
@@ -514,11 +521,14 @@ if __name__ == "__main__":
                     browser.close()
                     server.shutdown()
                     raise SystemExit(0)
-                if not args.only:
+                if args.only in (None,"core"):
                     for mobile in [False,True]:
                         check(browser,url,mobile,args.walk)
                     failures(browser,url)
-                run_modules(browser,url,args.only)
+                if args.only == "core":
+                    print("PASS core",flush=True)
+                else:
+                    run_modules(browser,url,args.only)
                 browser.close()
         finally:
             server.shutdown()
