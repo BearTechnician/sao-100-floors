@@ -196,6 +196,7 @@ test('a roll takes as long as the caller says and ends in the stance', () => {
     for (let i = 1; i <= steps; i++) {
       gait.step({...b,mode:'roll',share:i/steps,...way},dt);
       const now = gait.roll();
+      assert.ok([now,gait.pose()].every(p => Object.values(p).flat().every(v => typeof v !== 'number' || Number.isFinite(v))),name+' has a value that is not a number');
       if (last) assert.ok(Math.abs(now.flip-last.flip) < 40 && Math.abs(now.turn-last.turn) < 40,name+' jumps');
       over = Math.max(over,now.over);
       last = now;

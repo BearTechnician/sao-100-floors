@@ -1,11 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../../../demos/floor-041/three.module.min.js';
-import { ROLL, createRoll, foldSword, rollAt, rollShare, rollStep, rollWay } from '../roll.js';
+import { ROLL, createRoll, foldSword, rollAt, rollPose, rollShare, rollStep, rollWay } from '../roll.js';
 import { SKELETONS, createRollBody } from '../roll-body.js';
 import { createRollDust } from '../roll-dust.js';
 
 const near = (a, b, by = 1e-9) => assert.ok(Math.abs(a - b) <= by, `${a} != ${b}`);
+
+// Every number in a pose or a matrix has to be one. Two poses full of NaN look alike to a comparison, so nothing may be compared before this.
+function finite(value, at = 'pose') {
+  if (typeof value === 'number') assert.ok(Number.isFinite(value), `${at} is ${value}`);
+  else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) finite(v, `${at}.${k}`);
+  return value;
+}
+
+test('the guard against values that are not a number works', () => {
+  finite({ a: [0, 1], b: null, c: true });
+  for (const bad of [NaN, Infinity, { a: [0, NaN] }]) assert.throws(() => finite(bad), /is (NaN|Infinity)/);
+});
 
 test('a roll covers its length, fastest at the start, at every frame rate', () => {
   const path = Array.from({ length: ROLL.steps }, (_, i) => rollStep(i));
@@ -36,6 +48,14 @@ test('towards the back it goes over the back, and the body never turns more than
 });
 
 const still = { right: [0, 0, 0, 0, 0, 0], left: [0, 0, 0, 0, 0, 0], hips: [0, 0, 0] }, spec = { leg: { upper: 0.4, lower: 0.4, rest: 0.1 } };
+test('every pose of a roll is made of numbers', () => {
+  const stance = { ...still, yaw: 0, tilt: 0, bank: 0, twist: 0, lean: 0 }, sword = { hand: [0.1, 0.3, 0.9], blade: [1, 0, 0], twist: 0, lean: 0, hips: [0, 0, 0] };
+  for (const back of [false, true]) for (const turn of [0, 1.2, -1.2]) for (const narrow of [0, 1]) for (let i = 0; i <= 30; i++) {
+    const pose = finite(foldSword(finite(rollAt(i / 30, { spec, back, turn }, still, still)), narrow));
+    finite(rollPose(stance, sword, { ...pose, grade: 0.2 }, 0.9));
+  }
+});
+
 test('it goes once head over heels and starts and ends in the stance', () => {
   for (const back of [false, true]) {
     const at = (s) => rollAt(s, { spec, back, turn: 0 }, still, still);
@@ -78,7 +98,8 @@ for (const [kind, names] of Object.entries(SKELETONS)) for (const scale of [1, 0
     let tipped = 1;
     for (let i = 1; i <= 30; i++) {
       body.apply({ share: i / 30, back, turn: 0.3 });
-      const gap = low() - stood; assert.ok(gap > -0.03 && gap < 0.04, `${back} ${i}: ${gap}`);
+      root.updateMatrixWorld(true); for (const b of Object.values(bones)) finite(b.matrixWorld.elements, b.name);
+      const gap = low() - stood; finite(gap, 'gap'); assert.ok(gap > -0.03 && gap < 0.04, `${back} ${i}: ${gap}`);
       const up = new T.Vector3(0, 1, 0).applyQuaternion(bones.hips.getWorldQuaternion(new T.Quaternion())).y; tipped = Math.min(tipped, up);
     }
     assert.ok(tipped < -0.9, `head over heels: ${tipped}`);
