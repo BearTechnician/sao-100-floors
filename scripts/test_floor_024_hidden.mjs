@@ -22,16 +22,16 @@ test('blocked 與 cast 對同一條線的答案一致', () => {
   assert(hits > 50 && hits < 350);
 });
 
-test('只有整棟都在屋後的才不畫；沒查完之前全部畫', () => {
+test('只有整棟都在屋後的才不畫；還沒查到的先畫', () => {
   const boxes = [box(0,15),box(0,-15),box(60,15),box(0,15,30)];
   const slow = createHidden(blocked,boxes,{ms:-1});
-  assert.equal(slow.update({x:0,y:2,z:-10}),null);
+  assert.deepEqual([...slow.update({x:0,y:2,z:-10})],[0,0,0,0]);
   const hidden = createHidden(blocked,boxes,{ms:1e9}), list = hidden.update({x:0,y:2,z:-10});
   // Behind the wall; in front of it; past its end; higher than it.
   assert.deepEqual([...list],[1,0,0,0]);
   assert.equal(hidden.update({x:.5,y:2,z:-10.5}),list);
   let turns = 0;
-  while (slow.update({x:0,y:2,z:-10}) === null && turns < 100) turns++;
+  while (!slow.done && turns++ < 1000) assert.equal(slow.update({x:0,y:2,z:-10})[1],0);
   assert.deepEqual([...slow.update({x:0,y:2,z:-10})],[1,0,0,0]);
 });
 
@@ -50,4 +50,21 @@ test('從湖上看也藏屋後的房子，格子較大，跑步時不必一直�
 test('檢查點都在物件外面', () => {
   const b = box(0,0);
   for (const [x,y,z] of outside(b)) assert(x < b.min.x || x > b.max.x || y > b.max.y || z < b.min.z || z > b.max.z);
+});
+
+test('blocked 在一片高低不同的房子之間也與 cast 一致', () => {
+  const r = (i,k) => { const v = Math.sin(i*127.1+k*311.7)*43758.5453; return v-Math.floor(v); }, spots = [];
+  for (let i=0;i<60;i++) {
+    const x = 160*r(i,1)-80, z = 160*r(i,2)-80, h = 2+12*r(i,3), a = 6.28*r(i,4), dx = 5*Math.cos(a), dz = 5*Math.sin(a);
+    spots.push(x-dx,0,z-dz, x+dx,0,z+dz, x+dx,h,z+dz, x-dx,0,z-dz, x+dx,h,z+dz, x-dx,h,z-dz);
+  }
+  const many = {...mesh,geometry:{attributes:{position:{count:spots.length/3,getX:i => spots[i*3],getY:i => spots[i*3+1],getZ:i => spots[i*3+2]}}}}, grid = createSolidGrid([many]);
+  let hits = 0;
+  for (let i=0;i<4000;i++) {
+    const p = k => [300*r(i+99,k)-150,15*r(i+99,k+1),300*r(i+99,k+2)-150], a = p(1), b = p(5), d = b.map((v,k) => v-a[k]), n = Math.hypot(...d);
+    const hit = grid.cast(...a,...d.map(v => v/n),n) < n;
+    assert.equal(grid.blocked(...a,...b),hit,JSON.stringify([a,b]));
+    hits += hit;
+  }
+  assert(hits > 500 && hits < 3500,String(hits));
 });
