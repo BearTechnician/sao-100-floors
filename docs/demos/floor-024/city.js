@@ -167,8 +167,10 @@ const propModel = {'quay-crane':['crane',90],'scout-notice':['notice',0],'sign-n
   'sign-w':['signpost',180],'sign-s':['signpost',-90],'well-garden':['well',0]};
 // Metres beyond which a lamp post, or a bridge or stair, is too thin to make out (under a pixel wide, under two high). The houses stay: they are the skyline.
 const thin = {lamp:700,bridge:1100};
-// Metres from which a far model gives way to its form for the horizon: a lamp by coarse points, a gabled house as plain walls and roof.
-const horizon = kind => kind === 'lamp' ? 140 : 700;
+// Metres from which a far model gives way to its form for the horizon, on a laptop and on a phone: a lamp by coarse points, a gabled house
+// as plain walls and roof, a bridge or the quay of an islet by points of its own cells.
+const horizons = {lamp:[140,140],bridge:[260,200],house:[700,700]};
+const crossing = /^(bridge-(?!gate)|quay-islet)/;
 const furnitureRange = 48, castRange = 26, white = new T.Color(1,1,1);
 
 // The whole town is one draw. Houses and lamps swap between a near and a far model, small things fade out of the list.
@@ -187,7 +189,7 @@ function models(scene, city, kit, outside) {
     markThin(o.geometry,/^(lamp|signpost|notice|nets)/.test(name));
     marks[name]?.(o.geometry.attributes.color);
     const kind = name.replace(/-far$/,'');
-    extra[name] = name !== kind ? {distant:city.types[kind]?.roof.startsWith('gable') && !city.types[kind].open ? plainHouse(T,o.geometry,city.types[kind]) : distant(T,o.geometry,kind === 'lamp' ? .25 : .8)} : parts[name+'-far'] && !/^(lamp|stall)$/.test(name) ? {cast:caster(T,o.geometry)} : {};
+    extra[name] = name !== kind ? {distant:city.types[kind]?.roof.startsWith('gable') && !city.types[kind].open ? plainHouse(T,o.geometry,city.types[kind]) : distant(T,o.geometry,kind === 'lamp' ? .25 : .8)} : parts[name+'-far'] && !/^(lamp|stall)$/.test(name) ? {cast:caster(T,o.geometry)} : crossing.test(name) ? {distant:distant(T,o.geometry,.6)} : {};
     for (const g of [o.geometry,...Object.values(extra[name])]) {
       vertices += g.attributes.position.count;
       indices += g.index.count;
@@ -232,9 +234,13 @@ function models(scene, city, kit, outside) {
       box.applyMatrix4(place.matrix);
       hideable.push({id,min:box.min.clone(),max:box.max.clone(),hidden:0});
     }
+    if (crossing.test(b.model)) {
+      const c = box.getCenter(new T.Vector3());
+      swaps.push({id,x:c.x,z:c.z,reach:0,near,far:near,distant:ids[b.model+'-distant'],from:horizons.bridge,now:near});
+    }
     if (!b.range) return;
     if (far === undefined) batch.setVisibleAt(id,false);
-    swaps.push({id,x:b.center[0],z:-b.center[1],reach:b.range,near,far,distant:ids[b.model+'-far-distant'],from:horizon(b.model),cast:ids[b.model+'-cast'],now:far});
+    swaps.push({id,x:b.center[0],z:-b.center[1],reach:b.range,near,far,distant:ids[b.model+'-far-distant'],from:b.model === 'lamp' ? horizons.lamp : horizons.house,cast:ids[b.model+'-cast'],now:far});
   });
   scene.add(batch);
   // Only for the shadow a near house takes its plain form, or its far model when it stands off the lit square round the player.
@@ -264,17 +270,17 @@ function models(scene, city, kit, outside) {
   return {pieces,hide,walls(blocked) { behind = createHidden(blocked,hideable); },update(p,quality,evening,wet) {
     uniforms.evening.value = evening;
     uniforms.wet.value = wet;
-    const scale = quality === 'laptop' ? 1 : .62;
+    const scale = quality === 'laptop' ? 1 : .62, device = quality === 'laptop' ? 0 : 1;
     for (const h of swaps) {
       // A few metres of slack stop a model from flickering at the edge of the range.
       const away = h.away = Math.hypot(h.x-p.x,h.z-p.z), close = away < h.reach*scale+(h.now === h.near ? 4 : 0);
-      const now = close ? h.near : away > h.from+(h.now === h.distant ? 0 : 20) ? h.distant : h.far;
+      const now = close ? h.near : away > h.from[device]+(h.now === h.distant ? 0 : 20) ? h.distant : h.far;
       if (now === h.now) continue;
       h.now = now;
       if (h.far === undefined) batch.setVisibleAt(h.id,close);
       else batch.setGeometryIdAt(h.id,now);
     }
-    shaded = swaps.filter(h => h.now === h.near && h.cast !== undefined);
+    shaded = swaps.filter(h => h.now === h.near && h.near !== h.far && h.cast !== undefined);
     for (const o of outs) {
       const seen = Math.hypot(o.x-p.x,o.z-p.z) < o.out+(o.seen ? 20 : 0);
       if (seen === o.seen) continue;

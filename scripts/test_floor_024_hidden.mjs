@@ -41,6 +41,12 @@ test('從高處或離城很遠看，不藏任何東西', () => {
   assert.equal(hidden.update({x:0,y:2,z:-900}),null);
 });
 
+test('從湖上看也藏屋後的房子，格子較大，跑步時不必一直重算', () => {
+  const hidden = createHidden(blocked,[box(0,15),box(60,15)],{ms:1e9}), list = hidden.update({x:0,y:2,z:-300});
+  assert.deepEqual([...list],[1,0]);
+  assert.equal(hidden.update({x:7,y:2,z:-298}),list);
+});
+
 test('檢查點都在物件外面', () => {
   const b = box(0,0);
   for (const [x,y,z] of outside(b)) assert(x < b.min.x || x > b.max.x || y > b.max.y || z < b.min.z || z > b.max.z);

@@ -3,7 +3,8 @@
 // camera's square nor from the eight round it, so it is back in the picture before the camera comes round the corner. While a square is
 // not finished, everything is drawn. Plain numbers, no three.js; `blocked` says whether a house stands between two points.
 
-const square = 4, storey = 3, highest = 12;
+// From the lake the view of the town changes slowly, so squares more than `off` metres from it are larger: a runner does not outrun them.
+const fine = 4, coarse = 16, off = 80, storey = 3, highest = 12;
 
 /** Points round a box, a little outside it: none of them in sight means the thing itself is not. */
 export function outside({min,max}, room = .5) {
@@ -18,10 +19,10 @@ export function outside({min,max}, room = .5) {
  */
 export function createHidden(blocked, boxes, {ms = 1.2, now = () => performance.now()} = {}) {
   const points = boxes.map(box => outside(box)), squares = new Map();
-  const reach = 250, bounds = boxes.reduce((b,{min,max}) => [Math.min(b[0],min.x),Math.max(b[1],max.x),Math.min(b[2],min.z),Math.max(b[3],max.z)],[Infinity,-Infinity,Infinity,-Infinity]);
+  const reach = 480, bounds = boxes.reduce((b,{min,max}) => [Math.min(b[0],min.x),Math.max(b[1],max.x),Math.min(b[2],min.z),Math.max(b[3],max.z)],[Infinity,-Infinity,Infinity,-Infinity]);
   let shown = null, last = '';
-  function place(ix, level, iz, eye) {
-    const key = ix+','+level+','+iz;
+  function place(ix, level, iz, eye, square) {
+    const key = [square,ix,level,iz].join();
     let s = squares.get(key);
     if (!s) {
       const covered = (x,y,z) => blocked(x,y,z,x,y+60,z), y = (level+1)*storey;
@@ -43,13 +44,14 @@ export function createHidden(blocked, boxes, {ms = 1.2, now = () => performance.
     squares,
     update(eye) {
       if (eye.y > highest || eye.x < bounds[0]-reach || eye.x > bounds[1]+reach || eye.z < bounds[2]-reach || eye.z > bounds[3]+reach) { last = ''; return shown = null; }
+      const away = Math.max(bounds[0]-eye.x,eye.x-bounds[1],bounds[2]-eye.z,eye.z-bounds[3]), square = away > off ? coarse : fine;
       const ix = Math.floor(eye.x/square), iz = Math.floor(eye.z/square), level = Math.max(0,Math.floor(eye.y/storey)), until = now()+ms;
-      const key = [ix,level,iz].join();
+      const key = [square,ix,level,iz].join();
       if (key === last) return shown;
       const near = [];
       let done = true;
       for (const [dx,dz] of [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]) {
-        const s = place(ix+dx,level,iz+dz,{x:eye.x,z:eye.z,own:!dx && !dz});
+        const s = place(ix+dx,level,iz+dz,{x:eye.x,z:eye.z,own:!dx && !dz},square);
         near.push(s);
         if (done) done = work(s,until);
       }
