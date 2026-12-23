@@ -747,10 +747,10 @@ const nearLayer = createNearLayer({scene,camera});
     camera.position.copy(target).add(offset.setLength(Math.max(.6,Math.min(far,rayHit(target,direction.copy(offset).normalize(),far+.3)-.15))));
     camera.lookAt(target);
   }
-  // The close-up of a chief as he wakes. Behind it the usual camera already faces him from behind the hero.
+  // The close-up of a chief as he wakes. Behind it the hero already faces him, with the usual camera at his back.
   function showChief({foe,share,brief}) {
     const p = player.position, {eye,look} = viewOf(foe.kind,share,foe,{aspect:camera.aspect,brief});
-    actions.face(Math.atan2(foe.z-p.z,p.x-foe.x));
+    actions.face(player.rotation.y = Math.atan2(foe.z-p.z,p.x-foe.x));
     target.copy(look);
     offset.copy(eye).sub(target);
     const far = offset.length();

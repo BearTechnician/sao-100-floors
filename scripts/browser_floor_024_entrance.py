@@ -14,7 +14,7 @@ CHIEF = "test24.foes.foes?.all.find(f => f.phase !== undefined)"
 STATE = """() => { const {fight,camera,player,vitals} = test24, f = """ + CHIEF + """, d = camera.getWorldDirection(camera.position.clone()), far = Math.hypot(f.x-camera.position.x,f.z-camera.position.z);
   return {entering:fight.entering,state:f.state,t:f.t,hp:vitals.now,swings:fight.probe().swings,skills:JSON.stringify(fight.view(camera)?.skills ?? null),
     share:fight.cinema?.share ?? null,name:document.querySelector('#burst-cinema .name b').textContent,shown:getComputedStyle(document.querySelector('#burst-cinema')).display,
-    ahead:(d.x*(f.x-camera.position.x)+d.z*(f.z-camera.position.z))/far/Math.hypot(d.x,d.z),toHero:camera.position.distanceTo(player),music:test24.music.playing}; }"""
+    ahead:(d.x*(f.x-camera.position.x)+d.z*(f.z-camera.position.z))/far/Math.hypot(d.x,d.z),toHero:camera.position.distanceTo(player),turned:Math.cos(test24.scene.children.find(o => o.position === player).rotation.y-Math.atan2(f.z-player.z,player.x-f.x)),music:test24.music.playing}; }"""
 # Walks in from the south stairs until the chief wakes.
 MEET = """() => { test24.player.set(0,5.2,-2972.8); let n = 0; for (; n < 40 && !test24.fight.entering; n++) tick(1); return n; }"""
 
@@ -51,7 +51,7 @@ def run(session):
             after = page.evaluate(STATE)
             strip(page, name, "after")
             assert row < 10 and not after["entering"] and after["shown"] == "none" and after["state"] == "wake", (row, after)
-            assert after["ahead"] > .97 and after["toHero"] < 8, after
+            assert after["ahead"] > .97 and after["toHero"] < 8 and after["turned"] > .95, after
             assert after["hp"] == first["hp"], after
             print(f"  {name}: once, {worst} triangles at most in the close-up, camera back {after['toHero']:.1f} m behind him, music {after['music']}", flush=True)
             # Out and in again: it wakes again without a close-up.
