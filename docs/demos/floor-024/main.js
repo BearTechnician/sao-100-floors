@@ -452,7 +452,7 @@ const nearLayer = createNearLayer({scene,camera});
   fight = await createFight({quality:() => level,learn:{cast:info => skills.mastery?.cast(info),parried:who => skills.mastery?.parried(who)},player,hero,scene,pieces:town.pieces,field:yard,ground:{city,land},foes,vitals,status,struck:() => hero.face.hurt(),fallen:(...args) => { music.play('defeat'); return travel.recall(...args); },line:() => sound.line,kit:potions,edge:edgeOf(growth),wear:text => progress.say(text),skillsOf:skills.rules,debug:params.get('fight') === 'debug'});
   const inYard = () => Math.abs(player.position.x-yard.x) < yard.width/2+4 && Math.abs(-player.position.z-yard.y) < yard.depth/2+4;
   skills.mastery?.bind({flags:name => live.has(name),inYard,tell:text => progress.say(text),lend:(who,id) => skills.rules(who).lend(id ? fighters[who].skills.find(s => s.id === id) : null)});
-  const burstOverlay = createBurstOverlay();
+  const burstOverlay = createBurstOverlay(document,on => fight.press(on));
   const book = skills.book(fight.since,() => reserveCount(growth.level));
   const active = () => hero.party().find(h => h.active).id;
   let shownSkill = '';
@@ -767,7 +767,6 @@ const nearLayer = createNearLayer({scene,camera});
     renderer.shadowMap.autoUpdate = false;
     return () => { for (const o of away) o.visible = true; renderer.shadowMap.autoUpdate = kept; };
   }
-  for (const [type,on] of [['pointerdown',true],['pointerup',false],['pointercancel',false]]) addEventListener(type,() => fight.press(on),true);
   // The hero stands in the part of the picture the page leaves free, seen from the side that has the most room.
   function besideBook() {
     const {x,y,share} = hud.stage(), p = player.position, far = 3/(share*Math.tan(camera.fov*Math.PI/360))/2;
