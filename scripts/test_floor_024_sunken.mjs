@@ -12,12 +12,24 @@ const stop = charted.places.find(p => p.id === 'sunken-town');
 const land = createLand(charted,null,[field]), step = .2;
 const key = (x,y) => Math.round(x/step)+','+Math.round(y/step);
 
+// The fill below covers the roads of the whole floor and comes to a point from up to four sides, mostly at one height.
+// The ground does not change here, so each question is asked once.
+const answers = new Map();
+function standAt(i,j,from) {
+  const id = i*65536+j;
+  let known = answers.get(id);
+  if (!known) answers.set(id,known = []);
+  for (let k=0;k<known.length;k+=2) if (known[k] === from) return known[k+1];
+  const h = land.stand(i*step,j*step,from);
+  known.push(from,h);
+  return h;
+}
 // Every point a walker can reach from the travel stone on a 20 cm grid, with its height.
 const reached = new Map([[key(...stop.arrive),stop.level]]);
 for (const queue=[[...stop.arrive.map(v => Math.round(v/step)),stop.level]];queue.length;) {
   const [i,j,h] = queue.pop();
   for (const [a,b] of [[i+1,j],[i-1,j],[i,j+1],[i,j-1]]) {
-    const k = a+','+b, next = reached.has(k) ? null : land.stand(a*step,b*step,h);
+    const k = a+','+b, next = reached.has(k) ? null : standAt(a,b,h);
     if (next === null) continue;
     reached.set(k,next);
     queue.push([a,b,next]);
@@ -59,7 +71,7 @@ test('steps between neighbours stay small and every slope can be walked back up'
     for (const [a,b] of [[1,0],[0,1]]) {
       const next = reached.get((i+a)+','+(j+b));
       if (next === undefined || Math.abs(next-h) > .35) continue;
-      assert.ok(land.stand(i*step,j*step,next) !== null,'way back at '+k);
+      assert.ok(standAt(i,j,next) !== null,'way back at '+k);
     }
   }
   // Stairs first, then the three ramps.
