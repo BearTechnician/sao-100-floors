@@ -4,6 +4,7 @@ import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { loadNpc, lodFile } from './npcs.js';
 import { dropDecks } from './texture-budget.js';
+import { houseShadow } from './fewer.js';
 
 const nearRange = {laptop:62,phone:30}, keeperRange = {laptop:90,phone:45};
 const keepers = {smithy:'./npc_daiheng.glb',tailor:'./npc_qianxu.glb'};
@@ -19,6 +20,7 @@ export async function placeGearShops(scene, shops, {height, deck = () => false})
       if (!deck(id)) dropDecks(model);
       group.add(model);
     }
+    near.scene.traverse(o => { if (o.isMesh && o.geometry.index) houseShadow(T,o); });
     scene.add(group);
     // The extras of the near model hold the place of the keeper in Blender metres: x, and y = map y.
     const [sx,sy] = near.scene.getObjectByName(id === 'smithy' ? 'Smithy' : 'Tailor')?.userData[id]?.stand ?? shop.model.stand;

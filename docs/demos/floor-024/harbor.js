@@ -153,7 +153,7 @@ export async function loadHarbor(scene, land) {
     mesh.count = 0;
     mesh.visible = false;
     mesh.frustumCulled = false;
-    if (name === 'Shore') lightShadow(T,mesh,.15);
+    if (name === 'Shore') lightShadow(T,mesh,.3);
     // Goods and shore stones cast a shadow, thin posts and lights do not.
     mesh.userData.flat = !solid.has(name);
     mesh.name = 'harbor:'+name;

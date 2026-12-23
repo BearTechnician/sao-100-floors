@@ -131,7 +131,7 @@ function build(T, mergeGeometries, kit, land, {leaves,wet}) {
   const rock = patch(T,model('Ledge_A').material.clone(),'stone',{isleWet:wet},{fragment:stoneCode});
   const stones = new T.Mesh(mergeGeometries(parts),rock);
   parts.forEach(g => g.dispose());
-  lightShadow(T,stones,.3);
+  lightShadow(T,stones,.5);
   stones.receiveShadow = true;
   // Loose plants and the grass that belongs to the solid things share one draw, bushes and leaves that cast a shadow another.
   const source = model('Meadow_A').material;

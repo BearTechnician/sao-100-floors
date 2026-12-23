@@ -98,7 +98,7 @@ import { dressStall } from './harbor-stall.js';
 import { mergeFlat } from './flat-merge.js';
 import { landmarks } from './landmarks.js';
 import { shadowProxy, farShape } from './shadow-proxies.js';
-import { lightShadow } from './fewer.js';
+import { distant, lightShadow } from './fewer.js';
 import { createFarView, talking as apart } from './far-view.js';
 import { lookAtHero } from './see-through.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
@@ -260,16 +260,28 @@ export async function start() {
   // Testing the gate's own 220,000 triangles every frame cost up to 12 ms.
   for (const x of [-1.8,1.8]) proxy([1.4,5.6,1.8],[x,3.6,-4.5]);
   proxy([.5,1.8,.5],[3.7,1.7,-3.1]);
-  farView.add(lightShadow(T,prop('Stall',scene,[-430,.8,-3.5]),.06),{wall:behindHouses});
-  const stallDress = farView.add(dressStall(T,scene),{wall:behindHouses});
+  // A prop with a coarse stand of its own beyond `swap` metres, and the shadow of a coarse copy.
+  function standing(object, cell, swap, shadow) {
+    const stand = new T.Mesh(distant(T,object.geometry,cell),object.material);
+    stand.position.copy(object.position); stand.quaternion.copy(object.quaternion); stand.scale.copy(object.scale);
+    stand.userData.flat = true;
+    object.parent.add(stand);
+    lightShadow(T,object,shadow);
+    return [object,{stand,swap}];
+  }
+  const [stall,stallFar] = standing(prop('Stall',scene,[-430,.8,-3.5]),.2,90,.06);
+  farView.add(stall,{...stallFar,wall:behindHouses});
+  // Trays and fish of a few centimetres: nothing of them shows across the lake.
+  const stallDress = farView.add(dressStall(T,scene),{wall:behindHouses,size:.5});
   const ledger = prop('Ledger',scene,[-430.05,1.81,-2.86],.08);
   farView.add(prop('Inkwell',scene,[-429.62,1.81,-2.92]));
   const [deskX,deskY] = desk.center;
-  const table = farView.add(prop('Table',scene,[deskX,.8,-deskY],-Math.PI/2));
+  const table = farView.add(lightShadow(T,prop('Table',scene,[deskX,.8,-deskY],-Math.PI/2),.05));
   const chart = farView.add(prop('Map',scene,[deskX,1.568,-deskY-.1],-Math.PI/2));
+  chart.userData.flat = true; // a sheet of paper on the table
   farView.add(prop('Inkwell',scene,[deskX+.16,1.568,-deskY+.46]));
   farView.add(recorder.model,{size:1.8});
-  farView.add(lightShadow(T,prop('Bell',scene,[bell.center[0],.8,-bell.center[1]],-Math.PI/2+.3),.05));
+  farView.add(...standing(prop('Bell',scene,[bell.center[0],.8,-bell.center[1]],-Math.PI/2+.3),.15,70,.08));
   const boat = (await getSmartGltfLoader().loadAsync(lodFile('./skiff.glb',level))).scene;
   mergeFlat(T,boat);
   const buoy = new T.Group();

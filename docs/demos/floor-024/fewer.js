@@ -56,21 +56,29 @@ function partsOf(geometry) {
   return point.map(find);
 }
 
-/** What of a house is worth a shadow: every part but bars, frames and brackets, none of whose shadows is wider than `least` metres. */
-export function caster(T, geometry, least = .3, long = 1.6) {
+// The corners of the parts of a house that are worth a shadow: all but bars, frames and brackets, none of whose shadows is wider than `least` metres.
+function worthShadow(T, geometry, least = .3, long = 1.6) {
   const p = geometry.attributes.position, index = geometry.index.array, part = partsOf(geometry), boxes = new Map(), at = new T.Vector3();
   for (const i of index) {
     if (!boxes.has(part[i])) boxes.set(part[i],new T.Box3());
     boxes.get(part[i]).expandByPoint(at.fromBufferAttribute(p,i));
   }
   const worth = new Map([...boxes].map(([key,box]) => { const s = box.getSize(at).toArray().sort((a,b) => a-b); return [key,s[1] >= .6 || s[1] >= least && s[2] >= long]; }));
-  return made(T,geometry,Array.from(index).filter(i => worth.get(part[i])).map(i => [i,i]));
+  return Array.from(index).filter(i => worth.get(part[i]));
 }
 
-/** A mesh that throws the shadow of its coarse copy: the copy's triangles stand behind its own in the same list, and each pass draws its part. */
-export function lightShadow(T, mesh, cell) {
+/** A house without the parts that are not worth a shadow. */
+export const caster = (T, geometry) => made(T,geometry,worthShadow(T,geometry).map(i => [i,i]));
+/** A house of its own (not one of the town's batch) that throws the shadow of those parts only. */
+export const houseShadow = (T, mesh) => shadowOf(mesh,worthShadow(T,mesh.geometry));
+
+/** A mesh that throws the shadow of its coarse copy. */
+export const lightShadow = (T, mesh, cell) => shadowOf(mesh,gathered(mesh.geometry,cell).flatMap(([,...corners]) => corners));
+
+// The triangles for the shadow stand behind the mesh's own in the same list, and each pass draws its part.
+function shadowOf(mesh, corners) {
   const {geometry} = mesh, own = Array.from(geometry.index.array), show = () => geometry.setDrawRange(0,own.length);
-  geometry.setIndex(own.concat(gathered(geometry,cell).flatMap(([,...corners]) => corners)));
+  geometry.setIndex(own.concat(corners));
   mesh.onBeforeShadow = () => geometry.setDrawRange(own.length,Infinity);
   mesh.onAfterShadow = show;
   show();

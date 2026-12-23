@@ -171,7 +171,7 @@ const thin = {lamp:700,bridge:1100};
 // as plain walls and roof, a bridge or the quay of an islet by points of its own cells.
 const horizons = {lamp:[140,140],bridge:[260,200],house:[700,700]};
 const crossing = /^(bridge-(?!gate)|quay-islet)/;
-const furnitureRange = 48, castRange = 26, white = new T.Color(1,1,1);
+const furnitureRange = 48, castRange = 16, white = new T.Color(1,1,1);
 
 // The whole town is one draw. Houses and lamps swap between a near and a far model, small things fade out of the list.
 function models(scene, city, kit, outside) {

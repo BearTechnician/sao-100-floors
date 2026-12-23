@@ -53,7 +53,7 @@ export async function loadTree(scene,x,z,file='tree.glb',afar) {
       far.receiveShadow = true;
       far.userData.flat = true; // main.js lets everything else cast: just after a journey the far form would stand in the sun's map for a frame
       stands.push([mesh,far]);
-      if (mat.name !== 'Leaf sprays') { brightenShade(mat,lift.bark); lightShadow(T,mesh,.15); return; }
+      if (mat.name !== 'Leaf sprays') { brightenShade(mat,lift.bark); lightShadow(T,mesh,.3); return; }
       mat.transparent = false;
       // The loader turns this off for blended materials, and the lake would then be drawn over the leaves.
       mat.depthWrite = true;

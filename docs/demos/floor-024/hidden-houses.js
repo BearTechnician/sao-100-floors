@@ -19,8 +19,14 @@ export function outside({min,max}, room = .5) {
  */
 export function createHidden(blocked, boxes, {ms = 1.2, now = () => performance.now()} = {}) {
   const points = boxes.map(box => outside(box)), squares = new Map();
-  const reach = 480, bounds = boxes.reduce((b,{min,max}) => [Math.min(b[0],min.x),Math.max(b[1],max.x),Math.min(b[2],min.z),Math.max(b[3],max.z)],[Infinity,-Infinity,Infinity,-Infinity]);
+  const reach = 900, bounds = boxes.reduce((b,{min,max}) => [Math.min(b[0],min.x),Math.max(b[1],max.x),Math.min(b[2],min.z),Math.max(b[3],max.z)],[Infinity,-Infinity,Infinity,-Infinity]);
   let shown = null, last = '';
+  // Whether a house stands between two points. The line over the lake up to the edge of the town meets none, so it is left out.
+  function behind([x,y,z], p) {
+    let from = 0;
+    for (const [a,b,low,high] of [[x,p[0],bounds[0],bounds[1]],[z,p[2],bounds[2],bounds[3]]]) if (a < low-10 || a > high+10) from = Math.max(from,((a < low ? low-10 : high+10)-a)/(b-a));
+    return blocked(x+(p[0]-x)*from,y+(p[1]-y)*from,z+(p[2]-z)*from,...p);
+  }
   function place(ix, level, iz, eye, square) {
     const key = [square,ix,level,iz].join();
     let s = squares.get(key);
@@ -35,7 +41,7 @@ export function createHidden(blocked, boxes, {ms = 1.2, now = () => performance.
   function work(s, until) {
     while (s.next < boxes.length) {
       const i = s.next++;
-      s.seen[i] = Number(points[i].some(p => !blocked(...s.at,...p)));
+      s.seen[i] = Number(points[i].some(p => !behind(s.at,p)));
       if (now() > until) return false;
     }
     return true;

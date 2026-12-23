@@ -42,8 +42,8 @@ test('從高處或離城很遠看，不藏任何東西', () => {
 });
 
 test('從湖上看也藏屋後的房子，格子較大，跑步時不必一直重算', () => {
-  const hidden = createHidden(blocked,[box(0,15),box(60,15)],{ms:1e9}), list = hidden.update({x:0,y:2,z:-300});
-  assert.deepEqual([...list],[1,0]);
+  const hidden = createHidden(blocked,[box(0,15),box(60,15),box(0,-15)],{ms:1e9}), list = hidden.update({x:0,y:2,z:-300});
+  assert.deepEqual([...list],[1,0,0]);
   assert.equal(hidden.update({x:7,y:2,z:-298}),list);
 });
 
