@@ -4,10 +4,11 @@
 // carriers: the bones of trunk and legs, whose points are kept with every bone they follow: at the seat and the shoulders the
 // skin is drawn from two sides. loose: names of bones (hair) whose skin is no part of the body. headroom: how far the head keeps off.
 // fits: tells of a bone and a point in its own space whether that is body and not a coat; without it everything is.
+// position: the skin to measure, where the drawn one was changed after it was built.
 // hulls: points by bone. outer: the points of the carriers, for lowest().
-export function measureSkin(T, mesh, {carriers, loose = null, head = null, headroom = 0, fits = null}) {
+export function measureSkin(T, mesh, {carriers, loose = null, head = null, headroom = 0, fits = null, position = mesh.geometry.attributes.position}) {
   const V = (...a) => new T.Vector3(...a);
-  const {position,skinIndex,skinWeight} = mesh.geometry.attributes, ways = [], p = V();
+  const {skinIndex,skinWeight} = mesh.geometry.attributes, ways = [], p = V();
   for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) if (x || y || z) ways.push(V(x,y,z).normalize());
   const best = mesh.skeleton.bones.map(() => ways.map(() => ({far:-Infinity,at:V()}))), pull = mesh.skeleton.boneInverses.map(m => m.clone().multiply(mesh.bindMatrix));
   const strand = i => loose && [0,1,2,3].reduce((sum,j) => sum+(loose.test(mesh.skeleton.bones[skinIndex.getComponent(i,j)].name) ? skinWeight.getComponent(i,j) : 0),0) > .1;

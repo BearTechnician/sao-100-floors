@@ -170,7 +170,7 @@ export function createPoser(body, hero, {sole}) {
     let mesh;
     group.traverse(n => { if (n.isSkinnedMesh) mesh ??= n; });
     // Long hair is laid on the ground by its own chains (xi-sway.js); its roots are no part of the head.
-    ({hulls,outer} = measureSkin(T,mesh,{carriers:carriers.filter(key => bones[key]).map(key => bones[key]),loose:/Mane|Lock/,head:bones.head,headroom}));
+    ({hulls,outer} = measureSkin(T,mesh,{carriers:carriers.filter(key => bones[key]).map(key => bones[key]),loose:/Mane|Lock/,head:bones.head,headroom,position:mesh.geometry.userData.built}));
   }
   const cased = {q:sheath.quaternion.clone(),p:sheath.position.clone(),long:rig.sheath ? model(rig.sheath.mouth).distanceTo(model(rig.sheath.tip)) : 0};
   group.quaternion.copy(home.q);
