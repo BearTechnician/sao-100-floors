@@ -927,3 +927,12 @@ export function createHud(canvas) {
     }
   };
 }
+
+/** A button at the lower edge for a comparison during a review. `press` runs on every tap; the returned function writes its label. */
+export function reviewButton(press) {
+  const button = Object.assign(document.createElement('button'),{type:'button',className:'ruins-compare'});
+  Object.assign(button.style,{position:'fixed',left:'50%',bottom:'calc(max(8px,env(safe-area-inset-bottom)) + 30px)',transform:'translateX(-50%)',zIndex:60,minWidth:'132px',minHeight:'44px',border:'1px solid #7fb5b0',background:'#0f2f3ae6',color:'#fff',font:'600 14px/1.2 system-ui,sans-serif'});
+  button.addEventListener('click',press);
+  document.body.append(button);
+  return label => { button.textContent = label; };
+}
