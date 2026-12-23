@@ -304,10 +304,10 @@ export function createSunken(scene, sun = null) {
   const uniforms = {uTime:{value:0},uWind:{value:6},uWet:{value:0},uDay:{value:1},uLamps:{value:lanterns.map(([x,y,h]) => new T.Vector3(x,h,-y))}};
   const barrier = barrierMesh();
   scene.add(barrier);
-  let town = null, loading = null, phone = false;
+  let town = null, loading = null, phone = false, before = false;
 
   async function load() {
-    const simple = phone, model = (await getSmartGltfLoader().loadAsync(simple ? './sunken_low.glb' : './sunken.glb')).scene, kit = {};
+    const simple = phone, old = before, model = (await getSmartGltfLoader().loadAsync(simple ? './sunken_low.glb' : './sunken.glb')).scene, kit = {};
     model.traverse(o => {
       if (!o.isMesh) return;
       o.updateMatrix();
@@ -316,10 +316,15 @@ export function createSunken(scene, sun = null) {
     });
     const solid = seeThrough(dressPieces(kit.Tower.material,uniforms,false),true), leaves = seeThrough(dressPieces(kit.Weed.material,uniforms,true),true);
     for (const texture of [solid.map,leaves.map]) texture.anisotropy = 8;
-    const group = Object.assign(new T.Group(),{name:'Sunken town'}), {fixed,green,near,same,far} = scenery(simple);
+    const group = Object.assign(new T.Group(),{name:'Sunken town'}), plan = scenery(simple), {fixed,green,near,same,far} = plan;
     const heaps = ['Rubble0','Rubble1','Bell'];
     slabs.forEach((slab,i) => { kit['Slab'+i] = slabPiece(slab); });
     for (const name of heaps) kit[name+'-hull'] = wrapped(kit[name]);
+    const pictures = [solid.map,solid.normalMap,solid.roughnessMap];
+    if (old) {
+      const {assemble} = await import('./sunken-before.js'), {floor,cast} = assemble({kit,plan,group,simple,solid,leaves,bedMaterial:bedMaterial(solid,uniforms),slabs,center:[cx,cy],merge,wrapped,plainPiece,climbers,bedGeometry}), {texture,area} = bedTexture();
+      return {group,cast,texture,area,simple,old,resources:[texture,solid,leaves,floor,...pictures]};
+    }
     // Lighter copies for the distance and for the shadow, made of joined points this many metres apart.
     const joined = (name, apart) => {
       const {position,normal,uv,color,index,matrix} = kit[name], geometry = Object.assign(new T.BufferGeometry(),{index});
@@ -350,7 +355,7 @@ export function createSunken(scene, sun = null) {
     // A phone's processor would rather draw some more than choose at every few degrees of a turn.
     const margins = simple ? {step:.6,turn:.25} : {};
     const walls = [], growing = [], one = onlySeen(T,merge(kit,[...seen,...casting],walls),solid,walls,{sun,...margins});
-    one.mesh.userData.casts = true;
+    const cast = on => { if (one.mesh.castShadow !== on) { one.mesh.castShadow = on; one.again(); } };
     const herbs = [...green,...climbers(kit[simple ? 'Tower-far' : 'Tower'].ledges)].map(o => ({...o,range:{hub:square(o.at),furthest:o.piece === 'Sprig' ? simple ? 14 : 26 : simple ? 45 : Infinity}}));
     const two = onlySeen(T,merge(kit,herbs,growing),leaves,growing,{twoSided:true,size:6,...margins});
     for (const {group:part} of [one,two]) { part.userData.shows = () => true; group.add(part); }
@@ -358,7 +363,7 @@ export function createSunken(scene, sun = null) {
     bed.userData.shows = ({x,z}) => Math.hypot(x-cx,z+cy) < 160;
     group.add(bed);
     const {texture,area} = bedTexture();
-    return {group,one,texture,area,simple,resources:[texture,solid,leaves,floor.material,solid.map,solid.normalMap,solid.roughnessMap]};
+    return {group,cast,texture,area,simple,old,resources:[texture,solid,leaves,floor.material,...pictures]};
   }
   function drop() {
     scene.remove(town.group);
@@ -380,20 +385,22 @@ export function createSunken(scene, sun = null) {
   return {
     barrier, prepare,
     get loaded() { return Boolean(town); },
+    /** For a comparison: the town as it was before it drew only what is seen. */
+    get before() { return before; },
+    set before(on) { before = on; },
     update(player, level, {time,wind,wet,day}) {
       const away = Math.hypot(player.x-cx,player.z+cy);
       phone = level !== 'laptop';
       if (!town && !loading && away < loadAt) prepare().catch(error => console.error('沉沒舊城載入失敗',error));
       if (!town) return;
-      if (away > dropAt || town.simple !== phone) return drop();
+      if (away > dropAt || town.simple !== phone || town.old !== before) return drop();
       uniforms.uTime.value = time;
       uniforms.uWind.value = wind;
       uniforms.uWet.value = wet;
       uniforms.uDay.value = day;
       lightBed(1-day);
       for (const part of town.group.children) part.visible = part.userData.shows(player);
-      const casts = !phone && away < 60, {one} = town;
-      if (one.mesh.castShadow !== casts) { one.mesh.castShadow = casts; one.again(); }
+      town.cast(!phone && away < 60);
     }
   };
 }
