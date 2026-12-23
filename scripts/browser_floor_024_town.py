@@ -37,8 +37,12 @@ def run(session):
         draws = page.evaluate("test24.read().draws")
         assert draws < 135, draws
         # 3:00 at night: the full models are gone, only a few passers-by remain, and the guard still stands.
-        page.evaluate("test24.player.set(0,.8,10)")
+        # Nobody vanishes within 25 m of the player, so the player leaves for the west gate and comes back.
         page.evaluate("window.slot=36")
+        page.evaluate("test24.player.set(-125.6,.8,-3.9)")
+        page.wait_for_function("test24.townLife.people.every(p => !p.here)", timeout=60000)
+        page.evaluate("test24.player.set(0,.8,10)")
+        page.wait_for_timeout(3000)
         page.wait_for_function(f"({SHOWN})() === 0", timeout=60000)
         page.wait_for_function(f"({CROWD})() <= 12", timeout=60000)
         page.evaluate("test24.player.set(-125.6,.8,-3.9)")

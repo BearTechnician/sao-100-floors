@@ -16,8 +16,8 @@ VIEWS = {
 SUNKEN_YAW = .45
 # The highest frame of three runs, by day and without the year-end decorations.
 MEASURED = {
-    "laptop": {"plaza": 244_661, "market": 157_895, "north canal": 215_586, "sunken town": 133_523, "harbor": 192_726, "isle": 183_701},
-    "phone": {"plaza": 122_495, "market": 87_988, "north canal": 86_808, "sunken town": 65_201, "harbor": 66_165, "isle": 60_508},
+    "laptop": {"plaza": 130_281, "market": 98_917, "north canal": 121_722, "sunken town": 131_114, "harbor": 94_505, "isle": 107_097},
+    "phone": {"plaza": 53_682, "market": 53_786, "north canal": 53_223, "sunken town": 59_921, "harbor": 38_128, "isle": 42_530},
 }
 SCREENS = {"laptop": dict(viewport=dict(width=1600, height=900)),
            "phone": dict(viewport=dict(width=844, height=390), device_scale_factor=2, has_touch=True, is_mobile=True)}
@@ -35,14 +35,15 @@ PEOPLE = """about => {
 # A person who has just arrived throws the shadow of the full body until the light one is loaded: that is loading, not the view.
 # A fixed wait was too short on a busy machine (laptop market 165,000 to 179,000 on the way to 157,599).
 LOADING = """() => {
-  let n = 0;
-  review24.scene.traverseVisible(o => { if (o.isSkinnedMesh && o.castShadow && o.name !== 'Light shadow' && !o.userData.ownShadow) n++; });
-  return n;
+  const heavy = [];
+  review24.scene.traverseVisible(o => { if (o.isSkinnedMesh && o.castShadow && o.name !== 'Light shadow' && !o.userData.ownShadow)
+    heavy.push(`${o.parent?.name}/${o.name} ${(o.geometry.index?.count ?? 0)/3}`); });
+  return heavy;
 }"""
 FRAMES = "() => new Promise(done => { window.samples = []; setTimeout(() => done(Math.max(...samples.map(s => s[2]))),2500); })"
 
 
-def settled(page):
+def settled(page, name):
     """The heaviest frame of 5 s in which nobody was loading and the two halves agree to a twentieth."""
     spells = []
     for _ in range(40):
@@ -52,7 +53,7 @@ def settled(page):
             spells.clear()
         elif len(spells) > 1 and max(spells[-2:]) <= min(spells[-2:])*SLACK:
             return max(spells[-2:])
-    raise AssertionError(f"the picture never settled, last {spells[-5:]}")
+    raise AssertionError(f"{name} never settled, last {spells[-5:]}, still with a full shadow: {page.evaluate(LOADING)}")
 
 
 def measure(session, level):
@@ -66,7 +67,7 @@ def measure(session, level):
                           [x, y, z, camera, SUNKEN_YAW])
             page.evaluate(PEOPLE, town)
             page.wait_for_timeout(6000)  # people and the place's own scenery arrive
-            got[name] = settled(page)
+            got[name] = settled(page, name)
     return got
 
 
