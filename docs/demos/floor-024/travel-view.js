@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-const radius = 1.15;
+const radius = 1.15, inSight = 150; // metres
 
 function rippleMaterial(uniforms) {
   const mat = new T.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:.5,
@@ -46,9 +46,10 @@ export function createTravelView(scene, points) {
   const lit = new T.InstancedBufferAttribute(new Float32Array(ids.length),1);
   const marks = new T.InstancedMesh(new T.CircleGeometry(radius,48).rotateX(-Math.PI/2),rippleMaterial(uniforms),ids.length);
   marks.geometry.setAttribute('lit',lit);
-  for (const {place:{id,stone:[x,y],level}} of points()) {
-    if (ids.includes(id)) marks.setMatrixAt(ids.indexOf(id),new T.Matrix4().makeTranslation(x,level+.006,-y));
-  }
+  const spots = new Map(points().map(({place:{id,stone:[x,y],level}}) => [id,new T.Vector3(x,level+.006,-y)])), spot = new T.Matrix4();
+  let drawn = '';
+  marks.count = 0;
+  marks.frustumCulled = false; // the box would have to follow the list
   const dark = {value:0};
   let want = false;
   const cover = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
@@ -76,16 +77,21 @@ export function createTravelView(scene, points) {
       scene.add(stone);
     }).catch(() => {});
   stoneGlow.of = () => glow;
+  // Flat on the ground, a ripple is under a pixel high from `inSight` metres: only those nearer to the camera are in the list.
+  const eye = new T.Vector3(Infinity,0,0);
+  marks.onBeforeRender = (renderer, scene, camera) => { eye.setFromMatrixPosition(camera.matrixWorld); };
   return (time, night, shade) => {
     uniforms.tTime.value = time;
     uniforms.tNight.value = night;
     if (glow) glow.emissiveIntensity = want ? 1.6 : 0;
-    for (const {place,usable} of points()) {
-      const i = ids.indexOf(place.id);
-      if (i < 0 || lit.array[i] === Number(usable)) continue;
-      lit.array[i] = Number(usable);
-      if (place.id === 'channel-causeway') want = usable;
-      lit.needsUpdate = true;
+    const near = points().filter(({place:{id}}) => ids.includes(id) && spots.get(id).distanceTo(eye) < inSight);
+    want = points().some(({place,usable}) => place.id === 'channel-causeway' && usable);
+    const list = near.map(({place,usable}) => place.id+Number(usable)).join();
+    if (list !== drawn) {
+      drawn = list;
+      near.forEach(({place,usable},i) => { marks.setMatrixAt(i,spot.setPosition(spots.get(place.id))); lit.array[i] = Number(usable); });
+      marks.count = near.length;
+      marks.instanceMatrix.needsUpdate = lit.needsUpdate = true;
     }
     dark.value = shade;
     cover.visible = shade > 0;
