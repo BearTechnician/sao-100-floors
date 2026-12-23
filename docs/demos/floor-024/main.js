@@ -272,7 +272,7 @@ export async function start() {
   const [stall,stallFar] = standing(prop('Stall',scene,[-430,.8,-3.5]),.2,90,.06);
   farView.add(stall,{...stallFar,wall:behindHouses});
   // Trays and fish of a few centimetres: nothing of them shows across the lake.
-  const stallDress = farView.add(dressStall(T,scene),{wall:behindHouses,size:.5});
+  const stallDress = farView.add(dressStall(T,scene),{wall:behindHouses,detail:.5});
   const ledger = prop('Ledger',scene,[-430.05,1.81,-2.86],.08);
   farView.add(prop('Inkwell',scene,[-429.62,1.81,-2.92]));
   const [deskX,deskY] = desk.center;

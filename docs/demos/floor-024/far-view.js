@@ -28,7 +28,8 @@ export function lookouts({min, max}, room = 1.5, n = 5) {
 }
 
 /**
- * Things that stand still. `add(object, {size, stand, swap})`: `size` in metres (by default the longest side of its box), `stand` a
+ * Things that stand still. `add(object, {size, detail, stand, swap})`: `size` in metres (by default the longest side of its box; then the
+ * object stands at its own origin), `detail` the size of the pieces of a heap that goes when they are too small to make out, `stand` a
  * simple shape drawn in its place beyond `swap` metres, `wall(from, to)` whether a house stands between two points: a thing wholly behind houses is left
  * out until the first of its points comes into sight. Returns the object.
  */
@@ -53,12 +54,12 @@ export function createFarView(T) {
       ball.radius = 1.5+.15*ball.center.distanceTo(camera.getWorldPosition(spot));
       return cone.intersectsSphere(ball);
     },
-    add(object, {size, stand = null, swap = Infinity, wall = null} = {}) {
+    add(object, {size, detail, stand = null, swap = Infinity, wall = null} = {}) {
       if (!object) return object;
       // A person's box would be measured bone by bone, so a size given by hand saves it.
       const box = size ? null : new T.Box3().setFromObject(object), side = box?.getSize(new T.Vector3());
       if (stand) stand.visible = false;
-      things.push({object,stand,swap,at:box ? box.getCenter(new T.Vector3()) : object.getWorldPosition(new T.Vector3()),size:size ?? Math.max(side.x,side.y,side.z),near:true,seen:true,wall,points:wall && box ? lookouts(box) : [],turn:0,covered:0});
+      things.push({object,stand,swap,at:box ? box.getCenter(new T.Vector3()) : object.getWorldPosition(new T.Vector3()),size:detail ?? size ?? Math.max(side.x,side.y,side.z),near:true,seen:true,wall,points:wall && box ? lookouts(box) : [],turn:0,covered:0});
       return object;
     },
     update(camera, height) {

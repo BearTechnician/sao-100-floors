@@ -1,7 +1,8 @@
 // The rules by which far things leave the picture (far-view.js): size on the screen, slack at the edge, and what stands behind houses.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { casting, lookouts, reachOf, smallest, talking, within } from '../docs/demos/floor-024/far-view.js';
+import * as T from '../docs/demos/floor-041/three.module.min.js';
+import { casting, createFarView, lookouts, reachOf, smallest, talking, within } from '../docs/demos/floor-024/far-view.js';
 
 test('a thing leaves the picture when it is smaller than three pixels, later on a finer screen', () => {
   const far = reachOf(1.8,900,48);
@@ -28,4 +29,14 @@ test('the lookouts enclose the thing with room to spare on every side', () => {
   assert.ok(Math.min(...side(0)) <= box.min.x-1 && Math.max(...side(0)) >= box.max.x+1);
   assert.ok(Math.min(...side(2)) <= box.min.z-1 && Math.max(...side(2)) >= box.max.z+1);
   assert.ok(Math.max(...side(1)) >= box.max.y+1 && Math.min(...side(1)) < 1.1);
+});
+
+test('a heap of small pieces far from its origin stays while one stands beside it, and goes across the lake', () => {
+  const view = createFarView(T), heap = new T.Mesh(new T.BoxGeometry(4,1,1).translate(-430,1,-3)), camera = new T.PerspectiveCamera(48,1.8,.1,9000);
+  view.add(heap,{detail:.5});
+  for (const [x,shown] of [[-421,true],[0,false]]) {
+    camera.position.set(x,2,0); camera.updateMatrixWorld();
+    view.update(camera,900);
+    assert.equal(heap.visible,shown);
+  }
 });
