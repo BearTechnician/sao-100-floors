@@ -12,16 +12,16 @@ const joints = ({nodes,skins}) => skins[0].joints.map(i => nodes[i].name);
 const arms = {kirito:['arms.glb','K'],asuna:['arms.glb','A'],yuuki:['arms_yuuki.glb','Y']};
 
 for (const [hero,[file,letter]] of Object.entries(arms)) test(hero+': body, sword and shadow keep the budget and the skeleton',() => {
-  const [full,low,phone,shade] = ['','_low','_low','_shade'].map(s => read(`hero_${hero}${s}.glb`));
+  const [full,low,phone,shade] = ['','_low','_phone','_shade'].map(s => read(`hero_${hero}${s}.glb`));
   const {meshes,nodes,accessors} = read(file).json;
   const gear = ['Sword_','Scabbard_'].reduce((n,k) => n+meshes[nodes.find(o => o.name === k+letter).mesh].primitives.reduce((m,p) => m+accessors[p.indices].count/3,0),0);
   assert.deepEqual(joints(phone.json),joints(low.json));
   assert.deepEqual(joints(shade.json),joints(full.json));
   assert.deepEqual(joints(shade.json),joints(phone.json));
   assert.ok(triangles(shade.json) <= 1400,`${triangles(shade.json)} in the shadow`);
-  assert.ok(triangles(phone.json)+triangles(shade.json)+gear <= 16_000,`phone ${triangles(phone.json)+triangles(shade.json)+gear}`);
+  assert.ok(triangles(phone.json)+triangles(shade.json)+gear <= 11_800,`phone ${triangles(phone.json)+triangles(shade.json)+gear}`);
   assert.ok(triangles(full.json)+triangles(shade.json)+gear <= 34_700,`laptop ${triangles(full.json)+triangles(shade.json)+gear}`);
-  assert.ok(phone.bytes.length <= 1_200_000 && shade.bytes.length <= 90_000,`${phone.bytes.length} and ${shade.bytes.length} bytes`);
+  assert.ok(phone.bytes.length <= 700_000 && shade.bytes.length <= 90_000,`${phone.bytes.length} and ${shade.bytes.length} bytes`);
   assert.ok(!shade.json.images && !shade.json.materials);
   assert.deepEqual(phone.json.meshes[0].extras.targetNames,low.json.meshes[0].extras.targetNames);
   const box = j => { const a = j.meshes.flatMap(m => m.primitives).map(p => j.accessors[p.attributes.POSITION]); return [0,1,2].map(k => [Math.min(...a.map(q => q.min[k])),Math.max(...a.map(q => q.max[k]))]); };
@@ -70,6 +70,6 @@ test('without its stand-in a hero still loads',async () => {
   const asked = [], body = figure(square,[0,1,2]), scene = new T.Group().add(body);
   const got = await loadHero(T,async file => { asked.push(file); if (file.includes('_shade')) throw new Error('404'); return {scene}; },'kirito',true);
   assert.equal(got,scene);
-  assert.deepEqual(asked,['./hero_kirito_low.glb','./hero_kirito_shade.glb']);
+  assert.deepEqual(asked,['./hero_kirito_phone.glb','./hero_kirito_shade.glb']);
   assert.equal(body.geometry.index.count,3);
 });

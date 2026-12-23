@@ -63,7 +63,7 @@ export function outlineOnly(mesh, cell = .02) {
 
 /** The files of hero `id`: the body for this device and its stand-in. Without the stand-in the body throws its own shadow as before. */
 export async function loadHero(T, load, id, small, folder = './') {
-  const [{scene},shade] = await Promise.all([load(`${folder}hero_${id}${small ? '_low' : ''}.glb`),load(`${folder}hero_${id}_shade.glb`).catch(() => null)]);
+  const [{scene},shade] = await Promise.all([load(`${folder}hero_${id}${small ? '_phone' : ''}.glb`),load(`${folder}hero_${id}_shade.glb`).catch(() => null)]);
   const skinned = root => { let found; root.traverse(n => { if (n.isSkinnedMesh) found = n; }); return found; };
   if (shade) { const other = skinned(shade.scene); castBy(T,skinned(scene),other); other.geometry.dispose(); }
   return scene;
