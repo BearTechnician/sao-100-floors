@@ -61,15 +61,15 @@ def check(session, quality, draws, triangles, **context):
             page.wait_for_timeout(600)
             worst = [max(a, b) for a, b in zip(worst, page.evaluate(BUDGET))]
         print(f"sunken {quality}: {worst[0]} draws and {worst[1]} triangles in view, shadows {worst[2]} and {worst[3]}", flush=True)
-        assert worst[0]+worst[2] <= draws and worst[1] <= triangles, worst
+        assert worst[0]+worst[2] <= draws and worst[1]+worst[3] <= triangles, worst
 
         before = page.evaluate("review24.renderer.info.memory.geometries")
         put(page, 1040, 1866-470, .8, 1.57)
         page.wait_for_function(f"!({FIELD})", timeout=10000)
         page.wait_for_timeout(400)
-        assert page.evaluate("review24.renderer.info.memory.geometries") <= before-8, "geometry was not released"
+        assert page.evaluate("review24.renderer.info.memory.geometries") <= before-3, "geometry was not released"  # walls, leaves and bed
 
 
 def run(session):
-    check(session, "laptop", 25, 135000)
-    check(session, "phone", 25, 65000, has_touch=True, viewport=dict(width=390, height=844))
+    check(session, "laptop", 6, 34000)
+    check(session, "phone", 6, 12500, has_touch=True, viewport=dict(width=390, height=844))

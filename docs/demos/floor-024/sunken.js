@@ -5,10 +5,10 @@ import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { lightBed, setBed } from './lake-bed.js';
 import { field, scenery, climbers, barriers, mirrors, bedArea, bedDepth, fromStreet, lanterns, pieces, random, slabs } from './sunken-plan.js';
 import { seeThrough } from './see-through.js';
-import { shadowIndex } from './fewer.js';
+import { distant, shadowIndex } from './fewer.js';
+import { onlySeen } from './only-seen.js';
 
 const loadAt = 400, dropAt = 450;   // metres
-const detailed = 75;                // metres within which the two houses at the square get their full model
 const [cx,cy] = field.center;
 
 const lakeCode = `
@@ -171,7 +171,7 @@ function bedMaterial(source, uniforms) {
 const slim = new Set(['Post','Knot','Rope','Pile','Weed','Sprig']);
 
 // Copies placed pieces into one geometry with small attributes.
-function merge(kit, items) {
+function merge(kit, items, ranges) {
   const sources = items.map(({piece}) => kit[piece]);
   const points = sources.reduce((sum,s) => sum+s.position.count,0), corners = sources.reduce((sum,s) => sum+s.index.count,0);
   const position = new Float32Array(points*3), normal = new Int8Array(points*4), uv = new Uint16Array(points*2), color = new Uint8Array(points*4), index = new Uint32Array(corners);
@@ -184,6 +184,7 @@ function merge(kit, items) {
     spot.quaternion.setFromAxisAngle(axis.y,turn).multiply(tilt.setFromAxisAngle(axis.z,-tip)).multiply(tilt.setFromAxisAngle(axis.x,lean+fallen));
     spot.updateMatrix();
     normals.getNormalMatrix(spot.matrix);
+    if (ranges) ranges.push({...items[n].range,from:k,to:k+s.index.count});
     for (let i=0;i<s.index.count;i++) index[k++] = v+s.index.getX(i);
     for (let i=0;i<s.position.count;i++,v++) {
       p.fromBufferAttribute(s.position,i).applyMatrix4(s.matrix);
@@ -237,8 +238,8 @@ function slabPiece({ring,tops,deep}) {
   return plainPiece(new T.Float32BufferAttribute(position,3),new T.BufferAttribute(new Uint16Array(index),1));
 }
 
-function bedGeometry() {
-  const {u:[u0,u1],v:[v0,v1]} = bedArea, step = 1.5, across = (u1-u0)/step+1, rows = (v1-v0)/step, position = [], away = [], index = [];
+function bedGeometry(step = 1.5) {
+  const {u:[u0,u1],v:[v0,v1]} = bedArea, across = (u1-u0)/step+1, rows = (v1-v0)/step, position = [], away = [], index = [];
   for (let j=0;j<=rows;j++) for (let i=0;i<across;i++) {
     const x = cx+u0+i*step, y = cy+v0+j*step;
     // The outermost points lie far out, so that no view through shallow water ends beside the bed.
@@ -293,7 +294,13 @@ function barrierMesh() {
 
 // ---------- the place in the scene ----------
 
-export function createSunken(scene) {
+// What is large enough to change on its own, what is not drawn from afar, what throws a shadow of its own outline, and how far apart the
+// points of the light copies lie, in metres.
+const own = new Set(['Tower','Bell','Steps']), gone = new Set(['Knot','Brace','Slabs']), uprights = new Set(['Post','Rope','Pile']);
+const coarse = {Plank0:.09,Plank1:.09,Plank2:.09,Bank0:.15,Bank1:.15,Bank2:.15,Rubble0:.35,Rubble1:.35,Post:.12,Rope:.1,Bell:.3};
+const coarser = {Pile:.15,Joist:.12};   // on phones only
+
+export function createSunken(scene, sun = null) {
   const uniforms = {uTime:{value:0},uWind:{value:6},uWet:{value:0},uDay:{value:1},uLamps:{value:lanterns.map(([x,y,h]) => new T.Vector3(x,h,-y))}};
   const barrier = barrierMesh();
   scene.add(barrier);
@@ -310,55 +317,51 @@ export function createSunken(scene) {
     const solid = seeThrough(dressPieces(kit.Tower.material,uniforms,false),true), leaves = seeThrough(dressPieces(kit.Weed.material,uniforms,true),true);
     for (const texture of [solid.map,leaves.map]) texture.anisotropy = 8;
     const group = Object.assign(new T.Group(),{name:'Sunken town'}), {fixed,green,near,same,far} = scenery(simple);
-    function add(items, material, shows = () => true) {
-      if (!items.length) return;
-      const mesh = new T.Mesh(merge(kit,items),material);
-      mesh.receiveShadow = true;
-      mesh.userData.shows = shows;
-      group.add(mesh);
-      return mesh;
-    }
-    // Draws `seen` and `both`, but casts the shadow of `both` and `cast`: one mesh with two overlapping ranges.
-    function addCaster(seen, both, cast) {
-      const mesh = add([...seen,...both,...cast],solid), {geometry} = mesh, corners = items => items.reduce((sum,{piece}) => sum+kit[piece].index.count,0);
-      const first = corners(seen), middle = corners(both), show = () => geometry.setDrawRange(0,first+middle);
-      mesh.onBeforeShadow = () => geometry.setDrawRange(first,Infinity);
-      mesh.onAfterShadow = show;
-      mesh.userData.casts = true;
-      show();
-    }
-    // Four quarters around the tower, so that what lies behind the camera is not drawn.
-    const small = new Set(['Knot','Brace','Slabs']), upright = new Set(['Post','Rope','Pile']), heaps = ['Rubble0','Rubble1','Bell'];
+    const heaps = ['Rubble0','Rubble1','Bell'];
     slabs.forEach((slab,i) => { kit['Slab'+i] = slabPiece(slab); });
     for (const name of heaps) kit[name+'-hull'] = wrapped(kit[name]);
-    // The tower throws its shadow by joined points a quarter of a metre apart.
-    const {position,index,matrix} = kit['Tower-far'];
-    if (!simple) kit['Tower-hull'] = plainPiece(position,shadowIndex(T,{attributes:{position},index},.25/matrix.getMaxScaleOnAxis()),matrix);
-    const hulls = simple ? [] : [{piece:'Tower-hull',at:[cx,cy,0],turn:0},...same,...fixed.filter(o => heaps.includes(o.piece)).map(o => ({...o,piece:o.piece+'-hull'}))];
-    const decks = simple ? [] : slabs.map((slab,i) => ({piece:'Slab'+i,at:[0,0,0],turn:0,middle:slab.ring.reduce(([x,y],p) => [x+p[0]/slab.ring.length,y+p[1]/slab.ring.length],[0,0])}));
-    for (let q=0;q<4;q++) {
-      const here = items => items.filter(({at,middle:[x,y] = at}) => Number(x > cx+3)+2*Number(y > cy-5) === q);
-      const middle = [cx+(q%2 ? 15 : -12),cy+(q > 1 ? 4 : -16)];
-      const main = here(fixed).filter(o => !small.has(o.piece));
-      addCaster(main.filter(o => !upright.has(o.piece)),main.filter(o => upright.has(o.piece)),here([...hulls,...decks]));
-      add(here(fixed).filter(o => small.has(o.piece)),solid,({x,z}) => Math.hypot(x-middle[0],z+middle[1]) < 22);
-      add(here(far),solid);
-    }
-    add([...green,...climbers(kit[simple ? 'Tower-far' : 'Tower'].ledges)],leaves);
-    const close = ({x,z}) => near.length && Math.hypot(x-cx,z+cy) < detailed;
-    add(near,solid,close);
-    add(same,solid,p => !close(p));
-    const bed = new T.Mesh(bedGeometry(),bedMaterial(solid,uniforms));
-    bed.receiveShadow = true;
+    // Lighter copies for the distance and for the shadow, made of joined points this many metres apart.
+    const joined = (name, apart) => {
+      const {position,normal,uv,color,index,matrix} = kit[name], geometry = Object.assign(new T.BufferGeometry(),{index});
+      Object.entries({position,normal,uv,color}).forEach(([key,a]) => geometry.setAttribute(key,a));
+      return {geometry,matrix,apart:apart/matrix.getMaxScaleOnAxis()};
+    };
+    const plain = (name, apart) => { const {geometry,matrix,apart:own} = joined(name,apart); return plainPiece(geometry.attributes.position,shadowIndex(T,geometry,own),matrix); };
+    const lighter = (name, apart) => { const {geometry,matrix,apart:own} = joined(name,apart), {attributes,index} = distant(T,geometry,own); return {...attributes,index,matrix}; };
+    kit['Tower-hull'] = plain('Tower-far',.25);
+    for (const [name,apart] of Object.entries(simple ? {...coarse,...coarser} : coarse)) if (kit[name]) kit[name+'-light'] = lighter(name,apart);
+    for (const name of ['Post','Rope','Pile']) kit[name+'-hull'] = plain(name,.12);
+    // Small things in one square of six metres change together; a large one by its own middle.
+    const square = ([x,y]) => [6*Math.round(x/6),1,-6*Math.round(y/6)];
+    const tiers = (items, far, limit) => items.flatMap(o => {
+      const hub = square(o.middle ?? o.at), light = far(o);
+      return [{...o,range:{hub,furthest:light === o ? Infinity : limit}},...light && light !== o ? [{...o,...light,range:{hub,nearest:limit}}] : []];
+    });
+    const place = ({piece}) => kit[piece+'-light'] ? {piece:piece+'-light'} : null;
+    // Of the paving, first the sides of the joints go, then the worn rims of the stones; what is walked on stays.
+    const paved = o => o.piece.startsWith('Paving'), fades = simple ? [[.3,10],[.9,16]] : [[.3,30],[.9,45]];
+    const seen = [...fixed.filter(paved).map(o => ({...o,range:{hub:[0,0,0],fades}})),
+      ...tiers(fixed.filter(o => !own.has(o.piece) && !paved(o)),o => gone.has(o.piece) ? null : place(o) ?? o,simple ? 11 : 16),
+      ...tiers(fixed.filter(o => own.has(o.piece)),o => place(o) ?? (kit[o.piece+'-far'] ? {piece:o.piece+'-far'} : o),simple ? 14 : 30),
+      ...tiers(near,(o) => ({piece:o.piece+'-far'}),34),...(simple ? same : []).map(o => ({...o,range:{hub:square(o.at)}})),
+      ...far.map(o => ({...o,range:{hub:square(o.at)}}))];
+    const casting = simple ? [] : [{piece:'Tower-hull',at:[cx,cy,0],turn:0},...same,...fixed.filter(o => heaps.includes(o.piece) || uprights.has(o.piece)).map(o => ({...o,piece:o.piece+'-hull'})),
+      ...slabs.map((_,i) => ({piece:'Slab'+i,at:[0,0,0],turn:0}))].map(o => ({...o,range:{hub:[0,0,0],shade:true}}));
+    const walls = [], growing = [], one = onlySeen(T,merge(kit,[...seen,...casting],walls),solid,walls,{sun});
+    one.mesh.userData.casts = true;
+    const herbs = [...green,...climbers(kit[simple ? 'Tower-far' : 'Tower'].ledges)].map(o => ({...o,range:{hub:square(o.at),furthest:o.piece === 'Sprig' ? simple ? 14 : 26 : simple ? 45 : Infinity}}));
+    const two = onlySeen(T,merge(kit,herbs,growing),leaves,growing,{twoSided:true,size:6});
+    for (const {group:part} of [one,two]) { part.userData.shows = () => true; group.add(part); }
+    const ground = bedGeometry(simple ? 2.25 : 1.5), {group:bed,mesh:floor} = onlySeen(T,ground,bedMaterial(solid,uniforms),[{from:0,to:ground.index.count,hub:[0,0,0]}],{size:9});
     bed.userData.shows = ({x,z}) => Math.hypot(x-cx,z+cy) < 160;
     group.add(bed);
     const {texture,area} = bedTexture();
-    return {group,texture,area,simple,resources:[texture,solid,leaves,bed.material,solid.map,solid.normalMap,solid.roughnessMap]};
+    return {group,one,texture,area,simple,resources:[texture,solid,leaves,floor.material,solid.map,solid.normalMap,solid.roughnessMap]};
   }
   function drop() {
     scene.remove(town.group);
     setBed();
-    for (const mesh of town.group.children) mesh.geometry.dispose();
+    town.group.traverse(o => o.geometry?.dispose());
     for (const resource of town.resources) resource.dispose();
     town = null;
   }
@@ -386,10 +389,9 @@ export function createSunken(scene) {
       uniforms.uWet.value = wet;
       uniforms.uDay.value = day;
       lightBed(1-day);
-      for (const mesh of town.group.children) {
-        mesh.visible = mesh.userData.shows(player);
-        mesh.castShadow = !phone && mesh.userData.casts && away < 60;
-      }
+      for (const part of town.group.children) part.visible = part.userData.shows(player);
+      const casts = !phone && away < 60, {one} = town;
+      if (one.mesh.castShadow !== casts) { one.mesh.castShadow = casts; one.again(); }
     }
   };
 }
