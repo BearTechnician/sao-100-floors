@@ -14,6 +14,7 @@ const KINDS = ['townswoman', 'traveller', 'merchant', 'ranger', 'guard', 'smith'
 const NEAR_COUNT = 10;      // most people drawn in full detail at once
 const NEAR_DISTANCE = 16;
 const SHADOW_DISTANCE = 55;   // with nobody nearer than this, people cast no shadows: they would be a few pixels
+const SHADOW_REACH = 80;      // whoever is further away needs no shadow of their own
 const FAR_DISTANCE = 170;   // nobody is drawn beyond this; the town is smaller, so inside it nobody comes or goes
 const PACK_STEP = 2.5;      // sort out who is far away or behind the camera after it moves this far,
 const PACK_TURN = 0.2;      // or turns by this angle
@@ -104,7 +105,7 @@ export async function createVillagers(people) {
     farMesh.name = `villagers_${kind}_far`;
     nearMesh.name = `villagers_${kind}_near`;
     farMesh.castShadow = farMesh.receiveShadow = nearMesh.receiveShadow = true;
-    const crowd = { farMesh, nearMesh, hidden, all: members.length, seen: members.length };   // `seen` come first; everybody casts a shadow
+    const crowd = { farMesh, nearMesh, hidden, all: members.length, seen: members.length };   // how many of the first ones cast a shadow, and how many are drawn
     farMesh.onBeforeShadow = () => { shadowBody.before(); farMesh.count = crowd.all; };
     farMesh.onAfterShadow = () => { shadowBody.after(); farMesh.count = crowd.seen; };
     nearMesh.frustumCulled = false;
@@ -117,7 +118,7 @@ export async function createVillagers(people) {
       matrix.compose(new THREE.Vector3(person.x, person.y, person.z), rotation.setFromAxisAngle(up, person.yaw), new THREE.Vector3(size, size, size));
       const shade = 0.84 + variation(everyone.length + 500) * 0.16;
       tint.setRGB(shade, shade * (0.96 + v * 0.04), shade * (0.92 + v * 0.08));
-      const record = { crowd: k, slot, person, shown: true, drawn: true, seen: true, tint: tint.clone(), position: new THREE.Vector3(person.x, person.y + 1, person.z), near: matrix.clone().multiply(near.matrix), far: matrix.clone().multiply(far.matrix), distance: 0 };
+      const record = { crowd: k, slot, person, shown: true, drawn: true, seen: true, casts: true, tint: tint.clone(), position: new THREE.Vector3(person.x, person.y + 1, person.z), near: matrix.clone().multiply(near.matrix), far: matrix.clone().multiply(far.matrix), distance: 0 };
       farMesh.setMatrixAt(slot, record.far);
       farMesh.setColorAt(slot, record.tint);
       nearMesh.setColorAt(0, record.tint); // creates the colour buffer before the first compile
@@ -131,27 +132,27 @@ export async function createVillagers(people) {
   let casting = true;
   const lastPack = new THREE.Vector3(Infinity, 0, 0);
   const lastLook = new THREE.Vector3(); const look = new THREE.Vector3(); const toward = new THREE.Vector3();
-  // Those in view come first in every crowd, then those who only cast a shadow; the rest cost nothing. Returns whether anybody came or went.
+  // Both passes draw the first ones of a crowd. In view come first, then those who only cast a shadow: they are skipped in the picture.
+  // Where more people are far off than behind the camera, those far off come last instead: they are skipped in the shadow.
+  // The rest cost nothing. Returns whether the shadows changed.
   function pack(camera) {
     lastPack.copy(camera.position); lastLook.copy(look); let changed = false; let turned = false; let nearest = Infinity;
     const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * Math.hypot(1, camera.aspect)) + VIEW_MARGIN; const edge = Math.cos(Math.min(half, Math.PI));
     for (const r of everyone) { const drawn = r.shown && r.position.distanceTo(camera.position) < FAR_DISTANCE; if (drawn !== r.drawn) { r.drawn = drawn; changed = true; }
       toward.subVectors(r.position, camera.position); const away = toward.length(); if (drawn) nearest = Math.min(nearest, away); const seen = drawn && (away < BESIDE || toward.dot(look) > edge * away);
-      if (seen !== r.seen) { r.seen = seen; turned = true; } }
+      if (seen !== r.seen) { r.seen = seen; turned = true; }
+      const casts = away < SHADOW_REACH + (r.casts ? 15 : 0); if (casts !== r.casts) { r.casts = casts; if (casts && drawn) changed = true; else turned = true; } }
     if (nearest < SHADOW_DISTANCE + (casting ? 7 : 0) !== casting) { casting = !casting; changed = true; for (const { farMesh } of crowds) farMesh.castShadow = casting; }
     if (!changed && !turned) return false;
-    for (const { farMesh } of crowds) farMesh.count = 0;
-    for (const first of [true, false]) for (const r of everyone) {
-      if (!r.drawn || r.seen !== first) continue;
-      const { farMesh } = crowds[r.crowd];
-      r.slot = farMesh.count;
-      farMesh.setMatrixAt(r.slot, r.far);
-      farMesh.setColorAt(r.slot, r.tint);
-      farMesh.count += 1;
-    }
-    for (const crowd of crowds) { const { farMesh } = crowd; crowd.all = farMesh.count; crowd.seen = 0; farMesh.visible = crowd.all > 0; farMesh.instanceMatrix.needsUpdate = farMesh.instanceColor.needsUpdate = true; }
-    for (const r of everyone) if (r.seen) crowds[r.crowd].seen += 1;
-    for (const { farMesh, seen } of crowds) farMesh.count = seen;
+    crowds.forEach((crowd, k) => {
+      const { farMesh } = crowd; const drawn = everyone.filter((r) => r.crowd === k && r.drawn);
+      const behind = drawn.filter((r) => !r.seen); const far = drawn.filter((r) => r.seen && !r.casts); const near = drawn.filter((r) => r.seen && r.casts);
+      const swap = far.length > behind.filter((r) => r.casts).length; const back = swap ? behind.filter((r) => r.casts) : behind;
+      const order = swap ? [...back, ...near, ...far] : [...near, ...far, ...back];
+      order.forEach((r, slot) => { r.slot = slot; farMesh.setMatrixAt(slot, r.far); farMesh.setColorAt(slot, r.tint); });
+      crowd.all = swap ? back.length + near.length : order.length; crowd.seen = swap ? order.length : near.length + far.length;
+      farMesh.count = crowd.seen; farMesh.visible = order.length > 0; farMesh.instanceMatrix.needsUpdate = farMesh.instanceColor.needsUpdate = true;
+    });
     lastCamera.x = Infinity;
     return changed;
   }

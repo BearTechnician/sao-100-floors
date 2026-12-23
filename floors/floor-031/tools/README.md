@@ -11,6 +11,7 @@ gltfpack -i /tmp/greystone_raw.glb -cc -kn -km -vp 16 -vt 16 -vn 8 \
   -o docs/demos/floor-031/models/greystone_village_twin_crest_citadel.glb
 python3 floors/floor-031/tools/validate_floor_031_blockout.py      # contract, site copy, model
 node floors/floor-031/tools/blockout-loader.test.mjs
+node floors/floor-031/tools/shared-systems.test.mjs                # sky presets, sword skills and quick bar fit the shared modules
 node floors/floor-031/tools/walk-ground.test.mjs                   # where a player on foot can and cannot go
 python3 floors/floor-031/tools/test_validator.py
 ```
@@ -26,7 +27,7 @@ The notes below name scripts by file name only; look for them here:
 
 | Folder | What is in it |
 |---|---|
-| top level | pages, `floor31-game.js`, `world-engine.js`, `world-data.js`, `villagers.js`, `walk-ground.js`, `links.js`, `blockout-loader.js`, their data and map pictures |
+| top level | pages, `floor31-game.js`, `world-engine.js`, `world-data.js`, `villagers.js`, `walk-ground.js`, `sky.js`, `sword-skills.js`, `links.js`, `blockout-loader.js`, their data and map pictures |
 | `assets/architecture/` | houses, inn, shops, arena, market, gates, citadel, drawbridge, ruin, with the shared `building-kit.js` and `stonework.js` |
 | `assets/landscape/` | citadel island and lake, river, mine valley, outskirts, waysides, farm models |
 | `assets/vegetation/` | conifers and forest floor |
@@ -112,7 +113,7 @@ Our own design: a castle in three wards that climb an island. It borrows only th
 
 - Data: `citadel` in `blockout.json` (`lake`, `wards`, `halls`, `houses`, `pool`), written by `export_blockout.py`. Floors: lower ward 4 m, middle 16 m, upper 28 m, sanctum door 31 m, spire about 102 m.
 - `citadel.js`: bridge, gate, walls, stairs, keep, gardens, halls and their doors. The bridge has a timber leaf with chains; it does not move yet. The raised grille in the wall of the upper ward is the door of the trap corridor.
-- `citadel-island.js`: rock of the island, meadow, broken cliff where the floor ends (about 339 m out, `rimAt()`), water of lake, river and pool, trees on the island. There are no mountains on the horizon: past the edge one sees the sky and a sea of clouds, both drawn by the sky shader in `world-engine.js`.
+- `citadel-island.js`: rock of the island, meadow, broken cliff where the floor ends (about 339 m out, `rimAt()`), water of lake, river and pool, trees on the island. There are no mountains on the horizon: past the edge one sees the shared sky and its sea of clouds (`sky.js`).
 - Shadows: `SUN_SPOTS` in `world-engine.js` aims the shadow map at the town, the citadel, the wood or the mine, whichever is near. The villagers are not drawn while the player is at the citadel or in the wood.
 - 2D map: `map.html` shows `floor-031-survey.webp`, drawn from the real scene: 1 unit = 1 metre, the arena at (640, 360). The first painted map (`floor-031.webp`, not to scale, no lake, river or fields) is a switch in its corner; `art` and `calibration` in `blockout.json` belong to that one only.
 - Player on the map: when the menu opens the map, `index.html` sends `getMapSpot()` of the game to the frame (`floor031:player`); `map.html` draws the arrow. In a room it is a dot at the outdoor door of that room. The page opened by itself shows no player.
@@ -144,7 +145,7 @@ A walking player enters the same rooms through their doors. `door` in each room 
   The clue decides the watch: neighbour = 1 guard, but the shelves must be searched first; lock = 2 guards; digging = 3 guards.
   `store-guards.js` holds rounds, sight and cover; `store-guards.test.mjs` proves for every watch that there is always a way to the ledger and back unseen, and that the endings exclude each other. Whoever is seen for `PATIENCE` seconds is put outside the grate; ledger and clues stay.
   Left out: S5 (the main story is not on the page), Col, EXP, standing and items (no purse), the three days in hiding (Zhou Yi is simply gone), fights. Nothing is saved: leaving the game starts the quest over. Guards slide along with a slight bob; the models have no walk.
-- `steel-rim.js` 鋼鐵邊緣: the sky dome paints the underside of the next floor, ten vast pillars and the open strip of sky with cloud banks between the floors (`FAR_STEEL`, used in `world-engine.js`) at 3.5 km, the true rim of a floor 7 km wide; no draw call, about 1 ms a frame on the development PC, colours follow the weather, and at dusk the glow stands in the gap on the side of the sun. Shape and light follow how the novels and the anime describe a floor (rim open to the sky but for the pillars, one smooth lid above); no picture was copied. The height is stretched from the true 400 m to 900 m, as at 400 m the underside would hardly show. The truss in the cliff is one mesh (`createSteelRim`), not walked on. `steelRail` is the railing of the lookout; `rimRailings` sets seven broken pieces along the edge of the wood. The number of pillars is an AI proposal. Worst measured view: 117 draw calls, 1,188,986 triangles, so next to nothing is left of the limits (120 / 1.2 M).
+- `steel-rim.js` 鋼鐵邊緣: `createFarSteel()` paints the underside of the next floor and ten vast pillars at 3.5 km, the true rim of a floor 7 km wide, on a box round the camera (one draw call). The sky and the clouds behind them are the shared ones; the lid is almost clear overhead, so the clouds on it show. Shape and light follow how the novels and the anime describe a floor (rim open to the sky but for the pillars, one smooth lid above); no picture was copied. The height is stretched from the true 400 m to 900 m, as at 400 m the underside would hardly show. The truss in the cliff is one mesh (`createSteelRim`), not walked on. `steelRail` is the railing of the lookout; `rimRailings` sets seven broken pieces along the edge of the wood. The number of pillars is an AI proposal. Worst measured frames with the shadows drawn again, highest quality: 114 draw calls and 1,186,408 triangles from above, 118 and 1,152,669 while playing with a sword skill running. Little is left of the limits (120 / 1.2 M).
 - `slum-ruin.js` 廢料場：the burnt stall (`RUIN`) and where the people of the quest stand outdoors. `viewer.showPeople(zone, there)` sends Zhou Yi from the arena to the ruin. The survey picture does not show the ruin yet.
 - `outskirts.js` 城鎮外圍：roofs, beacons, buttresses and roofed walks on the baked town wall; the grey forecourt of the south gate instead of the white one of the model; crest banners and fires along the avenues; palisade, watch-post and goods at the edge of the slum; the landing on the lake; the woodcutters' camp; groves of pines in the meadows (`meadowPines()`), none within 45 m of the wall. The camp and its two roads (`ROADS`, `FOREST_ROADS` in `mud-ground.js`) are not on the picture of the map.
   People further than 170 m from the camera are not drawn, those behind it only cast their shadow (`villagers.js`), the mine rock casts none while the town is lit (`world-engine.js`), and the roots and logs of the wood are cut into blocks so that those behind the camera are skipped (`forest-floor.js`). Together that pays for all of the above.
@@ -172,10 +173,18 @@ Each link joins two map markers and works both ways. `kind`: `walk`, `door` (a f
 - On the map view the buttons move the camera; after LINK START the player walks the same routes.
 - `validate_floor_031_blockout.py` rejects unknown places, places that no link reaches, and flags that the floor's documents do not mention.
 
+## 共用系統 / shared systems
+
+- 天空 (S04, `docs/shared/sky`): `sky.js` uses the clock, sun, moon, stars and clouds of the whole tower. The floor only adds its three weathers (`WEATHER_PRESETS` in `world-data.js`: tint, own clouds, fog) and the steel. Players always have the tower clock (JST), so it can be night on the page; the buttons Live / Day / Dusk / Night are for the view from above only and end with LINK START. By night a little extra light stays so that one finds the way.
+- 技能 (S11, `docs/demos/floor-001/palette.js`, `practice.js`): quick bar, keys and practice page are those of floor 1 and are kept for all floors in the browser. `index.html` must import `palette.js` with the same `?v=` as `practice.js`, or there are two bars (tested).
+- 動作與劍光 (`docs/shared/avatar`, `docs/shared/sword-trail`): `sword-skills.js` plays the shared movements and draws the trail along the blade. Nothing takes damage: there are no fights on this page.
+- 狀態 (S36, `docs/shared/status-hud`; HP from `docs/shared/stats`): place, level, HP, objective, skill name. HP stays full.
+- 選單、登入、觸控 (S02, S01, `docs/shared/aincrad-hud`): quality and "reduce motion" act on the sky. The switches for sound and the small map do nothing yet: the floor has neither.
+
 ## 步行 / walking
 
 `LINK START` 後玩家站在轉移門前，可步行穿過四座城門、貧民窟、森林、礦谷與要塞，並進入所有走得到的門。場上沒有怪物。
-Keys: WASD or arrows walk, Shift runs, drag turns the camera, F enters, leaves or talks, Space dodges, 1/2/3 skills, M menu. Touch screens get `docs/shared/aincrad-hud`.
+Keys: WASD or arrows walk, Shift runs, drag turns the camera, F enters, leaves or talks, Space dodges, a click cuts, the right button parries, 1/2/3 are the sword skills (keys can be changed on the skill page), M menu. Touch screens get `docs/shared/aincrad-hud`.
 
 - `floor31-game.js` is the player, `walk-ground.js` the collision: a grid of 25 cm cells with the height of the floor and of what stands on it, measured from the drawn models. Cloth, leaves and loose litter do not count; tree trunks do.
 - **Rebuild `walk-ground.bin` after every change to an outdoor model**: serve the repo root (`python -m http.server 8000`), open `http://localhost:8000/floors/floor-031/tools/build_walk_ground.html`, press the button, move the file to `docs/demos/floor-031/`, run `walk-ground.test.mjs` (limit 600 KB). `allowed()` in the page lists where people may go: town, island and wood up to the edge of the floor. The page also lists doors nobody can reach. Rooms need no file; they are measured on entry.

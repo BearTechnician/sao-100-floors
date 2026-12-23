@@ -4,7 +4,8 @@
  * The ground comes from walk-ground.bin outdoors and is measured on the spot indoors.
  */
 import * as THREE from 'three';
-import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
+import { loadKiritoAvatar } from '../../shared/avatar/kirito-rig.js';
+import { createSwordPlay, createTrainingSword } from './sword-skills.js';
 import { createGround, loadGround } from './walk-ground.js';
 import { LIN_MO } from './world-engine.js';
 import { createDrainQuest } from './quests/drain-quest.js';
@@ -33,8 +34,8 @@ function disposeObjectResources(root) {
   for (const geometry of geometries) geometry.dispose();
 }
 
-// Floor 001's enabled player model.
-const PLAYER_ASSET = { filename: 'player_swordsman.glb', targetHeight: 1.74, role: 'player' };
+// The shared Kirito (docs/shared/avatar) with the light version of the model on phones.
+const PLAYER = (phone) => ({ form: 'relaxed', weaponPreset: null, offhandPreset: null, playerUrl: new URL(`../../shared/models/players/hero_kirito${phone ? '_low' : ''}.glb`, import.meta.url).href });
 const GROUND_URL = new URL('./walk-ground.bin', import.meta.url);
 const WALK_SPEED = 4;
 const RUN_SPEED = 7.5;
@@ -45,26 +46,6 @@ const DOOR_REACH = 1.7;          // metres from the spot in front of a door
 const TALK_REACH = 2.4;
 const INDOORS = new Set(['black-market', 'boss-sanctum', 'trap-corridor']);   // markers of places one is not in while standing outside
 const PLACE_REACH = 30;          // the name of the nearest landmark is shown within this distance
-
-function createTrainingSword() {
-  const sword = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({
-    color: 0x8b5a2b,
-    roughness: 0.62,
-    metalness: 0.05,
-  });
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.82, 0.035), wood);
-  blade.position.y = 0.54;
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.055, 0.055), wood);
-  guard.position.y = 0.12;
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.32, 10), wood);
-  grip.position.y = -0.08;
-  const pommel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.06, 10), wood);
-  pommel.position.y = -0.27;
-  sword.add(blade, guard, grip, pommel);
-  sword.userData.woodMaterial = wood;
-  return sword;
-}
 
 // Soft round shadow under the player. The shadow map of the town is not redrawn while they walk.
 function createFootShadow() {
@@ -81,19 +62,18 @@ function createFootShadow() {
  * Callbacks: onStateChange(state), onDialogue(text), onAction(label), onMenu(page), onPrompt({ kind, zh, en } | null),
  * onPlace(landmark | null, room | null). `isMenuOpen()` stops the controls; `behindFade(change)` runs `change` while the screen
  * is dark; `mayEnter(door, from)` returns false (and says why) when a door stays shut; `doorLocks()`: do
- * the conditions of the floor's doors hold? `start`: landmark id, only for tests.
+ * the conditions of the floor's doors hold? `skills`: { readSlot(code), colors } of the shared quick bar; onSkill(id | null).
  */
 export async function startFloor31Game(viewer, {
-  onStateChange, onDialogue, onAction, onMenu, onPrompt, onPlace, isMenuOpen, behindFade, mayEnter, doorLocks, hasFlag,
+  onStateChange, onDialogue, onAction, onMenu, onPrompt, onPlace, isMenuOpen, behindFade, mayEnter, doorLocks, hasFlag, skills, onSkill,
 } = {}) {
   const { contract } = await viewer.ready;
   const camera = viewer.getCamera();
   const controls = viewer.getControls();
   const canvas = viewer.getRenderer().domElement;
-  const [playerResult, town] = await Promise.all([loadSmartGlb(PLAYER_ASSET.filename, PLAYER_ASSET), loadGround(GROUND_URL)]);
-  if (!playerResult?.group || !playerResult.rightHandBone) {
-    throw new Error('Floor 001 player_swordsman.glb did not load with a rightHandBone.');
-  }
+  const phone = window.matchMedia('(pointer: coarse)').matches;
+  const [avatar, town] = await Promise.all([loadKiritoAvatar(PLAYER(phone)), loadGround(GROUND_URL)]);
+  if (!avatar?.group || !avatar.rightHandSocket) throw new Error('The shared player model did not load.');
   const doors = viewer.getDoors().map((door) => ({ ...door, spot: town.near(door.x + door.out[0] * 0.9, door.z + door.out[1] * 0.9, door.y, 1.2) })).filter((door) => door.spot);
   // The old drain has no door outdoors: one comes and goes through the black market or the sanctum.
   const market = doors.find((door) => door.room === 'black-market');
@@ -117,13 +97,12 @@ export async function startFloor31Game(viewer, {
   }
   placeZhou();
 
-  const player = playerResult.group;
+  const player = avatar.group;
   player.name = 'floor31_player';
-  player.traverse((object) => { if (object.isMesh) object.castShadow = false; });
   const sword = createTrainingSword();
-  sword.position.set(0.02, -0.10, 0.08);
-  sword.rotation.set(Math.PI * 0.5, 0, 0);
-  playerResult.rightHandBone.add(sword);
+  avatar.rightHandSocket.add(sword);
+  player.traverse((object) => { if (object.isMesh) object.castShadow = false; });
+  const play = createSwordPlay({ avatar, sword, camera, colors: skills.colors, phone, onSkill });
   const footShadow = createFootShadow();
   player.add(footShadow);
 
@@ -134,7 +113,7 @@ export async function startFloor31Game(viewer, {
   let busy = false;              // walking through a door
   const look = { yaw: 0, pitch: 0.16, distance: CAMERA.outdoors };
   let heading = Math.PI;         // the way the player faces: 0 = +Z (south), PI = north; the camera at yaw 0 stands south of them
-  viewer.getScene().add(player);
+  viewer.getScene().add(player, play.stage);
 
   const movement = new Set();
   const held = { run: false };
@@ -145,8 +124,6 @@ export async function startFloor31Game(viewer, {
   const dodgeWay = new THREE.Vector3();
   let disposed = false;
   let rafId = 0;
-  let attackUntil = 0;
-  let parryUntil = 0;
   let dodgeUntil = 0;
   let walkPhase = 0;
   let pace = 0;
@@ -162,14 +139,15 @@ export async function startFloor31Game(viewer, {
   }
 
   function attack() {
-    if (disposed || busy) return;
-    attackUntil = performance.now() + 360;
-    setAction('Trial strike');
+    if (!disposed && !busy && play.cut()) setAction('Trial strike');
   }
   function parry() {
-    if (disposed || busy) return;
-    parryUntil = performance.now() + 520;
-    setAction('Parry ready');
+    if (!disposed && !busy && play.parry()) setAction('Parry ready');
+  }
+  function useSkill(id) {
+    if (disposed || busy || id == null || isMenuOpen?.() || !play.skill(id)) return false;
+    setAction(['Horizontal', 'Slant', 'Vertical'][id]);
+    return true;
   }
   // Where the held keys point, seen from the camera; false = standing still.
   function readKeys(out) {
@@ -181,7 +159,7 @@ export async function startFloor31Game(viewer, {
     return true;
   }
   function dodge() {
-    if (disposed || busy || performance.now() < dodgeUntil) return;
+    if (disposed || busy || performance.now() < dodgeUntil || !play.dodge()) return;
     dodgeUntil = performance.now() + 300;
     if (!readKeys(dodgeWay)) dodgeWay.set(Math.sin(heading), 0, Math.cos(heading));
     setAction('Dodge');
@@ -237,14 +215,14 @@ export async function startFloor31Game(viewer, {
       ground.setPeople(interior.obstacles());
     }
     if (interior.machine?.setQuest) { interior.machine.setQuest(iron); ground.setPeople(interior.obstacles()); }
-    interior.scene.add(player);
+    play.clear(); interior.scene.add(player, play.stage);
     place = null;
     onPlace?.(null, door);
     return viewer.roomReady();
   }
   function goOutside(door) {
     viewer.closeRoom(); placeZhou();
-    viewer.getScene().add(player);
+    play.clear(); viewer.getScene().add(player, play.stage);
     room = null; ground = town;
     if (door) {
       Object.assign(position, { x: door.spot.x, y: door.spot.y, z: door.spot.z });
@@ -372,10 +350,11 @@ export async function startFloor31Game(viewer, {
     }
     if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') { held.run = true; return; }
     if (event.code === 'Space' && onButton) return;
-    const action = { Space: dodge, KeyF: interact, Digit1: attack, Digit2: parry, Digit3: dodge, KeyM: () => onMenu?.('profile'), KeyK: () => onMenu?.('skills'), KeyJ: () => onMenu?.('journal') }[event.code];
-    if (!action) return;
+    const action = { Space: dodge, KeyF: interact, KeyM: () => onMenu?.('profile'), KeyK: () => onMenu?.('skills'), KeyJ: () => onMenu?.('journal') }[event.code];
+    const skill = action ? null : skills.readSlot(event.code);
+    if (!action && skill == null) return;
     event.preventDefault();
-    if (!event.repeat) action();
+    if (!event.repeat) { if (action) action(); else useSkill(skill); }
   }
   function onKeyUp(event) {
     if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') held.run = false;
@@ -448,7 +427,7 @@ export async function startFloor31Game(viewer, {
       if (now < dodgeUntil) {
         ground.move(position, dodgeWay.x * 8.5 * dt, dodgeWay.z * 8.5 * dt);
         heading = Math.atan2(dodgeWay.x, dodgeWay.z);
-      } else if (readKeys(step)) {
+      } else if (!play.held && readKeys(step)) {
         const speed = held.run ? RUN_SPEED : WALK_SPEED;
         ground.move(position, step.x * speed * dt, step.z * speed * dt);
         const turn = Math.atan2(step.x, step.z) - heading;
@@ -464,10 +443,7 @@ export async function startFloor31Game(viewer, {
     const y = Math.abs(climb) > 1.2 ? position.y : player.position.y + climb * Math.min(1, dt * 16);
     player.position.set(position.x, y, position.z);
     player.rotation.y = heading;
-    playerResult.updatePose?.({ speed: moving ? Math.min(1, pace / RUN_SPEED) : 0, walkPhase, time: timer.getElapsed(), combatReady: now < attackUntil || now < parryUntil });
-    const swing = now < attackUntil ? Math.sin((attackUntil - now) / 360 * Math.PI) * 1.35 : 0;
-    sword.rotation.z = swing;
-    sword.rotation.x = now < parryUntil ? Math.PI * 0.3 : Math.PI * 0.5;
+    play.update(dt, { speed: moving ? Math.min(1, pace / RUN_SPEED) : 0, walkPhase, time: timer.getElapsed() });
 
     if (!busy && now >= nextLook) {
       nextLook = now + 120;
@@ -485,6 +461,7 @@ export async function startFloor31Game(viewer, {
     cancelAnimationFrame(rafId);
     for (const [element, name, listener] of listeners) element.removeEventListener(name, listener);
     bridge.onChange = null;
+    play.dispose();
     player.removeFromParent();
     disposeObjectResources(player);
     timer.dispose();
@@ -497,7 +474,9 @@ export async function startFloor31Game(viewer, {
   return {
     chooseOutcome,
     interact,
-    activateSkill(slot) { [attack, parry, dodge][slot - 1]?.(); },
+    attack, parry, dodge,
+    /** One of the three shared sword skills, by its id in floor-001/palette.js. */
+    useSkill,
     /** For touch controls: hold or release a direction, run, turn the camera. */
     hold(direction, on) { if (on && !isMenuOpen?.()) movement.add(direction); else movement.delete(direction); },
     run(on) { held.run = on; },

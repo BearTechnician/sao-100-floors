@@ -12,5 +12,9 @@ assert.equal(rim * 2, number(/^diameter_km:\s*([\d.]+)/m, read('../README.md')) 
 assert.ok(number(/CEILING = (\d+)/) >= number(/sky_dome_ceiling_height_m:\s*(\d+)/, read('../environment.yaml')), 'not lower than in environment.yaml');
 const rise = (Math.atan(number(/CEILING = (\d+)/) / rim) * 180) / Math.PI; assert.ok(rise > 10 && rise < 15, `${rise} degrees`);
 assert.match(source, /- \$\{LOOKOUT\.toFixed\(5\)\}\) \/ TURN \* N;\s+float off = \(fract\(a\) - 0\.5\)/, 'the lookout faces a gap');
-for (const used of ['${FAR_STEEL}', '...farSteelUniforms()', 'lightFarSteel(skyUniforms, weather)', 'farSteel(col, way, cameraPosition, midColor)']) assert.ok(engine.includes(used), used);
+// Until December 2026 this read "the sky dome of world-engine.js calls farSteel()". That dome is gone: the floor now has the shared sky of the
+// tower, so the steel is a layer of its own in front of it. What must hold is the same: the steel is drawn, lit by the sky and removed again.
+const sky = read(`${demo}sky.js`);
+for (const used of ['createFarSteel()', 'scene.add(steel.mesh)', 'steel.update(camera, L, haze)', 'steel.mesh.removeFromParent()']) assert.ok(sky.includes(used), used);
+assert.ok(engine.includes('createFloorSky('), 'the engine uses sky.js');
 console.log('steel rim: 5 checks passed');

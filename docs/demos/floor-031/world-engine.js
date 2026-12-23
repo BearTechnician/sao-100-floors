@@ -10,6 +10,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadBlockout, landmark, landmarks } from './blockout-loader.js';
 import { WEATHER_PRESETS } from './world-data.js';
+import { createFloorSky } from './sky.js';
 import { batchBuildings, clearBakedBox, clearBakedColumns, clearBakedHouses, createBuilder, createTownMaterials, onPlot } from './assets/architecture/building-kit.js';
 import { createGreystoneInn } from './assets/architecture/greystone-inn.js';
 import { createBlackIronSmithy } from './assets/architecture/black-iron-smithy.js';
@@ -32,15 +33,13 @@ import { FORECOURT, meadowPines, openGround, outskirtWorks } from './assets/land
 import { RUIN_PEOPLE } from './assets/architecture/slum-ruin.js';
 import { BEHIND_WALL, createMist, kilnSmoke, OPEN_GRATE, waysideWorks } from './assets/landscape/waysides.js';
 import { createIslandRock, createLand, createWater, islandPines, rimAt } from './assets/landscape/citadel-island.js';
-import { createSteelRim, FAR_STEEL, farSteelUniforms, lightFarSteel, rimRailings } from './assets/architecture/steel-rim.js';
+import { createSteelRim, rimRailings } from './assets/architecture/steel-rim.js';
 import { drawBridge, riverCourse } from './assets/landscape/forest-river.js';
 import { createMineGround, drawMine, inMine, MINE, minePines } from './assets/landscape/mithril-mine.js';
 
 const MODEL_URL = new URL('./models/greystone_village_twin_crest_citadel.glb', import.meta.url);
 const BLOCKOUT_URL = new URL('./blockout.json', import.meta.url);
-const SKY_RADIUS = 560;
-const ENVIRONMENT_INTENSITY = 0.3;
-const HEMI_SHARE = 0.8; // the sky reflections supply the rest of the ambient light
+const ROOM_SKY = { top: 0x162b3d, middle: 0x4b6a7c, bottom: 0x182530 };   // what shiny things indoors reflect
 const COLOR_TEXTURES = new Set(['map', 'emissiveMap']);
 
 function disposeObjectResources(root) {
@@ -377,10 +376,8 @@ export function startFloor31Viewer(canvas, ui = {}) {
   renderer.shadowMap.autoUpdate = false; // the town is static: redraw only when the light or the scene changes
 
   const scene = new THREE.Scene();
-  const fog = new THREE.FogExp2(WEATHER_PRESETS.canopy_gloom.fogColor, WEATHER_PRESETS.canopy_gloom.fogDensity);
+  const fog = new THREE.FogExp2(0x456070, 0.0024);   // both are set by the sky
   scene.fog = fog;
-  scene.background = new THREE.Color(WEATHER_PRESETS.canopy_gloom.skyMid); // opaque, behind the sky dome
-  scene.environmentIntensity = ENVIRONMENT_INTENSITY;
 
   const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1200);
   const controls = new OrbitControls(camera, canvas);
@@ -388,68 +385,18 @@ export function startFloor31Viewer(canvas, ui = {}) {
   controls.dampingFactor = 0.07;
   controls.maxPolarAngle = Math.PI * 0.495; // stay above the ground
 
-  const skyUniforms = {
-    topColor: { value: new THREE.Color(WEATHER_PRESETS.canopy_gloom.skyTop) },
-    midColor: { value: new THREE.Color(WEATHER_PRESETS.canopy_gloom.skyMid) },
-    bottomColor: { value: new THREE.Color(WEATHER_PRESETS.canopy_gloom.skyBottom) },
-    ...farSteelUniforms(),
-  };
-  const skyGeo = new THREE.SphereGeometry(SKY_RADIUS, 24, 16); // follows the camera, so zooming out never leaves it
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms: skyUniforms,
-    vertexShader: /* glsl */ `
-      varying vec3 vWorldPos;
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp; gl_Position.z = gl_Position.w * 0.999999; // behind everything
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 topColor;
-      uniform vec3 midColor;
-      uniform vec3 bottomColor;
-      varying vec3 vWorldPos;
-      float puffSpot(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float puff(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(puffSpot(i), puffSpot(i + vec2(1.0, 0.0)), f.x), mix(puffSpot(i + vec2(0.0, 1.0)), puffSpot(i + 1.0), f.x), f.y); }
-      ${FAR_STEEL}
-      void main() {
-        vec3 way = normalize(vWorldPos - cameraPosition); float h = way.y;
-        vec3 col = h >= 0.0
-          ? mix(midColor, topColor, pow(clamp(h, 0.0, 1.0), 0.72))
-          : mix(midColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.65));
-        if (h < -0.004) { // the floor hangs above a sea of clouds
-          vec2 p = (cameraPosition.xz + way.xz * ((cameraPosition.y + 90.0) / -h)) * 0.009;
-          float cloud = puff(p) * 0.5 + puff(p * 2.3 + 5.0) * 0.3 + puff(p * 5.1) * 0.2;
-          col = mix(col, mix(midColor * 0.72, midColor * 1.12 + 0.03, smoothstep(0.35, 0.8, cloud)), smoothstep(0.004, 0.12, -h) * 0.9);
-        }
-        col = farSteel(col, way, cameraPosition, midColor);
-        gl_FragColor = vec4(col, 1.0);
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-  const sky = new THREE.Mesh(skyGeo, skyMat);
-  sky.frustumCulled = false;
-  sky.renderOrder = 100; // last of the solid things, so that only the sky one can see is worked out
-  scene.add(sky);
-
-  // Sky reflections (PMREM), rebuilt from the same sky shader whenever the weather changes.
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const environmentScene = new THREE.Scene();
-  environmentScene.add(new THREE.Mesh(skyGeo, skyMat));
-  let environmentTarget = null;
-  function updateEnvironment() {
-    const next = pmrem.fromScene(environmentScene, 0, 1, SKY_RADIUS * 2);
-    scene.environment = next.texture;
-    environmentTarget?.dispose();
-    environmentTarget = next;
+  // Rooms have the same soft reflections at any hour: they are lit by their own lamps.
+  function createRoomLight() {
+    const pmrem = new THREE.PMREMGenerator(renderer); const from = new THREE.Scene(); const g = new THREE.SphereGeometry(10, 24, 16);
+    const colour = (hex) => ({ value: new THREE.Color(hex) });
+    const m = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { top: colour(ROOM_SKY.top), middle: colour(ROOM_SKY.middle), bottom: colour(ROOM_SKY.bottom) },
+      vertexShader: 'varying vec3 at; void main() { at = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 top; uniform vec3 middle; uniform vec3 bottom; varying vec3 at; void main() { float h = normalize(at).y; gl_FragColor = vec4(mix(middle, h > 0.0 ? top : bottom, pow(abs(h), h > 0.0 ? 0.72 : 0.65)), 1.0); }' });
+    from.add(new THREE.Mesh(g, m)); const target = pmrem.fromScene(from, 0, 1, 20); g.dispose(); m.dispose(); pmrem.dispose(); return target;
   }
+  const roomLight = createRoomLight();
 
-  const hemi = new THREE.HemisphereLight(0x9ac6e2, 0x3b433c, 0.92 * HEMI_SHARE);
+  const hemi = new THREE.HemisphereLight(0x9ac6e2, 0x3b433c, 0.92);
   scene.add(hemi);
 
   const sun = new THREE.DirectionalLight(0xf4e6d2, 2.05);
@@ -487,10 +434,11 @@ export function startFloor31Viewer(canvas, ui = {}) {
   let slumCovered = null;     // set once the contract is loaded
   let slumShown = true;
   let place = null; // null = overview, otherwise a landmark id
-  let baseFogDensity = WEATHER_PRESETS.canopy_gloom.fogDensity;
   let userMoved = false;
   let mistMaterials = new Set();
   let activeWeather = 'canopy_gloom';
+  const floorSky = createFloorSky({ renderer, scene, camera, weather: activeWeather });
+  let smokeDue = 0;
   let rafId = 0;
   let disposed = false;
   let resolveReady;
@@ -523,8 +471,8 @@ export function startFloor31Viewer(canvas, ui = {}) {
     const { at, half, near, far } = SUN_SPOTS[spot]; const lens = sun.shadow.camera;
     for (const rock of [mineRock, islandRock]) if (rock) rock.castShadow = spot !== 'town';   // nothing of their shadows shows in the town
     sun.target.position.fromArray(at);
-    sun.position.fromArray(WEATHER_PRESETS[activeWeather].sunPos).setLength(far / 2).add(sun.target.position);
-    lens.left = lens.bottom = -half; lens.right = lens.top = half; lens.near = near; lens.far = far; lens.updateProjectionMatrix();
+    sun.position.copy(floorSky.light.way).setLength(far / 2).add(sun.target.position);
+    lens.left = lens.bottom = -half; lens.right = lens.top = half; lens.near = Math.min(near, floorSky.light.way.y < 0.5 ? 10 : near); lens.far = far; lens.updateProjectionMatrix();
     renderer.shadowMap.needsUpdate = true;
   }
 
@@ -546,7 +494,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
     if (!modelRoot || !hasInterior(id)) return null;
     leaveInterior();
     interior = createInterior(id, townMaterial, blockout.data.combat, variant);
-    interior.scene.environment = scene.environment;
+    interior.scene.environment = roomLight.texture;
     renderer.shadowMap.needsUpdate = true;
     warming = interior;
     ui.onInterior?.(id);
@@ -616,26 +564,23 @@ export function startFloor31Viewer(canvas, ui = {}) {
     if (!weather) return false;
 
     activeWeather = key;
-    skyUniforms.topColor.value.setHex(weather.skyTop);
-    skyUniforms.midColor.value.setHex(weather.skyMid);
-    skyUniforms.bottomColor.value.setHex(weather.skyBottom);
-    lightFarSteel(skyUniforms, weather);
-    fog.color.setHex(weather.fogColor);
-    baseFogDensity = weather.fogDensity;
-    hemi.color.setHex(weather.hemiSky);
-    hemi.groundColor.setHex(weather.hemiGround);
-    hemi.intensity = weather.hemiIntensity * HEMI_SHARE;
-    sun.color.setHex(weather.sunColor);
-    sun.intensity = weather.sunIntensity;
-    sunSpot = null;
-    aimSun();
+    floorSky.setWeather(key);
     for (const material of mistMaterials) material.opacity = weather.mistOpacity;
-    smoke?.setWeather(weather);
-    scene.background.setHex(weather.skyMid);
-    updateEnvironment();
-    if (interior) interior.scene.environment = scene.environment;
-    renderer.shadowMap.needsUpdate = true;
+    smokeDue = 0;
     return true;
+  }
+  // Sun, shadows and smoke after the shared sky has moved on. Weather fog is tuned for fogReferenceDistance; it is thinner when zoomed
+  // further out, so that the town never vanishes.
+  function updateSky(dt) {
+    const reach = blockout ? blockout.data.view3d.fogReferenceDistance / Math.max(controls.getDistance(), 1) : 1;
+    if (floorSky.update(dt, { hemi, fog }, Math.min(1, reach))) sunSpot = null;
+    const { light } = floorSky;
+    sun.color.copy(light.color); sun.intensity = light.intensity;
+    rim.intensity = 0.45 * (1 - 0.7 * light.night);
+    if (smoke && (smokeDue -= dt) <= 0) {
+      smokeDue = 1;
+      smoke.setWeather({ hemiSky: hemi.color, hemiIntensity: hemi.intensity + 0.3 * (1 - light.night), sunColor: light.color, sunIntensity: light.intensity, sunPos: light.way.toArray(), mistOpacity: WEATHER_PRESETS[activeWeather].mistOpacity });
+    }
   }
 
   // Swap the cone trees baked into the town model for real conifers.
@@ -708,6 +653,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
       litter = scene.getObjectByName('forest_litter');
       mist = createMist(fog.color); scene.add(mist);
       addVillagers(root, contract);
+      root.traverse((part) => { if (part.isMesh && part.geometry.index?.count === 0) part.visible = false; });   // built anew by placeBuildings; an empty mesh still costs draw calls
       if (!(ui.initialFocus && focusLandmark(ui.initialFocus))) frameModel();
       setWeather(activeWeather);
       if (ui.onReady) ui.onReady({ landmarks: landmarks(contract), links: contract.data.links, place });
@@ -760,7 +706,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
       reportStats();
       return;
     }
-    sky.position.copy(camera.position);
+    updateSky(dt);
     gate?.update(dt);
     smoke?.update(camera, dt);
     water?.update(dt);
@@ -771,9 +717,6 @@ export function startFloor31Viewer(canvas, ui = {}) {
     if (villagers?.update(camera, dt)) renderer.shadowMap.needsUpdate = true;
     forest?.update(camera, dt);
     forestFloor?.update(camera, dt);
-    // Weather fog is tuned for fogReferenceDistance; thin it when zoomed further out so the town never vanishes.
-    const reach = blockout ? blockout.data.view3d.fogReferenceDistance / Math.max(controls.getDistance(), 1) : 1;
-    fog.density = baseFogDensity * Math.min(1, reach);
     renderer.render(scene, camera);
     reportStats();
   }
@@ -793,14 +736,14 @@ export function startFloor31Viewer(canvas, ui = {}) {
     controls.dispose();
     interior?.dispose();
     interior = null;
+    floorSky.dispose();
     disposeObjectResources(scene);
     drawbridge?.mesh.dispose();
     villagers?.dispose();
     forest?.dispose();
     forestFloor?.dispose();
     sun.shadow.dispose();
-    environmentTarget?.dispose();
-    pmrem.dispose();
+    roomLight.dispose();
     renderer.renderLists.dispose();
     renderer.dispose();
   }
@@ -815,6 +758,11 @@ export function startFloor31Viewer(canvas, ui = {}) {
     leaveInterior() { const id = place; return leaveInterior() && focusLandmark(id); },
     getInterior: () => interior,
     setWeather,
+    /** Another time of day for the view from above: a key of SKY_TIMES. */
+    setTime(time) { floorSky.preview(walking || time === 'live' ? null : time); },
+    getClock: () => floorSky.clock,
+    getSky: () => floorSky.sky,
+    setQuality(choice) { floorSky.setQuality(choice); },
     dispose,
     getScene: () => scene,
     getCamera: () => camera,
@@ -824,6 +772,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
     setWalking(on) {
       walking = on;
       controls.enabled = !on;
+      if (on) floorSky.preview(null);
       if (!on) leaveInterior();
       camera.near = on ? 0.12 : 0.5;
       camera.updateProjectionMatrix();
@@ -855,7 +804,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
       };
       scene.updateMatrixWorld(true);
       buildings.eachSolid(visit);
-      const skip = new Set([buildings.group, forest?.group, villagers?.group, smoke?.mesh, sky]);
+      const skip = new Set([buildings.group, forest?.group, villagers?.group, smoke?.mesh, floorSky.sky.group]);
       const walk = (object) => {
         if (skip.has(object) || (!object.visible && object.name !== 'forest_roots_logs_rocks')) return;
         const { geometry, material } = object;

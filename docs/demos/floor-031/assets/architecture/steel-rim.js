@@ -1,7 +1,8 @@
 /**
  * The steel of the castle round Floor 31 (lore/world-charter.md, lore/STRATA_BIBLE.md).
  * Far away: the underside of the next floor and the pillars that carry it, 3.5 km off like the true rim of a floor 7 km wide. They are
- * painted by the sky dome (FAR_STEEL), so they cost no draw call, cannot be clipped, and shift correctly as one walks.
+ * painted on a box round the camera (createFarSteel), so they cannot be clipped and shift correctly as one walks. The sky and the clouds
+ * behind them are the shared ones of the tower (sky.js).
  * Near by: the truss that holds the rock of this floor (one mesh, one draw call, not solid, no shadow) and the railings.
  * Units: metres; the grass is at y = -0.1.
  */
@@ -16,67 +17,74 @@ export const CEILING = 900;
 export const PILLARS = 10;
 const LOOKOUT = Math.atan2(YARDS.lookout.z, YARDS.lookout.x);
 
-/**
- * GLSL for the sky dome: `vec3 farSteel(vec3 sky, vec3 way, vec3 eye, vec3 tone)` lays the steel over the colour of the sky.
- * Needs puff(vec2) and the uniforms of farSteelUniforms(). The lookout faces the gap between two pillars.
- */
-export const FAR_STEEL = /* glsl */ `
-  uniform vec3 sunWay; uniform vec3 sunGlow; uniform float haze;
+const vertexShader = /* glsl */ `
+  varying vec3 vWay;
+  void main() {
+    vWay = position;
+    gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position.z = gl_Position.w * 0.999999; // behind everything
+  }
+`;
+const fragmentShader = /* glsl */ `
+  uniform vec3 sunWay; uniform vec3 sunGlow; uniform vec3 tone; uniform float haze; uniform float night;
+  varying vec3 vWay;
+  float spot(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   // Share of the pixel covered by a bar of width w round every whole t; it turns into a flat tone before it can flicker.
   float bars(float t, float w, float pixel) {
     float share = min(clamp((0.5 * w - (0.5 - abs(fract(t) - 0.5))) / pixel + 0.5, 0.0, 1.0), w / pixel);
     return mix(share, w, smoothstep(0.35, 0.9, pixel));
   }
-  vec3 farSteel(vec3 sky, vec3 way, vec3 eye, vec3 tone) {
+  void main() {
     const float R = ${RIM.toFixed(1)}; const float H = ${CEILING.toFixed(1)}; const float N = ${PILLARS.toFixed(1)}; const float TURN = 6.2831853;
+    vec3 way = normalize(vWay); vec3 eye = cameraPosition;
     float pixel = max(length(fwidth(way)), 0.0002);
     float flat_ = max(length(way.xz), 0.0001); vec2 d = way.xz / flat_; vec2 o = eye.xz; float up = min(eye.y, 300.0);
     float b = dot(o, d); float reach = -b + sqrt(max(b * b - dot(o, o) + R * R, 0.0));   // to the rim
     float y = up + way.y / flat_ * reach; float blur = pixel * reach;
-    float toward = max(dot(way, sunWay), 0.0) * (1.0 - smoothstep(0.65, 0.3, sunWay.y));   // a low sun stands in the gap, not on the lid
-    vec3 stone = mix(tone, vec3(dot(tone, vec3(0.3, 0.55, 0.15))), 0.3);
     float low = 1.0 - smoothstep(0.3, 0.65, sunWay.y);            // 1 = the sun shines in from the side, through the gap
-    float facing = dot(d, normalize(sunWay.xz)); float glow = low * pow(max(facing, 0.0), 3.0); float dim = 1.0 - 0.42 * low * smoothstep(0.35, -0.8, facing);
-    // the open strip between the floors: bright sky with banks of white cloud that rise out of the haze
-    float high = clamp(y / H, 0.0, 1.0); vec3 brink = tone * 1.3 + 0.04 + (sunGlow * vec3(1.0, 1.25, 1.1) * glow * 0.75 + vec3(0.5, 0.36, 0.16) * low * pow(max(facing, 0.0), 40.0)) * (1.0 - 0.5 * haze);   // the horizon, with the sunset in the gap
-    vec3 col = mix(sky, brink, 0.85 * exp(min(way.y, 0.0) * 30.0));   // the sea of clouds dissolves into it
-    if (way.y > 0.0) {
-      col = mix(brink, tone * vec3(0.86, 0.98, 1.06), smoothstep(0.0, 0.75, high));
-      float angle = atan(o.y + d.y * reach, o.x + d.x * reach) / TURN; vec2 c = vec2(angle * 60.0, y / 330.0);
-      float heap = puff(c) * 0.5 + puff(c * 2.1 + 4.0) * 0.26 + puff(c * 4.3 + 9.0) * 0.15 + puff(c * 8.9) * 0.09;
-      float bank = smoothstep(0.0, 0.16, heap - 0.31 - 0.62 * high) * smoothstep(-20.0, 130.0, y); float crest = clamp(0.5 + 1.3 * (puff(c * 2.1 + 4.0) - puff(c * 2.1 + vec2(4.0, 4.45))), 0.0, 1.0);
-      vec3 white = tone * mix(0.86, 1.06, smoothstep(0.25, 0.7, heap)) + sunGlow * mix(0.22, 0.46, crest) * (0.55 + 0.45 * max(facing, 0.0));
-      col = mix(col, white, bank * (0.88 - 0.6 * haze));
-      col = mix(brink, col, smoothstep(0.0, 0.03, way.y));
-    }
+    float facing = dot(d, normalize(sunWay.xz + 0.0001)); float glow = low * pow(max(facing, 0.0), 3.0); float dim = 1.0 - 0.3 * low * smoothstep(0.35, -0.8, facing);
+    vec3 stone = mix(tone, vec3(dot(tone, vec3(0.3, 0.55, 0.15))), 0.3);
+    vec3 col = vec3(0.0); float cover = 0.0;
     // pillars: few, vast and smooth, pale with distance, broad where they meet the next floor
     float a = (atan(o.y + d.y * reach, o.x + d.x * reach) - ${LOOKOUT.toFixed(5)}) / TURN * N;
     float off = (fract(a) - 0.5) * TURN * R / N;
     float wide = 62.0 + 46.0 * pow(smoothstep(H - 170.0, H, y), 2.0);
     float side = clamp(off / wide, -1.0, 1.0); vec2 across = vec2(-d.y, d.x);
-    float lit = dot(normalize(across * side - d * sqrt(1.0 - side * side)), normalize(sunWay.xz));
+    float lit = dot(normalize(across * side - d * sqrt(1.0 - side * side)), normalize(sunWay.xz + 0.0001));
     float shaft = clamp((wide - abs(off)) / blur + 0.5, 0.0, 1.0) * step(y, H) * smoothstep(-60.0, 330.0, y) * (0.86 - 0.5 * haze);
-    col = mix(col, (stone * (0.86 + 0.2 * lit) + sunGlow * 0.1 * max(lit, 0.0)) * (1.0 - 0.05 * bars(y / 225.0, 0.03, blur / 225.0)) + sunGlow * glow * 0.12, shaft);
-    // underside of the next floor: one smooth lid of stone and steel, pale at the rim, with the artificial sky on it
+    if (shaft > 0.0) { cover = shaft; col = (stone * (0.74 + 0.2 * lit) + sunGlow * 0.1 * max(lit, 0.0)) * (1.0 - 0.05 * bars(y / 225.0, 0.03, blur / 225.0)) + sunGlow * glow * 0.12; }
+    // Underside of the next floor: a smooth lid of stone and steel, pale and solid towards the rim. Overhead the artificial sky on it takes over.
     float under = clamp((y - H) / blur + 0.5, 0.0, 1.0);
     if (under > 0.0) {
-      float far = (H - up) / max(way.y, 0.02); vec2 p = o + way.xz * far; float r = length(p); float away = smoothstep(600.0, 3700.0, far);
+      float far = (H - up) / max(way.y, 0.02); float r = length(o + way.xz * far); float away = smoothstep(900.0, 3700.0, far);
       float along = pixel * far; float ring = max(bars((r - 180.0) / 830.0, 0.03, along / max(way.y, 0.1) / 830.0) * step(1400.0, r), smoothstep(R - 150.0, R - 110.0, r));
-      vec2 q = p * vec2(0.0008, 0.0013); float cloud = puff(q + 3.0) * 0.5 + puff(q * 2.3) * 0.27 + puff(q * 5.2 + 7.0) * 0.15 + puff(q * 11.0) * 0.08;
-      vec3 plate = mix(sky, stone * 1.04, mix(0.25, 0.86, away));
-      plate = mix(plate, tone * 1.02 + sunGlow * 0.16, smoothstep(0.46, 0.8, cloud) * mix(0.62, 0.3, away));
-      plate *= 1.0 - 0.07 * ring * (1.0 - 0.6 * haze);
-      plate += sunGlow * ((0.10 * pow(toward, 6.0) + 0.55 * pow(toward, 160.0)) * (1.0 - 0.7 * haze) + glow * 0.3 * away);
-      col = mix(col, plate, under);
+      vec3 plate = stone * (0.9 - 0.09 * ring * (1.0 - 0.6 * haze)) + sunGlow * glow * 0.3 * away;
+      float lid = under * mix(0.08, 0.72, away) * (1.0 - 0.35 * night) * (1.0 - 0.6 * pow(max(dot(way, sunWay), 0.0), 300.0));   // the sun on it shines through
+      col = mix(col, plate, under); cover = mix(cover, lid, under);
     }
-    col *= mix(1.0, dim, smoothstep(-0.02, 0.05, way.y));
-    return col;
+    if (cover < 0.004) discard;
+    col *= dim;
+    gl_FragColor = vec4(col, cover);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    gl_FragColor.rgb += (spot(gl_FragCoord.xy) - 0.5) / 255.0;
   }
 `;
-export const farSteelUniforms = () => ({ sunWay: { value: new THREE.Vector3(0, 1, 0) }, sunGlow: { value: new THREE.Color() }, haze: { value: 0 } });
-/** Sets the uniforms for one of WEATHER_PRESETS. */
-export function lightFarSteel({ sunWay, sunGlow, haze }, { sunPos, sunColor, sunIntensity, fogDensity }) {
-  sunWay.value.set(...sunPos).normalize(); sunGlow.value.setHex(sunColor).multiplyScalar(sunIntensity / 2.55); haze.value = THREE.MathUtils.clamp((fogDensity - 0.0014) / 0.0038, 0, 1);
+
+/**
+ * The far steel: { mesh, update(camera, lighting, haze) }; `lighting` as in AincradSky. One draw call over the shared sky and its
+ * stars and before the smoke and mist. The lookout faces the gap between two pillars.
+ */
+export function createFarSteel() {
+  const uniforms = { sunWay: { value: new THREE.Vector3(0, 1, 0) }, sunGlow: { value: new THREE.Color() }, tone: { value: new THREE.Color() }, haze: { value: 0 }, night: { value: 0 } };
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: THREE.BackSide, transparent: true, depthWrite: false }));
+  mesh.name = 'far_steel'; mesh.frustumCulled = false; mesh.renderOrder = -50;   // the shared sky ends at -80
+  return {
+    mesh,
+    update(camera, { keyDir, keyColor, keyIntensity, fogColor, night }, haze) {
+      uniforms.sunWay.value.copy(keyDir); uniforms.sunGlow.value.copy(keyColor).multiplyScalar(keyIntensity * 0.12);
+      uniforms.tone.value.copy(fogColor); uniforms.haze.value = haze; uniforms.night.value = night;
+    },
+  };
 }
 
 /** Steel plates with seams, rivets and streaks of rust; one tile is 8 m. */
