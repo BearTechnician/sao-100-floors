@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { farFile } from '../docs/demos/floor-024/far-view.js';
+import { crowdEntry, crowdModels } from '../docs/demos/floor-024/town-life-data.js';
+import { figure, mismatch } from './floor_024_body_view.mjs';
 
 const at = new URL('../docs/demos/floor-024/',import.meta.url);
 const people = readdirSync(at).filter(f => /^(folk_\w+|npc_\w+|crowd_[fm]\d)\.glb$/.test(f) && !/_(low|far)\.glb$/.test(f)).map(f => f.slice(0,-4));
@@ -41,4 +45,28 @@ test('the light bodies keep the clips and expressions the game plays', () => {
   for (const name of people.filter(n => n !== 'npc_gate_guard')) assert.ok(glb(name).clips.Idle > 0,name);
   for (const name of people.filter(n => n.startsWith('folk_'))) assert.deepEqual(glb(name+'_low').faces,name === 'folk_mender' ? ['Blink','Stow'] : ['Blink'],name); // the mender puts his seat away to walk
   for (const name of ['npc_cheng','npc_hoen','npc_daiheng','npc_qianxu']) assert.deepEqual(glb(name+'_low').faces,['Blink','Talk'],name);
+});
+
+// An apron and the skirt under it no longer bend in the same places on a light body, so the skirt may come through in a stride.
+for (const name of people.filter(n => glb(n).clips.Walk)) test(`${name} shows the same clothes on the light bodies through the whole walk`, () => {
+  const body = tier => figure(fileURLToPath(new URL(name+tier+'.glb',at))), full = body('');
+  for (const [tier,most] of name.startsWith('crowd_') ? [['_far',1]] : [['_low',.4],['_far',1]]) {
+    const worst = Math.max(...mismatch(full,body(tier)));
+    assert.ok(worst < most,`${name}${tier}: ${worst.toFixed(2)}% of the body shows another piece`);
+  }
+});
+
+test('beyond talking distance people wear the far file on both levels, heroes the phone\'s', () => {
+  assert.equal(farFile('./folk_baker.glb'),'./folk_baker_far.glb');
+  assert.equal(farFile('./folk_baker_low.glb'),'./folk_baker_far.glb');
+  assert.equal(farFile('./npc_hoen_low.glb'),'./npc_hoen_far.glb');
+  assert.equal(farFile('./hero_x.glb'),'./hero_x_low.glb');
+  assert.equal(farFile('./hero_x_low.glb'),null);
+  for (const name of people) assert.ok(existsSync(new URL(farFile(`./${name}.glb`),at)),name);
+});
+
+test('every body of the crowd has a far twin that is there', () => {
+  const names = [...new Set(Object.values(crowdModels).flat())];
+  assert.ok(names.length > 3);
+  for (const e of names.map(crowdEntry)) for (const file of [e.url,e.low]) assert.ok(existsSync(new URL(file,at)),file);
 });

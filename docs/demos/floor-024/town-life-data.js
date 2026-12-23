@@ -1,3 +1,4 @@
+import { farFile } from './far-view.js';
 import { crowdLook as sharedLook } from '../../shared/town-life/looks.js';
 // Who walks where. Street ids come from world/city.json; `points` are map metres where no street runs (across the plaza).
 // Full models: one route each. Crowd routes weight how many passers-by use each street.
@@ -46,3 +47,6 @@ export const crowdKinds = 20;  // a multiple of every body count, so each body g
 
 // Body, outfit and hair of the i-th member of the pool on the given list of bodies.
 export const crowdLook = (i, names) => sharedLook(i,names,{kinds:crowdKinds,outfits:crowdOutfits.length,hairs:crowdHair.length});
+
+// Every body has a twin for afar, worn by the members farther off.
+export const crowdEntry = name => ({name,url:`./${name}.glb`,low:farFile(`./${name}.glb`),...(/child|kid/.test(name) ? {neck:.78} : {})});

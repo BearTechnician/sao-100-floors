@@ -38,6 +38,28 @@ STATUES = {"npc_gate_guard": ("docs/shared/models/npcs/npc_town_gate_guard.glb",
 # How strongly the head resists the thinning, how much of that is left for the middle of the face (0 freezes it), and how many triangles
 # the eyes and the mouth keep; they are thinned to that share first and by themselves, so that neither the face nor the body eats up the other.
 CARE = {"": (.012, .0, 2000), "_low": (.006, .0, 700), "_far": (.004, .02, 0)}
+# Round thin things, by a point on them: a collapse makes wedges and needles of them, so the light bodies have them swept anew along
+# their middle, with so many pieces along and corners round.
+BASKET = dict(at=(.26, 1.082, .114), along=10, corners=3)
+SWEPT = {"folk_flower": [BASKET], "folk_elder_woman": [BASKET], "folk_matron": [BASKET], "folk_kid_girl": [dict(at=(-.19, .802, .085), along=10, corners=3)],
+         "folk_elder": [dict(at=(-.252, .25, .328), along=5, corners=4, plain=True)], "folk_elder_man": [dict(at=(-.25, .5, .3), along=5, corners=4, plain=True)]}
+# Things that are thinned by themselves to a share of their own, for the phone and for afar.
+SHARES = {"npc_hoen": [dict(at=(.18, 1.7, 0), _low=420, _far=110), dict(at=(.099, 1.69, 0), _low=130, _far=40, out=.004)]
+            + [dict(at=(x, 1.625, .108), _far=36) for x in (-.032, .032)],
+          "crowd_m1": [dict(at=(0, 1.783, 0), _far=70), dict(at=(0, 1.65, .156), _far=30)]}
+SHARES["folk_elder"] = [dict(at=(0, 1.59, .157), _low=70, _far=30)]
+# Head and ears, whose few triangles would else turn to spikes.
+SHARES["crowd_f1"] = SHARES["crowd_f2"] = [dict(at=(0, 1.39, .073), _far=110), dict(at=(.104, 1.443, 0), _far=8), dict(at=(-.104, 1.443, 0), _far=8)]
+SHARES["folk_mender"] = [dict(at=(0, 1.719, 0), _far=40), dict(at=(.27, .012, .06), _low=12, _far=12), dict(at=(.285, .434, .08), _low=12, _far=12)] + [
+    dict(at=(x, 0, z), _low=12) for x in (-.22, .28) for z in (-.333, .077)]  # his cap, and his seat with its four legs
+SHARES["folk_kid_girl"] = [dict(at=(-.219, .53, .214), _far=40), dict(at=(-.23, .61, -.025), _far=20)]
+SHARES["folk_herbalist"] = [dict(at=(-.274, 1.45, 0), _far=70)]
+SHARES["folk_merchant"] = [dict(at=(-.228, 1.66, 0), _far=70)]
+SHARES["crowd_m2"] = SHARES["crowd_m1"]
+# Their aprons have a lining a millimetre beneath the cloth, which on a light body comes through it; the skirt fills the place behind.
+APRONS = ["folk_matron", "folk_baker", "folk_flower", "folk_elder_woman"]
+# Who wears one layer of skirt under another; on the rest, taking out what lies under a cuff or a boot only opens gaps.
+LAYERED = [*APRONS, "npc_qianxu", "crowd_f1", "crowd_f2"]
 TIERS = {"": 7800, "_low": 2950, "_far": 950}
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 SIZES = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -154,7 +176,7 @@ def outward(data):
     return np.where(((volume < 0) & (against > .5))[label][:, None], f[:, ::-1], f)
 
 
-def poses(glb):
+def poses(glb, walk=3):
     """Joint matrices in a few moments of every clip, to see which faces ever show."""
     if "skins" not in glb.json:
         return np.eye(4)[None, None]
@@ -162,7 +184,7 @@ def poses(glb):
     inverse = glb.read(skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)
     parent = {c: i for i, n in enumerate(g["nodes"]) for c in n.get("children", [])}
     out = []
-    for clip, moments in (("Idle", 1), ("Walk", 3), ("Talk", 2), ("Wave", 1)):
+    for clip, moments in (("Idle", 1), ("Walk", walk), ("Talk", 2), ("Wave", 1)):
         anim = next((a for a in g["animations"] if a["name"] == clip), None)
         if not anim:
             continue
@@ -288,6 +310,130 @@ def write(glb, names, body, path, picture=None, most=1024):
 
 # ---------- in Blender ----------
 
+def covered(points, faces, only, near=.2):
+    """Which faces lie close under another layer, straight out and tilted four ways, in every pose: the skirt under an apron. A
+    glimpse under the hem is not worth them, since on a light body they come through the cloth above."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    under = only.copy()
+    for p in points:
+        tree = BVHTree.FromPolygons(p.tolist(), faces.tolist())
+        a, b, c = (p[faces[:, k]] for k in range(3))
+        n = np.cross(b - a, c - a)
+        n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+        for i in np.flatnonzero(under):
+            side = np.cross(n[i], [0, 1, 0])
+            side /= max(np.linalg.norm(side), 1e-9)
+            up = np.cross(side, n[i])
+            start = Vector((a[i] + b[i] + c[i]) / 3 + n[i] * 4e-4)
+            for tilt in (0 * up, .45 * side, -.45 * side, .45 * up, -.28 * up):
+                if tree.ray_cast(start, Vector(n[i] + tilt).normalized(), near)[0] is None:
+                    under[i] = False
+                    break
+    return under
+
+
+def unlined(p, f):
+    """Without the inner one of two large pieces of the same number of triangles that lie on each other."""
+    _, to = np.unique(np.round(p / 2e-5).astype(np.int64), axis=0, return_inverse=True)
+    label = pieces(to.ravel()[f], len(p))[to.ravel()[f][:, 0]]
+    large = [(k, (label == k).sum(), np.ptp(p[f[label == k]].reshape(-1, 3), axis=0)) for k in np.unique(label)]
+    large = [x for x in large if x[2][1] > .3 and x[2][0] > .3]
+    lining = [a[0] for a in large for b in large if a[1] == b[1] and np.abs(a[2] - b[2]).max() < .02 and a[2][0] < b[2][0]]
+    print("LIGHT", len(lining), "lining", flush=True)
+    return f[~np.isin(label, lining)]
+
+
+def overlapped(p, f, under, by=.045):
+    """`under` without a strip at its edge: the cloth that shows goes on for a hand's breadth beneath the layer above it."""
+    _, to = np.unique(np.round(p / 2e-5).astype(np.int64), axis=0, return_inverse=True)
+    g = to.ravel()[f]
+    low = np.full(g.max() + 1, np.inf)
+    low[np.unique(g[~under])] = 0
+    size = np.linalg.norm(p[f] - np.roll(p[f], 1, axis=1), axis=2)
+    for _ in range(40):
+        was = low.copy()
+        for k in range(3):
+            a, b = g[:, k], g[:, k - 1]
+            np.minimum.at(low, a, was[b] + size[:, k])
+            np.minimum.at(low, b, was[a] + size[:, k])
+        if np.array_equal(was, low):
+            break
+    # Of skirts only: no sleeve, boot or stocking gets a strip.
+    label, skirt = pieces(g, len(p))[g[:, 0]], np.zeros(len(f), bool)
+    height = p[f].max((0, 1))[1]
+    for piece in np.unique(label[under]):
+        mine = label == piece
+        q = p[f[mine]].reshape(-1, 3)
+        skirt |= mine & bool(np.ptp(q[:, 0]) > height * .2 and np.ptp(q[:, 1]) > height * .2 and q[:, 1].min() < height * .4)
+    return under & ((low[g].min(1) > by) | ~skirt)
+
+
+def tucked(body, high, strip, near=.065, by=.03):
+    """The `strip` moves with the layer above it from now on, a little beneath it. What is left of a skirt under the edge of another layer goes in a little, so that the edge does not cut into it."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    p, f = body["p"].astype(float), body["f"]
+    tree = BVHTree.FromPolygons(p.tolist(), f.tolist())
+    _, first, to = np.unique(np.round(p / 2e-5).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    to, turn = to.ravel(), np.zeros((len(first), 3))
+    out = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+    for k in range(3):
+        np.add.at(turn, to[f[:, k]], out)
+    turn /= np.maximum(np.linalg.norm(turn, axis=1), 1e-12)[:, None]
+    move, joints, weights = np.zeros((len(first), 3)), body["j"][first].copy(), body["w"][first].copy()
+    for i in np.unique(to[f]):
+        n, at = turn[i], p[first[i]]
+        if strip[first[i]] and n @ n > .5:
+            place, _, face, _ = tree.ray_cast(Vector(at + n * 5e-4), Vector(n), .2)
+            if place is not None:
+                corner = f[face][np.linalg.norm(p[f[face]] - np.array(place), axis=1).argmin()]
+                joints[i], weights[i] = body["j"][corner], body["w"][corner]
+                move[i] = np.array(place) - 1.5 * by * n - at
+                continue
+        # Not the soles nor the legs, whose skin lies far under the cloth.
+        if at[1] < high and n @ n > .5 and abs(n[1]) < .8 and tree.ray_cast(Vector(at + n * 5e-4), Vector(n), near)[0] is not None:
+            move[i] = -by * n
+    return body | {"p": (p + move[to]).astype(body["p"].dtype), "j": joints[to], "w": weights[to]}
+
+
+def held_back(out, poses, by=.012):
+    """Where the `strip` of a skirt beneath another layer still comes through that layer in a step of the walk, its points go in, a
+    little at a time; a triangle that comes through even then goes."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    p, f = out["p"].astype(float), out["f"]
+    strip = out.pop("strip")
+    under = strip[f].min(1) > .5
+    some = strip[f].max(1) > .5
+    _, to = np.unique(np.round(p / 2e-5).astype(np.int64), axis=0, return_inverse=True)
+    to = to.ravel()
+    free = np.zeros(to.max() + 1, bool)
+    free[to[strip > .5]] = True
+    spots = np.array([(1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4), (3, 3, 1), (1, 3, 3), (3, 1, 3)]) / [[3], [6], [6], [6], [7], [7], [7]]
+    for turn in range(6):
+        through = np.zeros(len(f), bool)
+        home = np.c_[p, np.ones(len(p))]
+        for m in poses:
+            q = np.einsum("nk,nkij,nj->ni", out["w"], m[out["j"]], home)[:, :3]
+            tree = BVHTree.FromPolygons(q.tolist(), f.tolist())
+            for i in np.flatnonzero(some & ~through):
+                n = np.cross(q[f[i, 1]] - q[f[i, 0]], q[f[i, 2]] - q[f[i, 0]])
+                n = Vector(n / max(np.linalg.norm(n), 1e-12))
+                through[i] = any(tree.ray_cast(Vector(x) + n * 4e-4, n, .2)[0] is None for x in spots[spots @ strip[f[i]] > .55] @ q[f[i]])
+        if not through.any() or turn == 5:
+            break
+        normal = np.zeros((len(free), 3))
+        np.add.at(normal, to, out["n"])
+        normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-9)[:, None]
+        move = np.zeros(len(free), bool)
+        move[to[f[through]]] = True
+        p -= by * normal[to] * (move & free)[to][:, None]
+    through &= under
+    print("LIGHT", int(some.sum()), "in the strip,", int(through.sum()), "taken out", flush=True)
+    return out | {"p": p, "f": f[~through]}
+
+
 def inside_out(p, f, shown):
     """The faces of nearly closed pieces with an inward volume that no pose shows, such as the peak of a cap: the game draws the inside
     of their far wall, so they are seen after all once they are turned round."""
@@ -305,13 +451,147 @@ def inside_out(p, f, shown):
     return turn
 
 
-def seen(points, faces, two_sided, only=None):
+def standing():
+    """Where people look from: all round, from a little below to well above."""
+    turn, rise = np.meshgrid(np.arange(12) * np.pi / 6 + .1, np.radians([-8, 12, 40]))
+    return np.stack([np.cos(turn) * np.cos(rise), np.sin(rise), np.sin(turn) * np.cos(rise)], -1).reshape(-1, 3)
+
+
+def piece_at(p, f, at):
+    """The faces of the piece that has the point nearest to `at`."""
+    _, to = np.unique(np.round(p / 2e-5).astype(np.int64), axis=0, return_inverse=True)
+    g = to.ravel()[f]
+    label = pieces(g, len(p))
+    used = np.unique(f)
+    return label[g[:, 0]] == label[to.ravel()[used[np.linalg.norm(p[used] - at, axis=1).argmin()]]]
+
+
+def eyes(data, first):
+    """The eyeballs, lashes and lids of a face with an expression, each with the few triangles it keeps from afar: without them the
+    eyes are empty sockets, or look closed."""
+    p, f = data["p"].astype(float), data["f"]
+    move = np.linalg.norm(data[first], axis=1)
+    lids = p[move > move.max() * .3]
+    middle, apart = lids.mean(0), np.ptp(lids[:, 0])
+    _, to = np.unique(np.round(p / 2e-5).astype(np.int64), axis=0, return_inverse=True)
+    g = to.ravel()[f]
+    label, found = pieces(g, len(p))[g[:, 0]], []
+    for piece in np.unique(label):
+        mine = label == piece
+        q = p[f[mine]].reshape(-1, 3)
+        if (np.abs(q - middle) < np.array([.6, .3, .5]) * apart).all():
+            found.append((mine.sum(), q[:, 0].mean() > middle[0], mine))
+    most = [max([size for size, side, _ in found if side == k], default=0) for k in (False, True)]
+    return [(mine, 24 if size == most[side] else 8) for size, side, mine in found]
+
+
+def strands(data, first):
+    """The points of the loose pieces over a face (beard, fringe): the face and what `eyes` finds are worth sparing, they are not."""
+    p, f = data["p"].astype(float), data["f"]
+    move = np.linalg.norm(data[first], axis=1)
+    lids = p[move > move.max() * .3]
+    low = lids[:, 1].mean() - 2 * np.ptp(lids[:, 0])
+    _, to = np.unique(np.round(p / 2e-5).astype(np.int64), axis=0, return_inverse=True)
+    label = pieces(to.ravel()[f], len(p))[to.ravel()[f][:, 0]]
+    above = [(int((label == k).sum()), k) for k in np.unique(label) if p[f[label == k]][:, :, 1].min() > low]
+    keep = (label == max(above)[1]) | np.any([mine for mine, _ in eyes(data, first)], 0)
+    loose = np.zeros(len(p), bool)
+    loose[np.unique(f[~keep])] = True
+    return loose
+
+
+def sweep(data, spec):
+    """The piece at `spec` drawn anew: its points are sorted by the way along it from one end, and each stretch gives a ring as wide."""
+    import heapq
+    p, f = data["p"].astype(float), data["f"]
+    mine = piece_at(p, f, spec["at"])
+    used = np.unique(f[mine])
+    _, first, to = np.unique(np.round(p[used] / 2e-5).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    q, back = p[used[first]], np.full(len(p), -1)
+    back[used] = to.ravel()
+    near = [set() for _ in q]
+    for a, b, c in back[f[mine]]:
+        near[a] |= {b, c}
+        near[b] |= {a, c}
+        near[c] |= {a, b}
+
+    def way(start):
+        far, heap = np.full(len(q), np.inf), [(0., int(start))]
+        far[start] = 0
+        while heap:
+            d, i = heapq.heappop(heap)
+            if d > far[i]:
+                continue
+            for k in near[i]:
+                e = d + np.linalg.norm(q[i] - q[k])
+                if e < far[k]:
+                    far[k] = e
+                    heapq.heappush(heap, (e, int(k)))
+        return np.where(np.isfinite(far), far, 0)
+    along = way(way(0).argmax())
+    n, m = spec["along"], spec["corners"]
+    fine = np.linspace(0, along.max(), 61)
+    takes = [np.argsort(np.abs(along - x))[:max(6, int((np.abs(along - x) < along.max() / 60).sum()))] for x in fine]
+    line = np.array([q[t].mean(0) for t in takes])
+    line[0], line[-1] = q[along < 1e-3].mean(0), q[along > along.max() - 1e-3].mean(0)
+    # The pieces are shortest where it bends most.
+    stops = [0, 60]
+    while len(stops) < n + 1:
+        off = np.zeros(61)
+        for a, b in zip(stops, stops[1:]):
+            way_ = (line[b] - line[a]) / max(np.linalg.norm(line[b] - line[a]), 1e-9)
+            d = line[a:b + 1] - line[a]
+            off[a:b + 1] = np.linalg.norm(d - (d @ way_)[:, None] * way_, axis=1) + 1e-6 * np.minimum(np.arange(b - a + 1), np.arange(b - a, -1, -1))
+        stops = sorted({*stops, int(off.argmax())})
+    middles, rings = line[stops], [(line[k], takes[k]) for k in stops]
+    steps = np.diff(middles, axis=0)
+    steps /= np.maximum(np.linalg.norm(steps, axis=1), 1e-9)[:, None]
+    tangents = np.concatenate([steps[:1], steps[:-1] + steps[1:], steps[-1:]])
+    tangents /= np.maximum(np.linalg.norm(tangents, axis=1), 1e-9)[:, None]
+    thick = []
+    for (_, take), t, c in zip(rings, tangents, middles):
+        off = q[take] - q[take].mean(0)
+        off -= (off @ t)[:, None] * t
+        thick.append(np.linalg.norm(off, axis=1).mean())
+    thick = np.full(len(middles), np.median(thick)) * 1.15
+    side = np.cross(tangents[0], [0.3, .2, 1.])
+    points, normals = [], []
+    for c, t, r in zip(middles, tangents, thick):
+        side = side - (side @ t) * t
+        side /= np.linalg.norm(side)
+        other = np.cross(t, side)
+        for k in range(m):
+            out = side * np.cos(2 * np.pi * k / m) + other * np.sin(2 * np.pi * k / m)
+            points.append(c + out * r)
+            normals.append(out)
+    faces = []
+    for i in range(n):
+        for k in range(m):
+            a, b, c, d = i * m + k, i * m + (k + 1) % m, (i + 1) * m + k, (i + 1) * m + (k + 1) % m
+            faces += [(a, b, d), (a, d, c)]
+    points, faces = np.array(points), np.array(faces)
+    # Weights, moves and the place in the picture from the nearest old point.
+    like = used[first][np.linalg.norm(points[:, None] - q[None], axis=2).argmin(1)]
+    size = len(p)
+    if spec.get("plain"):  # one colour: long faces would else run across other parts of the picture
+        wood = data["uv"][used[first][np.linalg.norm(q - middles.mean(0), axis=1).argmin()]]
+    out = {k: np.concatenate([v, v[like]]) for k, v in data.items() if k != "f"}
+    out["p"][size:], out["n"][size:] = points, normals
+    if spec.get("plain"):
+        out["uv"][size:] = wood
+    out["f"] = np.concatenate([f[~mine], faces + size])
+    return out, np.arange(len(out["f"])) >= (~mine).sum()
+
+
+def seen(points, faces, two_sided, only=None, rays=None):
     """Which faces (of `only` these) can be looked at from outside in at least one of the poses."""
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
     rng = np.random.default_rng(1)
-    rays = rng.normal(size=(14, 3))
-    rays /= np.linalg.norm(rays, axis=1)[:, None]
+    loose = rays is None
+    if loose:
+        rays = rng.normal(size=(14, 3))
+        rays /= np.linalg.norm(rays, axis=1)[:, None]
     shown = np.zeros(len(faces), bool) if only is None else ~only
     for p in points:
         tree = BVHTree.FromPolygons(p.tolist(), faces.tolist())
@@ -325,8 +605,10 @@ def seen(points, faces, two_sided, only=None):
                     out = n[i] * side
                     start = Vector(at + out * 4e-4)
                     for r in rays:
+                        if not loose and r @ out < .05:
+                            continue
                         d = r if r @ out > 0 else -r
-                        if tree.ray_cast(start, Vector(d + out * .2), 3)[0] is None:
+                        if tree.ray_cast(start, Vector(d + out * .2 if loose else d), 3)[0] is None:
                             shown[i] = True
                             break
                     if shown[i]:
@@ -364,8 +646,23 @@ def settle(data, q, tri, uv):
     return np.stack([np.bincount(to, uv[:, k]) for k in (0, 1)], 1)[to] / np.bincount(to)[to][:, None]
 
 
-def thin(data, names, head, hands, target, face_care, core, share, face=None):
-    """Collapses edges until `target` triangles are left. Weights, moves and normals ride along as vertex groups, so they stay
+def light(data, names, *rest, target, frozen=None, shares=(), flex=None, loose=None):
+    """`thin`, past which the `frozen` faces go as they are: even a collapse at the highest price takes some of them."""
+    data.setdefault("strip", np.zeros(len(data["p"])))
+    if frozen is None or not frozen.any():
+        return thin(data, names, *rest, target, flex=flex, shares=shares, light=frozen is not None, loose=loose)
+    out = thin(data | {"f": data["f"][~frozen]}, names, *rest, target - int(frozen.sum()), flex=flex, light=True, loose=loose,
+               shares=[(mine[~frozen], stay) for mine, stay in shares])
+    used, to = np.unique(data["f"][frozen], return_inverse=True)
+    order = np.argsort(-data["w"][used], axis=1)[:, :4]
+    own = {k: data[k][used] for k in ("p", "n", "uv", "strip", *names)} | {k: np.take_along_axis(data[k][used], order, 1) for k in ("j", "w")}
+    own["w"] = own["w"] / own["w"].sum(1)[:, None]
+    return {k: np.concatenate([out[k], own[k]]) for k in own} | {"f": np.concatenate([out["f"], to.reshape(-1, 3) + len(out["p"])])}
+
+
+def thin(data, names, head, hands, face_care, core, share, face, target, shares=(), flex=None, light=False, loose=None):
+    """Collapses edges until `target` triangles are left. `flex` is what two opposite strides add to each point: with it a cloth that is
+    flat at rest but bends over the knee counts as bent, and keeps the points to bend with. Weights, moves and normals ride along as vertex groups, so they stay
     with their own layer of cloth or lid."""
     import bmesh
     import bpy
@@ -386,7 +683,13 @@ def thin(data, names, head, hands, target, face_care, core, share, face=None):
     normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-9)[:, None]
     q, skin = p[first], skin[first]
     reach = max([1e-6] + [np.abs(data[n]).max() for n in names])
-    extra = np.concatenate([normal * .5 + .5] + [data[n][first] / reach * .5 + .5 for n in names], 1)
+    # The rest shape and the strides ride along too; what a collapse moves a point by is added to its place at rest.
+    flex = np.zeros_like(p) if flex is None else flex
+    bent = q + flex[first]
+    both = np.concatenate([q, bent], 1)
+    base, span = both.min(), np.ptp(both)
+    extra = np.concatenate([normal * .5 + .5] + [data[n][first] / reach * .5 + .5 for n in names] + [(both - base) / span], 1)
+    size = extra.shape[1]
 
     # How much a point may give: the face least, the rest of the head somewhat, the feet and the far side of everything freely.
     give = np.ones(len(q))
@@ -405,6 +708,9 @@ def thin(data, names, head, hands, target, face_care, core, share, face=None):
             core_only = (on & (np.minimum(eyes, mouth) < 1)).astype(float)
             give = np.where(core_only > 0, min(.02, core), give)
 
+        if loose is not None:
+            give, core_only = np.where(loose[first], 1, give), np.where(loose[first], 0, core_only)
+
         # A thin thing in the hand (a pole, a cane) would shrink to a needle.
         for hand in hands:
             at = q[skin[:, hand] > .5]
@@ -412,16 +718,27 @@ def thin(data, names, head, hands, target, face_care, core, share, face=None):
                 away = np.linalg.norm(q - np.median(at, 0), axis=1)
                 give = np.where((skin[:, hand] > .9) & (away > .16), 0 if target < 1000 else np.minimum(give, .3), give)
 
+    # `shares`: (faces, how many of them stay).
+    alone = np.zeros((len(q), len(shares)))
+    for k, (mine, _) in enumerate(shares):
+        alone[np.unique(to[f[mine]]), k] = 1
+        give[alone[:, k] > 0] = 0
+
+    # A weight is only a price per length of an edge. On the light bodies it is set so high that what must stay does stay.
+    if light and face_care:
+        give, face_care = np.where(give > 0, 1 - (1 - give) * face_care, 0), 1.
+    slight = 1. if light else 1e-6
+
     tri = to[f]
     ok = (tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])
     tri, corner = tri[ok], f[ok]
     me = bpy.data.meshes.new("Body")
-    me.from_pydata(q.tolist(), [], tri.tolist())
+    me.from_pydata(bent.tolist(), [], tri.tolist())
     me.uv_layers.new(name="UVMap").data.foreach_set("uv", data["uv"][corner].astype(np.float32).ravel())
     obj = bpy.data.objects.new("Body", me)
     bpy.context.scene.collection.objects.link(obj)
     bpy.context.view_layer.objects.active = obj
-    columns = np.concatenate([skin, extra, core_only[:, None], give[:, None]], 1)
+    columns = np.concatenate([skin, extra, data["strip"][first][:, None], alone, core_only[:, None], give[:, None]], 1)
     for k in range(columns.shape[1]):
         obj.vertex_groups.new(name=str(k))
     bm = bmesh.new()
@@ -447,7 +764,12 @@ def thin(data, names, head, hands, target, face_care, core, share, face=None):
     last = columns.shape[1] - 1
     inner = columns[:, last - 1][tri].min(1) > 0
     if share and inner.sum() > share:
-        collapse(count - inner.sum() + share, last - 1, 1e-6)
+        collapse(count - inner.sum() + share, last - 1, slight)
+    for k, (_, stay) in enumerate(shares):
+        group = last - 1 - len(shares) + k
+        inner = alone[:, k][tri].min(1) > 0
+        if inner.sum() > stay:
+            collapse(len(obj.data.polygons) - inner.sum() + stay, group, slight)
     if count > target:
         collapse(target, last, face_care)
     me = obj.data
@@ -458,6 +780,8 @@ def thin(data, names, head, hands, target, face_care, core, share, face=None):
     for v in me.vertices:
         for e in v.groups:
             got[v.index, e.group] = e.weight
+    carried = got[:, bones + size - 6:bones + size] * span + base
+    q = carried[:, :3] + q - carried[:, 3:]
     tri = np.empty(len(me.polygons) * 3, np.int64)
     me.polygons.foreach_get("vertices", tri) if all(len(x.vertices) == 3 for x in me.polygons) else None
     tri = tri.reshape(-1, 3)
@@ -495,7 +819,7 @@ def thin(data, names, head, hands, target, face_care, core, share, face=None):
     v = tri.ravel()
     key = np.round(np.c_[v, uv * 16384, n * 200]).astype(np.int64)
     _, first, to = np.unique(key, axis=0, return_index=True, return_inverse=True)
-    out = {"p": q[v[first]], "n": n[first], "uv": uv[first], "j": order[v[first]], "w": w[v[first]], "f": to.reshape(-1, 3)}
+    out = {"p": q[v[first]], "n": n[first], "uv": uv[first], "j": order[v[first]], "w": w[v[first]], "strip": got[v[first], bones + size], "f": to.reshape(-1, 3)}
     for k, name in enumerate(names):
         at = bones + 3 + k * 3
         move = (got[v[first], at:at + 3] * 2 - 1) * reach
@@ -503,39 +827,97 @@ def thin(data, names, head, hands, target, face_care, core, share, face=None):
     return out
 
 
+def visible(job, data, points, two_sided, label, rows, rays=None):
+    """The faces that show, with inside-out pieces turned round; what is found is kept in files beside the job."""
+    keep = [job.with_name(job.name.replace(".in.npz", f".{label}{k}.npy")) for k in ("", "-turned")]
+    shown = np.load(keep[0]) if keep[0].exists() else seen(points, data["f"], two_sided, rays=rays)
+    np.save(keep[0], shown)
+    turn = inside_out(data["p"].astype(float), data["f"], shown)
+    f = np.where(turn[:, None], data["f"][:, ::-1], data["f"])
+    again = np.load(keep[1]) if keep[1].exists() else seen(points, f, two_sided, turn, rays)
+    np.save(keep[1], again)
+    shown = (shown & ~turn) | again
+    print("LIGHT", job.name.split(".")[0], label, len(f), "triangles,", int(shown.sum()), "ever seen", flush=True)
+    # What touches a visible face stays too, so that no gap opens at the edge of the hair or a sleeve.
+    _, to = np.unique(np.round(data["p"] / 2e-5).astype(np.int64), axis=0, return_inverse=True)
+    faces = to.ravel()[f]
+    for _ in range(rows):
+        touched = np.zeros(to.max() + 1, bool)
+        touched[faces[shown]] = True
+        shown = shown | touched[faces].any(1)
+    return data | {"f": f[shown]}
+
+
 def in_blender(jobs):
     for job in map(Path, jobs):
         data = dict(np.load(job, allow_pickle=True))
         names, head, hands, tiers = list(data.pop("names")), int(data.pop("head")), data.pop("hands").tolist(), json.loads(str(data.pop("tiers")))
-        matrices, two_sided = data.pop("poses"), bool(data.pop("two_sided"))
+        matrices, walk, two_sided = data.pop("poses"), data.pop("walk"), bool(data.pop("two_sided"))
+        face, name = json.loads(str(data.pop("face"))), job.name.split(".")[0]
         home = np.c_[data["p"], np.ones(len(data["p"]))]
-        points = [np.einsum("nk,nkij,nj->ni", data["w"], m[data["j"]], home)[:, :3] for m in matrices]
-        face = json.loads(str(data.pop("face")))
-        cache = job.with_name(job.name.replace(".in.npz", ".seen.npy"))
-        shown = np.load(cache) if cache.exists() else seen(points, data["f"], two_sided)
-        np.save(cache, shown)
-        turn = inside_out(data["p"].astype(float), data["f"], shown)
-        data["f"] = np.where(turn[:, None], data["f"][:, ::-1], data["f"])
-        cache = cache.with_name(cache.name.replace(".seen.", ".turned."))
-        again = np.load(cache) if cache.exists() else seen(points, data["f"], two_sided, turn)
-        np.save(cache, again)
-        shown = (shown & ~turn) | again
-        print("LIGHT", job.name.split(".")[0], len(data["f"]), "triangles,", int(shown.sum()), "ever seen", flush=True)
-        # What touches a visible face stays too, two rows deep, so that no gap opens at the edge of the hair or a sleeve.
-        _, to = np.unique(np.round(data["p"] / 2e-5).astype(np.int64), axis=0, return_inverse=True)
-        faces = to.ravel()[data["f"]]
-        for _ in range(2):
-            touched = np.zeros(to.max() + 1, bool)
-            touched[faces[shown]] = True
-            shown = shown | touched[faces].any(1)
-        data["f"] = data["f"][shown]
+        posed = lambda ms: [np.einsum("nk,nkij,nj->ni", data["w"], m[data["j"]], home)[:, :3] for m in ms]
+        heavy, ready = len(data["f"]) > 60000, {}
         for tier, target in tiers.items():
             care, core, share = CARE[tier]
-            if len(faces) > 60000:  # Cheng and Hoen: large hats and clothes, and a face whose picture carries it
+            if heavy:  # Cheng and Hoen: large hats and clothes, and a face whose picture carries it
                 share = share * 3 // 5
-            if tier == "_far" and face:  # the crowd and the statue have few enough triangles in the face to keep most of them
-                core, share = 0, 130
-            np.savez(job.with_name(job.name.replace(".in.npz", tier + ".out.npz")), **thin(data, names, head, hands, target, care, core, share, face))
+            if name in CROWD:
+                care = .012  # small ears and strands, which would turn to spikes
+            if tier == "_far" and (face or name in FOLK):  # the crowd and the statue have few enough triangles in the face to keep most of them
+                core, share = 0, 130 if face else 80
+            if tier == "":
+                body, shares, frozen, flex = visible(job, data, posed(matrices), two_sided, "seen", 2), [], None, None
+            else:
+                # The light bodies keep what shows from where people stand, over the whole walk: the skirt under an apron would
+                # come through it, since the two no longer bend in the same places.
+                flex = None
+                body = ready.get("light") or visible(job, data, posed(walk), two_sided, "standing", 1, standing())
+                if "light" not in ready:
+                    if name in APRONS:
+                        kept = {tuple(t) for t in np.sort(unlined(data["p"].astype(float), data["f"]), 1).tolist()}
+                        body = body | {"f": np.array([t for t in body["f"].tolist() if tuple(sorted(t)) in kept])}
+                if "light" not in ready and name in LAYERED:
+                    # Only the skirts: a collar or a cuff would get a ragged edge.
+                    height = body["p"][:, 1].max()
+                    under = covered(posed(walk), body["f"], body["p"][body["f"]][:, :, 1].max(1) < height * .57)
+                    all_under = under
+                    under = overlapped(body["p"].astype(float), body["f"], under)
+                    print("LIGHT", name, int(under.sum()), "covered", flush=True)
+                    # Points of the strip alone, by their place, since the picture has them more than once.
+                    _, to = np.unique(np.round(body["p"] / 2e-5).astype(np.int64), axis=0, return_inverse=True)
+                    strip = np.ones(to.max() + 1)
+                    strip[to.ravel()[body["f"][~all_under]]] = 0
+                    body = tucked(body | {"f": body["f"][~under]}, height * .57, strip[to.ravel()]) | {"strip": strip[to.ravel()]}
+                body = ready["light"] = {"strip": np.zeros(len(body["p"]))} | body
+                frozen = np.zeros(len(body["f"]), bool)
+                for spec in SWEPT.get(name, []):
+                    # From the whole body, since a part of the ring may be hidden in the hand.
+                    whole = data | {"strip": body["strip"]} | {"f": np.concatenate([body["f"][~piece_at(body["p"].astype(float), body["f"], spec["at"])],
+                                                         data["f"][piece_at(data["p"].astype(float), data["f"], spec["at"])]])}
+                    body, frozen = sweep(whole, spec)
+                strides = [np.einsum("nk,nkij,nj->ni", body["w"], m[body["j"]], np.c_[body["p"], np.ones(len(body["p"]))])[:, :3] - body["p"] for m in walk[1:9]] if len(walk) > 8 else []
+                if strides:
+                    k = max(range(4), key=lambda k: np.abs(strides[k] - strides[k + 4]).sum())
+                    flex = strides[k] + strides[k + 4]
+                shares = eyes(body, names[0]) if tier == "_far" and names else []
+                if shares:
+                    # The thinned face closes over its sockets, so the eyes come forward a little.
+                    body = body | {"p": body["p"].copy()}
+                    body["p"][np.unique(body["f"][np.any([mine for mine, _ in shares], 0)]), 2] += .013 if name in FOLK else .007
+                for spec in SHARES.get(name, []):
+                    mine = piece_at(body["p"].astype(float), body["f"], spec["at"])
+                    if spec.get("out"):  # a band stands off a little, or the corners of the crown come through
+                        at = np.unique(body["f"][mine])
+                        flat = body["p"][at] - body["p"][at].mean(0)
+                        flat[:, 1] = 0
+                        body = body | {"p": body["p"].copy()}
+                        body["p"][at] += spec["out"] * flat / np.linalg.norm(flat, axis=1)[:, None]
+                    if tier in spec:
+                        shares.append((mine, spec[tier]))
+            out = light(body, names, head, hands, care, core, share, face, target=target, frozen=frozen, shares=shares, flex=flex,
+                        loose=strands(body, names[0]) if tier == "_far" and name in ("folk_mender", "folk_kid_girl") else None)
+            out = held_back(out, walk) if tier else {k: v for k, v in out.items() if k != "strip"}
+            np.savez(job.with_name(job.name.replace(".in.npz", tier + ".out.npz")), **out)
 
 
 # ---------- all together ----------
@@ -555,6 +937,7 @@ def main():
     args = argparse.ArgumentParser()
     args.add_argument("names", nargs="*")
     args.add_argument("--work", help="a folder that keeps what no pose shows, for a quicker second run")
+    args.add_argument("--tiers", default=",_low,_far", help='which bodies: "" near, "_low", "_far", with commas between')
     args.add_argument("--blender", default=r"C:\Users\tas287\AppData\Local\Programs\Blender Foundation\blender-4.5.18-windows-x64\blender.exe")
     args = args.parse_args()
     with tempfile.TemporaryDirectory() as folder:
@@ -563,8 +946,8 @@ def main():
             glb = files[name] = statue(STATUES[name][0], folder) if name in STATUES else Glb(source(f"{FLOOR}{name}.glb"))
             data, names = gather(glb)
             bones = [glb.json["nodes"][j]["name"] for j in glb.json["skins"][0]["joints"]] if name not in STATUES else ["Head"]
-            tiers = {"_far": TIERS["_far"]} if name in CROWD else TIERS
-            np.savez(folder / f"{name}.in.npz", **data, names=np.array(names, object), head=bones.index("Head"), hands=np.array([bones.index(h) for h in ("Hand.L", "Hand.R") if h in bones], int), face=json.dumps(STATUES[name][1] if name in STATUES else CROWD_FACES[name[6]] if name in CROWD else None), tiers=json.dumps(tiers), poses=poses(glb),
+            tiers = {t: n for t, n in TIERS.items() if (t in args.tiers.split(",")) and (t == "_far" or name not in CROWD)}
+            np.savez(folder / f"{name}.in.npz", **data, names=np.array(names, object), head=bones.index("Head"), hands=np.array([bones.index(h) for h in ("Hand.L", "Hand.R") if h in bones], int), face=json.dumps(STATUES[name][1] if name in STATUES else CROWD_FACES[name[6]] if name in CROWD else None), tiers=json.dumps(tiers), poses=poses(glb), walk=poses(glb, 8),
                      two_sided=glb.json["materials"][0].get("doubleSided", False))
         # The heavy ones first, three at a time.
         jobs = sorted((folder / f"{name}.in.npz" for name in files), key=lambda p: -p.stat().st_size)
@@ -576,7 +959,7 @@ def main():
                 sys.exit(text[-3000:])
         for name, glb in files.items():
             _, names = gather(glb)
-            for tier in TIERS:
+            for tier in args.tiers.split(","):
                 got = folder / f"{name}{tier}.out.npz"
                 if not got.exists():
                     continue

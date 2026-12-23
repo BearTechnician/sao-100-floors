@@ -99,7 +99,7 @@ import { mergeFlat } from './flat-merge.js';
 import { landmarks } from './landmarks.js';
 import { shadowProxy, farShape } from './shadow-proxies.js';
 import { lightShadow } from './fewer.js';
-import { createFarView } from './far-view.js';
+import { createFarView, talking as apart } from './far-view.js';
 import { lookAtHero } from './see-through.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { createHeroes } from './heroes.js';
@@ -362,10 +362,11 @@ const nearLayer = createNearLayer({scene,camera});
   moorings.forEach((x,i)=>farView.add(prop('Bollard',scene,[x,.8,6.55],i*1.7)));
   const results = await Promise.allSettled([
     place(scene, '../../demos/floor-024/'+lodFile('gate.glb',level), 6, 0, -4.5),
-    place(scene, 'npcs/npc_town_gate_guard.glb', 1.78, 3.7, -3.1),
-    place(scene, 'props/prop_guild_quest_board.glb', 2.8, -16.5, 18.5, 2.52)
+    place(scene, '../../demos/floor-024/'+lodFile('npc_gate_guard.glb',level), 1.78, 3.7, -3.1),
+    place(scene, 'props/prop_guild_quest_board.glb', 2.8, -16.5, 18.5, 2.52),
+    place(scene, '../../demos/floor-024/npc_gate_guard_far.glb', 1.78, 3.7, -3.1)
   ]);
-  if (results[1].value) lightPeople(results[1].value);
+  for (const guard of [results[1].value,results[3].value]) if (guard) lightPeople(guard);
   const questBoard = results[2].value;
   const failures = results.filter(r => r.status === 'rejected');
   for (const failure of failures) console.error(failure.reason);
@@ -773,9 +774,22 @@ const nearLayer = createNearLayer({scene,camera});
     if (!model) return;
     model.traverse(o => { o.castShadow = false; });
     scene.add(shadowProxy(name));
-    const stand = farShape(name);
+    let stand = farShape(name), swap = 260;
+    if (name === 'guard') {
+      // Three bodies: the full one near, the one for afar beyond talking distance, and the plain shape across the plaza.
+      const twin = results[3].value, afar = new T.Group();
+      afar.add(stand);
+      swap = 80;
+      if (twin) {
+        twin.traverse(o => { o.castShadow = false; });
+        afar.add(twin);
+        farView.add(twin,{stand,swap});
+        swap = apart;
+      }
+      stand = afar;
+    }
     scene.add(stand);
-    farView.add(model,{stand,swap:name === 'gate' ? 260 : 80,wall:behindHouses});
+    farView.add(model,{stand,swap,wall:behindHouses});
   });
   const quayLight = new T.PointLight(0xffc386,0,20,1.5);
   quayLight.position.set(-432,4.4,6);

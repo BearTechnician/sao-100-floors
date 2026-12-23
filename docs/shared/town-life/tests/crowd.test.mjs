@@ -75,3 +75,18 @@ test('the crowd draws at most its cap per device, with per-person clothes, and c
   crowd.dispose();
   assert.equal(scene.children.length,0);
 });
+
+test('a body without a light twin is the only file loaded and is worn at every distance', async () => {
+  const routes = [routeFrom([{id:'main',path:[[-30,0],[30,0]]}],{streets:['main']})];
+  for (const r of routes) fit(r,(x, y) => Math.abs(y) < 3 && Math.abs(x) < 32);
+  const loaded = [], scene = new THREE.Scene();
+  const crowd = createTownCrowd({scene,routes,models:{laptop:[{name:'a',url:'a'}],phone:[{name:'a',url:'a'}]},load:async url => { loaded.push(url); return tinyModel(); },caps:{laptop:4,phone:4},pool:8,rng:() => .5});
+  for (const x of [0,25,60]) {
+    crowd.update({x,z:0},12,.1,'laptop');
+    await new Promise(r => setTimeout(r,20));
+    crowd.update({x,z:0},12,.1,'laptop');
+    assert.deepEqual([loaded,[...crowd.meshes.keys()]],[['a'],['a']]);
+    assert.ok(crowd.meshes.get('a').count > 0,`nobody at ${x}`);
+  }
+  crowd.dispose();
+});

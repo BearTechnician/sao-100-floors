@@ -5,12 +5,10 @@ import { joined } from './joined.js';
 import { lighten, lodFile } from './npcs.js';
 import { chat, createTownCrowd, createWalker, crowdShare, fit, routeFrom, stopsFor } from '../../shared/town-life/index.js';
 import { fir } from './xmas-data.js';
-import { crowdCap, crowdHair, crowdModels, crowdOutfits, crowdPool, crowdRoutes, walkers as walkerData } from './town-life-data.js';
+import { crowdCap, crowdEntry, crowdHair, crowdModels, crowdOutfits, crowdPool, crowdRoutes, walkers as walkerData } from './town-life-data.js';
 
 // The crowd itself is the shared S28 town-life module; this floor passes its bodies, clothes, lighting and limits,
 // and keeps here only the named walkers (full models that talk, wave and blink).
-// The walking townspeople's bodies have a light twin, worn by the members farther off.
-const crowdEntry = name => ({name,url:`./${name}.glb`,...(/^folk_(?!.*_low)/.test(name) ? {low:`./${name}_low.glb`} : {}),...(/child|kid/.test(name) ? {neck:.78} : {})});
 
 // Walking townspeople and the crowd between them. `ground(x,z)` is the height of the ground there (null over water),
 // `free(x,y)` the same test in map metres, `shown` lets a rule from outside (a cutscene, a shop) hide them all.

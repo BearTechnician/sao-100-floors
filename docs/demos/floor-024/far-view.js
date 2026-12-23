@@ -1,9 +1,12 @@
 // What far things cost. A thing too small to make out on this screen is left out of the picture, a statue far away is drawn as its
-// simple shape, and a person beyond talking distance wears the body of the light file (<name>_low.glb) on the same bones. The light
+// simple shape, and a person beyond talking distance wears the body of the far file (<name>_far.glb) on the same bones. The light
 // body also casts the shadow at every distance. The rules at the top are plain numbers; three.js and the loader are passed in.
 
 import { shadowIndex } from './fewer.js';
 
+/** The body for afar: a townsperson has one of his own (<name>_far.glb) on both levels, a hero wears the phone's, if not on it already. */
+export const farFile = file => /\/(folk|npc|crowd)_/.test(file) ? file.replace(/(_low)?\.glb$/, '_far.glb')
+  : /_low\.glb$/.test(file) ? null : file.replace(/\.glb$/, '_low.glb');
 /** Pixels on the screen below which a thing is left out. */
 export const smallest = 3;
 /** Metres to the player at which a person changes body, and to which people cast a shadow (the sun's shadows reach about 13 m). */
