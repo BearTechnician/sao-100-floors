@@ -169,6 +169,8 @@ function bedMaterial(source, uniforms) {
 
 // Pieces that dissolve before the camera. The fourth number of the normal marks them.
 const slim = new Set(['Post','Knot','Rope','Pile','Weed','Sprig']);
+// So do the wide eaves over the plank way: who walks below them has the camera close under or over the tiles.
+const eaves = (piece, {y,z}) => piece.startsWith('HouseB') && y > 3 && z > 3.3;
 
 // Copies placed pieces into one geometry with small attributes.
 function merge(kit, items, ranges) {
@@ -188,11 +190,11 @@ function merge(kit, items, ranges) {
     for (let i=0;i<s.index.count;i++) index[k++] = v+s.index.getX(i);
     for (let i=0;i<s.position.count;i++,v++) {
       p.fromBufferAttribute(s.position,i).applyMatrix4(s.matrix);
-      const local = p.y;
+      const local = p.y, thin = slim.has(piece) || eaves(piece,p);
       p.y += rise*p.x/2;
       p.applyMatrix4(spot.matrix).toArray(position,v*3);
       p.fromBufferAttribute(s.normal,i).applyMatrix3(normals).normalize();
-      normal.set([p.x*127,p.y*127,p.z*127,127*slim.has(piece)],v*4);
+      normal.set([p.x*127,p.y*127,p.z*127,127*thin],v*4);
       uv.set([s.uv.array[i*2],s.uv.array[i*2+1]],v*2);
       const c = i*4, own = s.color.array;
       color.set([own[c],(own[c+1]+(tone ?? 0)*64+(scale[0] !== 1 ? random(n,40)*90 : 0))%256,own[c+2],
@@ -274,7 +276,7 @@ function bedTexture() {
   return {texture,area:[cx+u0,-(cy+v1),u1-u0,v1-v0]};
 }
 
-// Upright boxes and ridged roofs that keep the camera out.
+// Upright boxes, ridged roofs, the platform, the stairs and the plank ways keep the camera out.
 function barrierMesh() {
   const position = [];
   for (const {at:[x,y],half:[w,d],turn,foot,top,ridge} of barriers) {
@@ -283,8 +285,9 @@ function barrierMesh() {
     const quad = (a,b,e,f) => position.push(...a,...b,...e,...a,...e,...f);
     for (let i=0;i<4;i++) quad(low[i],low[(i+1)%4],high[(i+1)%4],high[i]);
     quad(...high);
-    if (ridge) quad(...low);
+    if (foot > -1) quad(...low);
   }
+  for (const {position:p,index} of slabs.map(s => slabPiece({...s,deep:Math.max(s.deep,.45)}))) for (const i of index.array) position.push(p.getX(i),p.getY(i),p.getZ(i));
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(position,3));
   const mesh = new T.Mesh(geometry,new T.MeshBasicMaterial({side:T.DoubleSide}));
@@ -353,7 +356,7 @@ export function createSunken(scene, sun = null) {
     const casting = simple ? [] : [{piece:'Tower-hull',at:[cx,cy,0],turn:0},...same,...fixed.filter(o => heaps.includes(o.piece) || uprights.has(o.piece)).map(o => ({...o,piece:o.piece+'-hull'})),
       ...slabs.map((_,i) => ({piece:'Slab'+i,at:[0,0,0],turn:0}))].map(o => ({...o,range:{hub:[0,0,0],shade:true}}));
     // A phone's processor would rather draw some more than choose at every few degrees of a turn.
-    const margins = simple ? {step:.6,turn:.25} : {};
+    const margins = simple ? {step:.4,turn:.25} : {};
     const walls = [], growing = [], one = onlySeen(T,merge(kit,[...seen,...casting],walls),solid,walls,{sun,...margins});
     const cast = on => { if (one.mesh.castShadow !== on) { one.mesh.castShadow = on; one.again(); } };
     const herbs = [...green,...climbers(kit[simple ? 'Tower-far' : 'Tower'].ledges)].map(o => ({...o,range:{hub:square(o.at),furthest:o.piece === 'Sprig' ? simple ? 14 : 26 : simple ? 45 : Infinity}}));
