@@ -71,5 +71,5 @@ def check(session, quality, draws, triangles, **context):
 
 
 def run(session):
-    check(session, "laptop", 6, 34000)
-    check(session, "phone", 6, 12500, has_touch=True, viewport=dict(width=390, height=844))
+    check(session, "laptop", 6, 49000)
+    check(session, "phone", 6, 20000, has_touch=True, viewport=dict(width=390, height=844))

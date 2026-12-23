@@ -347,12 +347,14 @@ export function createSunken(scene, sun = null) {
       ...far.map(o => ({...o,range:{hub:square(o.at)}}))];
     const casting = simple ? [] : [{piece:'Tower-hull',at:[cx,cy,0],turn:0},...same,...fixed.filter(o => heaps.includes(o.piece) || uprights.has(o.piece)).map(o => ({...o,piece:o.piece+'-hull'})),
       ...slabs.map((_,i) => ({piece:'Slab'+i,at:[0,0,0],turn:0}))].map(o => ({...o,range:{hub:[0,0,0],shade:true}}));
-    const walls = [], growing = [], one = onlySeen(T,merge(kit,[...seen,...casting],walls),solid,walls,{sun});
+    // A phone's processor would rather draw some more than choose at every few degrees of a turn.
+    const margins = simple ? {step:1,turn:.3} : {};
+    const walls = [], growing = [], one = onlySeen(T,merge(kit,[...seen,...casting],walls),solid,walls,{sun,...margins});
     one.mesh.userData.casts = true;
     const herbs = [...green,...climbers(kit[simple ? 'Tower-far' : 'Tower'].ledges)].map(o => ({...o,range:{hub:square(o.at),furthest:o.piece === 'Sprig' ? simple ? 14 : 26 : simple ? 45 : Infinity}}));
-    const two = onlySeen(T,merge(kit,herbs,growing),leaves,growing,{twoSided:true,size:6});
+    const two = onlySeen(T,merge(kit,herbs,growing),leaves,growing,{twoSided:true,size:6,...margins});
     for (const {group:part} of [one,two]) { part.userData.shows = () => true; group.add(part); }
-    const ground = bedGeometry(simple ? 2.25 : 1.5), {group:bed,mesh:floor} = onlySeen(T,ground,bedMaterial(solid,uniforms),[{from:0,to:ground.index.count,hub:[0,0,0]}],{size:9});
+    const ground = bedGeometry(simple ? 2.25 : 1.5), {group:bed,mesh:floor} = onlySeen(T,ground,bedMaterial(solid,uniforms),[{from:0,to:ground.index.count,hub:[0,0,0]}],{size:9,...margins});
     bed.userData.shows = ({x,z}) => Math.hypot(x-cx,z+cy) < 160;
     group.add(bed);
     const {texture,area} = bedTexture();

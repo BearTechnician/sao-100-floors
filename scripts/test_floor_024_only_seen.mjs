@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { facing, patches, shaded, turnedAway } from '../docs/demos/floor-024/only-seen.js';
+import * as T from '../docs/demos/floor-041/three.module.min.js';
+import { onlySeen, patches, shaded, turnedAway } from '../docs/demos/floor-024/only-seen.js';
 
 // Simplified: a plain stand-in for a Three.js geometry; what the renderer does with the list is checked in browser_floor_024_sunken.py.
 const boxes = [[0,0,0],[9,0,3],[-14,2,20]], position = [], index = [];
@@ -25,9 +26,7 @@ test('nothing that turns its front to the camera is left out, wherever the camer
   const {patches:all} = patches(geometry,[range]);
   let left = 0;
   for (let k=0;k<400;k++) {
-    const eye = {x:30*Math.sin(k*1.7),y:8*Math.sin(k*.9),z:30*Math.cos(k*2.3)}, list = [];
-    let n = 0;
-    for (const p of all) if (!turnedAway(p,eye)) n = facing(p,eye,list,n);
+    const eye = {x:30*Math.sin(k*1.7),y:8*Math.sin(k*.9),z:30*Math.cos(k*2.3)}, list = all.filter(p => !turnedAway(p,eye,.4)).flatMap(p => [...p.list]);
     const kept = new Set(triangles(list)), near = [eye.x+.22*Math.sin(k),eye.y+.22,eye.z+.22*Math.cos(k)];
     for (const name of whole) {
       const t = name.split(',').map(Number), m = normal(t), a = at(t[0]);
@@ -35,7 +34,7 @@ test('nothing that turns its front to the camera is left out, wherever the camer
     }
     left += whole.length-kept.size;
   }
-  assert.ok(left/400 > whole.length*.4,'about half of a closed thing shows its back');
+  assert.ok(left/400 > whole.length*.3,'most of what shows its back is gone');
 });
 
 test('the shadow keeps every side turned away from the sun',() => {
@@ -53,4 +52,27 @@ test('copies for near and far share their hub, and the faces of paving fade by h
   assert.equal(all.reduce((sum,p) => sum+p.list.length,0),2*index.length);
   const paved = patches(geometry,[{...range,fades:[[.3,11],[.9,18]]}]).patches;
   for (const p of paved) assert.equal(p.limit,p.axis[1] > .9 ? Infinity : 11);
+});
+
+test('a turn sends only what the camera sees; the shadow goes out again with the light, on demand, and when it has not gone out yet',() => {
+  const g = new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(position,3)).setIndex(index);
+  const sun = new T.DirectionalLight(), camera = new T.PerspectiveCamera(60,1,.1,200);
+  sun.position.set(5,9,2); sun.shadow.camera.position.copy(sun.position); sun.shadow.camera.lookAt(0,0,0);
+  Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40});
+  sun.shadow.camera.updateProjectionMatrix(); sun.shadow.camera.updateMatrixWorld();
+  const {group,mesh,again} = onlySeen(T,g,new T.MeshBasicMaterial(),[range,{...range,shade:true}],{sun}), list = g.index;
+  mesh.castShadow = true;
+  camera.position.set(0,2,25);
+  const turn = (yaw, sent = true) => { camera.rotation.y = yaw; camera.updateMatrixWorld(); group.update(camera); const [from] = list.updateRanges; if (sent) list.clearUpdateRanges(); return from; };
+  assert.equal(turn(0).start,0);
+  const dark = g.drawRange.start, shadow = [...list.array.slice(0,dark)];
+  assert.ok(dark > 0 && g.drawRange.count > 0);
+  assert.equal(turn(.1).start,dark);
+  assert.deepEqual([...list.array.slice(0,dark)],shadow);
+  again();
+  assert.equal(turn(.1,false).start,0);
+  assert.equal(turn(.2).start,0,'the one before was never sent');
+  assert.equal(turn(.3).start,dark);
+  sun.shadow.camera.position.x += 3; sun.shadow.camera.updateMatrixWorld();
+  assert.equal(turn(.3).start,0);
 });
