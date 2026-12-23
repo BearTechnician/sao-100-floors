@@ -23,6 +23,8 @@ DEMO = ROOT / "docs/demos/floor-024"
 # "bake": the picture and the relief are drawn anew on a new layout (a carved model whose picture is in shreds).
 PLAN = {
     "gate": (ROOT / "docs/shared/models/landmarks/landmark_teleport_gate_arch.glb", "bake", {"model": (12000, 5000)}),
+    # The bulletin board of the shared models, which other floors use too: one light copy for every device, <name>_low.glb.
+    "prop_guild_quest_board": (ROOT / "docs/shared/models/props/prop_guild_quest_board.glb", "bake", {"model": (5000,)}),
     "props": (DEMO / "props.glb", "move", {"Stall": (4200, 2300), "Bell": (2600, 1000), "Buoy": (1100, 480), "Bollard": (1000, 1000), "Table": (900, 420),
                                    "Map": (700, 260), "Ledger": (500, 220), "Inkwell": (300, 120), "Pennant": (300, 140)}),
     "harbor": (DEMO / "harbor.glb", "hold", {"Shore": (900, 420)}),
@@ -114,13 +116,39 @@ def guard(thing, mesh):
     group.add(np.flatnonzero(~seam).tolist(), 1, "REPLACE")
 
 
-def lighter(corners, part, wanted, how):
+def pale(mesh, gltf, body, forward=.008):
+    """The paper of the notices, the only pale part of the board, comes forward a little, or the thinned planks would cut through it."""
+    number = gltf["textures"][gltf["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["extensions"]["EXT_texture_webp"]["source"]
+    image = bpy.data.images.load(str(save(Path(bpy.app.tempdir), gltf, body, number)), check_existing=False)
+    image.colorspace_settings.name = "Non-Color"
+    wide, high = image.size
+    sheet = np.array(image.pixels[:]).reshape(high, wide, 4)[::-1, :, :3].min(axis=2)
+    uv, at = np.empty(len(mesh.loops) * 2), np.empty(len(mesh.loops), np.int64)
+    mesh.uv_layers[0].data.foreach_get("uv", uv)
+    mesh.loops.foreach_get("vertex_index", at)
+    uv = np.clip(uv.reshape(-1, 2), 0, .9999)
+    paper = np.zeros(len(mesh.vertices), bool)
+    paper[at[sheet[(uv[:, 1] * high).astype(int), (uv[:, 0] * wide).astype(int)] > .42]] = True
+    points = np.empty(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("co", points)
+    points, normal = points.reshape(-1, 3), np.empty(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("normal", normal)
+    front = np.sign(normal.reshape(-1, 3)[paper, 2].mean())
+    paper &= normal.reshape(-1, 3)[:, 2] * front > .5
+    points[paper, 2] += front * forward
+    mesh.vertices.foreach_set("co", points.ravel())
+    print(f"  {paper.mean():.1%} of the points are paper", flush=True)
+
+
+def lighter(corners, part, wanted, how, paper=None):
     mesh = make(corners, part)
     thing = bpy.data.objects.new("light", mesh)
     bpy.context.scene.collection.objects.link(thing)
     held = how == "hold" and len(mesh.uv_layers)
     if held:
         guard(thing, mesh)
+    if paper:
+        pale(mesh, *paper)
     for i in range(part.max() + 1):
         mesh.materials.append(bpy.data.materials.new(str(i)))
     ratio = wanted / len(mesh.polygons)
@@ -416,11 +444,15 @@ def main(names):
         made, images = [{}, {}], [{}, {}]
         for node, wanted in plan.items():
             corners, part = full(gltf, body, gltf["meshes"][nodes[node]])
-            for k in (0, 1):
-                made[k][nodes[node]] = lighter(corners, part, wanted[k], how)
+            for k in range(len(wanted)):
+                made[k][nodes[node]] = lighter(corners, part, wanted[k], how, (gltf, body) if name == "prop_guild_quest_board" else None)
                 if how == "bake":
-                    images[k] = baked(gltf, body, corners, made[k][nodes[node]][0], (1536, 1024)[k])
-            print(f"LIGHT {name} {node}: {len(part)} -> {[len(m[nodes[node]][1]) for m in made]}", flush=True)
+                    images[k] = baked(gltf, body, corners, made[k][nodes[node]][0], (1536, 1024)[k] if len(wanted) > 1 else 1024)
+            print(f"LIGHT {name} {node}: {len(part)} -> {[len(m[nodes[node]][1]) for m in made if m]}", flush=True)
+        if not made[1]:
+            gltf["asset"].update(copyright="CC BY-SA 4.0", extras={"source": source.relative_to(ROOT).as_posix()})
+            write(DEMO / f"{name}_low.glb", gltf, body, made[0], images[0])
+            continue
         write(DEMO / f"{name}.glb", gltf, body, made[0], images[0])
         write(DEMO / f"{name}_low.glb", gltf, body, made[1], images[1])
 

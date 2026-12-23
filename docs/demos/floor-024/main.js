@@ -363,7 +363,7 @@ const nearLayer = createNearLayer({scene,camera});
   const results = await Promise.allSettled([
     place(scene, '../../demos/floor-024/'+lodFile('gate.glb',level), 6, 0, -4.5),
     place(scene, '../../demos/floor-024/'+lodFile('npc_gate_guard.glb',level), 1.78, 3.7, -3.1),
-    place(scene, 'props/prop_guild_quest_board.glb', 2.8, -16.5, 18.5, 2.52),
+    place(scene, '../../demos/floor-024/prop_guild_quest_board_low.glb', 2.8, -16.5, 18.5, 2.52),
     place(scene, '../../demos/floor-024/npc_gate_guard_far.glb', 1.78, 3.7, -3.1)
   ]);
   for (const guard of [results[1].value,results[3].value]) if (guard) lightPeople(guard);
