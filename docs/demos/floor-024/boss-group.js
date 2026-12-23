@@ -70,10 +70,13 @@ export async function createGuardian({scene, chamber, store, line, won}) {
   function effects() {
     drawBossEffects({boss,rules,strikers,areas,fx,time});
   }
+  const entrance = {foe:boss,room:['Bellback chamber','Bellback'],bare:['Chamber debris','bell-1','bell-2'],tick() { if (boss.t < spec.wakes.length-1) boss.time = ++boss.t/60; sound.follow(boss); }};
   return {
     targets, strikers,
     foes:{all:[boss],rules},
     get engaged() { return rules.engaged; },
+    // While it wakes; not once it has been beaten. A tick lets it go on waking while the fight waits.
+    get entrance() { return boss.state === 'wake' && !defeats(store) ? entrance : null; },
     get safe() { return false; },
     get busy() { return boss.busy; },
     get notice() { return boss.notice || warning; },

@@ -261,16 +261,16 @@ export function createChamber(scene) {
     const material = roomMaterial(kit.Ring.material,uniforms), bronze = roomMaterial(kit.Ring.material,uniforms,true), group = Object.assign(new T.Group(),{name:'Bellback chamber'});
     group.position.set(cx,0,-cy);
     group.userData.chamber = api;
-    // All that stands still in one mesh; the thin things that may hide the hero marked for the see-through dither.
-    const thin = new Set(['Rail','RailLow','Pile','Torch','Tuft']), parts = [];
+    // All that stands still in one mesh for each part of the room and one for the hall, so that what lies behind the camera is not drawn; the thin things that may hide the hero marked for the see-through dither.
+    const thin = new Set(['Rail','RailLow','Pile','Torch','Tuft']), parts = {};
     for (const {piece,matrix} of layout(simple)) {
       const g = plain(kit[piece].geometry).applyMatrix4(kit[piece].matrixWorld).applyMatrix4(matrix);
       markThin(g,thin.has(piece));
-      parts.push(g);
+      g.computeBoundingBox();
+      const {x,z} = g.boundingBox.getCenter(new T.Vector3()), side = z > 38 ? 'hall' : Math.abs(z) < 12 ? 'middle' : [x,z].map(v => Math.round(v/24)).join();
+      (parts[side] ??= []).push(g);
     }
-    const stone = new T.Mesh(mergeGeometries(parts),material);
-    stone.name = 'Chamber stone';
-    group.add(stone);
+    for (const side in parts) group.add(Object.assign(new T.Mesh(mergeGeometries(parts[side]),material),{name:'Chamber stone '+side}));
     // Sky behind the high windows.
     const glow = new T.Mesh(kit.Glow.geometry,paneMaterial(uniforms));
     const glows = layout(simple).filter(p => /^(Bay|PlainBay|WallLow)$/.test(p.piece)).map(p => p.matrix.clone().multiply(kit.Glow.matrixWorld));
