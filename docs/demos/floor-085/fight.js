@@ -2,7 +2,7 @@
 // 規則與數值在 combat.js（純邏輯），這裡負責畫面、動作與輸入。
 import * as T from '../floor-041/three.module.min.js';
 import { PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD, angDiff , FOE_BODY, foeExp, bossExp, rollShare } from './combat.js';
-import { rollWay } from '../floor-024/roll.js';
+import { rollWay } from '../../shared/roll/roll.js';
 import { NODES, heightAt, walkable , WATER_LEVEL } from './data.js';
 
 const IMPACT = 0.5; // 攻擊動作片段中的命中點比例

@@ -13,11 +13,11 @@ import { createCombo } from './combo.js';
 import { createCinema } from './burst-cinema.js';
 import { createDummies } from './dummies.js';
 import { createGait, gaits } from './gait.js';
-import { foldSword, rollPose, rollWay } from './roll.js';
+import { foldSword, rollPose, rollWay } from '../../shared/roll/roll.js';
 import { createMover, dodge, dodgeStep, near, wish } from './mover.js';
 import { sweep } from './hit.js';
 import { footing, slide } from './walk.js';
-import { createRollDust } from './roll-dust.js';
+import { createRollDust } from '../../shared/roll/roll-dust.js';
 import { createPoser } from './poses.js';
 import { loadWeapons } from './weapons.js';
 
@@ -39,7 +39,7 @@ const each = (value, i) => Array.isArray(value) ? value[i] : value;
 export async function createFight({quality = () => 'laptop', player, hero, scene, pieces, field, ground, line, skillsOf, debug, foes, vitals, struck = () => {}, rolled:touch = () => {}, underfoot = () => 'stone', status = null, kit = null, edge = {attack:() => 1, guard:() => 1}, wear = () => {}, fallen, learn = {cast() {}, parried() {}}}) {
   const arms = await loadWeapons(heroes), dummiesHere = createDummies(pieces,field), targets = [...dummiesHere,...foes.targets];
   const calm = matchMedia('(prefers-reduced-motion:reduce)'), fx = createStrikeFx(scene,{calm:calm.matches}), skillFx = createSkillFx(scene,{calm:calm.matches,quality});
-  const dust = createRollDust(scene,{calm:calm.matches}), stands = footing(ground);
+  const dust = createRollDust(T,scene,{calm:calm.matches}), stands = footing(ground);
   const sound = createStrikeSound(line), cinema = createCinema({calm:calm.matches}), combo = createCombo(), tracing = debug ? createStrikeDebug(scene,targets) : null;
   const posers = new Map(), strikes = new Map(), rules = new Map(), kick = new T.Vector3(), mover = createMover(), screen = new T.Vector3();
   let spec, poser, gear, gait, drawing, clock = 0, drawn = 0, shares = {torso:0,arms:0,body:0};

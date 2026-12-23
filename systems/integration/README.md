@@ -60,6 +60,7 @@ status: integration_guide
 |S38|手機實機測試用 FPS 顯示（網址加 ?fps=1，含 1% 低幀、最長幀與動態解析度比例）|可用|docs/shared/fps-meter/README.md docs/shared/fps-meter/example.html docs/shared/fps-meter/fps-meter.css docs/shared/fps-meter/fps-meter.js#createFpsMeter,fpsOn,frameStats,formatStats,PAUSE_MS|
 |S40|全塔主程式（RFC-0011 雛形）：樓層模組介面、換層生命週期、輸入路由、單一畫面更新迴圈|原型|docs/shared/shell/README.md docs/shared/shell/index.html docs/shared/shell/scope.js#createScope docs/shared/shell/registry.js#FLOORS,resolveDestination,listDestinations docs/shared/shell/services/input.js#createInputService docs/shared/shell/services/touch.js#createTouchService docs/shared/shell/services/frame.js#createFrameService docs/shared/shell/services/settings.js#createSettings,PREFS_KEY docs/shared/shell/services/session.js#createSessionStore docs/shared/shell/services/save.js#createSaveService,TRIAL_DB_NAME,TRIAL_CHANNEL_NAME docs/shared/shell/ui.js#createShellUi docs/shared/shell/menu.js#createShellMenu docs/shared/shell/pages/journal.js#loadJournal,journalHtml docs/shared/shell/pages/character.js#loadCharacter,characterHtml docs/shared/shell/pages/map.js#loadMap,mapHtml docs/shared/shell/adapters/legacy-frame.js#createLegacyFrameModule docs/shared/shell/focus-handoff.js#createLoginHandoff,closeSystemMenu docs/shared/shell/descriptor.js#checkFloorEntry,resolveShared,SUPPORTED_MODULE_API,SHARED_SYSTEMS docs/shared/shell/travel.js#createTravelController docs/shared/shell/INTERFACE.md docs/shared/shell/examples/floor-entry.js#exampleFloor docs/shared/shell/examples/minimal-module.js#mount docs/shared/shell/shell.js|
 |S41|手機轉向後畫面沒跟著轉、連點放大頁面、iPhone 沒有聲音、切到背景仍在播放|可用|docs/shared/phone/README.md docs/shared/phone/orient.js#watchOrientation docs/shared/phone/zoom.js#stopZoom docs/shared/phone/sound.js#unlockOnTap,playWhenSilent,pauseInBackground|
+|S42|玩家閃避用的翻滾：距離、無敵時間、方向、全身姿勢（骨頭用名稱指定）與塵土|可用|docs/shared/roll/README.md docs/shared/roll/example.html docs/shared/roll/roll.js#createRoll,ROLL,rollShare,rollStep,rollWay,rollAt,foldSword,rollPose docs/shared/roll/roll-body.js#createRollBody,SKELETONS docs/shared/roll/roll-dust.js#createRollDust docs/shared/roll/skin-hull.js#measureSkin,lowest|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -317,6 +318,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S41　手機轉向、防放大與聲音
 
 適用：樓層要在手機上玩。來源：第 24 層與第 85 層。先讀 `docs/shared/phone/README.md`。`watchOrientation(win,root)` 在 iOS 晚回報尺寸時補送 `resize`，`stopZoom(doc)` 攔下雙指縮放與點兩下放大，第二下仍會送出點擊；兩者建議在登入畫面之前啟動。`unlockOnTap(run)` 在每次點擊時呼叫 `run` 啟用聲音，`playWhenSilent()` 讓 iPhone 靜音時仍播放，`pauseInBackground({pause,resume,close})` 處理切到背景。音樂與音量沿用 S09。離場呼叫各自回傳的函式移除監聽。驗轉向後畫面填滿、連點按鈕每下都有反應、文字欄位照常選字、切到背景會停止，執行 `node --test docs/shared/phone/tests/*.test.mjs`。點兩下放大需在 iPhone 實機確認。編號可能依其他進行中的共用項目調整。
+
+### S42　翻滾
+
+適用：樓層要讓玩家翻滾閃避。來源：第 24 層與第 85 層。先讀 `docs/shared/roll/README.md`。`createRoll()` 管時間、距離、無敵與冷卻：`start(方向,面向)`、每幀 `step(dt)`、受擊時看 `safe`。`createRollBody(T,{root,bones,sword,after})` 在樓層動畫之後把姿勢疊到人形骨架，`T` 為樓層的 three.js；每幀先 `release()`、更新動畫，再 `apply()`。已有自己姿勢程式的樓層可只用 `rollAt`、`foldSword`、`rollPose`。塵土選用 `createRollDust(T,scene)`，離場 `dispose()`。裙襬、長髮、傷害、碰撞與鏡頭由樓層負責。替代路徑：樓層自己的閃避動作。驗每個方向都走完全程、身體貼地、劍尖不入地、起身後原動畫恢復，執行 `node --test docs/shared/roll/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 

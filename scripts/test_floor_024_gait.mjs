@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGait, gaits, roll } from '../docs/demos/floor-024/gait.js';
-import { rollWay } from '../docs/demos/floor-024/roll.js';
+import { rollWay } from '../docs/shared/roll/roll.js';
 import { createMover, dodge, dodgeStep, fencingSpeed, near, speeds } from '../docs/demos/floor-024/mover.js';
 import { heroes } from '../docs/demos/floor-024/combat-data.js';
 

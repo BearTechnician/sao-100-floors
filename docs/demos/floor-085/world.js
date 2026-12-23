@@ -21,7 +21,7 @@ import { Kit, blobShadow } from './kit.js';
 import { loadModels, placeBuildings, Foes, Boss } from './models.js';
 import { Quest, SLUICE, INN_PRICE, SPOTS as QSPOTS, minimapPois } from './quest.js';
 import { Sfx, stepSurface } from './sfx.js';
-import { createRollDust } from '../floor-024/roll-dust.js';
+import { createRollDust } from '../../shared/roll/roll-dust.js';
 import { Journal } from './journal.js';
 import { createBag, rollDrops, ITEMS, itemInfo } from './drops.js';
 import { LIFE_DATA } from './life-data.js';
@@ -323,7 +323,7 @@ if (hero) for (const [k, run] of [['attack', () => hero.attack()], ['skill', (id
   const own = fight[k].bind(fight); fight[k] = (...a) => { const ok = own(...a); if (ok) run(...a); return ok; };
 }
 // 翻滾的起步、背著地與起身：各一次腳步聲與少量塵土或水花。每次 [走到幾成、幾團]
-const rollDust = createRollDust(scene, { calm: still.matches }), CONTACTS = [[0, 3], [0.3, 4], [0.77, 3]];
+const rollDust = createRollDust(T, scene, { calm: still.matches }), CONTACTS = [[0, 3], [0.3, 4], [0.77, 3]];
 let rolledTo = 0;
 function rollContacts(ph) {
   const now = fight.roll?.share ?? 0;

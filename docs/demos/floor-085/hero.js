@@ -6,7 +6,7 @@ import { heroes as fighters } from '../floor-024/combat-data.js';
 import { gaits, createGait } from '../floor-024/gait.js';
 import { gaitMode, topOf, longRun, stepLength } from './pace.js';
 import { createPoser } from '../floor-024/poses.js';
-import { foldSword, rollPose } from '../floor-024/roll.js';
+import { foldSword, rollPose } from '../../shared/roll/roll.js';
 import { createSway } from '../floor-024/xi-sway.js';
 import { begin, lengthOf, poseAt } from '../floor-024/moves.js';
 import * as kirito from '../floor-024/kirito.js';
@@ -32,9 +32,6 @@ const SKILLS = {
 };
 export const skillName = (hero, kind) => SKILLS[hero]?.[kind]?.name;
 export const roster = () => ROSTER.map((r, i) => ({ slot: i + 1, id: r.id, name: r.name }));
-// 頭髮要避開的身體部位：骨、骨、半徑（公尺），同第 24 層 asuna.js
-const SOLIDS = [['Spine', 'Chest', 0.088], ['Chest', 'Neck', 0.098], ['Pelvis', 'Spine', 0.112],
-  ...['L', 'R'].flatMap((s) => [['Arm' + s, 'Forearm' + s, 0.042], ['Forearm' + s, 'Hand' + s, 0.036], ['Thigh' + s, 'Calf' + s, 0.07]])];
 let fitted = false;
 function fit() {
   if (fitted) return; fitted = true;
@@ -65,7 +62,7 @@ async function loadOne(entry, low) {
   if (sword) poser.grip.add(sword);
   // 長髮只在翻滾時擺動，才不會插進地面；其餘時間維持模型原本的樣子
   const chains = entry.mod.hair && model.getObjectByName('ManeC1') ? Object.entries(entry.mod.hair).flatMap(([n, c]) => Array.from({ length: c.count }, (_, i) => model.getObjectByName(n + (i + 1)))).map((bone) => ({ bone, rest: bone.quaternion.clone() })) : null;
-  const hair = chains && { chains, sway: createSway(model, SOLIDS.map(([a, b, r]) => [model.getObjectByName(a), model.getObjectByName(b), r]), matchMedia('(prefers-reduced-motion: reduce)').matches, entry.mod.hair) };
+  const hair = chains && { chains, sway: createSway(model, asuna.solids.map(([a, b, r]) => [model.getObjectByName(a), model.getObjectByName(b), r]), matchMedia('(prefers-reduced-motion: reduce)').matches, entry.mod.hair) };
   return { entry, holder, group, body, spec, poser, sword, scabbard, hair, gait: createGait(longRun(gaits[entry.id])), ready: begin(spec.draw, { ...spec.ready, twist: 0, lean: 0, hand: [0.1, 0.27, 0.92], blade: [0.2, 0.1, -1] }) };
 }
 

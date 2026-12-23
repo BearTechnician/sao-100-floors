@@ -3,6 +3,7 @@ import * as T from 'three';
 import { elbow } from './ik.js';
 import { middle, onChest } from './moves.js';
 import { roll } from './gait.js';
+import { lowest, measureSkin } from '../../shared/roll/skin-hull.js';
 
 const V = (...a) => new T.Vector3(...a);
 const model = ([f,r,u]) => V(-r,u,f);
@@ -163,28 +164,13 @@ export function createPoser(body, hero, {sole}) {
     sheath.updateMatrixWorld(true);
     holder.attach(sheath);
   }
-  // For a roll: the outermost points of the skin on every bone, in the bone's own space, so the body can lie on the ground
-  // without looking at each vertex. The coat and the hair are not part of the body.
+  // For a roll: the outermost points of the skin. The coat and the hair are not part of the body.
   let hulls = null, outer = [];
   function measure() {
     let mesh;
     group.traverse(n => { if (n.isSkinnedMesh) mesh ??= n; });
-    const {position,skinIndex,skinWeight} = mesh.geometry.attributes, ways = [], p = V();
-    for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) if (x || y || z) ways.push(V(x,y,z).normalize());
-    const best = mesh.skeleton.bones.map(() => ways.map(() => ({far:-Infinity,at:V()}))), pull = mesh.skeleton.boneInverses.map(m => m.clone().multiply(mesh.bindMatrix));
     // Long hair is laid on the ground by its own chains (xi-sway.js); its roots are no part of the head.
-    const strand = i => [0,1,2,3].reduce((sum,j) => sum+(/Mane|Lock/.test(mesh.skeleton.bones[skinIndex.getComponent(i,j)].name) ? skinWeight.getComponent(i,j) : 0),0) > .1;
-    for (let i = 0; i < position.count; i++) for (let j = 0; j < 4 && !strand(i); j++) {
-      if (skinWeight.getComponent(i,j) < .3) continue;
-      const b = skinIndex.getComponent(i,j);
-      p.fromBufferAttribute(position,i).applyMatrix4(pull[b]);
-      ways.forEach((way,k) => { const far = p.dot(way), seat = best[b][k]; if (far > seat.far) { seat.far = far; seat.i = i; seat.at.copy(p); } });
-    }
-    hulls = new Map(mesh.skeleton.bones.map((bone,b) => [bone,[...new Map(best[b].filter(e => e.far > -Infinity).map(e => [e.at.toArray().join(),e.at])).values()]]));
-    // Those of the trunk and the legs with all the bones they follow: at the seat and the shoulders the skin is drawn from two sides.
-    const names = carriers.filter(key => bones[key]).map(key => bones[key]), seen = new Set(best.flatMap((seats,b) => names.includes(mesh.skeleton.bones[b]) ? seats.filter(e => e.i !== undefined).map(e => e.i) : []));
-    outer = [...seen].map(i => ({parts:[0,1,2,3].map(j => ({bone:mesh.skeleton.bones[skinIndex.getComponent(i,j)],share:skinWeight.getComponent(i,j),at:V().fromBufferAttribute(position,i).applyMatrix4(pull[skinIndex.getComponent(i,j)])})).filter(e => e.share > 0)}));
-    for (const point of outer) point.spare = point.parts.some(({bone,share}) => bone === bones.head && share >= .5) ? headroom : 0;
+    ({hulls,outer} = measureSkin(T,mesh,{carriers:carriers.filter(key => bones[key]).map(key => bones[key]),loose:/Mane|Lock/,head:bones.head,headroom}));
   }
   const cased = {q:sheath.quaternion.clone(),p:sheath.position.clone(),long:rig.sheath ? model(rig.sheath.mouth).distanceTo(model(rig.sheath.tip)) : 0};
   group.quaternion.copy(home.q);
@@ -251,10 +237,8 @@ export function createPoser(body, hero, {sole}) {
   // Lays the body on the ground: whatever is lowest touches it. The head stays off it.
   function settle() {
     if (!hulls) measure();
-    let low = Infinity;
     bones.hips.updateWorldMatrix(false,true);
-    for (const {parts,spare} of outer) low = Math.min(low,parts.reduce((sum,{bone,share,at}) => sum+share*highOf(hung.copy(at).applyMatrix4(bone.matrixWorld).applyMatrix4(inverse)),0)-spare);
-    group.position.y -= low;
+    group.position.y -= lowest(outer,p => highOf(p.applyMatrix4(inverse)),hung);
     group.updateMatrix();
     group.updateWorldMatrix(false,false);
     inverse.copy(group.matrixWorld).invert();
