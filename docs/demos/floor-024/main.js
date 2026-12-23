@@ -481,7 +481,7 @@ const nearLayer = createNearLayer({scene,camera});
     const view = quest.view(), {notice,points,blocked} = travel.view();
     if (Boolean(view.dialog) && !talking) sfx.play('dialogue-start');
     talking = Boolean(view.dialog);
-    hud.render({...view,prompt:(sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : null) ?? view.prompt ?? progress.prompt(player.position) ?? travel.near(),party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && quest.hint(),...progress.lines].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
+    hud.render({...view,prompt:(sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : null) ?? view.prompt ?? progress.prompt(player.position) ?? travel.near(),party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && !fight.chief && quest.hint(),...progress.lines.filter(line => line !== guideHint || !fight.chief)].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
       place:placeLabel,crossing,cold:coldLevel,combat:book.open ? null : fight.view(camera),hp:arena || foes.engaged || vitals.now < vitals.max ? {now:vitals.now,max:vitals.max} : null,book:book.view(active()),sound:sound.on,mapOpen,mapNote,ready,status:notes,
       travel:{points,chosen,blocked}});
   }
@@ -891,7 +891,7 @@ const nearLayer = createNearLayer({scene,camera});
     hemi.intensity *= 1-.45*fight.focus;
     const x = -430 + .65 * Math.sin(elapsed * .23);
     hud.tick(dt);
-    if (!toldGuide && elapsed > 5 && !paused()) { toldGuide = true; if (autoOpen({guided:settings.get('guided'),review,automated:navigator.webdriver === true,forced:params.has('tutorial')})) { if (menuReady()) menu.open('guide'); } else if (!settings.get('guided') && !review) progress.say(guideHint); }
+    if (!toldGuide && elapsed > 5 && !paused() && !fight.chief) { toldGuide = true; if (autoOpen({guided:settings.get('guided'),review,automated:navigator.webdriver === true,forced:params.has('tutorial')})) { if (menuReady()) menu.open('guide'); } else if (!settings.get('guided') && !review) progress.say(guideHint); }
     travel.step(dt);
     sail.step(dt);
     ride(dt);
