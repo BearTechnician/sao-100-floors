@@ -1,14 +1,16 @@
-// The steel at the edge of the floor. Run: node floors/floor-031/tools/steel-rim.test.mjs   (reads the source; needs neither a browser nor three.js)
+// The steel round the floor. Run: node floors/floor-031/tools/steel-rim.test.mjs   (reads the source; needs neither a browser nor three.js)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const source = read('../../../docs/demos/floor-031/assets/architecture/steel-rim.js');
+const demo = '../../../docs/demos/floor-031/';
+const source = read(`${demo}assets/architecture/steel-rim.js`); const engine = read(`${demo}world-engine.js`);
 const number = (pattern, text = source) => Number(text.match(pattern)?.[1]);
 
-const ceiling = number(/CEILING = (\d+)/);
-assert.equal(ceiling, number(/sky_dome_ceiling_height_m:\s*(\d+)/, read('../environment.yaml')), 'underside at the height in environment.yaml');
-const pillars = number(/PILLARS = (\d+)/); assert.ok(pillars >= 8 && pillars <= 12, `${pillars} pillars`);
-// The lookout (YARDS.lookout) must face a gap: the nearest pillar is half a step away.
-assert.match(source, /LOOKOUT \+ \(\(k \+ 0\.5\) \/ PILLARS\)/);
-const foot = number(/FOOT = \{ r: (\d+)/); assert.ok(foot - 8.2 * 1.2 > 334, 'pillars stand outside the ground people can walk on');
-console.log('steel rim: 4 checks passed');
+const rim = number(/RIM = (\d+)/);
+assert.equal(rim * 2, number(/^diameter_km:\s*([\d.]+)/m, read('../README.md')) * 1000, 'the far rim is as wide as the floor in README.md');
+// The true ceiling is stretched so that its underside shows: 10 to 15 degrees above the horizon at the rim.
+assert.ok(number(/CEILING = (\d+)/) >= number(/sky_dome_ceiling_height_m:\s*(\d+)/, read('../environment.yaml')), 'not lower than in environment.yaml');
+const rise = (Math.atan(number(/CEILING = (\d+)/) / rim) * 180) / Math.PI; assert.ok(rise > 10 && rise < 15, `${rise} degrees`);
+assert.match(source, /- \$\{LOOKOUT\.toFixed\(5\)\}\) \/ TURN \* N;\s+float off = \(fract\(a\) - 0\.5\)/, 'the lookout faces a gap');
+for (const used of ['${FAR_STEEL}', '...farSteelUniforms()', 'lightFarSteel(skyUniforms, weather)', 'farSteel(col, way, cameraPosition, midColor)']) assert.ok(engine.includes(used), used);
+console.log('steel rim: 5 checks passed');

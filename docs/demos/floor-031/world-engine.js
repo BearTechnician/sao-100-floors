@@ -32,7 +32,7 @@ import { FORECOURT, meadowPines, openGround, outskirtWorks } from './assets/land
 import { RUIN_PEOPLE } from './assets/architecture/slum-ruin.js';
 import { BEHIND_WALL, createMist, kilnSmoke, OPEN_GRATE, waysideWorks } from './assets/landscape/waysides.js';
 import { createIslandRock, createLand, createWater, islandPines, rimAt } from './assets/landscape/citadel-island.js';
-import { createSteelRim, rimRailings } from './assets/architecture/steel-rim.js';
+import { createSteelRim, FAR_STEEL, farSteelUniforms, lightFarSteel, rimRailings } from './assets/architecture/steel-rim.js';
 import { drawBridge, riverCourse } from './assets/landscape/forest-river.js';
 import { createMineGround, drawMine, inMine, MINE, minePines } from './assets/landscape/mithril-mine.js';
 
@@ -392,6 +392,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
     topColor: { value: new THREE.Color(WEATHER_PRESETS.canopy_gloom.skyTop) },
     midColor: { value: new THREE.Color(WEATHER_PRESETS.canopy_gloom.skyMid) },
     bottomColor: { value: new THREE.Color(WEATHER_PRESETS.canopy_gloom.skyBottom) },
+    ...farSteelUniforms(),
   };
   const skyGeo = new THREE.SphereGeometry(SKY_RADIUS, 24, 16); // follows the camera, so zooming out never leaves it
   const skyMat = new THREE.ShaderMaterial({
@@ -414,6 +415,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
       float puffSpot(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float puff(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(puffSpot(i), puffSpot(i + vec2(1.0, 0.0)), f.x), mix(puffSpot(i + vec2(0.0, 1.0)), puffSpot(i + 1.0), f.x), f.y); }
+      ${FAR_STEEL}
       void main() {
         vec3 way = normalize(vWorldPos - cameraPosition); float h = way.y;
         vec3 col = h >= 0.0
@@ -424,6 +426,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
           float cloud = puff(p) * 0.5 + puff(p * 2.3 + 5.0) * 0.3 + puff(p * 5.1) * 0.2;
           col = mix(col, mix(midColor * 0.72, midColor * 1.12 + 0.03, smoothstep(0.35, 0.8, cloud)), smoothstep(0.004, 0.12, -h) * 0.9);
         }
+        col = farSteel(col, way, cameraPosition, midColor);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }
@@ -615,6 +618,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
     skyUniforms.topColor.value.setHex(weather.skyTop);
     skyUniforms.midColor.value.setHex(weather.skyMid);
     skyUniforms.bottomColor.value.setHex(weather.skyBottom);
+    lightFarSteel(skyUniforms, weather);
     fog.color.setHex(weather.fogColor);
     baseFogDensity = weather.fogDensity;
     hemi.color.setHex(weather.hemiSky);
