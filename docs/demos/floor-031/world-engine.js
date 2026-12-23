@@ -31,7 +31,8 @@ import { createDrawbridge } from './assets/architecture/drawbridge.js';
 import { FORECOURT, meadowPines, openGround, outskirtWorks } from './assets/landscape/outskirts.js';
 import { RUIN_PEOPLE } from './assets/architecture/slum-ruin.js';
 import { BEHIND_WALL, createMist, kilnSmoke, OPEN_GRATE, waysideWorks } from './assets/landscape/waysides.js';
-import { createIslandRock, createLand, createWater, islandPines } from './assets/landscape/citadel-island.js';
+import { createIslandRock, createLand, createWater, islandPines, rimAt } from './assets/landscape/citadel-island.js';
+import { createSteelRim, rimRailings } from './assets/architecture/steel-rim.js';
 import { drawBridge, riverCourse } from './assets/landscape/forest-river.js';
 import { createMineGround, drawMine, inMine, MINE, minePines } from './assets/landscape/mithril-mine.js';
 
@@ -160,7 +161,7 @@ function placeBuildings(townRoot, scene, contract) {
   townRoot.traverse((mesh) => { if (mesh.isMesh && mesh.material.name === 'grass') { grass = mesh.material; mesh.visible = false; } });
   const river = riverCourse(contract.data.forest);
   const water = createWater(contract.data.citadel, river, contract.data.forest.river.y);
-  scene.add(createLand(grass, contract.data.citadel.lake, river), createIslandRock(contract.data.citadel, river), water.mesh);
+  scene.add(createLand(grass, contract.data.citadel.lake, river), createIslandRock(contract.data.citadel, river), water.mesh, createSteelRim());
   // The market takes the place of the white terrace; 0.13 m leaves the paving bands under it.
   const { market } = contract.data.town;
   clearBakedBox(townRoot, new THREE.Box3(new THREE.Vector3(-25.5, 0.13, 56.9), new THREE.Vector3(25.5, 7.5, 70.9)), ['limestone', 'iron', 'fabric']);
@@ -186,7 +187,7 @@ function placeBuildings(townRoot, scene, contract) {
   }
   // Round the town: roofs for its towers, the forecourt in the south instead of the white one of the model, slum edge, landing, camp.
   clearBakedBox(townRoot, new THREE.Box3(new THREE.Vector3(-16.5, -0.6, FORECOURT.z), new THREE.Vector3(16.5, 0.12, 97)), ['limestone']);
-  for (const [name, draw, matrix, centre, nearDistance, tint] of [...outskirtWorks(contract.data), ...waysideWorks(contract.data)]) addWork(name, 31105, draw, matrix, centre, nearDistance, { stone: { paving: new THREE.Color(0.6, 0.62, 0.66), dark: new THREE.Color(0.47, 0.52, 0.62) }[tint] ?? granite, plaster: { earth: new THREE.Color(0.27, 0.26, 0.235), field: new THREE.Color(0.3, 0.3, 0.285), burnt: new THREE.Color(0.105, 0.09, 0.075) }[tint] ?? boulder });
+  for (const [name, draw, matrix, centre, nearDistance, tint] of [...outskirtWorks(contract.data), ...waysideWorks(contract.data), ...rimRailings(rimAt)]) addWork(name, 31105, draw, matrix, centre, nearDistance, { stone: { paving: new THREE.Color(0.6, 0.62, 0.66), dark: new THREE.Color(0.47, 0.52, 0.62) }[tint] ?? granite, plaster: { earth: new THREE.Color(0.27, 0.26, 0.235), field: new THREE.Color(0.3, 0.3, 0.285), burnt: new THREE.Color(0.105, 0.09, 0.075) }[tint] ?? boulder });
   addWork('citadel-banners', 31100, drawCitadelBanners, new THREE.Matrix4().setPosition(0, -17.4, -12.2), new THREE.Vector3(0, 14, -122), 60);
   for (const door of citadelDoors(citadel)) doors.push(door);
   addWork('town-market', 31101, drawMarket, new THREE.Matrix4().setPosition(market.center[0], 0, market.center[1]), new THREE.Vector3(market.center[0], 1, market.center[1]), 44, { stone: granite });

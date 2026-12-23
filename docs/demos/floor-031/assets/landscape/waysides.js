@@ -11,6 +11,7 @@ import { cairn, charcoal, clamp, cordwood, dryWall, hedge, rick, rock, sack, wag
 import { FIELDS, GLADES, HEDGES, lumps, YARDS } from '../materials/mud-ground.js';
 import { boat, cargo, log, logPile, stake } from './outskirts.js';
 import { ruin, RUIN } from '../architecture/slum-ruin.js';
+import { steelRail } from '../architecture/steel-rim.js';
 import { balustrade, bars, brazier, cart, drum, move } from '../architecture/stonework.js';
 
 const GRASS = -0.1;
@@ -169,7 +170,8 @@ function lookout(kit) {
   kit.box('stone', [w * 2, 0.5, to - from], [0, y - 0.25, (from + to) / 2]); kit.box('stone', [w * 2 + 0.5, 0.3, 0.6], [0, y - 0.2, to]);   // terrace, on piers against the cliff
   for (const x of [-4.2, 0, 4.2]) { kit.box('stone', [1.5, 5.5, 2.4], [x, -2.9, 8.3]); kit.box('stone', [1.1, 3, 2.6], [x, -6.4, 7.2]); }
   if (kit.detail) for (let i = 0; i < 9; i++) for (let k = 0; k < 9; k++) if (lumps(i * 3.1, k * 2.7, 182) > 0.3) kit.box('stone', [1.02 - kit.rng() * 0.05, 0.06, 1.02 - kit.rng() * 0.05], [(i - 4) * 1.08, y + 0.01 + kit.rng() * 0.025, 0.65 + k * 1.08], [0, (kit.rng() - 0.5) * 0.05, 0]);
-  balustrade(kit, [-w + 0.2, y, 0.5], [-w + 0.2, y, to - 0.2]); balustrade(kit, [-w + 0.2, y, to - 0.2], [w - 0.2, y, to - 0.2]); balustrade(kit, [w - 0.2, y, to - 0.2], [w - 0.2, y, 0.5]);
+  balustrade(kit, [-w + 0.2, y, 0.5], [-w + 0.2, y, to - 2.4]); balustrade(kit, [w - 0.2, y, to - 2.4], [w - 0.2, y, 0.5]);   // stone on the land side, the steel of the castle over the drop
+  steelRail(kit, [-w + 0.2, y, to - 2.1], [-w + 0.2, y, to - 0.2]); steelRail(kit, [-w + 0.2, y, to - 0.2], [w - 0.2, y, to - 0.2]); steelRail(kit, [w - 0.2, y, to - 0.2], [w - 0.2, y, to - 2.1]);
   for (const s of [-1, 1]) brazier(kit, s * 3.9, y, 8.9, { stone: true, size: 0.9 });
   for (const s of [-1, 1]) kit.box('stone', [0.4, 0.45, 0.5], [-1.9 + s * 0.9, y + 0.2, 6.6]); kit.box('plank', [2.5, 0.1, 0.55], [-1.9, y + 0.48, 6.6]);
   kit.within(move(1.7, y, 8.7), () => { for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.4; kit.beam([Math.sin(a) * 0.45, 0, Math.cos(a) * 0.45], [0, 1.2, 0], 0.07); } kit.beam([0, 1.18, -0.6], [0, 1.42, 0.45], 0.12, 0.12, 'barrel'); kit.beam([0, 1.4, 0.4], [0, 1.54, 1], 0.16, 0.16, 'barrel'); kit.beam([0, 1.53, 0.95], [0, 1.55, 1.04], 0.19, 0.19, 'iron'); });   // spyglass
