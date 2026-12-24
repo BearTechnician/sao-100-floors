@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('../../../docs/demos/floor-031/rooms/trap-corridor.js', import.meta.url), 'utf8');
 const rules = source.slice(source.indexOf('const HALF'), source.indexOf('function stakes(')).replace(/^export /gm, '');
 const { TRAPS, SAFE, CLOCK, trapPhase, caught } = new Function(`${rules}; return { TRAPS, SAFE, CLOCK, trapPhase, caught };`)();
+const areas = source.slice(source.indexOf('const markArea'), source.indexOf('function warningMarks('));
+const markArea = new Function(`${rules}; ${areas}; return markArea;`)();
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('  ok -', name); };
 const LANES = [-2.6, -1.6, 0, 1.6, 2.6];
 
@@ -26,6 +28,16 @@ t('from every safe bay the next one can be reached unhurt, at any moment, walkin
       here = next;
     }
     assert.ok(done, `bay ${i}, speed ${speed}, second ${begin}`);
+  }
+});
+t('the red mark on the floor is the place that gets hit', () => {
+  for (const trap of TRAPS) {
+    const [x, z, w, d] = markArea(trap); const band = trap.kind === 'gate' || trap.kind === 'bolts';   // a band reaches the walls or pillars, which end the floor
+    if (band) assert.ok(x === 0 && w > 6, `${trap.kind} ${trap.z} too short`);
+    for (const e of [-0.02, 0.02]) {
+      assert.equal(caught(trap, { x, z: z + d / 2 + e }), e < 0, `${trap.kind} ${trap.z} along`);
+      if (!band) assert.equal(caught(trap, { x: x + w / 2 + e, z }), e < 0, `${trap.kind} ${trap.z} across`);
+    }
   }
 });
 console.log(`${n} tests passed`);

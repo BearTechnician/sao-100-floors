@@ -195,6 +195,40 @@ function grilleHeight(trap, { warn, hit }, t) {
   const { period } = CLOCK.gate; return RAISED * Math.min(1, ((t + trap.at) % period) / 2.2);
 }
 
+/**
+ * Red warning on the floor, one instance per trap in one draw call: the outline is the place that gets hit, and it fills up until the trap
+ * goes off. `state`: how full 0..1, how strong 0..1. `shape`: 0 a circle from the middle, 1 a box from the middle, 2 a band from its middle
+ * to both walls, 3 and 4 a band from the wall at -x and at +x.
+ */
+const SHAPE = { gas: () => 0, spikes: () => 1, gate: () => 2, bolts: ({ side }) => (side < 0 ? 3 : 4) };
+const markArea = (trap) => (trap.kind === 'gas' ? [trap.x, trap.z, CLOUD * 2, CLOUD * 2] : trap.kind === 'spikes' ? [trap.x, trap.z, PLATE.x * 2 + 0.2, PLATE.z * 2 + 0.2]
+  : [0, trap.z, 2 * (HALF - (trap.kind === 'gate' ? PIER : 0.5)), BAND * 2]);
+function warningMarks() {
+  const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  g.setAttribute('shape', new THREE.InstancedBufferAttribute(new Float32Array(TRAPS.map((trap) => SHAPE[trap.kind](trap))), 1));
+  g.setAttribute('state', new THREE.InstancedBufferAttribute(new Float32Array(TRAPS.length * 2), 2).setUsage(THREE.DynamicDrawUsage));
+  const material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+    vertexShader: `attribute float shape; attribute vec2 state; varying vec2 vAt; varying vec2 vHalf; varying float vShape; varying vec2 vState;
+      void main() { vHalf = 0.5 * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz)); vAt = position.xz * 2.0 * vHalf; vShape = shape; vState = state;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec2 vAt; varying vec2 vHalf; varying float vShape; varying vec2 vState;
+      void main() {
+        if (vState.y <= 0.0) discard;
+        vec2 away = abs(vAt); vec2 gap = vHalf - away;                                          // metres to the outline
+        float rim = vShape < 0.5 ? vHalf.x - length(vAt) : min(gap.x, gap.y);
+        if (rim < 0.0) discard;
+        float run = vShape < 0.5 ? length(vAt) / vHalf.x : vShape < 1.5 ? max(away.x / vHalf.x, away.y / vHalf.y) : vShape < 2.5 ? away.x / vHalf.x
+          : 0.5 + (vShape < 3.5 ? 0.5 : -0.5) * vAt.x / vHalf.x;
+        float soft = max(fwidth(rim), 0.004); float edge = 1.0 - smoothstep(0.05, 0.05 + soft, rim); float halo = exp(-rim * 7.0);
+        float full = 1.0 - smoothstep(vState.x - 0.012, vState.x + 0.012, run); float front = full * smoothstep(vState.x - 0.16, vState.x, run) * step(vState.x, 0.999);
+        vec3 tone = mix(vec3(0.62, 0.015, 0.02), vec3(1.3, 0.3, 0.1), max(edge, front * 0.7));
+        gl_FragColor = vec4(tone, min(1.0, 0.14 + 0.36 * full + 0.22 * halo + 0.2 * front + 0.75 * edge) * vState.y);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+  return [g, material];
+}
+
 /** Traps of one visit. `track(position)` returns null or { kind, spot } when the visitor is hit; `things` can be used with F. */
 function start(scene) {
   const own = []; const keep = (thing) => { own.push(thing); return thing; };
@@ -206,12 +240,13 @@ function start(scene) {
   const spikes = pool('trap_spikes', new THREE.ConeGeometry(0.05, 0.95, 6).translate(0, 0.475, 0), metal(0x8d9196), plates.length * 24);
   const glow = (colour) => new THREE.MeshBasicMaterial({ color: colour, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const eyes = pool('trap_eyes', new THREE.BoxGeometry(0.04, 1.7, 0.3), glow(new THREE.Color(1.5, 0.16, 0.05)), bolts.length);
-  const marks = pool('trap_marks', new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), glow(0xffffff), TRAPS.length); marks.setColorAt(0, new THREE.Color(0, 0, 0)); marks.renderOrder = 2;
+  const marks = pool('trap_marks', ...warningMarks(), TRAPS.length); marks.renderOrder = 2;
+  const signs = marks.geometry.attributes.state;
   const gas = gasClouds(vents); own.push(gas.geometry, gas.material); scene.add(gas);
   for (const mesh of daylight()) { own.push(mesh.geometry, mesh.material); scene.add(mesh); }
   const handle = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.035, 0.045, 1.05, 8).translate(0, 0.5, 0)), keep(metal(0x4a4038))); handle.position.set(HALF + 0.35, 1.45, LEVER.z + 0.3); scene.add(handle);
 
-  const m = new THREE.Matrix4(); const q = new THREE.Quaternion(); const p = new THREE.Vector3(); const size = new THREE.Vector3(); const red = new THREE.Color();
+  const m = new THREE.Matrix4(); const q = new THREE.Quaternion(); const p = new THREE.Vector3(); const size = new THREE.Vector3();
   const place = (mesh, i, x, y, z, sx = 1, sy = sx, sz = sx) => mesh.setMatrixAt(i, m.compose(p.set(x, y, z), q, size.set(sx, sy, sz)));
   const force = vents.map(() => 0);
   let clock = 0; let armed = true; let intel = true; let last = SAFE[0]; let swing = 0;
@@ -220,28 +255,28 @@ function start(scene) {
   function pose(dt) {
     let bolt = 0; let vent = 0; let plate = 0;
     TRAPS.forEach((trap, t) => {
-      const now = phase(trap); const { warn, hit } = now; let area;
+      const now = phase(trap); const { warn, hit } = now;
       if (trap.kind === 'bolts') {
         place(eyes, bolt, trap.side * (HALF + 0.3), 2, trap.z, warn > 0 ? 1 : 0);
         BOLT_HEIGHTS.forEach((h, i) => { for (const e of [0, 1]) { const run = Math.min(1, hit * 1.15 + e * 0.08); place(shafts, (bolt * BOLT_HEIGHTS.length + i) * 2 + e, trap.side * HALF * (1 - 2 * run), h - 0.45 * e * run, trap.z + (e - 0.5) * 0.2, hit > 0 && run < 1 ? 1 : 0); } });
-        bolt += 1; area = [0, trap.z, 2 * HALF - 1, BAND * 2];
+        bolt += 1;
       } else if (trap.kind === 'gas') {
         const aim = hit > 0 ? 1 : warn > 0 ? 0.22 : 0;
-        force[vent] += (aim - force[vent]) * Math.min(1, dt * (aim > force[vent] ? 7 : 2.4)); vent += 1; area = [trap.x, trap.z, CLOUD * 1.6, CLOUD * 1.8];
+        force[vent] += (aim - force[vent]) * Math.min(1, dt * (aim > force[vent] ? 7 : 2.4)); vent += 1;
       } else if (trap.kind === 'spikes') {
         const rise = hit > 0 ? Math.min(1, hit * 8, (1 - hit) * 5) : warn > 0 ? 0.09 : 0;
         for (let i = 0; i < 24; i++) place(spikes, plate * 24 + i, trap.x - 0.9 + (i % 6) * 0.36, -0.96 + rise * 0.98, trap.z - 0.6 + Math.floor(i / 6) * 0.4, rise > 0 ? 1 : 0);
-        plate += 1; area = [trap.x, trap.z, PLATE.x * 2, PLATE.z * 2];
-      } else { const y = armed ? grilleHeight(trap, now, clock) : RAISED; place(grilles, (FROM - trap.z) / BAY - 1, 0, y, trap.z); area = [0, trap.z, 2 * (HALF - PIER), BAND * 2]; }
-      place(marks, t, area[0], 0.07, area[1], area[2], 1, area[3]);
-      marks.setColorAt(t, red.setRGB(0.75, 0.07, 0.03).multiplyScalar(intel ? (hit > 0 ? 0.17 : warn * 0.1) : 0));
+        plate += 1;
+      } else { const y = armed ? grilleHeight(trap, now, clock) : RAISED; place(grilles, (FROM - trap.z) / BAY - 1, 0, y, trap.z); }
+      signs.setXY(t, warn, intel ? Math.min(1, warn * 8) * Math.min(1, hit > 0 ? (1 - hit) * 6 : 1) : 0);
     });
     for (let i = 0; i < BAYS - 1; i++) { const z = FROM - BAY * (i + 1); if (!TRAPS.some((trap) => trap.kind === 'gate' && trap.z === z)) place(grilles, i, 0, RAISED, z); }
     gas.material.uniforms.clock.value = clock; gas.material.uniforms.force.value = force;
     swing += ((armed ? -0.6 : 0.6) - swing) * Math.min(1, dt * 9); handle.rotation.x = swing;
-    for (const mesh of [shafts, eyes, marks, grilles, spikes]) mesh.instanceMatrix.needsUpdate = true;
-    marks.instanceColor.needsUpdate = true;
+    for (const mesh of [shafts, eyes, grilles, spikes]) mesh.instanceMatrix.needsUpdate = true;
+    signs.needsUpdate = true;
   }
+  TRAPS.forEach((trap, t) => { const [x, z, w, d] = markArea(trap); place(marks, t, x, 0.07, z, w, 1, d); }); marks.instanceMatrix.needsUpdate = true;
   pose(1);
   return {
     update(dt) { clock += dt; pose(dt); },
