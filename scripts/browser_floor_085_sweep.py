@@ -178,7 +178,7 @@ def main():
     srv = Server(("127.0.0.1", 0), partial(Handler, directory=str(ROOT / "docs")))
     Thread(target=srv.serve_forever, daemon=True).start()
     pick = "" if args.hero == "kirito" else f"hero={args.hero}&"
-    url = f"http://127.0.0.1:{srv.server_port}/demos/floor-085/index.html?{pick}nologin&all=1&dynres=0&weather=rain"  # 固定畫質與解析度，機器忙時也量滿載；雨天多一層雨絲，量最重的
+    url = f"http://127.0.0.1:{srv.server_port}/demos/floor-085/index.html?{pick}nologin&all=1&dynres=0&weather=rain&elites=all"  # 固定畫質與解析度，機器忙時也量滿載；雨天多一層雨絲、每區都有一隻菁英（多一次描邊），量最重的
     with sync_playwright() as p:
         b = p.chromium.launch(channel="msedge", args=["--use-angle=d3d11", "--enable-gpu"])
         if args.view == "message":
