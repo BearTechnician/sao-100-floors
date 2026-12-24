@@ -10,8 +10,9 @@ const at = (v, i) => (Array.isArray(v) ? v[i] ?? v.at(-1) : v);
 /** 這一步（60 分之一秒）在哪一段劍光裡，沒有就是 -1 */
 export const cutAt = (move, step) => (move.hits || []).findIndex(([from, to]) => step >= from - 2 && step < to + 1);
 
-export function createBladeLight({ scene, camera, low = false, calm = false }) {
+export function createBladeLight({ scene, camera, low = false, calm = false, onCut = () => {} }) {
   const g = new T.Group(); g.name = 'blade-light'; g.visible = false; scene.add(g);
+  // onCut(重擊, 突刺)：每一段劍光開始時叫一次，揮劍聲用
   // 手機與減少動態的設定不畫火花
   const fx = createSwordTrail({ THREE: T, scene: g, camera, colors: COLORS, level: low || calm ? 'phone' : 'full' });
   const hilt = new T.Vector3(), tip = new T.Vector3(), was = new T.Vector3(), along = new T.Vector3(1, 0, 0), out = new T.Vector3();
@@ -24,7 +25,7 @@ export function createBladeLight({ scene, camera, low = false, calm = false }) {
       const s = blade(hilt, tip), i = s ? cutAt(s.move, s.step) : -1;
       if (i < 0) stop();
       else {
-        if (cut !== i || now !== s.move) { stop(); cut = i; now = s.move; if (at(s.move.thrust, i)) fx.thrust(hilt, tip, who, !!at(s.move.heavy, i)); }
+        if (cut !== i || now !== s.move) { const heavy = !!at(s.move.heavy, i), stab = !!at(s.move.thrust, i); stop(); cut = i; now = s.move; if (stab) fx.thrust(hilt, tip, who, heavy); onCut(heavy, stab); }
         else if (tip.distanceToSquared(was) > 1e-6) along.subVectors(tip, was).normalize();
         if (!at(s.move.thrust, i)) fx.sample(hilt, tip, who);
         left = 0.5;

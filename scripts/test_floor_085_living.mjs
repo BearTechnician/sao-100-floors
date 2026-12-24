@@ -157,3 +157,13 @@ test('劍光只在出招的那幾步出現，揮完就收起來；突刺畫直�
     for (let s = 18; s < 22; s++) b.update(1 / 60, 'asuna', swing(stab, s)); assert.ok(b.g.children[1].count >= 1 && b.g.children[0].geometry.drawRange.count === 0);
   }
 });
+
+test('腳步聲看腳下是什麼：廣場與橋面是石面、土路與湖岸是泥沙、其餘草地、水裡是水聲', async () => {
+  const { stepAt } = await import('../docs/demos/floor-085/sfx.js'), { ROUTE, LAKE, signedDist, heightAt, WATER_LEVEL, walkable } = await import('../docs/demos/floor-085/data.js');
+  assert.equal(stepAt(0, -12, 'nidrat'), 'step-stone'); assert.equal(stepAt(40, -40, 'nidrat'), 'step-grass');
+  const p = ROUTE[5]; assert.equal(stepAt(p.x, p.y, 'nidrat'), 'step-mud'); assert.equal(stepAt(p.x + 12, p.y + 12, 'shroud'), 'step-grass');
+  for (const id of ['grotto', 'sluice', 'hall']) { const n = NODES.find((m) => m.id === id); if (heightAt(n.x, n.y) > WATER_LEVEL) assert.equal(stepAt(n.x, n.y, id), 'step-stone', id); }
+  const seen = new Set(); const n = NODES.find((m) => m.id === 'lake'), r = rng(3);
+  for (let i = 0; i < 4000; i++) { const x = n.x + r() * 160 - 80, y = n.y + r() * 160 - 80; if (!walkable(x, y)) continue; const k = stepAt(x, y, 'lake'); seen.add(k); if (signedDist(x, y, LAKE) > 7 && k === 'step-water') assert.ok(heightAt(x, y) < WATER_LEVEL); }
+  assert.deepEqual([...seen].sort(), ['step-grass', 'step-mud', 'step-water']);
+});

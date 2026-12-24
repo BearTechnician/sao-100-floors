@@ -21,7 +21,7 @@ import { Collider } from './collide.js';
 import { Kit, LIFT, blobShadow, hallDisc, onFloor } from './kit.js';
 import { loadModels, placeBuildings, Foes, Boss } from './models.js';
 import { Quest, SLUICE, INN_PRICE, SPOTS as QSPOTS, minimapPois } from './quest.js';
-import { Sfx, stepSurface } from './sfx.js';
+import { Sfx, stepAt } from './sfx.js';
 import { startSound } from './phone.js';
 import { createRollDust } from '../floor-024/roll-dust.js';
 import { Journal } from './journal.js';
@@ -387,14 +387,14 @@ if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => { lightPeo
 // 音速衝擊鍵（L）的特寫：先停住戰鬥、喊出招式名，再出招（burst.js，共用 docs/shared/burst）
 const burst = hero ? createHeroBurst({ fight, hero, foes, boss, state, collider, heightAt: groundAt, canvas: renderer.domElement }) : null;
 // 翻滾的起步、背著地與起身：各一次腳步聲與少量塵土或水花。每次 [走到幾成、幾團]
-const bladeLight = hero && createBladeLight({ scene, camera, low: lowSpec, calm: still.matches }); // 劍光與斬痕（blade-light.js，共用 sword-trail）
+const bladeLight = hero && createBladeLight({ scene, camera, low: lowSpec, calm: still.matches, onCut: (heavy, thrust) => sfx.strike.swing(hero.id, heavy, thrust) }); // 劍光與斬痕（blade-light.js，共用 sword-trail）
 if (hero) fight.onCut = (p, dx, dz, heavy) => bladeLight.hit(new T.Vector3(p.x, p.y, p.z), dx, dz, hero.id, heavy);
 const rollDust = createRollDust(scene, { calm: still.matches }), CONTACTS = [[0, 3], [0.3, 4], [0.77, 3]];
 let rolledTo = 0;
 function rollContacts(ph) {
   const now = fight.roll?.share ?? 0;
   for (const [at, n] of CONTACTS) if (now > at && rolledTo <= at) {
-    const kind = stepSurface(state.lastNode || 'nidrat', heightAt(state.x, state.y) < WATER_LEVEL - 0.1);
+    const kind = stepAt(state.x, state.y, state.lastNode || 'nidrat');
     sfx.play(kind);
     rollDust.puff([state.x, ph, -state.y], [0, 0], n, { 'step-water': 'water', 'step-stone': 'stone' }[kind] ?? 'mud');
   }
@@ -796,7 +796,7 @@ function frame() {
     tryMove(state.x + Math.sin(dir) * speed * dt, state.y + Math.cos(dir) * speed * dt);
     // 腳步聲：依步幅觸發，地面種類依所在區域與是否涉水
     if (speed > 0) stepPhase += speed * dt / (hero ? hero.stepLength(speed) : 0.9);
-    if (stepPhase >= 1) { stepPhase -= 1; sfx.play(stepSurface(state.lastNode || 'nidrat', heightAt(state.x, state.y) < WATER_LEVEL - 0.1)); }
+    if (stepPhase >= 1) { stepPhase -= 1; sfx.play(stepAt(state.x, state.y, state.lastNode || 'nidrat')); }
     if (!fight.busy && !fight.pc.guarding) {
     let dyaw = dir - state.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
     state.yaw += dyaw * Math.min(1, dt * 12);
@@ -973,7 +973,7 @@ function frame() {
     skyset.sky.material.color.setRGB(mx(acc.sky[0], 1), mx(acc.sky[1], 1), mx(acc.sky[2], 1)); // R31：迷樹天空偏藍、提亮
     // 天氣（weather.js）：洞裡、圓廳與石窟谷道有岩頂，不下雨
     const by = (id, r) => { const n = NODES.find((m) => m.id === id); return Math.max(0, Math.min(1, (r - Math.hypot(state.x - n.x, state.y - n.y)) / 40)); };
-    weather.update(dt, { hour: gameHour(state.night), covered: inTunnel || by('hall', 60) > 0 || by('sluice', 60) > 0, mist: by('shroud', 110), light: { fog: scene.fog, sun, hemi, sky: skyset.sky.material.color, ridges: skyset.ridges.children } });
+    weather.update(dt, { hour: gameHour(state.night), covered: inTunnel || by('hall', 60) > 0 || by('sluice', 60) > 0, mist: by('shroud', 110), light: { fog: scene.fog, sun, hemi, sky: skyset.sky.material.color, ridges: skyset.ridges.children } }); sfx.rain(weather.rain);
   }
   if (dist < 40 && hud.discover(node.id) && hud.open) hud.drawBig();
   if (dist < 40) quest.unlock('zones', node.id);

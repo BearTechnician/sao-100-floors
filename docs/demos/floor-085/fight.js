@@ -121,7 +121,7 @@ export class Fight {
     const { back, turn } = rollWay(yaw - a), end = foe ?? (back ? yaw : a);
     // 身體先轉向滾的方向，滾動期間不變，起身時再轉完剩下的角度 rest
     const rest = wrap(turn - (yaw - end));
-    this.dash = { a, dist: d.dist, dur: d.dur, t: d.dur, yaw, back, turn, by: rest - turn };
+    this.sfx?.strike.roll(); this.dash = { a, dist: d.dist, dur: d.dur, t: d.dur, yaw, back, turn, by: rest - turn };
     return true;
   }
   // 翻滾中的一幀：位置、朝向，以及給 hero.js 的姿勢進度
@@ -152,7 +152,7 @@ export class Fight {
       f.hp -= dmg; any = true; this.lastFoe = f; this.lastFoeT = 3;
       wp.set(f.x, this.ph + 2.2, -f.y);
       this.pop(m < 1 ? `${dmg} 格擋` : m > 1 ? `${dmg}!` : `${dmg}`, wp, m < 1 ? 'block' : m > 1 ? 'crit' : '');
-      this.feedback(f, x, y, m); this.cutAt(f.x, f.y, FOE_BODY[f.kind].r * f.size * 0.8, 1, m > 1);
+      this.feedback(f, x, y, m); this.sfx?.hit(f.kind, m); this.cutAt(f.x, f.y, FOE_BODY[f.kind].r * f.size * 0.8, 1, m > 1);
       if (f.hp <= 0) this.killFoe(f);
       else { this.aggro(f); if (FOE_STATS[f.kind].stagger && m >= 1) { f.st = 'hit'; f.tt = 0.45; this.ringFor(f, false); this.foes.play(f, 'Hit', 0.08); } }
     }
@@ -168,10 +168,10 @@ export class Fight {
       any = true;
       if (part !== 'body') this.boss.headWorld(part, wp); else wp.set(hall.x, this.ph + 4, -hall.y);
       this.pop(part === 'body' ? `${r.dealt}` : `${TRIHEAD.name[part]} ${r.dealt}`, wp, part === 'body' ? '' : 'crit');
-      this.bossResult(r); this.bossFlash = 0.12; // R26：Boss 命中白閃
+      this.bossResult(r); this.bossFlash = 0.12; this.sfx?.hit('boss', part === 'body' ? 1 : 1.5); // R26：Boss 命中白閃
       this.cutAt(hall.x, hall.y, this.boss.radius * 0.9, 1.5, part !== 'body');
     }
-    if (any) { this.pc.gainSp(); this.sfx?.play('hit'); }
+    if (any) this.pc.gainSp();
   }
   // 傷口的位置：敵人身上朝向主角的那一側；onCut 由 world.js 接到劍光
   cutAt(fx, fy, r, up, heavy) {
@@ -205,7 +205,7 @@ export class Fight {
   killFoe(f) {
     f.st = 'dead'; f.tt = 0; f.hp = 0; this.kills++; const gain = foeExp(f.kind) * (f.elite ? ELITE.exp : 1); this.exp += gain;
     this.ringFor(f, false);
-    this.foes.play(f, 'Death', 0.1);
+    this.foes.play(f, 'Death', 0.1); this.sfx?.fell();
     this.hud.flash(`擊倒 ${statsOf(f).name}　EXP +${gain.toLocaleString()}`);
     this.onDrop?.(f.kind, f.x, f.y, f.elite ? ELITE : null); if (f.elite) this.elites.fell(f); this.quest.unlock?.('monsters', f.kind);
   }
@@ -220,6 +220,7 @@ export class Fight {
   hitPlayer(o, srcX, srcY, label) {
     const r = this.pc.incoming({ ...o, facingDiff: angDiff(this.state.yaw, dirTo(this.state.x, this.state.y, srcX, srcY)) });
     const wp = this.player.position.clone().setY(this.ph + 2.3);
+    const say = r.parried ? 'parry' : r.guarded ? 'block' : r.dmg ? 'hurt' : ''; if (say) this.sfx?.strike[say]();
     if (r.dodged) this.pop('迴避', wp, 'ok');
     else if (r.parried) { this.parries++; this.pop('彈開！', wp, 'ok'); }
     else if (r.guarded) this.pop(`格擋 ${r.dmg}`, wp, 'block');

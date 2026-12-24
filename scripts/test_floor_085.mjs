@@ -391,7 +391,7 @@ await test('任務日誌：主線與已接支線列出步驟；進行中排前�
 });
 await test('音效：地面種類對應區域與涉水', () => {
   assert.equal(stepSurface('nidrat', false), 'step-stone'); assert.equal(stepSurface('shroud', false), 'step-grass');
-  assert.equal(stepSurface('lake', true), 'step-water'); assert.equal(SFX_KINDS.length, 9);
+  assert.equal(stepSurface('lake', true), 'step-water'); assert.equal(SFX_KINDS.length, 10); // 多了土路的腳步 step-mud
 });
 await test('NPC：第 85 層專屬模型與手機低模都在，單檔 ≤ 3MB，不再借第 24 層村民', async () => {
   const { NPCS, FOLK } = await import('../docs/demos/floor-085/quest.js');

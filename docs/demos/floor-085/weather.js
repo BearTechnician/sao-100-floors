@@ -15,12 +15,12 @@ export function createWeather({ scene, camera, low, want = null }) {
   let layer = null, dry = 1; const last = camera.position.clone();
   const state = { type: 'clear', k: 0 };
   return {
-    state, get layer() { return layer; },
+    state, rain: 0, get layer() { return layer; }, // rain：現在淋得到的雨勢 0..1（雨聲用）
     /** covered：頭上有岩頂 0..1；mist：這一帶本來就有的近霧 0..1；light：{ fog, sun, hemi, sky, ridges } 這一幀已經算好的光與霧，就地調整 */
     update(dt, { hour, covered, mist, light, now = Date.now(), still = false }) {
       Object.assign(state, want ? { type: want, k: want === 'clear' ? 0 : 1 } : spellAt(now));
       dry += ((covered ? 1 : 0) - dry) * (last.distanceTo(camera.position) > 12 ? 1 : Math.min(1, dt * 3)); last.copy(camera.position); // 傳送時直接換
-      const k = state.k * (1 - dry), rain = state.type === 'rain' ? k : 0, fog = state.type === 'fog' ? k : 0;
+      const k = state.k * (1 - dry), rain = state.type === 'rain' ? k : 0, fog = state.type === 'fog' ? k : 0; this.rain = rain;
       // 雨天與霧天：霧近一些、日光弱一些、天空壓灰，遠山淡進霧裡；晴天完全是原本的畫面
       light.fog.far *= 1 - 0.38 * fog - 0.15 * rain; light.fog.near *= 1 - 0.8 * fog - 0.4 * rain;
       light.sun.intensity *= 1 - 0.55 * rain - 0.4 * fog; light.hemi.intensity *= 1 - 0.1 * rain;
