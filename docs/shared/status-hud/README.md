@@ -28,6 +28,7 @@
 | `frame.js` | `createHudFrame(config)`：第 24 層樣式的介面外框與觸控操作。`buildHudFrame(config)` 只建節點。 |
 | `frame.css` | 外框的外觀（第 24 層原樣）。 |
 | `menu-frame.js` | `createMenuFrame(dialog,config)`：SAO 選單視窗外框（左側圖示列、關閉鈕、借放樓層面板）。 |
+| `boss-bar.js`、`boss-bar.css` | `createBossBar(config)`：固定在上方的首領血條；`createFightFold(config)`：戰鬥中收起介面。 |
 | `example.html` | 不載入任何樓層的示範頁。`?hud=shared` 改用 aincrad-hud，`?bare=1` 只用狀態顯示。 |
 | `tests/` | `node --test "docs/shared/status-hud/tests/*.test.mjs"` |
 
@@ -122,6 +123,32 @@ ui.render({ party, prompt: { label, item }, combat: { ready, skills: [{ slot: 'm
 離開時呼叫 `ui.dispose()`：放開按住的鍵，移除監聽、建立的節點與顏色變數，並還原 `guardZoom` 改過的 viewport。先呼叫 `status.dispose()`，再呼叫 `ui.dispose()`。
 
 選單外框：`createMenuFrame(dialog,{rail:[[id,名稱,英文,圖示]],floor,send,visit,hosts})`，`show(id)` 換頁時回傳 `true`，頁面內容由樓層畫進 `body`。頁面要載入 `docs/shared/aincrad-ui/menu.css`。`dispose()` 把借放的面板還給 `hosts.home` 並清空 `dialog`。
+
+## 首領血條與戰鬥時的收合（boss-bar.js）
+
+跟著首領頭頂跑的血條，在手機上會壓到小地圖或自己的血條下面，也會跑出畫面。首領改用固定的這一條。
+
+```html
+<link rel="stylesheet" href="../../shared/status-hud/boss-bar.css">
+```
+
+```js
+import { barView, createBossBar, createFightFold } from '../../shared/status-hud/boss-bar.js';
+
+const bar = createBossBar();
+const fold = createFightFold({ fold: { field: ['aside'], chief: ['#minimap', '#openMap'] } });
+// 每幀
+const { share, left } = barView({ now: foe.health, max: foe.most, bars: 9 }); // 多條血的首領；一條血省略 bars
+bar.render(foe && { name: 'Lv.45 首領名', share, count: `×${left}`, note: '', weak: false,
+  parts: [{ id: 'L', text: '左頭 40%', color: '#f66', off: false }] });        // 沒有首領時傳 null
+fold.set(foe ? 'chief' : fighting ? 'field' : null);
+```
+
+- `parts` 是可以個別破壞的部位，`note` 是血條下的一行字，都可省略。血條太窄時部位會排到血條下面。
+- 收合只在觸控或窄畫面（640px 以下）作用：`field` 列的每場戰鬥都收，`chief` 列的只在首領戰收。戰鬥一結束傳 `null` 就全部回來。`?hud=shared` 時不收。
+- `<html>` 會有 `field-fight` 或 `chief-fight`，樓層可以用來調整自己的版面。攻擊、閃避、選單等操作鍵不要列進去。
+- 位置用 `--boss-top`、`--boss-left`、`--boss-right`、`--boss-width` 調整，顏色沿用 `--sh-*`，血條是 `--sh-boss`。
+- 樓層或測試需要固定節點 id 時傳 `ids: { bar, name, count, parts, note }`。
 
 ## 不在這裡
 
