@@ -65,7 +65,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     strike?.reset();
     strike = strikes.get(id);
     // Whoever leaves in the middle of a roll or a turn stands upright when he comes back.
-    if (tumbling) poser?.tumble({});
+    if (tumbling) poser?.stand();
     poser = posers.get(id);
     skills?.lower();
     skills = rules.get(id);

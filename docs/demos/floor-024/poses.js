@@ -583,15 +583,23 @@ export function createPoser(body, hero, {sole}) {
   // Turns a model-space rotation into the space of the bone's parent.
   const q0 = (bone, q) => { const parent = heading(bone.parent); return parent.clone().invert().multiply(q).multiply(parent); };
 
+  // Turns, tumbles and lifts the whole body about its middle, the way moves.js does with the points of a pose.
+  function tumble({turn:by = 0,flip = 0,rise = 0}) {
+    const q = about(0,1,0,by).multiply(about(0,0,1,flip)), centre = V(0,middle,0);
+    group.quaternion.copy(q).multiply(home.q);
+    group.position.copy(home.p).sub(centre).applyQuaternion(q).add(centre);
+    group.position.y += rise;
+  }
+
   return {
-    grip,sheath,rig,
+    grip,sheath,rig,tumble,
     offGrip:arm[-1].grip,
-    // Turns, tumbles and lifts the whole body about its middle, the way moves.js does with the points of a pose.
-    tumble({turn:by = 0,flip = 0,rise = 0}) {
-      const q = about(0,1,0,by).multiply(about(0,0,1,flip)), centre = V(0,middle,0);
-      group.quaternion.copy(q).multiply(home.q);
-      group.position.copy(home.p).sub(centre).applyQuaternion(q).add(centre);
-      group.position.y += rise;
+    // For a hero who leaves in the middle of a roll or a turn: upright again. Only the sword arm turns the collarbone on its side,
+    // so with the sword away it would stay where the roll left it.
+    stand() {
+      tumble({});
+      if (bones.collar) bones.collar.quaternion.copy(rest.collar.local);
+      shown = [];
     },
     // pose: feet, hips and torso as given. arms says how much the sword takes the arms from the gait. Between attacks
     // (calm) the arms turn at a limited rate, so drawing and sheathing never snap.

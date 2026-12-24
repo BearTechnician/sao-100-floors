@@ -109,6 +109,20 @@ for (const [kind, names] of Object.entries(SKELETONS)) for (const scale of [1, 0
   assert.equal(calls.length, 60);
 });
 
+test('whoever leaves in the middle of a roll gets his pose back, and can roll again', () => {
+  const { root, bones } = figure(SKELETONS.native), roll = createRoll(), body = createRollBody(T, { root, bones: SKELETONS.native });
+  const pose = () => JSON.stringify(Object.values(bones).map((b) => [b.quaternion.toArray(), b.position.toArray()])), before = pose();
+  roll.start(0, 0);
+  for (let i = 0; i < 15; i++) body.apply(roll.step(1 / 60));
+  assert.notEqual(pose(), before);
+  body.release(); roll.stop();
+  assert.equal(pose(), before);
+  assert.equal(roll.rolling || roll.safe, false);
+  for (let i = 0; i < 60; i++) body.apply(roll.step(1 / 60));
+  assert.equal(pose(), before);
+  assert.ok(roll.start(0, 0));
+});
+
 test('the point of a sword keeps off the ground, and a missing bone is named', () => {
   const { root, bones } = figure(SKELETONS.native), sword = new T.Object3D(); bones.handR.add(sword);
   const body = createRollBody(T, { root, bones: SKELETONS.native, sword: { object: sword, length: 0.9 } });
