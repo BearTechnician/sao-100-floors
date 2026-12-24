@@ -44,6 +44,11 @@ HEAD = """id => { const model = review24.heroes()[id].group, at = {}; model.upda
   model.traverse(o => { const [,part] = o.isBone && /(?:^|_)(Head|Hips|Pelvis)$/.exec(o.name) || []; if (part) at[part] = o.matrixWorld.elements[13]; }); return at.Head-(at.Hips ?? at.Pelvis); }"""
 
 
+# How far the collarbone on the sword side is from where it was built, in degrees.
+COLLAR = """id => { let bone, off; review24.heroes()[id].group.traverse(m => { const s = m.isSkinnedMesh && m.skeleton, i = s ? s.bones.findIndex(b => b.name === 'ClavicleR') : -1; if (i < 0 || bone) return;
+  bone = s.bones[i]; const built = b => s.boneInverses[s.bones.indexOf(b)].clone().invert(), at = built(bone.parent).invert().multiply(built(bone)), q = bone.quaternion.clone().setFromRotationMatrix(at); off = bone.quaternion.angleTo(q)*180/Math.PI; }); return off; }"""
+
+
 def mid_roll(page):
     """Halfway through a roll to another hero and back after it: the first one stands upright again."""
     select = lambda s: page.evaluate("s => test24.actions.dispatch({id:'party.select',slot:s})", s)
@@ -63,6 +68,8 @@ def mid_roll(page):
           if (test24.fight.rolling && (%s)(name) < 0) { test24.actions.dispatch({id:'party.select',slot:next}); done(); }
           else if (performance.now()-from > 20000) fail(Error('no roll')); else requestAnimationFrame(look); }; look(); })""" % HEAD, [name, first % 3+1])
         on(first % 3+1)
+        off = page.evaluate(COLLAR, name)
+        assert off < 1, f"{name} leaves with the collarbone {off:.1f} degrees off"
         page.wait_for_function("!test24.fight.rolling")
         page.wait_for_timeout(600)
         select(first); on(first)
