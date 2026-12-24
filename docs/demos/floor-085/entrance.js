@@ -1,16 +1,17 @@
-// 守層首領的進場特寫：接戰那一刻停住戰鬥，鏡頭從上方的頭往下拍到正面並靠近，黑邊下方叫出名號。
+// 守層首領的進場特寫：接戰那一刻停住戰鬥，鏡頭先看中間的頭，往下帶到三個頭一起吼叫並靠近，黑邊下方叫出名號。
 // 第一次播 2.4 秒；被打倒後再挑戰只播 0.6 秒；走出圓廳再進來不重播。點一下跳過，那一下不會變成攻擊。
 // 時間、何時播、跳過與鏡頭算法是共用模組 docs/shared/burst/entrance.js；這裡只放本層的資料與接法。
 import { createEntrance, listenForSkip } from '../../shared/burst/entrance.js';
 import { prefersReducedMotion } from '../../shared/burst/burst-cinema.js';
 
-const STEP = 1 / 60, BOSS = 'trihead';
+// 短版從吼叫的這一秒開始，三個頭都已張口；走出 AWAY 公尺外（被傳走）就不播了，同 fight.js 的離場距離
+const STEP = 1 / 60, BOSS = 'trihead', LOUD = 0.6, AWAY = 62;
 export const ENTRANCES = {
-  trihead: { name: '三頭漩渦', reading: '守層首領', color: '#58c8ff', length: 144, view: [
-    [0, [2, 5, 24], [0, 13, 4]],
-    [0.3, [2, 5, 23], [0, 12, 5]],
-    [0.65, [1.5, 4.5, 21], [0, 9, 6]],
-    [1, [1, 4, 19], [0, 8, 6]]] },
+  trihead: { name: '三頭漩渦', reading: '守層首領', color: '#58c8ff', length: 144, wide: 2.5, view: [
+    [0, [-2, 7, 12.4], [0, 13.6, 2]],
+    [0.18, [-2, 6.8, 12.2], [0, 13.2, 2]],
+    [0.5, [-1, 3.8, 13.8], [0, 8, 2]],
+    [1, [-0.4, 3.2, 12.9], [0, 8.2, 2]]] },
 };
 
 /** top(x, y) 是該點地面（含擋住鏡頭的岩壁）的高度；win 收按鍵與點擊，測試時可以不給 */
@@ -28,6 +29,7 @@ export function createBossEntrance({ fight, boss, state, top, win = null, calm =
     begin() {
       if (!shot.begin(BOSS)) return false;
       owed = 0; aim = Math.atan2(boss.x - state.x, boss.y - state.y);
+      if (shot.view().brief && boss.cur) boss.cur.time = LOUD;
       return true;
     },
     /** 主角被打倒：下一次播短的 */
@@ -37,8 +39,9 @@ export function createBossEntrance({ fight, boss, state, top, win = null, calm =
     known() { shot.begin(BOSS); shot.clear(); },
     /** 每幀；結束時交還戰鬥 */
     update(dt) {
+      if (shot.entering && Math.hypot(boss.x - state.x, boss.y - state.y) > AWAY) { shot.clear(); shot.lost(BOSS); }
       if (shot.entering) state.yaw = state.camYaw = aim;
-      for (owed = Math.min(owed + dt, 0.1); owed >= STEP - 1e-9; owed -= STEP) if (shot.step()) { owed = 0; fight.opening(); }
+      for (owed = Math.min(owed + dt, 0.1); owed >= STEP - 1e-9;) { owed -= STEP; if (shot.step()) { owed = 0; fight.opening(); } }
     },
     aim(camera) {
       const g = boss.g.position, { eye, look } = shot.camera({ x: g.x, z: g.z, ground: g.y, yaw: boss.g.rotation.y }, camera.aspect);

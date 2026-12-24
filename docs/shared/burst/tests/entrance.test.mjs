@@ -58,6 +58,8 @@ test('the camera follows the table without a jump, turns with the chief and stan
   const side = viewOf(view, 0, { ...foe, yaw: Math.PI / 2 }).eye;
   assert.ok(Math.abs(side.x - 15) < 1e-9 && Math.abs(side.z + 8) < 1e-9);
   assert.ok(viewOf(view, 0, foe, { aspect: .5 }).eye.z > 9);
+  const back = more => viewOf(view, 0, foe, { aspect: .4, ...more }).eye.z + 7;
+  assert.ok(Math.abs(back({}) - 17) < 1e-9 && Math.abs(back({ most: 2.5 }) - 25) < 1e-9, 'as far as the table allows');
   let last = null;
   for (let i = 0; i <= 144; i++) {
     const { eye } = viewOf(view, i / 144, foe);
@@ -93,6 +95,14 @@ test('any press skips it and goes no further; a direction key passes', () => {
   send('pointerup', { pointerId: 1 });
   assert.equal(send('click'), true);
   assert.equal(send('click'), false);
+  e.lost('chief'); e.begin('chief');
+  send('keydown', { code: 'KeyJ' });
+  send('blur', { target: { nodeType: 1 } });
+  for (let i = 0; i < 9; i++) e.step();
+  assert.ok(e.deaf, 'only an element lost the focus');
+  send('visibilitychange');
+  for (let i = 0; i < 6; i++) e.step();
+  assert.ok(!e.deaf, 'gone to another tab with the key held');
   off();
   assert.deepEqual(on, {});
 });

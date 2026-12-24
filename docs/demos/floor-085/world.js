@@ -176,7 +176,7 @@ const cliffKit = await loadCliffKit(lowSpec);
 const gateKit = await loadGateKit(lowSpec, cliffKit.cache);
 cliffKit.materials = [...cliffKit.cache.values()];
 const grottoSet = buildGrottoCliffs(scene, cliffKit, lowSpec, collider, gateKit);
-const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider);
+const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider), hallShafts = hallCliffs.meshes.find((m) => m.name === 'hall-shafts');
 // P2 近景道具：依區域整組顯示
 { const p2 = await buildP2Props(scene, lowSpec, trees, terrain, collider), N = (id) => NODES.find((n) => n.id === id);
   pieces.push({ at: [N('hall').x, N('hall').y], r: lowSpec ? 90 : 200, list: p2.hall }, { at: [N('lake').x, N('lake').y], r: lowSpec ? 120 : 200, list: p2.lake },
@@ -377,7 +377,7 @@ for (const f of foes.list) f.g.traverse((o) => { if (o.isMesh) lightBeast(o.mate
 if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => lightPeople(h.holder)).catch(() => {});
 // 音速衝擊鍵（L）的特寫：先停住戰鬥、喊出招式名，再出招（burst.js，共用 docs/shared/burst）
 const burst = hero ? createHeroBurst({ chief: { view: () => entrance.view() }, fight, hero, foes, boss, state, collider, heightAt: groundAt, canvas: renderer.domElement }) : null;
-const entrance = createBossEntrance({ fight, boss, state, top: meshTop, win: window });
+const entrance = createBossEntrance({ fight, boss, state, top: (x, y) => Math.max(meshTop(x, y), groundAt(x, y)), win: window });
 const cutting = () => entrance.entering || !!burst?.cutting; // 任一種特寫播放中：戰鬥與主角停住
 // 翻滾的起步、背著地與起身：各一次腳步聲與少量塵土或水花。每次 [走到幾成、幾團]
 const rollDust = createRollDust(scene, { calm: still.matches }), CONTACTS = [[0, 3], [0.3, 4], [0.77, 3]];
@@ -904,6 +904,7 @@ function frame() {
     hallSet.ring.material.opacity = (0.6 + Math.sin(t * 1.6) * 0.15) * (1 - 0.94 * hallDim);
   }
   rays.visible = !state.night;
+  hallShafts.material.opacity = entrance.entering ? 0.12 : 0.6; if (entrance.entering) hallSet.ring.visible = false; if (life.mesh) life.mesh.visible = !entrance.entering; // 首領特寫：天井光柱調淡，不蓋住頭；地上的環紋與遠處的生活技能標記不入鏡
   lamps.update(player.position);
   for (const m of tunnel.meshes) m.visible = m.boundingSphere.center.distanceTo(camera.position) < look.tunnel;
   water.visible = Math.hypot(camera.position.x - 160, -camera.position.z - 780) < scene.fog.far + 260;

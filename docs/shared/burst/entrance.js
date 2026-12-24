@@ -1,9 +1,10 @@
 // The close-up of a chief as the fight begins: who gets one, how long it is, what a press does and where the camera stands.
 // Same clock as burst-cinema.js (fixed steps of 1/60 s) and the same overlay (burst-overlay.js). No DOM, except listenForSkip(); no three.js.
 // A table row is data of the floor:
-//   { name, reading, color, length, view }
+//   { name, reading, color, length, view, wide }
 //   length  steps the first time; SHORT on another try after a defeat, and with reduced motion
 //   view    [share of the time, where the camera stands, what it looks at], both as [left, up, ahead] of the chief in metres
+//   wide    how many times farther off the camera may stand in a narrow picture (1.7 when left out)
 import { createCinema } from './burst-cinema.js';
 
 export const SHORT = 36;
@@ -30,9 +31,9 @@ export function createMeetings(table) {
 const ease = k => k * k * (3 - 2 * k);
 // Where the camera stands and looks at `share` of the close-up, for a chief at `foe` ({x, z, ground, yaw}, yaw 0 facing +z).
 // A narrow picture stands farther off; a short one shows only the last part.
-export function viewOf(view, share, foe, { aspect = 16 / 9, brief = false } = {}) {
+export function viewOf(view, share, foe, { aspect = 16 / 9, brief = false, most = 1.7 } = {}) {
   const at = brief ? .72 + .28 * share : share, i = Math.max(1, view.findIndex(([s]) => s >= at)), a = view[i - 1], b = view[i];
-  const k = ease(Math.min(1, Math.max(0, (at - a[0]) / (b[0] - a[0])))), wide = Math.min(1.7, Math.max(1, 1.15 / aspect));
+  const k = ease(Math.min(1, Math.max(0, (at - a[0]) / (b[0] - a[0])))), wide = Math.min(most, Math.max(1, 1.15 / aspect));
   const sin = Math.sin(foe.yaw), cos = Math.cos(foe.yaw), mid = n => a[n].map((v, j) => v + (b[n][j] - v) * k), eye = mid(1), look = mid(2);
   for (const j of [0, 2]) eye[j] = look[j] + (eye[j] - look[j]) * wide;
   const world = ([left, up, ahead]) => ({ x: foe.x + left * cos + ahead * sin, y: foe.ground + up, z: foe.z - left * sin + ahead * cos });
@@ -73,7 +74,7 @@ export function createEntrance({ table, calm = false } = {}) {
     // For burst-overlay.js; `chief` is the id.
     view() { return who === null ? null : { ...cinema.view(), ...(ended && { share: 1 }), chief: who, brief }; },
     // For the camera: { eye, look } in world metres.
-    camera(foe, aspect) { return viewOf(table[who].view, ended ? 1 : cinema.view().share, foe, { aspect, brief }); },
+    camera(foe, aspect) { const { view, wide } = table[who]; return viewOf(view, ended ? 1 : cinema.view().share, foe, { aspect, brief, most: wide }); },
   };
 }
 
@@ -96,7 +97,9 @@ export function listenForSkip(entrance, { win = globalThis, moves = MOVES } = {}
       if (entrance.entering && !e.repeat) down(e, e.code); else if (entrance.deaf) stop(e);
     },
     keyup: e => up(e.code),
-    blur() { if (by !== null) { by = null; entrance.press(false); } },
+    // Gone to another window or tab: nobody hears the release. The blur of a single element does not count.
+    blur(e) { if (by !== null && !e?.target?.nodeType) { by = null; entrance.press(false); } },
+    visibilitychange() { if (by !== null) { by = null; entrance.press(false); } },
   };
   for (const type in all) win.addEventListener(type, all[type], { capture: true });
   return () => { for (const type in all) win.removeEventListener(type, all[type], { capture: true }); };
