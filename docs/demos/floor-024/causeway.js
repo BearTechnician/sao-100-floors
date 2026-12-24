@@ -47,6 +47,18 @@ export function detail(piece, distance, near) {
   return piece+'_Low';
 }
 export const reach = {laptop:40,phone:25};
+// From so far one stretched module stands for `run` of them: a railing is under three pixels high there.
+export const farOff = {laptop:350,phone:200};
+const run = 4;
+// The modules that can share one: `run` in a row, all of stone and all with rails.
+export function strings(list) {
+  const out = [];
+  for (let i=1;i+run<list.length;i+=run) {
+    const some = list.slice(i,i+run);
+    if (some.every(m => m.kind === 'stone' && m.rails && !m.platform)) out.push(some);
+  }
+  return out;
+}
 // Pieces of every module: [name, local matrix parts]. Rail_2 bays are used where the platform opens the left rail.
 export function pieces(m) {
   const out = [[m.kind === 'timber' ? 'Timber_8' : 'Stone_8',0,0,false]];
@@ -117,7 +129,7 @@ export function makeCauseway(T, scene, land) {
     if (last && level === phone && signature === now && placedBefore === shown && Math.hypot(x-last[0],y-last[1]) < 2) return;
     if (!last || level !== phone || Math.hypot(x-last[0],y-last[1]) >= 2) last = [x,y];
     level = phone; signature = now; placedBefore = shown;
-    kit.place(...last,reach[phone ? 'phone' : 'laptop'],seen);
+    kit.place(...last,reach[phone ? 'phone' : 'laptop'],seen,farOff[phone ? 'phone' : 'laptop']);
   };
   group.userData.kitReady = () => Boolean(kit);
   return group;
@@ -177,14 +189,26 @@ async function buildKit(T, scene, perRoad) {
     meshes.set(name,list);
   }
   scene.add(group);
-  const place = (x,y,near,seen = null) => {
+  const long = new Map(), strung = perRoad.flatMap(strings).map(some => {
+    const m = {...some[0],to:some.at(-1).to,h1:some.at(-1).h1}, first = some[0].from, last = m.to, string = {some,at:[(first[0]+last[0])/2,(first[1]+last[1])/2]};
+    m.chord = Math.hypot(last[0]-first[0],last[1]-first[1]);
+    string.matrix = matrix(m,0,false,true);
+    for (const one of some) long.set(one,string);
+    return string;
+  });
+  const place = (x,y,near,seen = null,far = Infinity) => {
+    for (const s of strung) s.on = Math.hypot(s.at[0]-x,s.at[1]-y) > far;
     for (const list of meshes.values()) list.forEach(mesh => { mesh.count = 0; });
     for (const p of placed) {
       if (!p.m.road.open || seen && !seen[order.get(p.m)]) continue;
+      const string = long.get(p.m);
+      if (string?.on) continue;
       const name = detail(p.name,Math.hypot(p.at[0]-x,p.at[1]-y),near), list = meshes.get(name);
       if (!list) continue;
       list.forEach(mesh => { mesh.setMatrixAt(mesh.count++,p.matrix); });
     }
+    for (const s of strung) if (s.on && s.some[0].road.open && (!seen || s.some.some(m => seen[order.get(m)]))) for (const name of ['Stone_8_Low','Rail_8_Far'])
+      meshes.get(name)?.forEach(mesh => { mesh.setMatrixAt(mesh.count++,s.matrix); });
     for (const list of meshes.values()) list.forEach(mesh => { mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = true; });
   };
   return {group,meshes,place,placed};
