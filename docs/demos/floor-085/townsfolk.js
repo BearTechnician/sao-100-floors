@@ -48,6 +48,7 @@ export function createTownsfolk({ scene, camera, glb, collider, ground, low, sho
     seen: (x, y, z) => { body.center.set(x, y + 0.9, z); return frustum.intersectsSphere(body); },
   });
   // 腳下的接觸影：全部一次畫完
+  const warm = new Set(); // 已經把貼圖與著色器準備好的身形
   const feet = new T.InstancedMesh(new T.PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2), blobMaterial(), CROWD.laptop), at = new T.Object3D();
   feet.name = 'crowd-feet'; feet.frustumCulled = false; feet.count = 0; scene.add(feet);
   function shade(player) {
@@ -63,6 +64,8 @@ export function createTownsfolk({ scene, camera, glb, collider, ground, low, sho
       if (Math.hypot(player.x, player.z) > TOWN) { for (const m of town.meshes.values()) m.visible = false; feet.visible = false; return; }
       camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); camera.getWorldDirection(dir);
       town.update(player, hour, dt, low ? 'phone' : 'laptop', avoid(Object.assign(me, { x: player.x, y: -player.z }), others)); shade(player);
+      // 模型一到就空畫一幀，之後第一次有人這種身形走進畫面才不會頓
+      for (const m of town.meshes.values()) if (!warm.has(m) && shown()) { warm.add(m); m.visible = true; }
     },
   };
 }
