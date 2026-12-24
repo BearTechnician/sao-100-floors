@@ -31,7 +31,12 @@ def place(page, x, y, level):
 
 
 def count(page):
-    return page.evaluate("[test24.read().geometry,review24.renderer.info.memory.textures]")
+    """Uploaded geometries and textures. The signs of the monsters' blows are left out: each is one square, uploaded when a monster first uses it and kept."""
+    return page.evaluate("""() => {
+  let signs = 0;
+  review24.scene.traverse(o => { if (o.name === 'ground-warn' && o.geometry._listeners?.dispose) signs++; });
+  return [test24.read().geometry-signs,review24.renderer.info.memory.textures];
+}""")
 
 
 def visit(page):
