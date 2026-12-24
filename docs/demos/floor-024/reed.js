@@ -5,14 +5,18 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, terrain, shore, pool, reeds, litter, pieces, arms, boat, lanterns, tracks, pebbles, field } from './reed-ground.js';
 import { markThin, seeThrough } from './see-through.js';
 import { leafPaint } from './shade-lift.js';
-import { shadowIndex } from './fewer.js';
+import { distant, shadowIndex } from './fewer.js';
 
 const moonlit = new T.Color(), load = 400, release = 450, centre = {x:-16,z:-1461}, grid = .5;
-// Metres at which a group of reed changes to its middle and its far model.
-const ranges = {laptop:[7.2,30],phone:[2.6,11],low:[2.2,8]};
+// Metres at which a group of reed changes to its light model (every blade, with fewer bends), its middle and its far one. In the thick of the belt
+// all three come nearer, a little every frame, until no more than `most` groups ahead wear the first two; the third goes half that way.
+const ranges = {laptop:[1.7,7.2,24],phone:[0,2.6,11],low:[0,2.2,8]}, most = {laptop:22,phone:6,low:6};
 // Metres at which a thing changes to its light and to its far shape. Boards and beams become plain boxes, which moves no edge by as much as a pixel.
 // Boat, steps, piles, nests and driftwood are always light on a phone.
-const solids = {laptop:[11,24],phone:[6,13],low:[6,13]}, always = /^(Boat|Steps|Post|Nest|Driftwood)/;
+const solids = {laptop:[9,18],phone:[6,10],low:[6,10]}, always = /^(Boat|Steps|Post|Nest|Driftwood)/;
+// Metres beyond which the place is a view over the water: every second reed, wider (from `thinned`), no straw on the ground (from `strewn`); one plank for four boards; neither ropes nor lantern arms; coarse
+// shapes for the big things and a coarse ground; cells of half a metre only under `halfMetre`. Ropes and single boards are thinner than a pixel before that.
+const afar = {laptop:90,phone:40,low:40}, halfMetre = 15, thinned = {laptop:50,phone:27,low:27}, strewn = {laptop:42,phone:22,low:22}, fine = {laptop:55,phone:24,low:24}, bulky = /^(Steps|Nest|Driftwood)/, slender = /^(Rope|Iron|Bilge)/;
 
 const uniforms = {reedTime:{value:0},reedWind:{value:6},reedWet:{value:0},reedSky:{value:new T.Color()},reedSun:{value:new T.Vector3(0,1,0)},
   reedGlint:{value:new T.Color()},reedGaze:{value:new T.Vector3()},reedHaze:{value:0},reedNight:{value:0}};
@@ -289,34 +293,54 @@ function makeFlames(glass) {
   return {flame,halo,at};
 }
 
-// Both surfaces share one grid. `keep` picks the cells by the heights of their corners.
-function sheet(heights, [x0,y0,x1,y1], step, name, values, at, keep, gone = () => false) {
-  const nx = Math.round((x1-x0)/step), ny = Math.round((y1-y0)/step), position = [], extra = [], index = [];
-  for (let j=0;j<=ny;j++) for (let i=0;i<=nx;i++) {
-    const x = x0+i*step, y = y0+j*step, h = heights[j*(nx+1)+i];
-    position.push(x,at(h),-y);
-    extra.push(...values(x,y,h));
+// Both surfaces share one grid, cut into squares of 16 m so that those outside the picture are left out. Each square comes in three forms: with cells
+// of half a metre, over deep water one metre; with cells of one metre; and for afar with cells of two. `keep` picks the cells by the lowest and
+// highest of their points, `gone` leaves out those where nothing would show.
+const tile = 32, forms = ['laptop','phone','far'];
+function sheet(heights, [x0,y0,x1,y1], step, name, values, at, keep, material, gone = () => false) {
+  const nx = Math.round((x1-x0)/step), ny = Math.round((y1-y0)/step), extra = [], tiles = [], sources = [];
+  for (let j=0;j<=ny;j++) for (let i=0;i<=nx;i++) extra.push(values(x0+i*step,y0+j*step,heights[j*(nx+1)+i]));
+  for (let tj=0;tj<ny;tj+=tile) for (let ti=0;ti<nx;ti+=tile) {
+    const cells = Object.fromEntries(forms.map(f => [f,[]]));
+    const cell = (list,i,j,size,every) => {
+      const a = j*(nx+1)+i, b = a+size, c = a+size*(nx+1), d = c+size, points = [a,b,c,d];
+      if (every) for (let v=0;v<=size;v++) for (let u=0;u<=size;u++) points.push(a+v*(nx+1)+u);
+      const h = points.map(k => heights[k]);
+      if (keep(Math.min(...h),Math.max(...h)) && !points.every(k => gone(extra[k]))) list.push(a,b,d,a,d,c);
+    };
+    const bottom = Math.min(ny,tj+tile), right = Math.min(nx,ti+tile);
+    for (let j=tj;j<bottom;j+=2) for (let i=ti;i<right;i+=2) {
+      const deep = [0,1,2].every(v => [0,1,2].every(u => heights[(j+v)*(nx+1)+i+u] < -.4));
+      if (deep) cell(cells.laptop,i,j,2);
+      else for (const [u,v] of [[0,0],[1,0],[0,1],[1,1]]) cell(cells.laptop,i+u,j+v,1);
+      cell(cells.phone,i,j,2);
+    }
+    for (let j=tj;j<bottom;j+=4) for (let i=ti;i<right;i+=4) cell(cells.far,i,j,4,true);
+    if (forms.some(f => !cells[f].length)) for (const f of forms) if (!cells[f].length) cells[f] = forms.map(k => cells[k]).find(c => c.length) ?? [];
+    if (!cells.laptop.length) continue;
+    for (const form of forms) {
+      const own = new Map(), position = [], normal = [], more = [], index = cells[form].map(k => {
+        if (!own.has(k)) {
+          own.set(k,own.size);
+          position.push(x0+k%(nx+1)*step,at(heights[k]),-(y0+Math.floor(k/(nx+1))*step));
+          normal.push(0,1,0); // the materials work out their own
+          more.push(...extra[k]);
+        }
+        return own.get(k);
+      }), geometry = new T.BufferGeometry();
+      for (const [key,list,size] of [['position',position,3],['normal',normal,3],[name,more,4]]) geometry.setAttribute(key,new T.Float32BufferAttribute(list,size));
+      geometry.setIndex(index);
+      sources.push({name:form+tiles.length,geometry});
+    }
+    tiles.push({x:x0+(ti+right)/2*step,z:-(y0+(tj+bottom)/2*step),now:'laptop'});
   }
-  const cell = (i,j,size) => {
-    const a = j*(nx+1)+i, b = a+size, c = a+size*(nx+1), d = c+size;
-    if (keep(heights[a],heights[b],heights[c],heights[d]) && ![a,b,c,d].every(k => gone(extra,4*k))) index.push(a,b,d,a,d,c);
-  };
-  // Cells over deep water are four times as large.
-  for (let j=0;j<ny;j+=2) for (let i=0;i<nx;i+=2) {
-    const deep = [0,1,2].every(v => [0,1,2].every(u => heights[(j+v)*(nx+1)+i+u] < -.4));
-    if (deep) cell(i,j,2);
-    else for (const [u,v] of [[0,0],[1,0],[0,1],[1,1]]) cell(i+u,j+v,1);
-  }
-  // Phones draw the second half of the list, where every cell is large.
-  const fine = index.length;
-  for (let j=0;j<ny;j+=2) for (let i=0;i<nx;i+=2) cell(i,j,2);
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position',new T.Float32BufferAttribute(position,3));
-  geometry.setAttribute(name,new T.Float32BufferAttribute(extra,4));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  geometry.userData = {laptop:[0,fine],phone:[fine,index.length-fine]};
-  return geometry;
+  const {mesh,ids} = batch(sources,tiles.length,material);
+  tiles.forEach((t,k) => {
+    t.id = mesh.addInstance(ids['laptop'+k]);
+    mesh.setMatrixAt(t.id,new T.Matrix4());
+    t.forms = Object.fromEntries(forms.map(f => [f,ids[f+k]]));
+  });
+  return {mesh,tiles};
 }
 
 function batch(sources, count, material) {
@@ -386,16 +410,16 @@ function build(kit) {
   for (const [x0,y0,x1,y1] of arms) for (let x=x0+1;x<x1;x+=1.5) for (let y=y0+1;y<y1;y+=1.5) darken(x,y,2.0,.55);
   darken(...boat.center,1.8,.6);
   const gloomAt = (x,y) => gloom[Math.round((y-wide[1])/grid)*nx+Math.round((x-wide[0])/grid)];
-  const soil = new T.Mesh(sheet(heights,wide,grid,'soil',(x,y) => [shore(x,y),pool(x,y),gloomAt(x,y),0],h => h,(...h) => Math.max(...h) > -.16),mudMaterial(model('Mud').material));
-  const thin = new T.Mesh(sheet(heights,wide,grid,'depth',(x,y,h) => {
+  const soil = sheet(heights,wide,grid,'soil',(x,y) => [shore(x,y),pool(x,y),gloomAt(x,y),0],h => h,(low,high) => high > -.16,mudMaterial(model('Mud').material));
+  const thin = sheet(heights,wide,grid,'depth',(x,y,h) => {
     const rim = Math.min(x-wide[0],wide[2]-x,y-wide[1],wide[3]-y), dark = gloomAt(x,y);
     return [-h,dark,Math.min(1,rim/5)*(1-T.MathUtils.smoothstep(-h,.75,1.05)*(1-dark)),0];
-  },() => .012,(...h) => Math.min(...h) < .05,(all,k) => all[k+2] < .004),shallowsMaterial()); // the last number is how much of the water shows
-  thin.renderOrder = 1; // over the lake
-  soil.receiveShadow = thin.receiveShadow = true;
+  },() => .012,low => low < .05,shallowsMaterial(),([,,shows]) => shows < .004);
+  thin.mesh.renderOrder = 1; // over the lake
+  soil.mesh.receiveShadow = thin.mesh.receiveShadow = true;
   // plants
   const leafy = seeThrough(plantMaterial(model('Reed_A').material)), letters = 'ABC';
-  const names = [...[0,1,2].flatMap(k => ['','-mid','-far'].map(s => 'Reed_'+letters[k]+s)),'Tuft_A','Tuft_B','Fallen'];
+  const names = [...[0,1,2].flatMap(k => ['','-low','-mid','-far'].map(s => 'Reed_'+letters[k]+s)),'Tuft_A','Tuft_B','Fallen','Fallen-low'];
   const upright = finds.filter(f => !f.kind.startsWith('Straw')), flat = finds.filter(f => f.kind.startsWith('Straw'));
   const plants = batch(names.map(model),stands.length+upright.length,leafy), swaps = [];
   const set = ({x,y,turn},level,size,high) => {
@@ -406,16 +430,16 @@ function build(kit) {
     return seat.matrix;
   };
   stands.forEach((s,i) => {
-    const kinds = ['','-mid','-far'].map(k => plants.ids['Reed_'+letters[s.model]+k]), id = plants.mesh.addInstance(kinds[2]);
+    const kinds = ['','-low','-mid','-far'].map(k => plants.ids['Reed_'+letters[s.model]+k]), id = plants.mesh.addInstance(kinds[3]);
     plants.mesh.setMatrixAt(id,set(s,s.level,s.size,s.high));
     plants.mesh.setColorAt(id,tint.setRGB(.74+.40*s.tone,1.04-.06*s.tone,.80+.12*s.tone));
-    swaps.push({id,x:s.x,z:-s.y,kinds,now:2,far:s.far,spare:i%4 === 0});
+    swaps.push({id,x:s.x,z:-s.y,kinds,now:3,far:s.far,spare:i%4 === 0,odd:i%2 === 1,sizes:[1,1.6].map(wide => set(s,s.level,s.size*wide,s.high).clone())});
   });
   for (const f of upright) {
     const id = plants.mesh.addInstance(plants.ids[f.kind]);
     plants.mesh.setMatrixAt(id,set(f,terrain(f.x,f.y)-.01,f.size,f.size));
     plants.mesh.setColorAt(id,tint.setRGB(.9+.2*f.tone,.95,.85));
-    swaps.push({id,x:f.x,z:-f.y,reach:f.kind === 'Fallen' ? 40 : 34});
+    swaps.push({id,x:f.x,z:-f.y,reach:f.kind === 'Fallen' ? 40 : 34,light:f.kind === 'Fallen' ? [plants.ids.Fallen,plants.ids['Fallen-low']] : null,now:0});
   }
   plants.mesh.receiveShadow = true;
   // Crossed cards cast the shadow. They draw without leaving a trace, as in shadow-proxies.js.
@@ -440,13 +464,18 @@ function build(kit) {
   });
   // A shape for each, so that those outside the picture are left out.
   const {mesh:straw,ids:wisp} = batch(wisps,wisps.length,leafy);
-  for (const {name} of wisps) straw.setMatrixAt(straw.addInstance(wisp[name]),seat.matrix.identity());
+  const strands = wisps.map(({name},k) => { const id = straw.addInstance(wisp[name]); straw.setMatrixAt(id,seat.matrix.identity()); return {id,x:flat[k].x,z:-flat[k].y,seen:true}; });
   straw.receiveShadow = true;
   // solid things
   const things = [...pieces(),...pebbles().map(({x,y,turn,size}) => ({kind:'Pebble',x,y,level:terrain(x,y)-.03*size,rot:turn*57.3,size:[size,size,size]}))], plain = /^(Board|Beam)/;
-  const whole = [...new Set(things.map(t => t.kind))], shapes = whole.map(model), light = shapes.map(m => plain.test(m.name) ? boxed(m,m.name) : model(m.name+'-low') ?? null), kinds = [...shapes,...light.filter(Boolean),...whole.map(k => model(k+'-far')).filter(Boolean)];
+  const whole = [...new Set(things.map(t => t.kind))], shapes = whole.map(model), light = shapes.map(m => plain.test(m.name) ? boxed(m,m.name) : model(m.name+'-low') ?? null), kinds = [...shapes,...light.filter(Boolean),...whole.map(k => model(k+'-far')).filter(Boolean),...whole.filter(k => bulky.test(k)).map(k => ({name:k+'-dot',geometry:distant(T,model(k+'-far').geometry,.3)}))];
   for (const {name,geometry} of kinds) markThin(geometry,/^(Post|Rope|Iron)/.test(name));
-  const solid = batch(kinds,things.length,seeThrough(solidMaterial(model('Boat').material),true)), blocks = [];
+  const rows = things.filter(t => t.kind.startsWith('Board')).reduce((all,t) => {
+    const last = all.at(-1);
+    if (last && last.length < 4 && Math.hypot(t.x-last.at(-1).x,t.y-last.at(-1).y) < .4) last.push(t); else all.push([t]);
+    return all;
+  },[]), planks = rows.map(list => ({list,x:list.reduce((sum,t) => sum+t.x,0)/list.length,z:-list.reduce((sum,t) => sum+t.y,0)/list.length,ids:[],now:false}));
+  const solid = batch(kinds,things.length+planks.length,seeThrough(solidMaterial(model('Boat').material),true)), blocks = [];
   // Their shadow comes from the light shapes, with points closer than the shadow map can show joined. Pebbles throw none that could be seen.
   const heavy = things.filter(t => t.kind !== 'Pebble'), dark = batch(whole.filter(k => k !== 'Pebble').map(name => {
     const from = (light[whole.indexOf(name)] ?? model(name)).geometry, geometry = new T.BufferGeometry();
@@ -454,24 +483,36 @@ function build(kit) {
     geometry.setIndex(plain.test(name) ? from.index : shadowIndex(T,from,.05));
     return {name,geometry};
   }),heavy.length,new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false,depthWrite:false}));
-  for (const {kind,x,y,level,rot,size = [1,1,1],pitch = 0,roll = 0} of things) {
+  for (const thing of things) {
+    const {kind,x,y,level,rot,size = [1,1,1],pitch = 0,roll = 0} = thing;
     seat.position.set(x,level,-y);
     seat.rotation.set(roll,rot*Math.PI/180,pitch,'YZX');
     seat.scale.set(size[0],size[2],size[1]);
     seat.updateMatrix();
     const id = solid.mesh.addInstance(solid.ids[kind]);
     solid.mesh.setMatrixAt(id,seat.matrix);
-    if (kind === 'Pebble') blocks.push({id,x,z:-y,reach:16});
-    if (kind+'-low' in solid.ids) blocks.push({id,x,z:-y,kinds:['','-low','-far'].map(end => solid.ids[kind+end]).filter(k => k !== undefined),now:0,always:always.test(kind)});
+    if (kind === 'Pebble') blocks.push({id,x,z:-y,reach:12});
+    if (kind+'-low' in solid.ids || slender.test(kind)) blocks.push({id,x,z:-y,kinds:['','-low','-far','-dot'].map(end => solid.ids[kind+end]),now:0,always:always.test(kind),gone:slender.test(kind)});
+    planks.find(p => p.list.includes(thing))?.ids.push(id);
     if (kind !== 'Pebble') dark.mesh.setMatrixAt(dark.mesh.addInstance(dark.ids[kind]),seat.matrix);
+  }
+  for (const p of planks) {
+    const [{kind,level,rot}] = p.list;
+    seat.position.set(p.x,level,p.z);
+    seat.rotation.set(0,rot*Math.PI/180,0,'YZX');
+    seat.scale.set(1,1,p.list.length*1.03);
+    seat.updateMatrix();
+    p.id = solid.mesh.addInstance(solid.ids[kind+'-low']);
+    solid.mesh.setMatrixAt(p.id,seat.matrix);
+    solid.mesh.setVisibleAt(p.id,false);
   }
   shadowOnly(dark.mesh);
   seat.rotation.order = 'XYZ';
   solid.mesh.sortObjects = false;
   solid.mesh.receiveShadow = true;
   const haze = makeHaze(), {flame,halo,at} = makeFlames(model('Flame'));
-  group.add(soil,thin,plants.mesh,shade.mesh,straw,solid.mesh,dark.mesh,haze,flame,halo);
-  return {group,swaps,blocks,haze,flame,halo,lights:at,sheets:[soil.geometry,thin.geometry],plants:plants.mesh,straw,solid:solid.mesh,shade:shade.mesh,dark:dark.mesh};
+  group.add(soil.mesh,thin.mesh,plants.mesh,shade.mesh,straw,solid.mesh,dark.mesh,haze,flame,halo);
+  return {group,swaps,blocks,haze,flame,halo,lights:at,sheets:[soil,thin],planks,strands,plants:plants.mesh,straw,solid:solid.mesh,shade:shade.mesh,dark:dark.mesh};
 }
 
 export function makeReed(scene) {
@@ -533,31 +574,55 @@ export function makeReed(scene) {
         lamp.position.copy(light);
         lamp.intensity = evening*38;
       }
-      const [near,middle] = ranges[level], phone = level !== 'laptop', {plants,straw,solid,shade,dark,sheets,swaps} = shown;
+      const [full,near,middle] = ranges[level], phone = level !== 'laptop', {plants,straw,solid,shade,dark,sheets,swaps,planks,strands} = shown;
       for (const b of blocks) {
         if (b.reach) {
           const seen = Math.hypot(b.x-eye.x,b.z-eye.z) < b.reach*(phone ? .5 : 1);
           if (seen !== b.seen) solid.setVisibleAt(b.id,b.seen = seen);
           continue;
         }
-        const d = Math.hypot(b.x-eye.x,b.z-eye.z), [light,far] = solids[level];
-        const now = b.kinds.length > 2 && d > far-(b.now === 2) ? 2 : +(phone && b.always || d > light+(b.now === 0));
-        if (now !== b.now) solid.setGeometryIdAt(b.id,b.kinds[b.now = now]);
+        const d = Math.hypot(b.x-eye.x,b.z-eye.z), [light,far] = solids[level], [full,low = full,less = low,least = less] = b.kinds;
+        const now = d > afar[level]-(b.now === 3) ? 3 : d > far-(b.now === 2) ? 2 : +(phone && b.always || d > light+(b.now === 0));
+        if (b.gone && d > fine[level] !== Boolean(b.out)) solid.setVisibleAt(b.id,!(b.out = !b.out));
+        if (now === b.now) continue;
+        solid.setGeometryIdAt(b.id,[full,low,less,least][b.now = now]);
       }
-      for (const g of sheets) g.setDrawRange(...g.userData[phone ? 'phone' : 'laptop']);
+      for (const p of planks) {
+        const now = Math.hypot(p.x-eye.x,p.z-eye.z) > fine[level]-(p.now ? 1 : 0);
+        if (now === p.now) continue;
+        p.now = now;
+        solid.setVisibleAt(p.id,now);
+        for (const id of p.ids) solid.setVisibleAt(id,!now);
+      }
+      for (const {mesh,tiles} of sheets) for (const t of tiles) {
+        const form = Math.hypot(t.x-eye.x,t.z-eye.z) > afar[level]-(t.now === 'far' ? 2 : 0) ? 'far' : phone || Math.hypot(t.x-eye.x,t.z-eye.z) > halfMetre-(t.now === 'phone' ? 2 : 0) ? 'phone' : 'laptop';
+        if (form !== t.now) mesh.setGeometryIdAt(t.id,t.forms[t.now = form]);
+      }
+      for (const s of strands) {
+        const seen = Math.hypot(s.x-eye.x,s.z-eye.z) < strewn[level]+(s.seen ? 1 : 0);
+        if (seen !== s.seen) straw.setVisibleAt(s.id,s.seen = seen);
+      }
+      let close = 0;
+      const squeeze = shown.squeeze ?? 1, gx = player.x-eye.x, gz = player.z-eye.z;
       for (const s of swaps) {
         const d = Math.hypot(s.x-eye.x,s.z-eye.z);
         if (s.reach) {
           const seen = d < s.reach*(phone ? .5 : 1);
           if (seen !== s.seen) plants.setVisibleAt(s.id,s.seen = seen);
+          const now = +(d > (phone ? 5 : 9)+(s.now === 0));
+          if (s.light && now !== s.now) plants.setGeometryIdAt(s.id,s.light[s.now = now]);
           continue;
         }
-        if (s.far) continue;
+        const lean = d > thinned[level]-(s.lean ? 2 : 0);
+        if (lean !== Boolean(s.lean) && s.odd) plants.setMatrixAt(s.id,s.sizes[+lean]);
+        s.lean = lean;
         // A metre of slack keeps a group from changing back and forth.
-        const now = d < near+(s.now === 0) ? 0 : d < middle+(s.now === 1) ? 1 : 2, seen = !phone || !s.spare || now === 2;
+        const now = s.far ? 3 : d < full*squeeze+.5*(s.now === 0) ? 0 : d < (near+(s.now < 2))*squeeze ? 1 : d < middle*(.35+.65*squeeze)+(s.now < 3) ? 2 : 3, seen = lean ? s.odd : !phone || !s.spare || now === 3;
+        if (now < 2 && seen && (s.x-eye.x)*gx+(s.z-eye.z)*gz > 0) close++;
         if (now !== s.now) plants.setGeometryIdAt(s.id,s.kinds[s.now = now]);
         if (seen !== s.seen) plants.setVisibleAt(s.id,s.seen = seen);
       }
+      shown.squeeze = close > most[level] ? squeeze*.97 : close < .8*most[level] ? Math.min(1,squeeze*1.01) : squeeze;
       for (const m of [shade,dark]) m.castShadow = m.visible = !phone && away < 90;
       straw.visible = away < (phone ? 60 : 110);
     }
