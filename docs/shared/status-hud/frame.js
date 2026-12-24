@@ -8,15 +8,13 @@
 // frame.css hides the stick, the thumb buttons, the interact button, the hero box and the HP bar, and they send nothing.
 // Text from `config` is written with textContent and setAttribute; no markup is put together from strings.
 import { touchHudOn, colorVars } from './status-hud.js';
+import { promptWords } from './keys.js';
 
 export const FRAME_VERSION = '0.1.0';
 export const DEFAULT_KEYS = {dash:'Q',main:'E',guard:'R',burst:'T'};
 export const DEFAULT_FRAME_LABELS = {attack:'攻擊',dodge:'閃避',combo:'連擊',hp:'HP',effects:'狀態效果',hero:'切換主角',minimap:'開啟全層地圖',locked:'未學'};
 // What each round thumb button sends. guard is held; the others fire once.
 export const THUMB_EVENTS = {attack:'combat.attack',dodge:'move.sprint',dash:'combat.dash',main:'combat.skill',burst:'combat.burst'};
-// A finger has no F key: on a touch screen the button says only what it does.
-export const onTouch = () => Boolean(globalThis.matchMedia?.('(pointer:coarse)').matches);
-export const promptWords = (key, label, touch = onTouch()) => touch ? label : key+' · '+label;
 const SKILL_SLOTS = ['dash','main','guard','burst'];
 
 // The drawing of an icon: a path, or the shapes of an SVG text such as '<circle cx="10" cy="8" r="3"/><path d="…"/>'.
