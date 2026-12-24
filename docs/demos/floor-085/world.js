@@ -54,6 +54,7 @@ import { createFeel, hitStop, browserVibrate } from '../../shared/feel/feel.js';
 import { buildP2Props } from './p2-props.js';
 import { createTownsfolk } from './townsfolk.js';
 import { createWeather } from './weather.js';
+import { createElites } from './elites.js';
 import { glb } from './glb.js';
 import { loadCliffKit, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
 
@@ -379,6 +380,7 @@ if (hero) for (const [k, run] of [['attack', () => hero.attack()], ['skill', (id
 }
 // 夜晚與石廳裡人物的臉仍看得清楚，魔物有冷色輪廓（共用 people-light）；主角換人時同樣套用
 for (const f of foes.list) f.g.traverse((o) => { if (o.isMesh) lightBeast(o.material); });
+fight.useElites(createElites({ store, want: params.get('elites') })); // 「名字 [菁英]」，每次出現時擲一次（elites.js）
 const farHero = lowSpec && new FarHero();
 if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => { lightPeople(h.holder); farHero && farHero.add(h.holder); }).catch(() => {});
 // 音速衝擊鍵（L）的特寫：先停住戰鬥、喊出招式名，再出招（burst.js，共用 docs/shared/burst）
@@ -414,7 +416,7 @@ for (const it of bag0.list()) if (codexKindOf(it.id)) quest.unlock(codexKindOf(i
 for (const id of hud.discovered) quest.unlock('zones', id);
 if (quest.flag('flag_f085_trihead_defeated')) quest.unlock('monsters', 'boss');
 const loot = new Loot(scene, { bag, sfx, hud, heightAt: groundAt });
-fight.onDrop = (kind, x, y) => loot.drop(rollDrops(kind), x, y);
+fight.onDrop = (kind, x, y, elite) => loot.drop(rollDrops(kind, Math.random, elite), x, y);
 fight.onBossDrop = () => { wallet.add(BOSS_COL); const l = rollDrops('boss'); for (const d of l) bag.add(d.item, d.n); if (l.length) sfx.play('pickup'); return l.map((d) => ({ ...d, name: ITEMS[d.item].name })); };
 const journal = new Journal(quest, sfx, bag, new SavePanel(store, { busy: () => fight.bossBusy }));
 const wallet = createWallet(store);
@@ -852,7 +854,7 @@ function frame() {
       const bodies = [];
       for (const f of foes.list) {
         if (!f.g.visible || Math.hypot(f.x - state.x, f.y - state.y) > L + 4) continue;
-        const h = groundAt(f.x, f.y), CAP = { treefolk: [1.1, 3.4], crab: [1.0, 2.0], freshcrab: [1.0, 2.0], mushroom: [0.8, 1.4] }, [r, top] = CAP[f.kind] || CAP.mushroom;
+        const h = groundAt(f.x, f.y), CAP = { treefolk: [1.1, 3.4], crab: [1.0, 2.0], freshcrab: [1.0, 2.0], mushroom: [0.8, 1.4] }, [r, top] = (CAP[f.kind] || CAP.mushroom).map((v) => v * f.size);
         bodies.push({ capsules: [{ a: { x: f.x, y: h + r * 0.5, z: -f.y }, b: { x: f.x, y: h + top, z: -f.y }, radius: r }] });
       }
       if (boss.g.visible && !boss.g.userData.gone && Math.hypot(boss.x - state.x, boss.y - state.y) < L + 10) bodies.push({ capsules: [{ a: { x: boss.x, y: boss.g.position.y + 2, z: -boss.y }, b: { x: boss.x, y: boss.g.position.y + 8, z: -boss.y }, radius: 3.4 }] });

@@ -1,4 +1,4 @@
-"""第 85 層從第 24 層共用過來的項目：街上的人、異常狀態。每一項用程式快轉，不等真實時間。
+"""第 85 層從第 24 層共用過來的項目：街上的人、異常狀態、[菁英]。每一項用程式快轉，不等真實時間。
 用法：python scripts/browser_floor_085_living.py [--view desktop|phone]
 """
 import argparse
@@ -60,6 +60,28 @@ def status(page):
         assert e["chips"] == [chip] and e["inside"] and not e["others"], e
 
 
+
+# 每一區最多一隻；名牌走近就有；擊倒後給兩倍經驗、必有掉落，再出現時變回一般的大小、顏色與體力
+ELITES = """async () => { const f = __f085, raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), out = [], all = f.foes.list.filter((q) => q.elite);
+  for (const e of all) {
+    const same = f.foes.list.find((q) => q.kind === e.kind && !q.elite), size = e.g.scale.x, red = e.flashMats[0].color.r, plain = e.colors[0].r, max = e.max;
+    f.fight.pc.reset(); f.place(e.x, e.y - 14, 0); await raf(); await raf(); const plate = document.getElementById('foes').innerText.includes('[菁英]');
+    const exp = f.fight.exp, n = f.loot.items.length; f.fight.killFoe(e); const gain = f.fight.exp - exp, drops = f.loot.items.length - n; f.fight.killFoe(same); const usual = f.fight.exp - exp - gain;
+    f.place(0, -14, 0); e.tt = 21; f.fight.update(1 / 30, 0); // 走遠後再出現
+    out.push({ kind: e.kind, zone: e.zone, size, tinted: red !== plain, plate, ratio: gain / usual, drops, max, back: [e.st, e.elite, e.g.scale.x, e.flashMats[0].color.r === plain, e.max] });
+  }
+  return { out, waits: Object.keys(JSON.parse(f.store.getItem('f085.elites') || '{}')).length }; }"""
+
+
+def elites(page):
+    r = page.evaluate(ELITES)
+    print("菁英", r, flush=True)
+    assert len(r["out"]) >= 4 and len({e["zone"] for e in r["out"]}) == len(r["out"]) == r["waits"]
+    for e in r["out"]:
+        assert e["size"] == 1.12 and e["tinted"] and e["plate"] and e["ratio"] == 2 and e["drops"] >= 1, e
+        assert e["back"][1:4] == [False, 1, True] and e["back"][4] < e["max"], e
+
+
 def run(view):
     phone = view == "phone"
     srv = Server(("127.0.0.1", 0), partial(Handler, directory=str(ROOT / "docs")))
@@ -70,11 +92,12 @@ def run(view):
         page = b.new_context(viewport={"width": 844, "height": 390} if phone else {"width": 1280, "height": 720}, is_mobile=phone, has_touch=phone).new_page()
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(f"http://127.0.0.1:{srv.server_port}/demos/floor-085/index.html?nologin&all=1&dynres=0&quality={'phone' if phone else 'laptop'}")
+        page.goto(f"http://127.0.0.1:{srv.server_port}/demos/floor-085/index.html?nologin&all=1&dynres=0&elites=all&quality={'phone' if phone else 'laptop'}")
         wait_ready(page)
         try:
             crowd(page)
             status(page)
+            elites(page)
         finally:
             b.close()
             srv.shutdown()

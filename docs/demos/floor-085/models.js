@@ -180,7 +180,7 @@ export class Foes {
         const mixer = new T.AnimationMixer(g), acts = {};
         for (const c of src.animations) acts[c.name] = mixer.clipAction(c);
         for (const k of ['Attack', 'Hit', 'Death']) if (acts[k]) { acts[k].setLoop(T.LoopOnce); acts[k].clampWhenFinished = false; }
-        const f = { kind, g, mixer, acts, cur: null, x, y, hx: x, hy: y, tx: x, ty: y, yaw: r() * 6.28, speed, wait: r() * 3, range: rad === 'trough' ? 0 : 10, trough: rad === 'trough', busy: 0 };
+        const f = { kind, zone: nid, size: 1, g, mixer, acts, cur: null, x, y, hx: x, hy: y, tx: x, ty: y, yaw: r() * 6.28, speed, wait: r() * 3, range: rad === 'trough' ? 0 : 10, trough: rad === 'trough', busy: 0 };
         g.name = `foe_${kind}`;
         if (kind === 'freshcrab') { const tint = new T.Color(1.3, 0.95, 0.78); g.traverse((o) => { if (o.isMesh && o.material?.color && o.material.type !== 'MeshBasicMaterial') { o.material = o.material.clone(); o.material.color.multiply(tint); } }); } // R28：鮮蟹偏暖沙橘，和石槽的青黑毒蟹分開
         g.add(blobShadow(kind === 'treefolk' ? 5.5 : (kind === 'crab' || kind === 'freshcrab') ? 3 : 5.2)); if (kind === 'mushroom') { const b2 = blobShadow(8.5); b2.material = b2.material.clone(); b2.material.opacity = 0.35; b2.position.set(-0.8, 0.2, -1.2); g.add(b2); } // R14 bounty：蘑菇傘下大片軟影（偏向背光側） // 核心深、外圈淡：腳下接觸影＋身後草色壓暗

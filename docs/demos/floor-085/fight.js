@@ -6,6 +6,7 @@ import { EarlyTap, PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDa
 import { rollWay } from '../floor-024/roll.js';
 import { HALL, groundAt, markAt } from './ground.js';
 import { createMark, foeArea } from './ground-mark.js';
+import { ELITE, statsOf } from './elites.js';
 import { LIFT, hallDisc, onFloor } from './kit.js';
 import { NODES, heightAt, walkable , WATER_LEVEL } from './data.js';
 
@@ -33,8 +34,7 @@ export class Fight {
     this.pivot = player.userData.pivot; this.rig = player.userData.rig;
     // 魔物戰鬥欄位
     for (const f of foes.list) {
-      const s = FOE_STATS[f.kind];
-      Object.assign(f, { hp: s.hp, max: s.hp, st: 'idle', tt: 0, cd: 0, hitT: 0 });
+      Object.assign(f, { st: 'idle', tt: 0, cd: 0, hitT: 0 }); this.dress(f);
       if (f.acts.Death) f.acts.Death.clampWhenFinished = true;
     }
     // 預兆（ground-mark.js）：魔物的不夠用時再加一個，每一擊都看得到；三個頭各一個圓
@@ -144,7 +144,7 @@ export class Fight {
     for (const f of this.foes.list) {
       if (f.st === 'dead' || !f.g.visible) continue;
       const d = Math.hypot(f.x - x, f.y - y);
-      if (d > reach + FOE_BODY[f.kind].r || (!all && angDiff(yaw, dirTo(x, y, f.x, f.y)) > PLAYER.frontArc)) continue;
+      if (d > reach + FOE_BODY[f.kind].r * f.size || (!all && angDiff(yaw, dirTo(x, y, f.x, f.y)) > PLAYER.frontArc)) continue;
       const facing = Math.PI - f.g.rotation.y;
       const rel = angDiff(facing, dirTo(f.x, f.y, x, y));
       const m = foeDamageMul(f.kind, rel, f.st === 'windup');
@@ -172,12 +172,24 @@ export class Fight {
     }
     if (any) { this.pc.gainSp(); this.sfx?.play('hit'); }
   }
+  // 這一隻自己的一份材質：受擊白閃與菁英的顏色只改到牠。原本的夜間輪廓光照樣保留
+  ownMats(f) {
+    if (f.flashMats) return;
+    f.flashMats = []; f.g.traverse((o) => { if (o.isMesh && o.material && 'emissive' in o.material) { const was = o.material.onBeforeCompile, mt = o.material = o.material.clone(); mt.userData.flash = { value: 0 }; // 材質有 emissiveMap，改 emissive 色看不出來；在光照後直接加白
+      mt.onBeforeCompile = (sh, r) => { was(sh, r); sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
+      mt.customProgramCacheKey = () => 'foe-flash-r26'; f.flashMats.push(mt); } });
+    f.colors = f.flashMats.map((mt) => mt.color.clone());
+  }
+  // 魔物出現時的體力、大小與顏色；elites（elites.js）決定這次是不是菁英
+  dress(f) {
+    f.elite = !!this.elites?.roll(f); f.size = f.elite ? ELITE.size : 1; f.hp = f.max = statsOf(f).hp; f.g.scale.setScalar(f.size);
+    if (f.elite) this.ownMats(f);
+    f.flashMats?.forEach((mt, i) => { mt.color.copy(f.colors[i]); if (f.elite) { const [r, g, b] = ELITE.tint[f.kind]; mt.color.r *= r; mt.color.g *= g; mt.color.b *= b; } });
+  }
+  useElites(elites) { this.elites = elites; for (const f of this.foes.list) if (f.st === 'idle') this.dress(f); }
   // R26 打擊感：命中時魔物停頓（hit-stop）、白閃、擊退；樹人身重只退一點，被格擋時不退
   feedback(f, px, py, m) {
-    f.hs = m > 1 ? 0.1 : 0.07;
-    if (!f.flashMats) { f.flashMats = []; f.g.traverse((o) => { if (o.isMesh && o.material && 'emissive' in o.material) { const mt = o.material = o.material.clone(); mt.userData.flash = { value: 0 }; // 材質有 emissiveMap，改 emissive 色看不出來；在光照後直接加白
-      mt.onBeforeCompile = (sh) => { sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
-      mt.customProgramCacheKey = () => 'foe-flash-r26'; f.flashMats.push(mt); } }); }
+    f.hs = m > 1 ? 0.1 : 0.07; this.ownMats(f);
     f.flash = 0.14;
     const kb = m < 1 ? 0 : f.kind === 'treefolk' ? 0.12 : (f.kind === 'crab' || f.kind === 'freshcrab') ? 0 : m > 1 ? 0.6 : 0.38, d = Math.hypot(f.x - px, f.y - py) || 1;
     const nx = f.x + (f.x - px) / d * kb, ny = f.y + (f.y - py) / d * kb;
@@ -185,18 +197,18 @@ export class Fight {
   }
   aggro(f) { if (f.st === 'idle' || f.st === 'return') { f.st = 'chase'; } }
   killFoe(f) {
-    f.st = 'dead'; f.tt = 0; f.hp = 0; this.kills++; const gain = foeExp(f.kind); this.exp += gain;
+    f.st = 'dead'; f.tt = 0; f.hp = 0; this.kills++; const gain = foeExp(f.kind) * (f.elite ? ELITE.exp : 1); this.exp += gain;
     this.ringFor(f, false);
     this.foes.play(f, 'Death', 0.1);
-    this.hud.flash(`擊倒 ${FOE_STATS[f.kind].name}　EXP +${gain.toLocaleString()}`);
-    this.onDrop?.(f.kind, f.x, f.y); this.quest.unlock?.('monsters', f.kind);
+    this.hud.flash(`擊倒 ${statsOf(f).name}　EXP +${gain.toLocaleString()}`);
+    this.onDrop?.(f.kind, f.x, f.y, f.elite ? ELITE : null); if (f.elite) this.elites.fell(f); this.quest.unlock?.('monsters', f.kind);
   }
   // 魔物蓄力時的預兆；on 為 false 時收掉（被打斷、倒下或放棄）
   ringFor(f, on) {
     let r = this.foeRings.find((q) => q.used === f);
     if (!on) { if (r) { r.used = null; r.cancel(); } return null; }
     if (!r) { r = this.foeRings.find((q) => !q.used && !q.area); if (!r) this.foeRings.push(r = this.mark()); }
-    r.used = f; r.show(foeArea(f.kind, f.x, f.y, f.yaw));
+    r.used = f; r.show(foeArea(f.kind, f.x, f.y, f.yaw, f.size));
     return r;
   }
   hitPlayer(o, srcX, srcY, label) {
@@ -214,14 +226,14 @@ export class Fight {
     const { x: px, y: py } = this.state, cam = this.camera.position, near = this.lowSpec ? 45 : 130;
     const wp = new T.Vector3();
     for (const f of this.foes.list) {
-      const S = FOE_STATS[f.kind];
+      const S = statsOf(f);
       if (f.flash > 0 || f.flashOn) { f.flashOn = f.flash > 0; f.flash = Math.max(0, f.flash - dt); const e = (f.flash / 0.14) * 0.6; for (const mt of f.flashMats) mt.userData.flash.value = e; }
       if (f.hs > 0 && f.st !== 'dead') { f.hs -= dt; continue; } // hit-stop：這幾十毫秒不動也不計時
       const dp = Math.hypot(px - f.x, py - f.y), dh = Math.hypot(f.x - f.hx, f.y - f.hy);
       if (f.st === 'dead') {
         f.tt += dt;
         if (f.tt > 2.4) f.g.visible = false; else { f.g.visible = true; f.mixer.update(dt); }
-        if (f.tt > 20 && Math.hypot(px - f.hx, py - f.hy) > 60) { f.st = 'idle'; f.hp = f.max; f.x = f.hx; f.y = f.hy; f.cur = null; this.foes.play(f, 'Idle'); f.wait = 2; }
+        if (f.tt > 20 && Math.hypot(px - f.hx, py - f.hy) > 60) { f.st = 'idle'; this.dress(f); f.x = f.hx; f.y = f.hy; f.cur = null; this.foes.play(f, 'Idle'); f.wait = 2; }
         continue;
       }
       const vis = Math.hypot(f.x - cam.x, -f.y - cam.z) < near;
@@ -249,7 +261,7 @@ export class Fight {
       } else if (f.st === 'windup') {
         f.tt -= dt;
         const r = this.foeRings.find((q) => q.used === f) || this.ringFor(f, true);
-        r.follow(foeArea(f.kind, f.x, f.y, f.yaw)); r.progress(1 - f.tt / S.tele);
+        r.follow(foeArea(f.kind, f.x, f.y, f.yaw, f.size)); r.progress(1 - f.tt / S.tele);
         if (f.tt <= 0) {
           r.used = null; r.land();
           f.acts.Attack.timeScale = 1;
@@ -281,12 +293,12 @@ export class Fight {
     this.lastFoeT = (this.lastFoeT || 0) - dt;
     const lf = this.lastFoe;
     if (lf && this.lastFoeT > 0 && lf.st !== 'dead' && lf.g.visible) {
-      wp.set(lf.x, groundAt(lf.x, lf.y) + FOE_BODY[lf.kind].top, -lf.y);
+      wp.set(lf.x, groundAt(lf.x, lf.y) + FOE_BODY[lf.kind].top * lf.size, -lf.y);
       const s = this.screen(wp, {});
       this.el.foe.style.display = s.ok ? 'block' : 'none';
       this.el.foe.style.transform = `translate(${s.x - 50}px, ${s.y}px)`;
       this.el.foe.firstElementChild.style.width = `${(lf.hp / lf.max) * 100}%`;
-      this.el.foe.dataset.name = FOE_STATS[lf.kind].name;
+      this.el.foe.dataset.name = statsOf(lf).name;
     } else this.el.foe.style.display = 'none';
   }
   step(f, vx, vy, sp, dt, free = false) {
