@@ -63,6 +63,30 @@ test('街上的人只走廣場石板與土路；路中間被擋住的整條不�
   const me = { x: 1, y: 2 }, npc = { x: 5, y: 5 }; assert.deepEqual(avoid(me, [npc]), [npc, me, me]);
 });
 
+test('街上的人：全鎮沒有兩個一樣的人；相像的人不走在一起，看得到的人不會突然換長相', async () => {
+  const { OUTFITS, POOL, CROWD, createMingle } = await import('../docs/demos/floor-085/townsfolk.js'), { createCrowd } = await import('../docs/shared/town-life/walk.js'), { hexToLinear } = await import('../docs/shared/town-life/looks.js');
+  // 裙褲的顏色兩兩分得開：同一個明暗下的差距（CIELAB），原本那組最近的兩套只差 7
+  const lab = (hex) => { const [r, g, b] = hexToLinear(hex), f = (v) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116), x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505), y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089); return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; };
+  for (const [i, a] of OUTFITS.entries()) for (const b of OUTFITS.slice(i + 1)) { const p = lab(a[1]), q = lab(b[1]); assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 25, `${a[1]} ${b[1]}`); }
+  const look = (m) => `${m.kind}|${m.index % OUTFITS.length}`, share = {};
+  for (const cap of [CROWD.phone, CROWD.laptop]) for (const mix of [false, true]) {
+    const r = rng(11), crowd = createCrowd(openRoutes(() => true), POOL, { rng: r, kinds: 4 }), { members } = crowd; members.forEach((m, i) => { m.index = i; });
+    let drawn = new Set(), pairs = 0, same = 0; const me = { x: 0, y: -14 }, ahead = (m) => (m.y - me.y) * me.x - (m.x - me.x) * me.y > 0, mingle = mix && createMingle(members, (m) => !drawn.has(m) || (!ahead(m) && Math.hypot(m.x - me.x, m.y - me.y) > 18));
+    for (let i = 0; i < 12000; i++) {
+      me.x = Math.cos(i / 900) * 14; me.y = Math.sin(i / 900) * 14; const was = new Map([...drawn].filter(ahead).map((m) => [m, look(m)]));
+      if (mix) mingle(); crowd.update(1 / 30, 12, me);
+      for (const [m, l] of was) assert.equal(look(m), l, '看得到的人換了長相');
+      drawn = new Set([...members].sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, cap));
+      if (i % 30 || i < 600) continue;
+      assert.equal(new Set(members.map(look)).size, POOL, '兩個人一模一樣');
+      const list = [...drawn]; for (const [k, a] of list.entries()) for (const b of list.slice(k + 1)) if (ahead(a) && ahead(b) && Math.hypot(a.x - b.x, a.y - b.y) < 8) { pairs++; if (a.kind === b.kind) same++; }
+    }
+    share[`${cap} ${mix}`] = same / pairs;
+  }
+  for (const cap of [CROWD.phone, CROWD.laptop]) assert.ok(share[`${cap} true`] < 0.12 && share[`${cap} true`] < share[`${cap} false`], JSON.stringify(share));
+  if (process.env.SHOW) console.log(share);
+});
+
 test('天氣每段頭尾漸變，換段的那一刻強度是零', () => {
   for (let i = 0; i < 400; i++) { assert.ok(spellAt(i * SPELL).k === 0); const mid = spellAt((i + 0.5) * SPELL); assert.equal(mid.k, mid.type === 'clear' ? 0 : 1); }
   let last = spellAt(0).k; for (let ms = 0; ms < SPELL * 6; ms += 250) { const { k } = spellAt(ms); assert.ok(Math.abs(k - last) <= 250 / FADE + 1e-9); last = k; }
