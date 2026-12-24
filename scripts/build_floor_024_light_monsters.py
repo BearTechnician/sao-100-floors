@@ -4,7 +4,7 @@
 
   monster_<name>_phone.glb   about 3,000 triangles: near on a phone, and on a laptop for those the full bodies leave no room for
   monster_<name>_far.glb     about 1,000: beyond 15 m, for the older monsters whose `_low` file has several thousand
-  monster_<name>_shade.glb   about 600: what throws the shadow; one skinned mesh, the staff or valve in the hand of its bone
+  monster_<name>_shade.glb   about 600 (the floor guardian 2,400): what throws the shadow; one skinned mesh, the staff or valve in the hand of its bone
 
 None of them holds a picture or a clip: foe-bodies.js gives them the materials of the full model by name, and the clips are those of the
 full model anyway. Skeleton, nodes and names are the same, so skills, weak points and lights find their bones. Faces, hands, weapons and
@@ -30,15 +30,17 @@ OWN = {n: f"{FLOOR}monster_{n}.glb" for n in ("boiler_golem", "drowned_lich", "f
 OLD = {"crab": SHARED + "monster_crab.glb", "goblin": SHARED + "monster_goblin.glb", "snail": FLOOR + "foe_moss_snail.glb", "slime": FLOOR + "slime.glb",
        "lockguard": SHARED + "monster_lockguard.glb", "perch": SHARED + "monster_perch.glb", "reedshade_wolf": SHARED + "monster_reedshade_wolf.glb",
        "mist_heron": FLOOR + "foe_mist_heron.glb", "winter_crab": FLOOR + "winter_crab.glb", "gold_perch": FLOOR + "foe_gold_perch.glb"}
-SOURCES = OWN | OLD
+# The floor guardian has his light body already (boss_low.glb); only the shadow was missing.
+CHIEF = {"bellback": FLOOR + "boss.glb"}
+SOURCES = OWN | OLD | CHIEF
 # The lich and the gold perch keep their full bodies on a phone, the slime its `_low` one (its water is a shader of its own).
-TIERS = {"_phone": [n for n in SOURCES if n not in ("drowned_lich", "gold_perch", "slime")], "_far": [n for n in OLD if n not in ("gold_perch", "slime")]}
+TIERS = {"_phone": [n for n in SOURCES if n not in ("drowned_lich", "gold_perch", "slime", "bellback")], "_far": [n for n in OLD if n not in ("gold_perch", "slime")]}
 WHOLE = {"_phone": 2950, "_far": 1000}
 # Loose planks and tufts lose their neighbours when they are thinned; here the approved `_low` file, one closed body, is the source.
 CLOSED = {"lockguard": ("_phone", "_far", "_shade"), "reedshade_wolf": ("_shade",)}
 # From afar the planks of the barrel count more than the chain and the hands.
 AFAR = {"lockguard": (1300, re.compile("body|head|cap|shield"))}
-SHADE = {"drowned_lich": 900, "crab": 700, "winter_crab": 700, "lockguard": 700}
+SHADE = {"drowned_lich": 900, "crab": 700, "winter_crab": 700, "lockguard": 700, "bellback": 2400}
 # Parts with a share of their own, by material or node; the body gets the rest.
 SHARES = {"_phone": {"PrismWardenGlow": 340, "VortexJellyGlow": 800, "WeakSpot": 320, "Valve": 260, "Staff": 420, "HookStaff": 260},
           "_far": {"WeakSpot": 130, "HookStaff": 90}}

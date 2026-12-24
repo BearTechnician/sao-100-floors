@@ -4,14 +4,14 @@ import { castBy } from './hero-shade.js';
 // Kinds with files of their own beside the approved ones: monster_<name>_phone.glb near, _far.glb beyond 15 m, _shade.glb for the shadow.
 const kinds = {boiler_golem:'near',drowned_lich:'',frost_siren:'near',gate_shade:'near',goblin_shaman:'near',marsh_hag:'near',prism_warden:'near',storm_eel:'near',vortex_jelly:'near',
   crab:'near far',goblin:'near far',snail:'near far',slime:'',
-  lockguard:'near far closed',perch:'near far',reedshade_wolf:'near far',mist_heron:'near far',winter_crab:'near far',gold_perch:''};
-const names = {'foe_moss_snail.glb':'snail','slime.glb':'slime','foe_mist_heron.glb':'mist_heron','foe_gold_perch.glb':'gold_perch','winter_crab.glb':'winter_crab'};
-/** `closed`: made from the older light file, a closed body, and in its colours. `whole`: near on a phone the full body is light enough and stays. */
+  lockguard:'near far closed',perch:'near far',reedshade_wolf:'near far',mist_heron:'near far',winter_crab:'near far',gold_perch:'',bellback:''};
+const names = {'foe_moss_snail.glb':'snail','slime.glb':'slime','foe_mist_heron.glb':'mist_heron','foe_gold_perch.glb':'gold_perch','winter_crab.glb':'winter_crab','boss.glb':'bellback'};
+/** `closed`: made from the older light file, a closed body, and in its colours. `whole`: near on a phone the full body is light enough and stays. `dark`: throws no shadow on a phone, for his room takes none and leaves no triangles over. */
 export function filesOf(spec) {
   const file = spec.file.split('/').at(-1), name = names[file] ?? file.match(/^monster_(\w+)\.glb$/)?.[1], has = kinds[name];
   if (has === undefined) return {far:spec.far};
   const own = tier => `monster_${name}_${tier}.glb`;
-  return {near:has.includes('near') ? own('phone') : null,far:has.includes('far') ? own('far') : spec.far,shade:own('shade'),closed:has.includes('closed'),whole:name === 'drowned_lich' || name === 'gold_perch'};
+  return {near:has.includes('near') ? own('phone') : null,far:has.includes('far') ? own('far') : spec.far,shade:own('shade'),closed:has.includes('closed'),whole:name === 'drowned_lich' || name === 'gold_perch',dark:name === 'bellback'};
 }
 
 // These files hold no pictures: a body wears what the full one wears, by the names of the materials.
@@ -46,7 +46,7 @@ export async function loadBodies(T, load, spec) {
     for (const o of all) o.userData.shadeless = o !== host;
     casters.set(host.geometry,host.geometry.userData.shade);
   }
-  return {fine,full,near:plain,far,plainFar:Boolean(files.closed),light:casters.size > 0,
+  return {fine,full,near:plain,far,plainFar:Boolean(files.closed),light:casters.size > 0 && !files.dark,
     // A copy of a body shares its geometry; what splits the passes has to be hung on it anew.
     dress(o) { const hooks = casters.get(o.geometry); if (hooks) [o.onBeforeShadow,o.onAfterShadow] = hooks; }};
 }
