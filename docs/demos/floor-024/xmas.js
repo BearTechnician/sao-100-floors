@@ -183,7 +183,7 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern, wal
     });
     // Its floats, bulbs and ring are thinner than half a line there and are left out; the light of the sprites stays.
     speck.traverse(o => { if (o.isMesh && /Glass|Glow/.test(o.material.name)) o.visible = false; });
-    // From 20 m on the lights and the star of the phone's fir have their points 5 cm apart.
+    // From 17 m on the lights and the star of the phone's fir have their points 5 cm apart.
     const little = [];
     models.xmas_fir_low.traverse(o => { if (o.isMesh && /Glow/.test(o.material.name)) little.push([o,o.geometry,distant(T,o.geometry,.05/o.matrixWorld.getMaxScaleOnAxis())]); });
     Object.assign(tree.userData,{far,tiny,speck,little});
@@ -303,7 +303,7 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern, wal
     tiny.visible = !speck.visible && away > firTiny-(tiny.visible ? 2 : 0);
     far.visible = !speck.visible && !tiny.visible && !fine && !middle && away > (phone ? firFar : firMid)-(far.visible ? 2 : 0);
     low.visible = !speck.visible && !tiny.visible && !fine && !middle && !far.visible;
-    for (const [mesh,all,less] of little) mesh.geometry = away > 20 ? less : all;
+    for (const [mesh,all,less] of little) mesh.geometry = away > 17 ? less : all;
     if (hooked) {
       const mark = hung(), tint = tints[mark];
       hooked.visible = Boolean(tint);
