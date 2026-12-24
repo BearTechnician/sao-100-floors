@@ -96,10 +96,12 @@ export function makeCauseway(T, scene, land) {
   group.userData.refresh = () => group.children.forEach(m => { if (m.userData.gray) m.visible = !kit && Boolean(roads.get(m.name)?.open); });
   group.userData.refresh();
   // The kit is fetched when the player comes within 400 m of a road and stays; it is half a megabyte.
-  let asked = false, last = null, level = null, signature = '';
+  let asked = false, last = null, level = null, signature = '', placedBefore = '';
+  const sight = new T.Frustum(), view = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(),9);
   const rails = land.grades.map(g => modules(g));
   const near = (x,y) => land.grades.some(g => g.points.some((p,i) => Math.hypot(p[0]-x,p[1]-y) < 400 || (i > 0 && Math.hypot((p[0]+g.points[i-1][0])/2-x,(p[1]+g.points[i-1][1])/2-y) < 400)));
-  group.userData.update = (player, quality) => {
+  // With `camera` only the modules in its picture are drawn; without one all of them.
+  group.userData.update = (player, quality, camera = null) => {
     const x = player.x, y = -player.z;
     if (!asked && near(x,y)) {
       asked = true;
@@ -107,9 +109,15 @@ export function makeCauseway(T, scene, land) {
     }
     if (!kit) return;
     const phone = quality !== 'laptop', now = land.grades.map(g => g.open ? 1 : 0).join('');
-    if (last && level === phone && signature === now && Math.hypot(x-last[0],y-last[1]) < 2) return;
-    last = [x,y]; level = phone; signature = now;
-    kit.place(x,y,reach[phone ? 'phone' : 'laptop']);
+    if (camera) { camera.updateMatrixWorld(); sight.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)); }
+    const seen = rails.flat().map(m => {
+      ball.center.set((m.from[0]+m.to[0])/2,(m.h0+m.h1)/2,-(m.from[1]+m.to[1])/2);
+      return !camera || sight.intersectsSphere(ball) ? 1 : 0;
+    }), shown = seen.join('');
+    if (last && level === phone && signature === now && placedBefore === shown && Math.hypot(x-last[0],y-last[1]) < 2) return;
+    if (!last || level !== phone || Math.hypot(x-last[0],y-last[1]) >= 2) last = [x,y];
+    level = phone; signature = now; placedBefore = shown;
+    kit.place(...last,reach[phone ? 'phone' : 'laptop'],seen);
   };
   group.userData.kitReady = () => Boolean(kit);
   return group;
@@ -125,7 +133,7 @@ async function buildKit(T, scene, perRoad) {
     const meshes = o.isMesh ? [o] : o.children.filter(c => c.isMesh);
     if (meshes.length) parts.set(o.name,meshes);
   });
-  const all = perRoad.flat();
+  const all = perRoad.flat(), order = new Map(all.map((m,i) => [m,i]));
   const matrix = (m,x,flip,stretch) => {
     const place = new T.Matrix4().makeTranslation(m.from[0],m.h0+lift,-m.from[1])
       .multiply(new T.Matrix4().makeRotationY(Math.atan2(m.to[1]-m.from[1],m.to[0]-m.from[0])))
@@ -169,10 +177,10 @@ async function buildKit(T, scene, perRoad) {
     meshes.set(name,list);
   }
   scene.add(group);
-  const place = (x,y,near) => {
+  const place = (x,y,near,seen = null) => {
     for (const list of meshes.values()) list.forEach(mesh => { mesh.count = 0; });
     for (const p of placed) {
-      if (!p.m.road.open) continue;
+      if (!p.m.road.open || seen && !seen[order.get(p.m)]) continue;
       const name = detail(p.name,Math.hypot(p.at[0]-x,p.at[1]-y),near), list = meshes.get(name);
       if (!list) continue;
       list.forEach(mesh => { mesh.setMatrixAt(mesh.count++,p.matrix); });
