@@ -152,7 +152,7 @@ export class Fight {
       f.hp -= dmg; any = true; this.lastFoe = f; this.lastFoeT = 3;
       wp.set(f.x, this.ph + 2.2, -f.y);
       this.pop(m < 1 ? `${dmg} 格擋` : m > 1 ? `${dmg}!` : `${dmg}`, wp, m < 1 ? 'block' : m > 1 ? 'crit' : '');
-      this.feedback(f, x, y, m);
+      this.feedback(f, x, y, m); this.cutAt(f.x, f.y, FOE_BODY[f.kind].r * f.size * 0.8, 1, m > 1);
       if (f.hp <= 0) this.killFoe(f);
       else { this.aggro(f); if (FOE_STATS[f.kind].stagger && m >= 1) { f.st = 'hit'; f.tt = 0.45; this.ringFor(f, false); this.foes.play(f, 'Hit', 0.08); } }
     }
@@ -169,8 +169,14 @@ export class Fight {
       if (part !== 'body') this.boss.headWorld(part, wp); else wp.set(hall.x, this.ph + 4, -hall.y);
       this.pop(part === 'body' ? `${r.dealt}` : `${TRIHEAD.name[part]} ${r.dealt}`, wp, part === 'body' ? '' : 'crit');
       this.bossResult(r); this.bossFlash = 0.12; // R26：Boss 命中白閃
+      this.cutAt(hall.x, hall.y, this.boss.radius * 0.9, 1.5, part !== 'body');
     }
     if (any) { this.pc.gainSp(); this.sfx?.play('hit'); }
+  }
+  // 傷口的位置：敵人身上朝向主角的那一側；onCut 由 world.js 接到劍光
+  cutAt(fx, fy, r, up, heavy) {
+    const dx = this.state.x - fx, dy = this.state.y - fy, L = Math.hypot(dx, dy) || 1, k = Math.min(1, r / L);
+    this.onCut?.({ x: fx + dx * k, y: this.ph + up, z: -(fy + dy * k) }, dx / L, -dy / L, heavy);
   }
   // 這一隻自己的一份材質：受擊白閃與菁英的顏色只改到牠。原本的夜間輪廓光照樣保留
   ownMats(f) {

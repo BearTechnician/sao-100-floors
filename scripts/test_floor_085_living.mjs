@@ -141,3 +141,19 @@ test('菁英掉落：最常見的那樣必得，稀有的機率 2.5 倍；一般
     assert.ok(Math.abs(rare / N / row[1] - ELITE.rare) < 0.25, `${kind} ${rare / N}`);
   }
 });
+
+const { createBladeLight, cutAt } = await import('../docs/demos/floor-085/blade-light.js');
+
+test('劍光只在出招的那幾步出現，揮完就收起來；突刺畫直光，手機少一次繪製', () => {
+  const move = { hits: [[7, 13]] }, stab = { hits: [[7, 13], [20, 24]], thrust: [false, true] };
+  assert.deepEqual([4, 5, 13, 14].map((s) => cutAt(move, s)), [-1, 0, 0, -1]); assert.equal(cutAt(stab, 19), 1); assert.equal(cutAt({}, 5), -1);
+  for (const low of [false, true]) {
+    const scene = new T.Scene(), camera = new T.PerspectiveCamera(), b = createBladeLight({ scene, camera, low }); assert.equal(b.g.children.length, low ? 2 : 3);
+    const swing = (m, step) => (h, t) => { h.set(0, 1, 0); t.set(Math.sin(step / 5), 1.5, Math.cos(step / 5)); return { move: m, step }; }, rest = () => null;
+    for (let i = 0; i < 30; i++) b.update(1 / 60, 'kirito', rest); assert.ok(!b.g.visible);
+    for (let s = 0; s < 14; s++) b.update(1 / 60, 'asuna', swing(move, s)); assert.ok(b.g.visible && b.g.children[0].geometry.drawRange.count > 0);
+    b.hit(new T.Vector3(1, 1, 1), 1, 0, 'yuuki', true); b.update(1 / 60, 'yuuki', rest); assert.equal(b.g.children[1].count, 1);
+    for (let i = 0; i < 40; i++) b.update(1 / 60, 'kirito', rest); assert.ok(!b.g.visible && b.cut === -1);
+    for (let s = 18; s < 22; s++) b.update(1 / 60, 'asuna', swing(stab, s)); assert.ok(b.g.children[1].count >= 1 && b.g.children[0].geometry.drawRange.count === 0);
+  }
+});

@@ -1,4 +1,4 @@
-"""第 85 層從第 24 層共用過來的項目：街上的人、異常狀態、[菁英]。每一項用程式快轉，不等真實時間。
+"""第 85 層從第 24 層共用過來的項目：街上的人、異常狀態、[菁英]、劍光。每一項用程式快轉，不等真實時間。
 用法：python scripts/browser_floor_085_living.py [--view desktop|phone]
 """
 import argparse
@@ -82,6 +82,29 @@ def elites(page):
         assert e["back"][1:4] == [False, 1, True] and e["back"][4] < e["max"], e
 
 
+
+# 三位主角各出一輪：每一招都畫得出劍光，位置在主角手邊；命中有斬痕；揮完就不佔繪製次數
+BLADE = """async () => { const f = __f085, raf = () => new Promise((r) => requestAnimationFrame(r)), g = f.scene.getObjectByName('blade-light'), out = [], foe = f.foes.list.find((q) => q.kind === 'treefolk' && q.st !== 'dead');
+  for (const slot of [1, 2, 3]) { await f.switchHero(slot);
+    for (const act of [['attack'], ['attack'], ['attack'], ['skill', 'arc'], ['skill', 'leap']]) {
+      f.fight.pc.reset(); foe.hp = foe.max = 1e6; f.place(foe.x, foe.y - (act[1] === 'leap' ? 8 : 2.6), 0); f.fight[act[0]](act[1]); while (f.burst.cutting) await raf(); let lit = 0, idx = 0, marks = 0, far = 0;
+      const [ribbon, lens] = g.children;
+      for (let i = 0; i < 400 && (f.fight.swing || g.visible); i++) { await raf(); if (!g.visible) continue; lit++; marks = Math.max(marks, lens.count); const n = ribbon.geometry.drawRange.count; idx = Math.max(idx, n);
+        const p = ribbon.geometry.attributes.position.array, ix = ribbon.geometry.index.array; for (let k = 0; k < n; k += 12) far = Math.max(far, Math.hypot(p[ix[k] * 3] - f.state.x, p[ix[k] * 3 + 2] + f.state.y)); }
+      out.push({ hero: f.hero.id, act: act.join(' '), lit, idx, marks, far: +far.toFixed(2), off: !g.visible });
+    } }
+  await f.switchHero(1); f.fight.pc.reset(); return { out, meshes: g.children.length }; }"""
+
+
+def blade(page, phone):
+    r = page.evaluate(BLADE)
+    print("劍光", r, flush=True)
+    assert r["meshes"] == (2 if phone else 3)
+    for e in r["out"]:
+        assert e["lit"] and (e["idx"] or e["marks"]) and e["off"] and e["far"] < 9, e  # 音速衝擊會往前衝七公尺
+        assert e["marks"], f"沒有斬痕 {e}"
+
+
 def run(view):
     phone = view == "phone"
     srv = Server(("127.0.0.1", 0), partial(Handler, directory=str(ROOT / "docs")))
@@ -98,6 +121,7 @@ def run(view):
             crowd(page)
             status(page)
             elites(page)
+            blade(page, phone)
         finally:
             b.close()
             srv.shutdown()

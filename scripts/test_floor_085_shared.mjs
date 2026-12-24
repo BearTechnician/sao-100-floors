@@ -31,6 +31,7 @@ const SHARED = {
   'shared/shop/shop.js': ['createShop'],
   'shared/status/status.js': ['createStatus'],
   'shared/ground-warn/ground-warn.js': ['createGroundWarn'],
+  'shared/sword-trail/sword-trail.js': ['createSwordTrail'],
   'shared/town-life/index.js': ['createTownCrowd', 'fit', 'routeFrom'],
   'shared/near-weather/near-weather.mjs': ['createNearWeather'],
   'shared/burst/burst-cinema.js': ['createCinema'],

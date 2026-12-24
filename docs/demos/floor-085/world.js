@@ -55,6 +55,7 @@ import { buildP2Props } from './p2-props.js';
 import { createTownsfolk } from './townsfolk.js';
 import { createWeather } from './weather.js';
 import { createElites } from './elites.js';
+import { createBladeLight } from './blade-light.js';
 import { glb } from './glb.js';
 import { loadCliffKit, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
 
@@ -386,6 +387,8 @@ if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => { lightPeo
 // 音速衝擊鍵（L）的特寫：先停住戰鬥、喊出招式名，再出招（burst.js，共用 docs/shared/burst）
 const burst = hero ? createHeroBurst({ fight, hero, foes, boss, state, collider, heightAt: groundAt, canvas: renderer.domElement }) : null;
 // 翻滾的起步、背著地與起身：各一次腳步聲與少量塵土或水花。每次 [走到幾成、幾團]
+const bladeLight = hero && createBladeLight({ scene, camera, low: lowSpec, calm: still.matches }); // 劍光與斬痕（blade-light.js，共用 sword-trail）
+if (hero) fight.onCut = (p, dx, dz, heavy) => bladeLight.hit(new T.Vector3(p.x, p.y, p.z), dx, dz, hero.id, heavy);
 const rollDust = createRollDust(scene, { calm: still.matches }), CONTACTS = [[0, 3], [0.3, 4], [0.77, 3]];
 let rolledTo = 0;
 function rollContacts(ph) {
@@ -870,6 +873,7 @@ function frame() {
   if (burst?.cutting) burst.aim(camera, ph); // 特寫鏡頭
   camera.updateMatrixWorld();
   rollDust.update(dt, camera);
+  bladeLight?.update(burst?.cutting ? 0 : dt, hero.id, photo?.busy ? () => null : hero.blade);
   { const v = feel.step(dt, hud.open || story.open || !!burst?.cutting); camera.position.x += v.x; camera.position.y += v.y; camera.position.z += v.z; camera.rotateZ(v.roll); }
   photo?.update(dt); // 合照：鏡頭與三人姿勢，在本層鏡頭之後；下面的距離剔除用合照鏡頭
   if (photo?.busy) photoTrim.update();

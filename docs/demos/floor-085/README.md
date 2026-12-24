@@ -57,6 +57,7 @@ python -m http.server 3000 --bind localhost --directory docs
 - **戰鬥**（`combat.js`）：HP／SP、三段連擊、兩個劍技、翻滾、格擋與彈開；異常狀態出血、暈眩、緩速、中毒、孢子（計時用共用 `docs/shared/status`，HP 旁有圖示）；樹人掃中緩速、蕈菇噴孢子、毒蟹帶毒、鮮蟹只舉鉗格擋。魔物攻擊前地面有紅色預兆（`ground-mark.js`，共用 `docs/shared/ground-warn`）：蕈菇是圓，樹人與蟹是正面的扇形，三個頭是圓；畫出來的範圍就是會受傷的範圍，貼著地面、在鞋底下。
 - **街上的人**（`townsfolk.js`）：尼德拉特的廣場與往霧林道的街上有人走動，桌機最多同時畫 12 人、手機 4 人，入夜變少。只走石板與土路，遇到主角、鎮民與彼此會讓開。
 - **天氣**（`weather.js`）：和釣魚用同一個時段天氣，每 15 分鐘一段，頭尾 40 秒漸變。雨天有雨絲、天色壓暗；霧天霧變近；洞裡與圓廳不下雨。手機不畫鏡頭前的近霧。
+- **劍光**（`blade-light.js`）：揮劍的軌跡、突刺的直光與命中處的斬痕，顏色和時機同第 24 層；手機沒有火花。沒在揮劍時不佔繪製次數。
 - **翻滾**（`fight.js`、`hero.js`）：姿勢與第 24 層共用（`floor-024/roll.js`、`poses.js`），長 0.5 秒、3.6 公尺、全程無敵，冷卻 0.85 秒。偏後 100 度以上用後滾翻。旁邊有牆時劍貼身直立。長髮只在翻滾時擺動。量測與連續畫面：`python scripts/browser_floor_085_roll.py --shots 目錄`。
 - **早按補出**（`combat.js` 的 `EarlyTap`）：攻擊、翻滾、劍技早按 0.3 秒內會記住最後一次，能動就做一次；補出的翻滾往當時推的方向。進入特寫、換人、重生、開啟對話、選單或合照後作廢。檢查：`python scripts/browser_floor_085_taps.py`。
 - **大招特寫**（`burst.js`，共用 `docs/shared/burst`）：L 鍵劍技出手前停住戰鬥、鏡頭靠近臉、喊出招式名。特寫 1.2 秒，每場戰鬥每位主角只播一次，期間介面淡出、招式名在畫面下緣；同一場再放直接出招，只有主角旁的招式名小字，不停住戰鬥。沒有敵人纏鬥滿 4 秒算戰鬥結束；不在戰鬥中時只有第一次會播。傷害、SP 與冷卻不變。
@@ -93,6 +94,7 @@ python -m http.server 3000 --bind localhost --directory docs
 | `docs/shared/minigames/` | 生活技能小遊戲（以開關控制） |
 | `docs/shared/ground-warn/ground-warn.js` | 攻擊預兆 `createGroundWarn` |
 | `docs/shared/status/status.js` | 異常狀態 `createStatus` |
+| `docs/shared/sword-trail/sword-trail.js` | 劍光與斬痕 `createSwordTrail` |
 | `docs/shared/town-life/` | 街上走動的人 `createTownCrowd`；人物模型沿用第 24 層的 `crowd_*.glb` |
 | `docs/shared/near-weather/near-weather.mjs` | 鏡頭前的雨絲與近霧 `createNearWeather` |
 
