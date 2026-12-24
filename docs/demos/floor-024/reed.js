@@ -16,7 +16,7 @@ const ranges = {laptop:[1.7,7.2,20],phone:[0,2.6,9.5],low:[0,2.2,8]}, most = {la
 const solids = {laptop:[7,16],phone:[6,10],low:[6,10]}, always = /^(Boat|Steps|Post|Nest|Driftwood)/;
 // Metres beyond which the place is a view over the water: every second reed, wider (from `thinned`), no straw on the ground (from `strewn`); one plank for four boards; neither ropes nor lantern arms; coarse
 // shapes for the big things and a coarse ground; cells of half a metre only under `halfMetre`. Ropes and single boards are thinner than a pixel before that.
-const afar = {laptop:90,phone:40,low:40}, halfMetre = 15, thinned = {laptop:50,phone:23,low:23}, strewn = {laptop:42,phone:22,low:22}, fine = {laptop:55,phone:24,low:24}, bulky = /^(Steps|Nest|Driftwood)/, slender = /^(Rope|Iron|Bilge)/;
+const afar = {laptop:90,phone:40,low:40}, halfMetre = 15, thinned = {laptop:50,phone:23,low:23}, strewn = {laptop:42,phone:17,low:17}, fine = {laptop:55,phone:24,low:24}, bulky = /^(Steps|Nest|Driftwood)/, slender = /^(Rope|Iron|Bilge)/;
 
 const uniforms = {reedTime:{value:0},reedWind:{value:6},reedWet:{value:0},reedSky:{value:new T.Color()},reedSun:{value:new T.Vector3(0,1,0)},
   reedGlint:{value:new T.Color()},reedGaze:{value:new T.Vector3()},reedHaze:{value:0},reedNight:{value:0}};

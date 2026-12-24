@@ -13,8 +13,9 @@ import { crowdCap, crowdEntry, crowdHair, crowdModels, crowdOutfits, crowdPool, 
 
 // Walking townspeople and the crowd between them. `ground(x,z)` is the height of the ground there (null over water),
 // `free(x,y)` the same test in map metres, `shown` lets a rule from outside (a cutscene, a shop) hide them all.
+// `guards` are map points of people who always stand there in their full body.
 // `festive()` says whether the year-end fir stands in the plaza, so passers-by stop to look at it.
-export function createTownLife({scene, data, ground, free, quality = () => 'laptop', shown = () => true, look = () => null, seen = () => true, festive = () => false}) {
+export function createTownLife({scene, data, ground, free, quality = () => 'laptop', shown = () => true, look = () => null, seen = () => true, festive = () => false, guards = []}) {
   // Besides the stalls they rest a moment by a bench now and then, and look up at the fir when it is up.
   const people = walkerData.map((d,i) => {
     const route = routeFrom(data,d.route);
@@ -34,7 +35,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     load: url => getSmartGltfLoader().loadAsync(url),
     ground: (x,z,last) => ground(x,z) ?? last ?? .8,
     detail: level => level === 'laptop' ? talking : talkingPhone+1.5,
-    // On a laptop the nearest four of the crowd wear the full body. On a phone it is one, and none while a walker is beside the player.
+    // On a laptop the nearest four of the crowd wear the full body. On a phone it is one, and none while a walker or a guard is beside the player.
     fine: level => level === 'laptop' ? 4 : 1-close,
     caps: crowdCap, pool: crowdPool, outfits: crowdOutfits, hair: crowdHair, shader: peopleShader
   });
@@ -99,7 +100,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
         if (p.body.morphTargetInfluences) p.body.morphTargetInfluences[0] = Math.sin(Math.PI*T.MathUtils.clamp((time-p.blink)/.16,0,1));
       });
       const reach = talkingPhone+(close ? 3 : 1.5);
-      close = +people.some(p => p.model?.visible && Math.hypot(p.walker.x-here[0],p.walker.y-here[1]) < reach);
+      close = +(people.some(p => p.model?.visible && Math.hypot(p.walker.x-here[0],p.walker.y-here[1]) < reach) || guards.some(([x,y]) => Math.hypot(x-here[0],y-here[1]) < reach+4));
       chat(walkersOnly,Math.random);
       town.update(player,hours,dt,level,walkersOnly);
     }

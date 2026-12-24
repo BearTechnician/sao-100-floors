@@ -44,6 +44,8 @@ PEOPLE = """about => {
   crowd.members.forEach((m,i) => { put(m,about ? 5+43*Math.sqrt(i/crowd.members.length) : 900,i*2.4); m.fade = 1; });
   people.forEach((p,i) => { p.walker.update = () => {}; put(p.walker,about ? 6+7*i : 900,1+i*1.9); });
 }"""
+# Monsters wander and come after the player, and the nearest one wears its full body: here each stands where it lives.
+FOES = "() => { const {foes} = test24.foes; foes.reset(); for (const foe of foes.all) foe.step = () => {}; }"
 # A person who has just arrived throws the shadow of the full body until the light one is loaded: that is loading, not the view.
 # A fixed wait was too short on a busy machine (laptop market 165,000 to 179,000 on the way to 157,599).
 LOADING = """() => {
@@ -78,6 +80,7 @@ def measure(session, level, winter, views):
             page.on(done, lambda q: asked.discard(q))
         page.goto(page.url.split("?")[0] + f"?winter={winter}&travel=all&flag=flag_f024_channel_open&quality={level}")
         page.wait_for_function("window.test24 && document.querySelector('output').textContent.includes('WASD')", timeout=90000)
+        page.evaluate(FOES)
         for name, ((x, z, y), camera, town) in views.items():
             page.evaluate("([x,y,z,camera]) => { test24.player.set(x,y,z); const own = typeof camera === 'number'; window.shotCamera = own ? null : camera; if (own) test24.face(camera); }",
                           [x, y, z, camera])

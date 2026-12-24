@@ -233,7 +233,7 @@ export async function start() {
   const lookDir = new T.Vector3();
   const farView = createFarView(T);
   farView.add(swell,{size:Infinity,stand:still,swap:70});
-  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:underfoot({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),seen:(x,y,z) => inPicture(x,y,z),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
+  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,guards:[[3.7,3.1]],ground:underfoot({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),seen:(x,y,z) => inPicture(x,y,z),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
   const harbor = await loadHarbor(scene,land);
   const lightPath = landmarks(scene,world,land,harbor,level,(object,stand,swap = 350) => farView.add(object,{stand,swap,wall:(...line) => behindHouses(...line)}));
   const townKit = (await getSmartGltfLoader().loadAsync('./town.glb')).scene;
@@ -535,7 +535,7 @@ const nearLayer = createNearLayer({scene,camera});
     const view = quest.view(), {notice,points,blocked} = travel.view();
     if (Boolean(view.dialog) && !talking) sfx.play('dialogue-start');
     talking = Boolean(view.dialog);
-    hud.render({...view,prompt:sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : fight.fold ? null : view.prompt ?? progress.prompt(player.position) ?? travel.near(),fold:fight.fold,party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && !fight.fold && quest.hint(),...progress.lines.filter(line => line !== guideHint || !fight.fold)].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
+    hud.render({...view,prompt:sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : view.prompt ?? (fight.fold ? null : progress.prompt(player.position) ?? travel.near()),fold:fight.fold,party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && !fight.fold && quest.hint(),...progress.lines.filter(line => line !== guideHint || !fight.fold)].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
       place:placeLabel,crossing,cold:coldLevel,combat:book.open ? null : fight.view(camera),hp:arena || foes.engaged || vitals.now < vitals.max ? {now:vitals.now,max:vitals.max} : null,book:book.view(active()),sound:sound.on,mapOpen,mapNote,ready,status:notes,
       travel:{points,chosen,blocked}});
   }
@@ -557,7 +557,7 @@ const nearLayer = createNearLayer({scene,camera});
   }
   if (shoot) { Object.assign(shoot.api,{stand:(x,y,yaw) => arrive({arrive:[x,y],level:footing({city,land})(x,-y) ?? .8,yaw}),select:slot => hero.select(slot),party:() => hero.party(),player}); Object.defineProperty(shoot.api,'ready',{get:() => ready}); }
   const actions = createActions({
-    'world.interact':() => sail.active ? sail.hurry() : fight.fold ? false : quest.target() ? quest.inspect() : progress.prompt(player.position) ? progress.take(player.position) : travel.near() ? toggleMap() : false,
+    'world.interact':() => sail.active ? sail.hurry() : quest.target() ? quest.inspect() : fight.fold ? false : progress.prompt(player.position) ? progress.take(player.position) : travel.near() ? toggleMap() : false,
     ...fight.handlers,
     'party.select':e => hero.select(e.slot),
     'sound.toggle'() { sound.toggle(); music.mute(!sound.on); },

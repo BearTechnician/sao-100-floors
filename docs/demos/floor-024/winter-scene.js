@@ -23,7 +23,7 @@ export async function placeWinter(scene, {height, open}) {
     model.updateMatrixWorld(true);
     model.traverse(o => { if (o.isMesh && o.geometry.index) o.geometry = distant(T,o.geometry,cell/o.matrixWorld.getMaxScaleOnAxis()); });
     return model;
-  }), tinyFrom = 95, dot = 220;
+  }), tinyFrom = 95, dot = {laptop:220,phone:105};
   body.add(near.scene,far.scene,tiny,speck);
   let points = [], bulb = null;
   near.scene.traverse(o => { if (o.userData.winter_mast?.lanterns) points = o.userData.winter_mast.lanterns; });
@@ -155,7 +155,7 @@ export async function placeWinter(scene, {height, open}) {
     near.scene.visible = close;
     const by = level === 'laptop' ? 'laptop' : 'phone', away = Math.hypot(group.position.x-player.x,group.position.z-player.z);
     for (const [mesh,all,less,least] of small) mesh.geometry = away > plainer[by] ? least : away > coarser[by] ? less : all;
-    speck.visible = away > dot-(speck.visible ? 5 : 0);
+    speck.visible = away > dot[by]-(speck.visible ? 5 : 0);
     tiny.visible = !speck.visible && away > tinyFrom-(tiny.visible ? 3 : 0);
     far.scene.visible = !close && !tiny.visible && !speck.visible;
     tree.geometry = speck.visible ? point : away > outline[by] ? simple : away > plainer[by] ? plainest : away > coarser[by] ? plain : whole;
