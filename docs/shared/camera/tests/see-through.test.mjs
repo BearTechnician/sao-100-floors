@@ -94,3 +94,15 @@ test('materials with different hooks keep different programs under three.js\'s d
   st.patch(a); st.patch(b);
   assert.notEqual(a.customProgramCacheKey(), b.customProgramCacheKey());
 });
+
+test('a second target adds its own way through, and only when asked for', () => {
+  const build = (o) => { const st = createSeeThrough(o), m = { onBeforeCompile: null }; st.patch(m); const s = { uniforms: {}, vertexShader: '#include <fog_vertex>', fragmentShader: '#include <clipping_planes_fragment>' }; m.onBeforeCompile(s); return { st, s, key: m.customProgramCacheKey() }; };
+  const one = build(), two = build({ second: true });
+  assert.ok(!one.s.fragmentShader.includes('sightFoe') && !one.s.uniforms.sightFoe);
+  assert.ok(two.s.fragmentShader.includes('uniform vec3 sightFoe') && two.s.uniforms.sightFoe === two.st.uniforms.sightFoe);
+  assert.notEqual(one.key, two.key);
+  two.st.update({ x: 0, y: 0, z: 0 }, 1, true, { x: 1, y: 2, z: 3 });
+  assert.deepEqual([two.st.uniforms.sightFoe.value, two.st.uniforms.sightFoeStrength.value], [{ x: 1, y: 2, z: 3 }, 1]);
+  two.st.update({ x: 0, y: 0, z: 0 }, 1, true, null);
+  assert.equal(two.st.uniforms.sightFoeStrength.value, 0);
+});

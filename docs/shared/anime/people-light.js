@@ -42,3 +42,32 @@ export const lightBeast = material => { if (material.isMeshStandardMaterial) mat
 export function lightPeople(root) {
   root.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material.onBeforeCompile = compile; });
 }
+
+// The hero the player steers, in a dark place: skin and cloth get a least amount of light of their own colour, so black cloth stays
+// black, and the outline catches a cool light on one side and a warm one on the other. Comes from floor 24. Each frame call
+// setLeadLight(0 .. 1); at 0 the shader skips it. Use lightLead(root) instead of lightPeople(root) for the heroes.
+const leadAmount = {value:0};
+
+export const setLeadLight = amount => { leadAmount.value = amount; };
+
+const lead = `
+  if (heroLead > 0.) {
+    vec3 own = max(diffuseColor.rgb,vec3(.004));
+    float paint = dot(own,vec3(.3,.55,.15)), power = dot(outgoingLight,vec3(.3,.55,.15))/paint, bright = smoothstep(.035,.16,max(own.r,max(own.g,own.b)));
+    float want = mix(.36,.72*(1.-.45*smoothstep(.15,.6,paint)),bright)*(.6+.4*max(0.,normal.z));
+    float edge = smoothstep(.45,.9,1.-max(dot(normal,normalize(vViewPosition)),0.));
+    vec3 lit = outgoingLight+own*vec3(1.,.98,.95)*max(0.,want-power);
+    lit += edge*(1.-.7*bright)*mix(vec3(.05,.2,.18),vec3(.3,.19,.07),smoothstep(-.5,.5,normal.x));
+    outgoingLight = mix(outgoingLight,lit,heroLead);
+  }
+  #include <opaque_fragment>`;
+
+function compileLead(shader) {
+  compile(shader);
+  shader.uniforms.heroLead = leadAmount;
+  shader.fragmentShader = 'uniform float heroLead;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',lead);
+}
+
+export function lightLead(root) {
+  root.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material.onBeforeCompile = compileLead; });
+}
