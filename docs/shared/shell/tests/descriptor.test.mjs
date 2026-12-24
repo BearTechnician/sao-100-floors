@@ -42,7 +42,7 @@ test('匯出的版本和共用系統清單', async () => {
 test('現有登錄表的第 80 層通過', async () => {
   // 只有戰鬥試驗場照畫質調整，其他場景都沒有照做
   const expected = Object.fromEntries(Object.keys(FLOORS[80].scenes).map((id) => [id, id === 'arena' ? ['quality'] : []]));
-  assert.deepEqual(await check(FLOORS[80]), { ok: true, missingOptional: [], shared: all(true), warnings: [], usesSettings: expected });
+  assert.deepEqual(await check(FLOORS[80]), { ok: true, missingOptional: [], shared: all(true), warnings: [], usesSettings: expected, legacySkipLogin: { linkstart: '0' } });
 });
 
 test('ID 和安全點剛好 32 字、樓層 1 和 100 都通過', async () => {
@@ -231,7 +231,7 @@ test('檢查模組是純函式，不碰頁面也不引用其他模組', () => {
 });
 
 // ---- 清單要跟得上 docs/shared/ ----
-const NOT_MOUNTED_NAMES = ['sky', 'near-weather', 'avatar', 'models', 'outline', 'sword-trail', 'town-life', 'water', 'group-photo', 'fps-meter', 'status-hud', 'feel', 'camera', 'dynres',
+const NOT_MOUNTED_NAMES = ['sky', 'near-weather', 'avatar', 'models', 'outline', 'anime', 'sword-trail', 'town-life', 'water', 'ground-warn', 'group-photo', 'fps-meter', 'status-hud', 'feel', 'camera', 'dynres', 'phone',
   'shell', 'aincrad-ui', 'aincrad-hud', 'aincrad-save', 'desktop-input', 'acceptance', 'winter-christmas-pack'];
 
 const sharedDirs = async () => {
@@ -259,15 +259,125 @@ test('明確不列的名單：內容和每一項的原因', async () => {
   }
 });
 
-test('docs/shared/ 的每個目錄都決定過：在清單或不列名單，恰好其中一個', async () => {
+// 比對 docs/shared/ 的目錄和兩份清單，只回傳結果、不丟錯：
+// undecided 是目錄有、兩份清單都沒有的；missing 是清單有、目錄卻不存在的
+const compareSharedDirs = (dirs, systems, notMounted) => {
+  const listed = [...systems, ...Object.keys(notMounted)];
+  return {
+    undecided: dirs.filter((d) => !listed.includes(d)),
+    missing: listed.filter((n) => !dirs.includes(n)),
+  };
+};
+
+// 別人新增共用目錄不該讓主程式的測試變紅，所以預設只提醒；
+// 改主程式的人在送出前設 SHELL_STRICT_SHARED_DIRS=1，同樣的情況才會失敗
+const isStrictSharedDirs = (env) => env.SHELL_STRICT_SHARED_DIRS === '1';
+
+const reportSharedDirs = (t, { undecided, missing }, strict) => {
+  const lines = [];
+  if (undecided.length) {
+    lines.push(`docs/shared/ 有還沒分類的目錄：${undecided.join('、')}。主程式不會掛載它們；`
+      + '要掛載請補進 docs/shared/shell/descriptor.js 的 SHARED_SYSTEMS，確定不掛載請補進同一個檔案的 NOT_MOUNTED。');
+  }
+  if (missing.length) {
+    lines.push(`docs/shared/shell/descriptor.js 的 SHARED_SYSTEMS 或 NOT_MOUNTED 列了已經不存在的目錄：${missing.join('、')}。請從清單拿掉。`);
+  }
+  if (!lines.length) return;
+  if (strict) assert.fail(lines.join('\n'));
+  for (const line of lines) t.diagnostic(line);
+};
+
+test('docs/shared/ 的每個目錄都決定過：在清單或不列名單，恰好其中一個（預設只提醒）', async (t) => {
   const { SHARED_SYSTEMS, NOT_MOUNTED } = await load();
-  const listed = [...SHARED_SYSTEMS, ...Object.keys(NOT_MOUNTED)];
   const dirs = await sharedDirs();
   assert.ok(dirs.includes('shell'), '讀到的不是 docs/shared/');
-  const undecided = dirs.filter((d) => !listed.includes(d));
-  assert.deepEqual(undecided, [], `新的共用模組要決定列不列入：${undecided.join('、')}`);
-  assert.deepEqual(listed.filter((n) => !dirs.includes(n)), [], '名單裡有不存在的目錄');
+  reportSharedDirs(t, compareSharedDirs(dirs, SHARED_SYSTEMS, NOT_MOUNTED), isStrictSharedDirs(process.env));
+  const listed = [...SHARED_SYSTEMS, ...Object.keys(NOT_MOUNTED)];
   assert.equal(new Set(listed).size, listed.length, '同一個名稱出現兩次');
+});
+
+// ---- 目錄比對：預設只提醒，嚴格模式才失敗 ----
+const fakeT = () => {
+  const lines = [];
+  return { lines, diagnostic: (text) => lines.push(String(text)) };
+};
+const REAL_LISTS = async () => {
+  const { SHARED_SYSTEMS, NOT_MOUNTED } = await load();
+  return { systems: SHARED_SYSTEMS, notMounted: NOT_MOUNTED };
+};
+
+test('目錄比對：多出一個沒分類的目錄，抓得到「多出來的」', async () => {
+  const { systems, notMounted } = await REAL_LISTS();
+  const dirs = [...systems, ...Object.keys(notMounted), 'brand-new-system'];
+  assert.deepEqual(compareSharedDirs(dirs, systems, notMounted), { undecided: ['brand-new-system'], missing: [] });
+});
+
+test('目錄比對：少了清單上有的目錄，抓得到「不見了的」', async () => {
+  const { systems, notMounted } = await REAL_LISTS();
+  const dirs = [...systems, ...Object.keys(notMounted)].filter((d) => d !== 'shop');
+  assert.deepEqual(compareSharedDirs(dirs, systems, notMounted), { undecided: [], missing: ['shop'] });
+});
+
+test('目錄比對：預設模式遇到多出來的目錄，通過並印出提醒（寫出目錄名和要補的檔案）', async () => {
+  const { systems, notMounted } = await REAL_LISTS();
+  const t = fakeT();
+  const result = compareSharedDirs([...systems, ...Object.keys(notMounted), 'brand-new-system'], systems, notMounted);
+  reportSharedDirs(t, result, false);
+  assert.equal(t.lines.length, 1);
+  assert.match(t.lines[0], /brand-new-system/);
+  assert.match(t.lines[0], /descriptor\.js/);
+  assert.match(t.lines[0], /SHARED_SYSTEMS/);
+  assert.match(t.lines[0], /NOT_MOUNTED/);
+});
+
+test('目錄比對：嚴格模式遇到多出來的目錄，失敗', async () => {
+  const { systems, notMounted } = await REAL_LISTS();
+  const result = compareSharedDirs([...systems, ...Object.keys(notMounted), 'brand-new-system'], systems, notMounted);
+  assert.throws(() => reportSharedDirs(fakeT(), result, true), /brand-new-system/);
+});
+
+test('目錄比對：預設模式遇到不見了的目錄，通過並印出提醒', async () => {
+  const { systems, notMounted } = await REAL_LISTS();
+  const t = fakeT();
+  const result = compareSharedDirs([...systems, ...Object.keys(notMounted)].filter((d) => d !== 'shop'), systems, notMounted);
+  reportSharedDirs(t, result, false);
+  assert.equal(t.lines.length, 1);
+  assert.match(t.lines[0], /shop/);
+  assert.match(t.lines[0], /descriptor\.js/);
+});
+
+test('目錄比對：嚴格模式遇到不見了的目錄，失敗', async () => {
+  const { systems, notMounted } = await REAL_LISTS();
+  const result = compareSharedDirs([...systems, ...Object.keys(notMounted)].filter((d) => d !== 'shop'), systems, notMounted);
+  assert.throws(() => reportSharedDirs(fakeT(), result, true), /shop/);
+});
+
+test('目錄比對：兩種模式遇到齊全的目錄都不印提醒、不失敗', async () => {
+  const { systems, notMounted } = await REAL_LISTS();
+  const result = compareSharedDirs([...systems, ...Object.keys(notMounted)], systems, notMounted);
+  for (const strict of [false, true]) {
+    const t = fakeT();
+    reportSharedDirs(t, result, strict);
+    assert.deepEqual(t.lines, []);
+  }
+});
+
+test('目錄比對：現在真實的目錄，預設模式一定通過；嚴格模式通過的條件是清單齊全', async () => {
+  const { systems, notMounted } = await REAL_LISTS();
+  const result = compareSharedDirs(await sharedDirs(), systems, notMounted);
+  // 別人新增目錄時清單會暫時不齊，這項測試本身不能因此變紅，所以不寫死「現在是齊的」。
+  // 這裡用假的 t：真的提醒由上面檢查真實目錄的那一項印，這一項再印一次只會讓同一句提醒出現兩次
+  assert.doesNotThrow(() => reportSharedDirs(fakeT(), result, false));
+  const incomplete = result.undecided.length > 0 || result.missing.length > 0;
+  if (incomplete) assert.throws(() => reportSharedDirs(fakeT(), result, true));
+  else assert.doesNotThrow(() => reportSharedDirs(fakeT(), result, true));
+});
+
+test('嚴格模式只看環境變數 SHELL_STRICT_SHARED_DIRS 是不是 1', () => {
+  assert.equal(isStrictSharedDirs({}), false);
+  assert.equal(isStrictSharedDirs({ SHELL_STRICT_SHARED_DIRS: '' }), false);
+  assert.equal(isStrictSharedDirs({ SHELL_STRICT_SHARED_DIRS: '0' }), false);
+  assert.equal(isStrictSharedDirs({ SHELL_STRICT_SHARED_DIRS: '1' }), true);
 });
 
 test('原因寫「主程式直接使用」的目錄，主程式的程式裡真的有引用', async () => {
@@ -474,4 +584,55 @@ test('uses_settings：場景 ID 取名叫 constructor 也查得到，不會碰�
   assert.equal(r.ok, true);
   assert.deepEqual(Object.keys(r.usesSettings), ['constructor']);
   assert.deepEqual(r.usesSettings.constructor, ['quality']);
+});
+
+// ---- legacy_skip_login：單層頁用什麼參數略過登入（選填，樓層層級）----
+const withSkip = (value) => ({ ...makeEntry(), legacy_skip_login: value });
+
+test('legacy_skip_login：沒寫就是沒有（結果是 null）', async () => {
+  assert.equal((await check(makeEntry())).legacySkipLogin, null);
+});
+
+test('legacy_skip_login：合格的形狀收，結果是複製出來的物件', async () => {
+  const entry = withSkip({ linkstart: '0' });
+  const r = await check(entry);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.legacySkipLogin, { linkstart: '0' });
+  assert.notEqual(r.legacySkipLogin, entry.legacy_skip_login, '不和描述檔共用');
+  r.legacySkipLogin.linkstart = 'x';
+  assert.equal(entry.legacy_skip_login.linkstart, '0');
+  assert.deepEqual((await check(withSkip({ nolinkstart: '1', mode: 'plain' }))).legacySkipLogin, { nolinkstart: '1', mode: 'plain' });
+  assert.deepEqual((await check(withSkip({}))).legacySkipLogin, {});
+});
+
+test('legacy_skip_login：形狀不對回 bad-entry，指出是這個欄位', async () => {
+  const sparse = []; sparse[1] = 'x';
+  for (const bad of ['linkstart=0', 0, 5, null, true, [], ['linkstart', '0'], sparse, () => {}]) {
+    const r = await check(withSkip(bad));
+    assert.equal(r.ok, false, String(bad));
+    assert.equal(r.code, 'bad-entry', String(bad));
+    assert.match(r.detail, /^legacy_skip_login 要是物件，收到 /, String(bad));
+  }
+});
+
+test('legacy_skip_login：值不是非空字串（空字串、數字、null、布林、物件）回 bad-entry，指出是哪一個鍵', async () => {
+  for (const bad of ['', 0, 1, null, undefined, true, {}, ['0']]) {
+    const r = await check(withSkip({ linkstart: bad }));
+    assert.equal(r.ok, false, String(bad));
+    assert.equal(r.code, 'bad-entry');
+    assert.match(r.detail, /^legacy_skip_login\.linkstart 要是非空字串，收到 /, String(bad));
+  }
+});
+
+test('legacy_skip_login：鍵是空字串回 bad-entry', async () => {
+  const r = await check(withSkip({ '': '0' }));
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'bad-entry');
+  assert.match(r.detail, /^legacy_skip_login 的鍵要是非空字串/);
+});
+
+test('legacy_skip_login：寫在場景裡不算數（只有樓層層級）', async () => {
+  const entry = makeEntry();
+  entry.scenes.town.legacy_skip_login = { linkstart: '0' };
+  assert.equal((await check(entry)).legacySkipLogin, null);
 });
