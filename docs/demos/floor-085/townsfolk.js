@@ -15,7 +15,7 @@ export const STREETS = [
   { id: 'gate-south', points: [[-21, -7], [0, -10], [21, -7]], weight: 25, dense: true },  // 花圃前
   { id: 'north-street', points: [[-28.5, 26.5], [-35, 33.5], [-41, 38.4], ...ROUTE.slice(3, 7).map((p) => [p.x, p.y])], weight: 90, dense: true }, // 往霧林道的街，從攤位後面起（街口只容一人寬，不排人）
 ];
-export const CROWD = { laptop: 12, phone: 4 }, POOL = 24, TOWN = 190; // 同時畫幾人、全鎮幾人、離廣場多遠以內才更新
+export const CROWD = { laptop: 12, phone: 4 }, POOL = 24, TOWN = 190, OUT = 70; // 同時畫幾人、全鎮幾人、離廣場多遠以內才更新；主角走出 OUT 公尺後不再把人移到前方，才不會在路的盡頭擠成一群
 const BODIES = ['f1', 'm1', 'f2', 'm2'].map((n) => ({ name: `crowd_${n}`, url: `../floor-024/crowd_${n}.glb` }));
 // 手機也是四位，程式減面：近處全身 1/44 的小格、7 公尺外 1/24，各約 1,200 與 600 個三角形
 const PHONE = BODIES.map((b) => ({ ...b, url: `${b.url}#44`, low: `${b.url}#24` }));
@@ -68,7 +68,7 @@ export function createTownsfolk({ scene, camera, glb, collider, ground, low, sho
   let drawn = new Set();
   const inView = (m) => { body.center.set(m.x, (m.h ?? 0) + 0.9, -m.y); return frustum.intersectsSphere(body); };
   const mingle = createMingle(town.crowd.members, (m) => !drawn.has(m) || (!inView(m) && Math.hypot(m.x - me.x, m.y - me.y) > 18)), { recycle } = town.crowd;
-  town.crowd.recycle = (m, ...where) => { const moved = recycle(m, ...where); if (moved) for (const o of town.crowd.members) if (o === m || o.leader === m) { drawn.delete(o); mingle(o); } return moved; };
+  town.crowd.recycle = (m, ...where) => { if (Math.hypot(me.x, me.y) > OUT) return false; const moved = recycle(m, ...where); if (moved) for (const o of town.crowd.members) if (o === m || o.leader === m) { drawn.delete(o); mingle(o); } return moved; };
   // 腳下的接觸影：全部一次畫完
   const warm = new Set(); // 已經把貼圖與著色器準備好的身形
   const feet = new T.InstancedMesh(new T.PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2), blobMaterial(), CROWD.laptop), at = new T.Object3D();

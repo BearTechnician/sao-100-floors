@@ -210,7 +210,7 @@ export class Story {
     const id = this.near; if (!id) return false;
     const r = this.quest.interact(id);
     this.onEffects?.(r);
-    this.afterClose = id === 'vendor' ? () => this.onShop?.() : null;
+    this.afterClose = id === 'vendor' ? () => this.onShop?.() : r.lines.some((l) => l[1].startsWith('接取支線')) ? () => this.hud.flash('支線的地點標在地圖上，是藍色菱形') : null;
     const sp = this.npcs[id] || this.folk.find((f) => f.def.id === id);
     this.spoke = false;
     if (sp) { this.speaker = sp; setPose(sp, 'Talk'); setFace(sp, lineTone(r.lines[0] || ['', ''], true)); }

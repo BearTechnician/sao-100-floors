@@ -1,6 +1,7 @@
 // 小地圖、全層地圖、節點發現與傳送、搖桿
 import { FLOOR, NODES, LAKE, RIDGE, ROUTE, rng, inDisc, signedDist } from './data.js';
 import { HudLayout } from './hud-layout.js';
+import { wayTo } from './goals.js';
 
 const SCALE = 0.5; // px / m
 const SIZE = Math.ceil(FLOOR.radius * 2 * SCALE) + 20;
@@ -41,6 +42,13 @@ export function loadDiscovered(store) {
   try { return new Set(JSON.parse(store?.getItem(KEY) || '["nidrat"]')); } catch { return new Set(['nidrat']); }
 }
 export function saveDiscovered(set, store) { store?.setItem(KEY, JSON.stringify([...set])); }
+
+const GOLD = '#ffd24a', BLUE = '#58c4ff';
+// 目標的菱形：黃是主線、藍是支線
+function diamond(g, x, y, r, side) {
+  g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r * 0.72, y); g.lineTo(x, y + r); g.lineTo(x - r * 0.72, y); g.closePath();
+  g.fillStyle = side ? BLUE : GOLD; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#0b2530'; g.stroke();
+}
 
 export class Hud {
   constructor({ onTravel, store = null }) {
@@ -96,6 +104,12 @@ export class Hud {
       g.fillRect(x + 16, y - 11, w, 22);
       g.fillStyle = '#1e3a34'; g.fillText(label, x + 21, y + 1);
     }
+    for (const q of this.goals?.() ?? []) {
+      const [x, y] = toPx(q.x, q.y), t = q.side ? '支線' : '目標';
+      diamond(g, x, y - 16, 13, q.side);
+      g.font = 'bold 15px system-ui, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle'; const w = g.measureText(t).width + 10;
+      g.fillStyle = q.side ? BLUE : GOLD; g.fillRect(x - 14 - w, y - 27, w, 22); g.fillStyle = '#0b2530'; g.fillText(t, x - 19, y - 16);
+    }
     if (this.player) {
       const [x, y] = toPx(this.player.x, this.player.y);
       g.fillStyle = '#1aa0ff'; g.strokeStyle = '#fff'; g.lineWidth = 3;
@@ -135,6 +149,11 @@ export class Hud {
       if (Math.hypot(dx - half, dy - half) > half - 8) continue;
       g.beginPath(); g.arc(dx, dy, 9, 0, 7); g.fillStyle = q.color; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0b2530'; g.stroke();
       g.font = 'bold 11px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(11,37,48,.85)'; g.strokeText(q.ch, dx, dy + 1); g.fillStyle = '#fff'; g.fillText(q.ch, dx, dy + 1);
+    }
+    for (const q of [...(this.goals?.() ?? [])].reverse()) { // 看得到的地方畫在原位；看不到的畫在邊上，指該走的方向
+      const to = wayTo(p, q), [x, y] = toPx(to.x, to.y); let dx = (x - px) * k, dy = (y - py) * k; const L = Math.hypot(dx, dy), rim = half - 15;
+      if (L > rim) { dx *= rim / L; dy *= rim / L; }
+      diamond(g, half + dx, half + dy, 13, q.side);
     }
     g.translate(half, half); g.rotate(yaw);
     g.fillStyle = '#1aa0ff'; g.strokeStyle = '#fff'; g.lineWidth = 2;

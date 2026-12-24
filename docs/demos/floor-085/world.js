@@ -20,6 +20,7 @@ import { Hud } from './hud.js';
 import { Collider } from './collide.js';
 import { Kit, LIFT, blobShadow, hallDisc, onFloor } from './kit.js';
 import { loadModels, placeBuildings, Foes, Boss } from './models.js';
+import { sideGoals } from './goals.js';
 import { Quest, SLUICE, INN_PRICE, SPOTS as QSPOTS, minimapPois } from './quest.js';
 import { Sfx, stepAt } from './sfx.js';
 import { startSound } from './phone.js';
@@ -435,6 +436,7 @@ const life = new Life(scene, { bag, hud, sfx, state, quest, names: (id) => itemI
 const sylvern = new Sylvern({ scene, quest, hud, state, lowSpec, sfx, music });
 story.onSylvern = (k) => { if (k === 'leave') story.afterClose = () => sylvern.leave(); };
 // R24 旅店：收費、HP 回滿、藥水效果結束、存檔，並把倒下後的復活點設在主城
+hud.goals = () => { const g = story.target(); return [...(g ? [{ x: g.x, y: g.y }] : []), ...sideGoals(quest, life.spots, state)]; };
 hud.pois = () => minimapPois(quest); // R25：小地圖標記（任務人物兼生活技能老師、希爾文棲架、商販、旅店）
 quest.innRest = () => {
   if (fight.pc.hp >= PLAYER.hp) return 'full';
@@ -770,7 +772,7 @@ const clock = new T.Clock();
 const m4 = new T.Matrix4(), v3 = new T.Vector3();
 function inputVec() {
   let fx = 0, fy = 0;
-  if (hud.open || story.open || photo?.busy) return [0, 0];
+  if (hud.open || story.open || shopUI.open || journal.open || life.open || photo?.busy) return [0, 0];
   if (keys.has('KeyW') || keys.has('ArrowUp')) fy += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) fy -= 1;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) fx -= 1;
@@ -995,7 +997,7 @@ live.hud = hud; if (store.problem()) hud.flash(store.problem());
 // 測試與截圖用
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
-  travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
+  travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), nodes: NODES, setNight, hud,
   hero, burst, switchHero, photo, townsfolk, weather, photoEstimate: () => photoEstimate, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, store, life, LIFE_DATA, tools, potions, usePotion,
   blocked: (x, y) => collider.blocked(x, y, 0.4), ground: groundAt, canClimb,
   get gameTime() { return gameTime; },

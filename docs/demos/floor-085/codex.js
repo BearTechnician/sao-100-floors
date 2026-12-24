@@ -195,7 +195,7 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function codexHTML(unlocked, icon = () => '') {
   const sec = { monsters: '魔物', zones: '區域', drops: '物品', fish: '魚', herbs: '草藥', ores: '礦石', alchemy: '煉金', goods: '商品' };
   // 分類跳轉列：手機上不必一路捲動
-  const chips = '<nav class="cxchips">' + CODEX_KINDS.map((k) => `<button data-jump="${k}">${sec[k]}</button>`).join('') + '</nav>';
+  const chips = '<div class="cxchips">' + CODEX_KINDS.map((k) => `<button data-jump="${k}">${sec[k]}</button>`).join('') + '</div>';
   return chips + CODEX_KINDS.map((k) => {
     const list = CODEX[k], open = list.filter((e) => unlocked(k, e.id)), left = list.length - open.length;
     const rows = open.map((e) => {
