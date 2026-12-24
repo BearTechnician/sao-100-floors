@@ -4,7 +4,9 @@ SHOWN = "() => test24.townLife.people.filter(p => p.model?.visible).length"
 # Everyone picked to show round the player. Who stands outside the picture is not sent to the graphics card (DRAWN).
 CROWD = "() => test24.townLife.around()"
 DRAWN = "() => [...test24.townLife.meshes.values()].reduce((n, m) => n + (m.visible ? m.count : 0), 0)"
-KITS = "() => [...test24.townLife.meshes.values()].filter(m => m.visible).length"
+# The kinds of body on show, a kind and its far version (`~low`) counted once, and the triangles of the heaviest of them.
+KITS = """() => { const on = [...test24.townLife.meshes].filter(([, m]) => m.visible);
+  return [new Set(on.map(([k]) => k.split('~')[0])).size, Math.max(0, ...on.map(([, m]) => m.geometry.index.count/3))]; }"""
 
 
 def run(session):
@@ -58,6 +60,7 @@ def run(session):
         assert 8 <= page.evaluate(f"({CROWD})()") <= 10
         assert page.evaluate(f"({DRAWN})() <= ({CROWD})()")
         page.wait_for_function(f"({DRAWN})() >= 1", timeout=60000)
-        assert page.evaluate(f"({KITS})()") <= 4  # four light kits only (stand-ins and _low bodies), never a walker's heavy body
+        kinds, heaviest = page.evaluate(f"({KITS})()")
+        assert kinds <= 4 and heaviest <= 3000, (kinds, heaviest)  # four light kits only (stand-ins and _low bodies), never a walker's heavy body
         assert page.evaluate("test24.townLife.looks()") >= 8  # every one drawn wears a look of his own
         assert page.evaluate(f"({SHOWN})()") <= 1
