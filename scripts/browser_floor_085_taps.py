@@ -17,7 +17,7 @@ WATCH = """() => {
   for (const k of ['attack', 'skill', 'dodge']) { const run = pc[k].bind(pc); pc[k] = (...v) => { const r = run(...v); if (r) done.push(k); return r; }; }
   window.foe = f.foes.list.find((q) => q.kind === 'freshcrab' && q.st !== 'dead');
   // 站在魔物旁，戰鬥鈕才會出現；牠打不死主角
-  window.stand = () => { f.fight.early.drop(); advance(60); f.place(foe.x, foe.y - 5, 0); f.state.camYaw = 0; Object.assign(pc, { hp: 1e6, sp: 100, busy: 0, status: {} }); Object.assign(pc.cd, { dodge: 0, arc: 0, leap: 0 }); f.fight.swing = f.fight.dash = null; foe.hp = foe.max = 1e6; advance(20); pc.status = {}; done.length = 0; };
+  window.stand = () => { f.fight.early.drop(); advance(60); f.place(foe.x, foe.y - 5, 0); f.state.camYaw = 0; Object.assign(pc, { hp: 1e6, sp: 100, busy: 0 }); pc.fx.clear(); Object.assign(pc.cd, { dodge: 0, arc: 0, leap: 0 }); f.fight.swing = f.fight.dash = null; foe.hp = foe.max = 1e6; advance(20); pc.fx.clear(); done.length = 0; };
   // 魔物都移開，才能合照
   window.away = (d) => f.foes.list.forEach((q) => { if (q.st === 'dead') return; q.st = 'idle'; q.x += d; });
 }"""

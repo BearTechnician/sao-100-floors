@@ -200,7 +200,7 @@ await test('早按的攻擊與閃避會在能動時補出一次；太早的閃�
   k = make(); k.tap('dodge'); step(k.p, k.e, 0.6); assert.equal(k.tap('dodge'), ''); step(k.p, k.e, 0.15); assert.equal(k.done.length, 0, '冷卻沒有縮短');
   step(k.p, k.e, 0.1); assert.deepEqual(k.done, ['dodge']); step(k.p, k.e, 2); assert.equal(k.done.length, 1, '只補一次');
   k = make(); k.tap('dodge'); step(k.p, k.e, 0.8 - EARLY - 0.1); assert.equal(k.tap('dodge'), '閃避冷卻中'); step(k.p, k.e, 1); assert.equal(k.done.length, 0);
-  k = make(); k.p.status.stun = 1; assert.equal(k.tap('attack'), '暈眩中，無法行動'); step(k.p, k.e, 2); assert.equal(k.done.length, 0);
+  k = make(); k.p.fx.apply('stun'); assert.equal(k.tap('attack'), '暈眩中，無法行動'); step(k.p, k.e, 2); assert.equal(k.done.length, 0);
   k = make(); k.tap('attack'); step(k.p, k.e, 0.2); k.tap('attack'); k.p.hurt(9999); step(k.p, k.e, 1); assert.equal(k.done.length, 0, '倒下就作廢');
 });
 await test('格擋三成傷害且免異常；0.35 秒內起防或 0.2 秒內出刀為彈開；翻滾全程無敵', () => {
@@ -236,8 +236,8 @@ await test('異常：出血與中毒持續扣血、緩速與孢子降速、暈�
   const p = new PlayerCombat();
   p.incoming({ dmg: 0, status: 'bleed' }); p.tick(1);
   assert.ok(Math.abs(p.hp - (PLAYER.hp - STATUS.bleed.dps)) < 1e-6);
-  p.status.slow = 2; p.status.spore = 2; assert.ok(Math.abs(p.speedMul() - STATUS.slow.mul * STATUS.spore.mul) < 1e-9);
-  p.status.stun = 1; assert.ok(!p.canAct()); assert.equal(p.attack(), null);
+  p.fx.apply('slow'); p.fx.apply('spore'); assert.ok(Math.abs(p.speedMul() - STATUS.slow.mul * STATUS.spore.mul) < 1e-9);
+  p.fx.apply('stun'); assert.ok(!p.canAct()); assert.equal(p.attack(), null);
   p.incoming({ dmg: 99999 }); assert.ok(p.dead); p.reset(); assert.ok(!p.dead && p.hp === PLAYER.hp);
 });
 await test('魔物：毒蟹正面格擋、側背弱點；樹人慢而重、蕈菇範圍附加中毒與孢子', () => {

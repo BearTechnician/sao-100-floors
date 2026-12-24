@@ -117,7 +117,7 @@ export function attachFrame(act, { fight, story, hud, state, hero, journal, bag,
       status.render({
         place: hud.lastZone ?? '尼德拉特', objective: step?.goal, message: step?.where, ready: true, hints: hints(names),
         hp: { now: Math.max(0, Math.round(pc.hp)), max: PLAYER.hp },
-        growth: growthAt(fight.exp),
+        growth: growthAt(fight.exp), effects: pc.fx.view(),
         quick, wallet: wallet.col(),
         combat: { foes, ready },
       });

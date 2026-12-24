@@ -85,3 +85,24 @@ test('合併小道具：三角形數、位置與每個實例的顏色都不變',
   const right = list.find((m) => m.name === 'm:r').geometry.attributes.color.array; assert.deepEqual([...right.slice(0, 3), ...right.slice(-3)], [0, 1, 0, 1, 1, 1]);
   const ball = new T.SphereGeometry(1, 48, 32), less = coarse(ball, 10); assert.ok(less.index.count < ball.index.count / 2 && less.attributes.position === ball.attributes.position); assert.ok(bake([{ geo: ball, matrix: new T.Matrix4() }], ['position']).index.count === ball.index.count);
 });
+
+const { PlayerCombat, PLAYER, STATUS } = await import('../docs/demos/floor-085/combat.js');
+
+test('異常狀態：總扣血量是每秒扣血 × 秒數，與畫面更新率無關；時間到就解除，再中一次重新計時', () => {
+  for (const id of ['bleed', 'poison']) for (const fps of [20, 30, 60, 144]) {
+    const p = new PlayerCombat(), S = STATUS[id]; let sum = 0; p.fx.apply(id);
+    for (let i = 0; i < fps * (S.dur + 1); i++) sum += p.tick(1 / fps);
+    assert.equal(sum, S.dps * S.dur, `${id} ${fps}`); assert.equal(p.hp, PLAYER.hp - sum); assert.deepEqual(p.status, {});
+  }
+  const p = new PlayerCombat(); p.fx.apply('slow'); for (let i = 0; i < 60; i++) p.tick(0.05); p.fx.apply('slow'); for (let i = 0; i < 60; i++) p.tick(0.05);
+  assert.equal(p.speedMul(), STATUS.slow.mul); assert.ok(p.dodge(), '緩速時仍可翻滾');
+  p.fx.apply('stun'); assert.ok(!p.canAct()); for (let i = 0; i < 21; i++) p.tick(0.05); assert.ok(p.canAct()); assert.ok(p.fx.apply('stun'));
+  for (const v of p.fx.view()) assert.ok(v.name && v.glyph && v.text && v.share <= 1);
+  p.hp = 5; p.fx.apply('bleed'); for (let i = 0; i < 30; i++) p.tick(0.05); assert.ok(p.dead); p.reset(); assert.deepEqual([p.status, p.hp], [{}, PLAYER.hp]);
+});
+
+test('每種魔物一個特色；格擋、彈開與翻滾都不會中', () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(FOE_STATS).map(([k, s]) => [k, s.status || []])), { treefolk: ['slow'], mushroom: ['poison', 'spore'], crab: ['poison'], freshcrab: [] });
+  const p = new PlayerCombat(); p.tick(1); p.guard(true); p.tick(1); p.incoming({ dmg: 100, status: 'slow' }); p.guard(false); p.tick(1); p.dodge(); p.incoming({ dmg: 100, status: 'slow' });
+  assert.deepEqual(p.status, {});
+});

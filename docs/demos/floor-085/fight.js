@@ -134,8 +134,8 @@ export class Fight {
     if (d.t <= 0) this.dash = null;
   }
   guard(on) { this.pc.guard(on); }
-  get busy() { return this.pc.busy > 0 || this.pc.dead || !!this.pc.status.stun; }
-  moveMul() { return this.pc.dead || this.pc.status.stun || this.dash ? 0 : this.pc.busy > 0 ? 0.25 : this.pc.speedMul(); }
+  get busy() { return this.pc.busy > 0 || this.pc.dead || this.pc.fx.stunned; }
+  moveMul() { return this.pc.dead || this.pc.fx.stunned || this.dash ? 0 : this.pc.busy > 0 ? 0.25 : this.pc.speedMul(); }
 
   // ── 命中 ──
   resolveSwing(mult, reach, all) {
@@ -257,7 +257,7 @@ export class Fight {
           if (S.aoe) this.puff(f);
           if (hit && !dead) {
             const res = this.hitPlayer({ dmg: S.atk, status: S.status ? S.status[0] : null, parryable: !S.aoe }, f.x, f.y, S.name);
-            if (S.status && res.dmg && !res.guarded) for (const s of S.status) this.pc.status[s] = Math.max(this.pc.status[s] || 0, STATUS[s].dur);
+            if (S.status && res.dmg && !res.guarded) for (const s of S.status) this.pc.fx.apply(s);
             if (res.parried) { f.st = 'hit'; f.tt = 1.0; this.foes.play(f, 'Hit', 0.08); f.cd = S.cd; continue; }
           }
           f.st = 'recover'; f.tt = 0.7; f.cd = S.cd;
@@ -413,7 +413,8 @@ export class Fight {
   // ── 主更新 ──
   update(dt, t) {
     const pc = this.pc, st = this.state;
-    pc.tick(dt); this.early.tick();
+    const dot = pc.tick(dt); this.early.tick();
+    if (dot) this.pop(`-${dot}`, this.player.position.clone().setY(this.ph + 2.1), 'dot'); // 中毒、出血每秒一次
     if (pc.guarding && !this.dash) { const a = this.tri.engaged ? dirTo(st.x, st.y, hall.x, hall.y) : this.softLock(); if (a !== null) st.yaw = a; }
     // 揮劍
     const sw = this.swing;
@@ -488,7 +489,7 @@ export class Fight {
     e.hp.style.background = pc.hp / PLAYER.hp < 0.3 ? '#e0443a' : pc.hp / PLAYER.hp < 0.6 ? '#e8c440' : '#5bd06a';
     e.hpT.textContent = `${Math.ceil(pc.hp)} / ${PLAYER.hp}`;
     e.sp.style.width = `${(pc.sp / PLAYER.sp) * 100}%`;
-    const sts = Object.keys(pc.status).map((k) => `${STATUS[k].name} ${pc.status[k].toFixed(0)}`);
+    const sts = pc.fx.view().map((s) => `${s.name} ${s.left}`);
     if (pc.guarding) sts.unshift('格擋中');
     const sTxt = sts.join('・'); if (e.st.textContent !== sTxt) e.st.textContent = sTxt;
     for (const k of ['arc', 'leap']) if (e.cds[k]) e.cds[k].textContent = pc.cd[k] > 0 ? pc.cd[k].toFixed(1) : '';

@@ -54,7 +54,7 @@ python -m http.server 3000 --bind localhost --directory docs
 
 ## 系統
 
-- **戰鬥**（`combat.js`）：HP／SP、三段連擊、兩個劍技、翻滾、格擋與彈開；異常狀態出血、暈眩、緩速、中毒、孢子。魔物攻擊前地面有紅色預兆（`ground-mark.js`，共用 `docs/shared/ground-warn`）：蕈菇是圓，樹人與蟹是正面的扇形，三個頭是圓；畫出來的範圍就是會受傷的範圍，貼著地面、在鞋底下。
+- **戰鬥**（`combat.js`）：HP／SP、三段連擊、兩個劍技、翻滾、格擋與彈開；異常狀態出血、暈眩、緩速、中毒、孢子（計時用共用 `docs/shared/status`，HP 旁有圖示）；樹人掃中緩速、蕈菇噴孢子、毒蟹帶毒、鮮蟹只舉鉗格擋。魔物攻擊前地面有紅色預兆（`ground-mark.js`，共用 `docs/shared/ground-warn`）：蕈菇是圓，樹人與蟹是正面的扇形，三個頭是圓；畫出來的範圍就是會受傷的範圍，貼著地面、在鞋底下。
 - **街上的人**（`townsfolk.js`）：尼德拉特的廣場與往霧林道的街上有人走動，桌機最多同時畫 12 人、手機 4 人，入夜變少。只走石板與土路，遇到主角、鎮民與彼此會讓開。
 - **天氣**（`weather.js`）：和釣魚用同一個時段天氣，每 15 分鐘一段，頭尾 40 秒漸變。雨天有雨絲、天色壓暗；霧天霧變近；洞裡與圓廳不下雨。手機不畫鏡頭前的近霧。
 - **翻滾**（`fight.js`、`hero.js`）：姿勢與第 24 層共用（`floor-024/roll.js`、`poses.js`），長 0.5 秒、3.6 公尺、全程無敵，冷卻 0.85 秒。偏後 100 度以上用後滾翻。旁邊有牆時劍貼身直立。長髮只在翻滾時擺動。量測與連續畫面：`python scripts/browser_floor_085_roll.py --shots 目錄`。
@@ -91,6 +91,7 @@ python -m http.server 3000 --bind localhost --directory docs
 | `docs/shared/link-start-login.js` | 開場 |
 | `docs/shared/minigames/` | 生活技能小遊戲（以開關控制） |
 | `docs/shared/ground-warn/ground-warn.js` | 攻擊預兆 `createGroundWarn` |
+| `docs/shared/status/status.js` | 異常狀態 `createStatus` |
 | `docs/shared/town-life/` | 街上走動的人 `createTownCrowd`；人物模型沿用第 24 層的 `crowd_*.glb` |
 | `docs/shared/near-weather/near-weather.mjs` | 鏡頭前的雨絲與近霧 `createNearWeather` |
 

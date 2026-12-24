@@ -2,6 +2,7 @@
 // 數值為試玩用原創補完；Boss 規則依 floors/floor-085/boss.md。
 
 import { dodge as ROLL } from '../floor-024/mover.js';
+import { createStatus } from '../../shared/status/status.js';
 
 export const PLAYER = { hp: 1500, sp: 100, spRegen: 9, spOnHit: 3, atk: 40, reach: 3.2, frontArc: 1.25 };
 // 等級與經驗值：公式同第 24 層 docs/demos/floor-024/growth-data.js（expToNext、monsterExp 的 1.6 倍、Boss 20 倍）。
@@ -32,19 +33,28 @@ export const rollShare = (k) => k * (1.7 - 0.7 * k);
 // 格擋：正面左右各 110 度，起防 0.35 秒內為彈開；出刀彈開另計，維持較窄的 75 度與 0.2 秒
 export const GUARD = { arc: (110 * Math.PI) / 180, chip: 0.3, parry: 0.35, attackArc: (75 * Math.PI) / 180, attackParry: 0.2 };
 export const STATUS = {
-  bleed: { name: '出血', dur: 6, dps: 14 },
-  stun: { name: '暈眩', dur: 1 },
-  slow: { name: '緩速', dur: 4, mul: 0.5 },
-  poison: { name: '中毒', dur: 4, dps: 12 },
-  spore: { name: '孢子', dur: 3, mul: 0.6 },
+  bleed: { name: '出血', dur: 6, dps: 14, glyph: '血', text: '每秒損失少量 HP' },
+  stun: { name: '暈眩', dur: 1, glyph: '暈', text: '短時間不能行動' },
+  slow: { name: '緩速', dur: 4, mul: 0.5, glyph: '緩', text: '移動速度減半，仍可翻滾' },
+  poison: { name: '中毒', dur: 4, dps: 12, glyph: '毒', text: '每秒損失少量 HP' },
+  spore: { name: '孢子', dur: 3, mul: 0.6, glyph: '孢', text: '移動速度降為六成' },
 };
+// 換成共用 docs/shared/status 的寫法。每秒扣一次；0.999 秒讓最後一次趕在結束之前，總扣血量是 dps × dur
+const KINDS = Object.fromEntries(Object.entries(STATUS).map(([id, s]) => [id, { name: s.name, glyph: s.glyph, text: s.text, seconds: s.dur, ...(s.dps && { every: 0.999, percent: s.dps / PLAYER.hp }), ...(s.mul && { pace: s.mul }), ...(id === 'stun' && { lock: true }) }]));
 
 export const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 export class PlayerCombat {
-  constructor() { this.reset(); }
+  constructor() {
+    const pc = this;
+    // 異常狀態：計時、扣血與降速都在共用模組。持續傷害可以打倒主角，暈眩之後沒有免疫時間，和原本一樣
+    this.fx = createStatus({ kinds: KINDS, grace: 0, spareLastPoint: false, vitals: { max: PLAYER.hp, get now() { return pc.hp; }, hurt(n) { pc.dot += n; pc.hurt(n); } } });
+    this.reset();
+  }
+  /** 目前的異常 { 代號: 剩餘秒數（進位） } */
+  get status() { return Object.fromEntries(this.fx.view().map((s) => [s.id, s.left])); }
   reset() {
-    this.hp = PLAYER.hp; this.sp = PLAYER.sp; this.status = {}; this.t = 0;
+    this.hp = PLAYER.hp; this.sp = PLAYER.sp; this.fx.clear(); this.dot = 0; this.t = 0;
     this.guardSince = -9; this.guarding = false; this.attackSince = -9; this.iframe = 0;
     this.combo = 0; this.comboT = 0; this.busy = 0; this.cd = { arc: 0, leap: 0, dodge: 0 }; this.dead = false;
   }
@@ -56,19 +66,12 @@ export class PlayerCombat {
     for (const k in this.cd) this.cd[k] = Math.max(0, this.cd[k] - dt);
     this.busy = Math.max(0, this.busy - dt); this.iframe = Math.max(0, this.iframe - dt);
     this.comboT = Math.max(0, this.comboT - dt);
-    let dot = 0;
-    for (const k of Object.keys(this.status)) {
-      const left = this.status[k], use = Math.min(dt, left);
-      if (STATUS[k].dps) dot += STATUS[k].dps * use;
-      this.status[k] = left - dt;
-      if (this.status[k] <= 0) delete this.status[k];
-    }
-    if (dot) this.hurt(dot);
-    return dot;
+    this.dot = 0; this.fx.step(dt);
+    return this.dot;
   }
   hurt(d) { this.hp = Math.max(0, this.hp - d); if (this.hp <= 0) this.dead = true; }
-  canAct() { return !this.dead && !this.status.stun && this.busy <= 0; }
-  speedMul() { return (this.status.slow ? STATUS.slow.mul : 1) * (this.status.spore ? STATUS.spore.mul : 1) * (this.guarding ? 0.4 : 1); }
+  canAct() { return !this.dead && !this.fx.stunned && this.busy <= 0; }
+  speedMul() { return this.fx.pace * (this.guarding ? 0.4 : 1); }
   attack() {
     if (!this.canAct()) return null;
     this.combo = this.comboT > 0 && this.combo < COMBO.length ? this.combo + 1 : 1;
@@ -84,7 +87,7 @@ export class PlayerCombat {
     return { id, ...s };
   }
   dodge() {
-    if (this.dead || this.status.stun || this.cd.dodge > 0) return null;
+    if (this.dead || this.fx.stunned || this.cd.dodge > 0) return null;
     this.cd.dodge = DODGE.cd; this.iframe = DODGE.dur; this.busy = DODGE.dur; this.guarding = false;
     return DODGE;
   }
@@ -103,7 +106,7 @@ export class PlayerCombat {
     if (parryable && (parryByGuard || parryByAttack)) return { dmg: 0, parried: true };
     if (guardOk) { const d = Math.round(dmg * GUARD.chip); this.hurt(d); return { dmg: d, guarded: true }; }
     this.hurt(dmg);
-    if (status && !this.dead) this.status[status] = Math.max(this.status[status] || 0, STATUS[status].dur);
+    if (status) this.fx.apply(status);
     return { dmg, status };
   }
 }
@@ -118,21 +121,21 @@ export class EarlyTap {
   press(act, run) {
     this.drop();
     if (this.pc.dead) return '';
-    if (this.pc.status.stun) return '暈眩中，無法行動';
+    if (this.pc.fx.stunned) return '暈眩中，無法行動';
     if (this.left(act) <= EARLY) { this.act = act; this.run = run; return ''; }
     return act === 'dodge' ? '閃避冷卻中' : ''; // 揮劍途中看得到動作，不另外提示
   }
   tick() {
     if (!this.act) return;
-    if (this.pc.dead || this.pc.status.stun) return this.drop();
+    if (this.pc.dead || this.pc.fx.stunned) return this.drop();
     if (this.left(this.act) > 0) return;
     const run = this.run; this.drop(); run();
   }
 }
 
-// 魔物（依 floors/floor-085/ecology.md）
+// 魔物（依 floors/floor-085/ecology.md）。每種一個特色：樹人掃中會緩速、蕈菇的孢子、毒蟹的毒、鮮蟹只舉鉗格擋
 export const FOE_STATS = {
-  treefolk: { name: '樹人', hp: 480, atk: 170, tele: 1.15, reach: 3.4, aggro: 11, chase: 2.4, cd: 2.8, stagger: false, exp: 60 },
+  treefolk: { name: '樹人', hp: 480, atk: 170, tele: 1.15, reach: 3.4, aggro: 11, chase: 2.4, cd: 2.8, stagger: false, status: ['slow'], exp: 60 },
   mushroom: { name: '狂熱蕈菇', hp: 220, atk: 55, tele: 0.8, reach: 3.6, aggro: 9, chase: 3.4, cd: 3.2, stagger: true, aoe: true, status: ['poison', 'spore'], exp: 35 },
   crab: { name: '毒蟹', hp: 300, atk: 95, tele: 0.7, reach: 3.1, aggro: 8, chase: 3.0, cd: 2.2, stagger: true, block: true, status: ['poison'], exp: 45 },
   // R28 鮮蟹（湖畔，README／ecology.md）：沿用毒蟹模型，鉗擊無毒，略弱、較快

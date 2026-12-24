@@ -1,4 +1,4 @@
-"""第 85 層從第 24 層共用過來的項目：街上的人。每一項用程式快轉，不等真實時間。
+"""第 85 層從第 24 層共用過來的項目：街上的人、異常狀態。每一項用程式快轉，不等真實時間。
 用法：python scripts/browser_floor_085_living.py [--view desktop|phone]
 """
 import argparse
@@ -39,6 +39,27 @@ def crowd(page):
     assert r.get("bump", 0) < 10 and r.get("touch", 0) < r["seen"] * 0.008, "與主角或彼此重疊"
 
 
+
+# 站在樹人與毒蟹旁挨一下：真的中了該種的異常，HP 旁出現圖示，沒有蓋到別的介面，也沒有超出畫面
+STATUS = """async () => { const f = __f085, out = [], step = (n) => { for (let i = 0; i < n; i++) f.fight.update(1 / 30, i / 30); }, raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  for (const kind of ['treefolk', 'crab']) {
+    const foe = f.foes.list.find((q) => q.kind === kind && q.st !== 'dead'), pc = f.fight.pc; pc.reset(); f.place(foe.x, foe.y - 2, 0); await raf(); await raf();
+    for (let i = 0; i < 240 && !Object.keys(pc.status).length; i++) step(1);
+    await raf(); await raf();
+    const box = document.getElementById('fx'), chips = [...box.children], r = box.getBoundingClientRect();
+    const others = ['hp', 'lv', 'quick', 'combo', 'foes', 'minimap', 'objective', 'place', 'message'].map((id) => document.getElementById(id)).filter((e) => e && e.offsetParent && !e.contains(box) && !box.contains(e)).filter((e) => { const o = e.getBoundingClientRect(); return o.width && chips.some((c) => { const q = c.getBoundingClientRect(); return q.left < o.right - 1 && q.right > o.left + 1 && q.top < o.bottom - 1 && q.bottom > o.top + 1; }); }).map((e) => e.id);
+    out.push({ kind, status: Object.keys(pc.status), chips: chips.map((c) => c.className + c.textContent), box: [r.left, r.top, r.right, r.bottom].map(Math.round), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.width > 0, others });
+  }
+  f.fight.pc.reset(); return out; }"""
+
+
+def status(page):
+    r = page.evaluate(STATUS)
+    print("異常狀態", r, flush=True)
+    for e, chip in zip(r, ["slow緩", "poison毒"]):
+        assert e["chips"] == [chip] and e["inside"] and not e["others"], e
+
+
 def run(view):
     phone = view == "phone"
     srv = Server(("127.0.0.1", 0), partial(Handler, directory=str(ROOT / "docs")))
@@ -53,6 +74,7 @@ def run(view):
         wait_ready(page)
         try:
             crowd(page)
+            status(page)
         finally:
             b.close()
             srv.shutdown()
