@@ -141,10 +141,10 @@ class Player:
             if path is None or stuck > 6:
                 r = self.p.evaluate(PATH, [x, y, near])
                 assert len(r["path"]) > 1 or r["left"] <= near + 1, f"走不到 {x:.0f},{y:.0f}：人在 {s['x']:.0f},{s['y']:.0f}，最近只能到 {r['left']:.1f} 公尺"
-                path, i, stuck = r["path"], 0, 0
+                path, i, skip, stuck = r["path"], 0, 0.9 if stuck > 6 else 2.6, 0  # 卡住就照著路一格一格走，不抄近路切過轉角
                 if r["left"] > near + 1:
                     raise AssertionError(f"走不到 {x:.0f},{y:.0f}，還差 {r['left']:.1f} 公尺：人在 {s['x']:.1f},{s['y']:.1f}")
-            while i < len(path) - 1 and math.hypot(path[i][0] - s["x"], path[i][1] - s["y"]) < 2.6:
+            while i < len(path) - 1 and math.hypot(path[i][0] - s["x"], path[i][1] - s["y"]) < skip:
                 i += 1
             to = path[i] if i < len(path) - 1 else (x, y)
             rel = math.atan2(math.sin(math.atan2(to[0] - s["x"], to[1] - s["y"]) - s["cam"]), math.cos(math.atan2(to[0] - s["x"], to[1] - s["y"]) - s["cam"]))

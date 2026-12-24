@@ -44,3 +44,8 @@ test('流水迴廊的石釘與標記在兩側水槽裡：站在中間的走道�
     if (other) assert.ok(Math.hypot(s.x - SPOTS[other].x, s.y - SPOTS[other].y) > 0 && s.r < Math.hypot(s.x - SPOTS[other].x, s.y - SPOTS[other].y), '兩個不能同時搶提示');
   }
 });
+
+test('圖鑑的來源寫的是名稱，不是程式裡的代號', async () => {
+  const { CODEX } = await import('../docs/demos/floor-085/codex.js');
+  for (const list of Object.values(CODEX)) for (const e of list) if (/^[a-z]+$/.test(e.source || '')) assert.ok(CODEX.monsters.find((m) => m.id === e.source)?.name, e.source);
+});

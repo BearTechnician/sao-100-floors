@@ -202,7 +202,7 @@ export function codexHTML(unlocked, icon = () => '') {
       let extra = k === 'monsters' ? `<p class="rw">習性：${esc(e.habit)}</p><p class="rw">弱點：${esc(e.weakness)}</p>` : '';
       const img = ITEM_KINDS.includes(k) && icon(e.id) ? `<img alt="" ${icon(e.id)}>` : e.icon ? `<img alt="" src="${esc(e.icon)}">` : '';
       if (e.art) extra += `<img class="cxart" alt="${esc(e.name)}" loading="lazy" src="${esc(e.art)}">`; // 魔物圖鑑大圖（目前只有希爾文）
-      if (e.source) extra += `<p class="rw">來源：${esc(e.source)}</p>`;
+      if (e.source) extra += `<p class="rw">來源：${esc(CODEX.monsters.find((m) => m.id === e.source)?.name || e.source)}</p>`;
       return `<li data-codex="${k}:${esc(e.id)}">${img}<b>${esc(e.name)}</b><p>${esc(e.description)}</p>${extra}</li>`;
     });
     if (left) rows.push(`<li class="locked" data-left="${left}">尚未發現 ${left} 項</li>`);
