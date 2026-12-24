@@ -108,3 +108,23 @@ test('when only one device has light twins, a change to the other leaves none of
     crowd.dispose();
   }
 });
+
+test('`fine` keeps the full body for the nearest few, and only where there is a light twin', async () => {
+  const routes = [routeFrom([{id:'main',path:[[-30,0],[30,0]]}],{streets:['main']})];
+  for (const r of routes) fit(r,(x, y) => Math.abs(y) < 3 && Math.abs(x) < 32);
+  const heavy = {name:'a',url:'a'}, light = {...heavy,low:'a_low'}, wait = () => new Promise(r => setTimeout(r,20));
+  const counts = async (entry, fine) => {
+    const crowd = createTownCrowd({scene:new THREE.Scene(),routes,models:{laptop:[entry],phone:[entry]},load:async () => tinyModel(),caps:{laptop:6,phone:6},pool:8,detail:60,fine,rng:() => .5});
+    for (let i = 0; i < 3; i++) { crowd.update({x:0,z:0},12,.1,'phone'); await wait(); }
+    const full = crowd.meshes.get('a'), near = crowd.crowd.members.filter(m => !m.away && !m.light).map(m => Math.hypot(m.x,m.y));
+    const out = [full.count,crowd.meshes.get('a~low')?.count ?? 0], lights = crowd.crowd.members.filter(m => m.light).map(m => Math.hypot(m.x,m.y));
+    crowd.dispose();
+    if (lights.length) assert.ok(Math.min(...lights)+1.01 >= [...near].sort((x,y) => x-y)[out[0]-1],'the nearest keep theirs');
+    return out;
+  };
+  const all = (await counts(light,Infinity))[0];
+  assert.ok(all > 2);
+  assert.deepEqual(await counts(light,2),[2,all-2]);
+  assert.deepEqual(await counts(light,level => level === 'phone' ? 1 : 9),[1,all-1]);
+  assert.deepEqual(await counts(heavy,2),[all,0]);
+});
