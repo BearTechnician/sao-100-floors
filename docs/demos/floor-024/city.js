@@ -36,8 +36,10 @@ function collector() {
   }};
 }
 
-function building(b, type, {face,hull}) {
-  const w = type.width/2, d = type.depth/2, {eave,ridge,roof} = type;
+// With `seen` the walk under an arcade is open, as one sees through it; for walking and the camera the house is solid there.
+// It is also a little narrower then, so that a line close by a corner counts as free and a narrow gap between two houses is not missed.
+function building(b, type, {face,hull}, seen = false) {
+  const less = seen ? .15 : 0, w = type.width/2-less, d = type.depth/2-less, {eave,ridge,roof} = type;
   const at = (x,y,h) => [...local(b,x,y),b.level+h];
   const ring = (x0,x1,y0,y1,h) => [at(x0,y0,h),at(x1,y0,h),at(x1,y1,h),at(x0,y1,h)];
   function box(x0,x1,y0,y1,h0,h1,color,taper = 1,top) {
@@ -67,6 +69,9 @@ function building(b, type, {face,hull}) {
     if (type.open) {
       box(-w,w,d-.2,d,0,eave,tone.wood);
       for (const x of [-w,w-.35]) box(x,x+.35,-d,d,0,eave,tone.wood);
+    } else if (seen && type.arcade) {
+      box(-w,w,-d+type.arcade,d,0,type.floors[1],tone.wall);
+      box(-w,w,-d,d,type.floors[1]-.6,eave,tone.wall);
     } else box(-w,w,-d,d,0,eave,tone.wall);
     gable(roof === 'gable-front' ? 'y' : 'x',.45,tone.wall);
   } else if (roof === 'hip') {
@@ -240,7 +245,8 @@ function models(scene, city, kit, outside) {
     if (!b.out && !b.type && !b.moves && !b.range) b.out = Math.min(900,300*Math.max(size.x,size.y,size.z));
     if (b.out && (far !== undefined || !b.range)) outs.push({id,x:b.center[0],z:-b.center[1],out:b.out,seen:true});
     // What is seen from afar can stand behind houses; the paving's edges and what moves are left alone.
-    if ((far !== undefined || b.out) && !b.moves) {
+    // So is a quay as long as an island: between any few points of it another stretch can show.
+    if ((far !== undefined || b.out) && !b.moves && Math.max(size.x,size.z) < 40) {
       box.applyMatrix4(place.matrix);
       hideable.push({id,min:box.min.clone(),max:box.max.clone(),hidden:0});
     }
@@ -350,9 +356,9 @@ export function buildCity(scene, city, kit, outside) {
       shell.hull(ring(0),ring(h),tone.stone);
     }
   }
-  // What hides things from the eye: closed houses only. The shell above also has the side walls of halls that are really open.
+  // What hides things from the eye: closed houses only, without the shops, whose own models do. The shell above also has the side walls of halls that are really open.
   const closed = collector();
-  for (const b of city.buildings) if (/^(gable|hip)/.test(city.types[b.type].roof) && !city.types[b.type].open && !city.types[b.type].gate) building(b,city.types[b.type],closed);
+  for (const b of city.buildings) if (/^(gable|hip)/.test(city.types[b.type].roof) && !city.types[b.type].open && !city.types[b.type].gate && !city.types[b.type].model) building(b,city.types[b.type],closed,true);
   const screen = closed.mesh();
   const solid = shell.mesh();
   solid.visible = false;

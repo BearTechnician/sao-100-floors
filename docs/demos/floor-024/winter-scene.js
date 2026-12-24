@@ -17,11 +17,14 @@ export async function placeWinter(scene, {height, open}) {
   const group = new T.Group(), body = new T.Group(), [cx,cy] = mast.center, x = cx, z = -cy;
   group.position.set(x,height(x,z) ?? 0,z);
   group.add(body);
-  // From 220 m the mast is under thirty lines high on a phone.
-  const speck = far.scene.clone(true), dot = 220;
-  speck.updateMatrixWorld(true);
-  speck.traverse(o => { if (o.isMesh && o.geometry.index) o.geometry = distant(T,o.geometry,.35/o.matrixWorld.getMaxScaleOnAxis()); });
-  body.add(near.scene,far.scene,speck);
+  // Metres from which the mast is drawn by points `cell` metres apart, about two lines on a phone. From 220 m it is under thirty lines high.
+  const [tiny,speck] = [.22,.35].map(cell => {
+    const model = far.scene.clone(true);
+    model.updateMatrixWorld(true);
+    model.traverse(o => { if (o.isMesh && o.geometry.index) o.geometry = distant(T,o.geometry,cell/o.matrixWorld.getMaxScaleOnAxis()); });
+    return model;
+  }), tinyFrom = 95, dot = 220;
+  body.add(near.scene,far.scene,tiny,speck);
   let points = [], bulb = null;
   near.scene.traverse(o => { if (o.userData.winter_mast?.lanterns) points = o.userData.winter_mast.lanterns; });
   lamp.scene.traverse(o => { if (o.isMesh && !bulb) bulb = o; });
@@ -153,7 +156,8 @@ export async function placeWinter(scene, {height, open}) {
     const by = level === 'laptop' ? 'laptop' : 'phone', away = Math.hypot(group.position.x-player.x,group.position.z-player.z);
     for (const [mesh,all,less,least] of small) mesh.geometry = away > plainer[by] ? least : away > coarser[by] ? less : all;
     speck.visible = away > dot-(speck.visible ? 5 : 0);
-    far.scene.visible = !close && !speck.visible;
+    tiny.visible = !speck.visible && away > tinyFrom-(tiny.visible ? 3 : 0);
+    far.scene.visible = !close && !tiny.visible && !speck.visible;
     tree.geometry = speck.visible ? point : away > outline[by] ? simple : away > plainer[by] ? plainest : away > coarser[by] ? plain : whole;
     const night = lit(hours), pulse = night ? 3.2+.35*Math.sin(time*2.1) : .25;
     material.emissiveIntensity = pulse;

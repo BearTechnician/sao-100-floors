@@ -17,7 +17,7 @@ const firNear = 15, firMid = 60;
 // Metres from which a phone draws the fir by points `cell` metres apart (less than three pixels there).
 const firFar = 42, cell = .14;
 // Metres from which it is drawn by points farther apart.
-const firTiny = 95, wideCell = .22;
+const firTiny = 120, wideCell = .35;
 // From here on it is under thirty lines high on a phone.
 const firDot = 220, dotCell = .6;
 // Only these are modelled finely enough to show a near model; the others draw the low one at every distance (one draw call fewer each).
@@ -183,7 +183,10 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern, wal
     });
     // Its floats, bulbs and ring are thinner than half a line there and are left out; the light of the sprites stays.
     speck.traverse(o => { if (o.isMesh && /Glass|Glow/.test(o.material.name)) o.visible = false; });
-    Object.assign(tree.userData,{far,tiny,speck});
+    // From 20 m on the lights and the star of the phone's fir have their points 5 cm apart.
+    const little = [];
+    models.xmas_fir_low.traverse(o => { if (o.isMesh && /Glow/.test(o.material.name)) little.push([o,o.geometry,distant(T,o.geometry,.05/o.matrixWorld.getMaxScaleOnAxis())]); });
+    Object.assign(tree.userData,{far,tiny,speck,little});
     // Nobody sees the back of the tiers. The barrel and the gifts under them stay whole, and so does the open star on top (the glowing parts).
     for (const model of [models.xmas_fir,models.xmas_fir_mid,models.xmas_fir_low,far,tiny,speck]) if (model) {
       const cut = [];
@@ -292,7 +295,7 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern, wal
     glints.material.opacity = halo*fade;
     pool.material.opacity += ((night ? .45 : 0)-pool.material.opacity)*k;
     light.intensity = night && !phone ? 10 : 0;
-    const {near,mid,low,far,tiny,speck} = tree.userData, away = Math.hypot(tree.position.x-player.x,tree.position.z-player.z);
+    const {near,mid,low,far,tiny,speck,little} = tree.userData, away = Math.hypot(tree.position.x-player.x,tree.position.z-player.z);
     const fine = Boolean(near) && !phone && away < (mid ? firNear+(near.visible ? 1.5 : 0) : firMid), middle = Boolean(mid) && !phone && !fine && away < firMid;
     if (near) near.visible = fine;
     if (mid) mid.visible = middle;
@@ -300,6 +303,7 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern, wal
     tiny.visible = !speck.visible && away > firTiny-(tiny.visible ? 2 : 0);
     far.visible = !speck.visible && !tiny.visible && !fine && !middle && away > (phone ? firFar : firMid)-(far.visible ? 2 : 0);
     low.visible = !speck.visible && !tiny.visible && !fine && !middle && !far.visible;
+    for (const [mesh,all,less] of little) mesh.geometry = away > 20 ? less : all;
     if (hooked) {
       const mark = hung(), tint = tints[mark];
       hooked.visible = Boolean(tint);

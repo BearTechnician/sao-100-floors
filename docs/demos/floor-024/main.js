@@ -263,15 +263,17 @@ export async function start() {
   for (const x of [-1.8,1.8]) proxy([1.4,5.6,1.8],[x,3.6,-4.5]);
   proxy([.5,1.8,.5],[3.7,1.7,-3.1]);
   // A prop with a coarse stand of its own beyond `swap` metres, and the shadow of a coarse copy.
-  function standing(object, cell, swap, shadow) {
-    const stand = new T.Mesh(distant(T,object.geometry,cell),object.material);
+  // With `far` the stand itself is coarser once more from `far.swap` metres.
+  function standing(object, cell, swap, shadow, far = null) {
+    const stand = new T.Group(), [near,plain] = [cell,far?.cell].map(size => size && new T.Mesh(distant(T,object.geometry,size),object.material));
     stand.position.copy(object.position); stand.quaternion.copy(object.quaternion); stand.scale.copy(object.scale);
-    stand.userData.flat = true;
+    for (const mesh of [near,plain]) if (mesh) { mesh.userData.flat = true; stand.add(mesh); }
     object.parent.add(stand);
+    if (plain) { stand.updateMatrixWorld(true); farView.add(near,{stand:plain,swap:far.swap}); }
     lightShadow(T,object,shadow);
     return [object,{stand,swap}];
   }
-  const [stall,stallFar] = standing(prop('Stall',scene,[-430,.8,-3.5]),.2,90,.06);
+  const [stall,stallFar] = standing(prop('Stall',scene,[-430,.8,-3.5]),.2,90,.06,{cell:.5,swap:250});
   farView.add(stall,{...stallFar,wall:behindHouses});
   // Trays and fish of a few centimetres: nothing of them shows across the lake.
   const stallDress = farView.add(dressStall(T,scene),{wall:behindHouses,detail:.5});
@@ -298,9 +300,9 @@ export async function start() {
   // The year-end tree is drawn from the plaza and the lanterns of the harbour boat hang on its gunwale.
   const winterScene = await placeWinter(scene,{height:(x,z) => footing({city,land})(x,z),open:() => Boolean(winter?.open)});
   winterScene.hang(boat);
-  farView.add(winterScene.body,{wall:behindHouses});
+  farView.add(winterScene.body,{wall:behindHouses,room:.2});
 const nearLayer = createNearLayer({scene,camera});
-  xmas = placeXmas(scene,{data:city,ground:{surface:city.surface,stand:stoodOn},height:(x,z) => footing({city,land})(x,z),open:() => Boolean(winter?.open),hung:() => winter?.hung ?? '',lantern:winterScene.lantern,wall:behindHouses,placed:body => farView.add(body,{wall:behindHouses})});
+  xmas = placeXmas(scene,{data:city,ground:{surface:city.surface,stand:stoodOn},height:(x,z) => footing({city,land})(x,z),open:() => Boolean(winter?.open),hung:() => winter?.hung ?? '',lantern:winterScene.lantern,wall:behindHouses,placed:body => farView.add(body,{wall:behindHouses,room:.2})});
   const snowCover = createSnowCover(scene);
   // Builds the shaders of what the scene holds, for the cinema pipeline's target (colour space and tone mapping differ from the screen's).
   // Things that stream in later (people, far houses, the fir) are picked up by `watchPrograms` as soon as they appear, so that the first
@@ -819,7 +821,7 @@ const nearLayer = createNearLayer({scene,camera});
       const middle = new T.Group(), light = new T.Group(), plain = afar[0].clone(true);
       // From 75 m its carving is under two pixels.
       plain.updateMatrixWorld(true);
-      plain.traverse(o => { if (o.isMesh) o.geometry = distant(T,o.geometry,(level === 'laptop' ? .2 : .3)/o.matrixWorld.getMaxScaleOnAxis()); });
+      plain.traverse(o => { if (o.isMesh) o.geometry = distant(T,o.geometry,(level === 'laptop' ? .2 : .35)/o.matrixWorld.getMaxScaleOnAxis()); });
       light.add(afar[0],plain);
       middle.add(light,stand);
       farView.add(afar[0],{stand:plain,swap:75});
