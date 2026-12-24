@@ -7,7 +7,7 @@ import { createFloorSave, bufferSave } from '../../shared/aincrad-save/floor-sav
 export const KEYS = {
   quest: 'f085.quest', side: 'f085.sidequests', bag: 'f085.bag', col: 'f085.col', shop: 'f085.shop', lock: 'f085.tutorialLock',
   tools: 'f085.tools', discovered: 'f085.discovered', mute: 'f085.mute', returnSeen: 'f085.bossReturnSeen',
-  growth: 'f085.growth', hero: 'f085.hero', night: 'f085.night', elites: 'f085.elites',
+  growth: 'f085.growth', hero: 'f085.hero', night: 'f085.night', elites: 'f085.elites', place: 'f085.place',
 };
 // 設定不算進度：重新開始時保留，Boss 戰中也照常保存
 const SETTINGS = [KEYS.mute, KEYS.night];

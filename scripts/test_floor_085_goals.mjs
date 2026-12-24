@@ -35,3 +35,12 @@ test('接了的支線每一步都有地點，完成後消失', () => {
   q.interact('heqing');
   assert.equal(sideGoals(q, life, me).length, 0);
 });
+
+test('流水迴廊的石釘與標記在兩側水槽裡：站在中間的走道上就看得到提示，不必貼牆或繞進槽裡', () => {
+  const pa = NODES.find((n) => n.id === 'passage');
+  for (const id of ['studL', 'studR', 'mark1', 'mark2']) {
+    const s = SPOTS[id]; assert.ok(Math.hypot(s.x - pa.x, 0) < s.r, id);
+    const other = id === 'studL' ? 'studR' : id === 'mark1' ? 'mark2' : null;
+    if (other) assert.ok(Math.hypot(s.x - SPOTS[other].x, s.y - SPOTS[other].y) > 0 && s.r < Math.hypot(s.x - SPOTS[other].x, s.y - SPOTS[other].y), '兩個不能同時搶提示');
+  }
+});

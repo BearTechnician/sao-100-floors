@@ -7,14 +7,14 @@ import { PLAYER } from './combat.js';
 import { createWallet, createVendorShop, createTutorialLock, ShopUI } from './shop.js';
 import { Life, gameHour } from './life.js';
 import * as T from '../floor-041/three.module.min.js';
-import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL, LAKE, signedDist } from './data.js';
+import { NODES, landing, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL, LAKE, signedDist } from './data.js';
 import { CAVE_BOX, HALL, canClimb, groundAt, solidify } from './ground.js';
 import { buildTerrain, buildRoute, buildMist, buildLanternFlowers } from './nature.js';
 import { StaticShadows, FarBuildings, FarFolk, FarHero, FogCull, chunk, mergeByNode } from './static-batch.js';
 import { loadEnv, terrainMaterial, worldMaterial, Trees, Grass, buildProps, buildTunnel, buildWater, LampLights, mergeGeos, GRASS_HOLES } from './dress.js';
 import { glowTexture } from './kit.js';
 import { mergeGeometries, mergeVertices } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
-import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, buildBountyDress, buildGrottoFerns, buildPassageDress, buildGodRays, buildPass12Dress } from './set-pieces.js';
+import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, buildBountyDress, buildGrottoFerns, buildPassageDress, buildGodRays, buildPass12Dress, buildLakeBells } from './set-pieces.js';
 import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud } from './hud.js';
 import { Collider } from './collide.js';
@@ -189,6 +189,7 @@ const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider);
     { at: [0, 0], r: 200, list: p2.plaza }, { at: [N('bounty').x, N('bounty').y], r: 160, list: p2.bounty }, { at: [N('maze').x, N('maze').y], r: 160, list: p2.maze }, { at: [SLUICE.c.x, SLUICE.c.y], r: 160, list: p2.sluice }, ...p2.fg.map(([at, list]) => ({ at, r: 120, list })), ...p2.p3.map(([at, list]) => ({ at, r: 160, list }))); }
 const fallMats = cliffKit.materials.filter((m) => m.userData.scroll);
 // 湖對岸低矮岩崖（只在桌機；遠景靠霧壓成剪影）
+pieces.push({ at: [QSPOTS.flowers.x, QSPOTS.flowers.y], r: 90, list: buildLakeBells(scene, env) });
 if (!lowSpec) pieces.push({ at: [NODES[4].x, NODES[4].y], r: 260, list: buildLakeCliffs(scene, cliffKit) });
 pieces.push({ at: [NODES[8].x, NODES[8].y], r: lowSpec ? 90 : 200, list: [...hallSet.meshes, ...hallCliffs.meshes] }, { at: [NODES[6].x, NODES[6].y], r: lowSpec ? 110 : 190, list: [...grottoSet.meshes.filter((m) => !/^gate-.*@(near|mid)/.test(m.name)), ...buildGrottoFerns(scene, env, lowSpec)] },
   { at: [NODES[6].x, NODES[6].y], r: lowSpec ? 80 : 120, list: grottoSet.meshes.filter((m) => /^gate-.*@(near|mid)/.test(m.name)) }); // 門前近中景件只在峽谷內顯示
@@ -355,6 +356,11 @@ const quest = new Quest(store);
 const music = new Music(document.getElementById('mutebtn'), store);
 const ok = (x, y) => walkable(x, y) && !collider.blocked(x, y, 0.4);
 const step = (nx, ny) => ok(nx, ny) && canClimb(state.x, state.y, nx, ny);
+// 站的地方突然有東西（導板轉過來、街坊換位置）：退到最近能站的地方，不會卡住
+function unstick() {
+  if (ok(state.x, state.y)) return;
+  for (let d = 0.2; d <= 3; d += 0.2) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, x = state.x + Math.sin(a) * d, y = state.y + Math.cos(a) * d; if (ok(x, y)) { state.x = x; state.y = y; return; } }
+}
 function tryMove(nx, ny) {
   if (step(nx, ny)) { state.x = nx; state.y = ny; }
   else if (step(nx, state.y)) state.x = nx;
@@ -366,7 +372,7 @@ const tight = (turn) => { const a = state.yaw - turn * Math.PI / 180 + Math.PI /
 const slope = (turn) => { const a = state.yaw - turn * Math.PI / 180, x = Math.sin(a) * 0.7, y = Math.cos(a) * 0.7; const h = groundAt(state.x, state.y), up = groundAt(state.x + x, state.y + y) - h, down = h - groundAt(state.x - x, state.y - y); return up * down > 0 ? Math.max(-0.6, Math.min(0.6, (up + down) / 1.4)) : 0; };
 let hallDim = 0;
 const fight = new Fight({ scene, camera, foes, boss, player, state, hud, music, quest, lowSpec, tryMove, heading: moveAngle,
-  onRespawn: () => { potions?.stop(); const n = NODES.find((m) => m.id === (state.lastNode === 'hall' ? 'sluice' : state.lastNode)) || NODES[0]; travel(n); hud.flash(`在 ${n.short} 重新站起`); },
+  onRespawn: () => { potions?.stop(); const n = standUp(state.lastNode); travel(n); hud.flash(`在 ${n.short} 重新站起`); },
   onBossDefeated: () => { hud.discovered.add('hall'); } });
 if (quest.flag('flag_f085_trihead_defeated')) fight.setDefeated();
 live.fight = fight; fight.exp = fight.expFrom = loadExp(store); let savedExp = fight.exp;
@@ -485,13 +491,11 @@ const TALL = new Set(['cliff', 'ruin', 'grotto']);
 let camRoom = 99;
 const foot = { x: 1e9, y: 0, h: 0, off: 0 };
 
+// 倒下或重新整理之後從哪裡站起來：石廳退到前一站
+function standUp(id) { return NODES.find((n) => n.id === (id === 'hall' ? 'sluice' : id)) || NODES[0]; }
 function travel(n) {
-  const off = n.id === 'nidrat' ? 14 : n.id === 'hall' ? 18 : 6;
-  // 落點：節點往路線來向退一些
-  const i = NODES.indexOf(n), prev = NODES[Math.max(0, i - 1)];
-  const dx = n.x - prev.x, dy = n.y - prev.y, L = Math.hypot(dx, dy) || 1;
-  state.x = n.x - (i ? dx / L : 0) * off; state.y = n.y - (i ? dy / L : -1) * off;
-  state.yaw = state.camYaw = i ? Math.atan2(dx, dy) : Math.PI;
+  const to = landing(n);
+  state.x = to.x; state.y = to.y; state.yaw = state.camYaw = to.yaw;
   hud.flash(`傳送至　${n.name}`);
   // 傳送淡入：遮住樹木分幀重建與草塊生成
   const fd = document.getElementById('fade'); fd.classList.add('cut'); requestAnimationFrame(() => requestAnimationFrame(() => fd.classList.remove('cut')));
@@ -500,6 +504,7 @@ function travel(n) {
 const start = params.get('node');
 if (params.has('all')) NODES.forEach((n) => hud.discovered.add(n.id));
 if (start) { const n = NODES.find((m) => m.id === start || String(m.n) === start); if (n) { hud.discovered.add(n.id); travel(n); } }
+else { const n = standUp(store.getItem(KEYS.place)); if (n !== NODES[0]) { travel(n); hud.flash(`從 ${n.short} 繼續`); } } // 重新整理後接著玩：回到上次去過的地方
 
 // R29 分區調色表：tint 乘色、sat 彩度、con 對比、vig 暗角、hemi／sun 光強倍率；r 為影響半徑
 const GRADES = [
@@ -793,6 +798,7 @@ function frame() {
   const mm = burst?.cutting ? 0 : fight.moveMul();
   const mag = Math.min(1, Math.hypot(fx, fy)) * (mm > 0 ? 1 : 0);
   if (mag > 0.08) {
+    unstick();
     const speed = pace.speed({ move: mag, stick: shud ? 0 : Math.hypot(...face.vec()), held: keys.has('ShiftLeft') || keys.has('ShiftRight') || runToggle, boss: fight.tri.engaged && !fight.tri.dead }) * mm;
     const dir = state.camYaw + Math.atan2(fx, fy);
     tryMove(state.x + Math.sin(dir) * speed * dt, state.y + Math.cos(dir) * speed * dt);
@@ -807,7 +813,7 @@ function frame() {
   const reading = story.open || hud.open || journal.open || shopUI.open || !!life.open;
   if (reading || photo?.busy) fight.early.drop(); // 開著對話、選單或合照時，先前早按的動作作廢
   burst?.update(dt, reading);
-  if (!burst?.cutting) fight.update(dt, t); // 大招特寫期間戰鬥暫停
+  if (!burst?.cutting && !(reading && !fight.tri.engaged)) fight.update(dt, t); // 大招特寫期間戰鬥暫停；野外看對話或選單時也停，不會邊看邊挨打
   if (fight.exp !== savedExp) saveExp(store, savedExp = fight.exp);
   story.update(dt, t); sylvern.update(dt);
   potions.update(dt);
@@ -979,7 +985,7 @@ function frame() {
   }
   if (dist < 40 && hud.discover(node.id) && hud.open) hud.drawBig();
   if (dist < 40) quest.unlock('zones', node.id);
-  if (dist < 40) state.lastNode = node.id;
+  if (dist < 40 && state.lastNode !== node.id) store.setItem(KEYS.place, state.lastNode = node.id);
   music.update(dt);
   if (!(fight.tri.engaged && !fight.tri.dead)) music.play(zoneTrack(node.id));
   hud.update(state, state.yaw, node, inZone);

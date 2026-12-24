@@ -5,7 +5,7 @@ import { glb } from './glb.js';
 import { shareTextures } from '../../shared/models/texture-budget.js';
 import { blobShadow } from './kit.js';
 import { addShell, groundAt, layDeck, layTreads } from './ground.js';
-import { NODES, heightAt, rng, routeDist, signedDist, LAKE, walkable , WATER_LEVEL } from './data.js';
+import { NODES, landing, heightAt, rng, routeDist, signedDist, LAKE, walkable , WATER_LEVEL } from './data.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 // 平面朝向 (fx,fy) → glb 正面（局部 +z）的 rotation.y
@@ -171,6 +171,7 @@ export class Foes {
           // 迴廊分流槽：拱橋兩側濕槽（x ±4.5）
           const lk = node('lake');
           y = nd.y - 70 + r() * 70; x = lk.x + (nd.x - lk.x) * (y - lk.y) / (nd.y - lk.y) + (i % 2 ? 4.5 : -4.5);
+          const to = landing(nd); if (Math.hypot(x - to.x, y - to.y) < 14) continue; // 傳送過來時不會馬上被夾
         } else {
           const a = r() * 6.283, dd = 12 + r() * rad;
           x = nd.x + Math.cos(a) * dd; y = nd.y + Math.sin(a) * dd;

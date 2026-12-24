@@ -1,6 +1,7 @@
 // 第五階段美術：各區重點場景（廣場花圃與雕紋台階、街道路緣與花籬、石廳、石窟入口峽谷、霧林道、光束）。
 // 依 art-target 各板的 P0／P1 清單；共用 dress.js 的環境套件與材質。
 import * as T from '../floor-041/three.module.min.js';
+import { SPOTS } from './quest.js';
 import { NODES, ROUTE, heightAt, rng, routeDist, nearestNode, caveDist } from './data.js';
 import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
 import { Instancer, nearSpot, mergeGeos, worldMaterial } from './dress.js';
@@ -483,6 +484,20 @@ export function buildShroudDress(scene, trees, env, lowSpec) {
 
 // ── 豐饒林道：落葉（地面小卡片，一次繪製） ──
 // 粗網格地形的實際表面高度（與 nature.js 三角化相同：a-b-d、b-e-d），落葉等貼地小片需貼這個而非 heightAt
+/** 湖畔任務要看的藍花：草坡上直立的三株，和坡頂斜向水面的一株（和霧林道同一種風鈴花） */
+export function buildLakeBells(scene, env) {
+  const { flowers: a, slope: b } = SPOTS, gs = [];
+  const put = (x, y, sc, lean) => {
+    const g = cardPatch(env, [[0, 0, 'card_bellflower', sc]], env.mats.card, 0).geometry;
+    gs.push(g.applyMatrix4(new T.Matrix4().makeTranslation(x, heightAt(x, y), -y).multiply(new T.Matrix4().makeRotationZ(-lean))));
+  };
+  for (const [dx, dy] of [[-1.5, 1.2], [0.2, 2.2], [1.7, 1]]) for (let i = 0; i < 2; i++) put(a.x + dx + i * 0.15, a.y + dy, 3 + i * 0.3, 0);
+  for (let i = 0; i < 3; i++) put(b.x + 0.5 + i * 0.2, b.y + 1 + i * 0.15, 4.2, 0.6 + i * 0.12);
+  const m = new T.Mesh(mergeGeos(gs), env.mats.card.clone()); m.name = 'lake-bells'; m.receiveShadow = true;
+  m.material.color.set('#8fa8d8'); m.material.emissive = new T.Color('#2c5cff'); m.material.emissiveIntensity = 0.3; // 顏色同霧林道的風鈴花
+  scene.add(m); return [m];
+}
+
 export function meshH(terrain, x, y) {
   const st = terrain.userData.step, [ox, oy] = terrain.userData.origin;
   const i = Math.floor((x - ox) / st), j = Math.floor((y - oy) / st), u = (x - ox) / st - i, v = (y - oy) / st - j;

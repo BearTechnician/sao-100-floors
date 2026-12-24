@@ -134,6 +134,7 @@ body.touch :is(.btns,#mapview,#life,#shop,#journal) kbd{display:none}
 /* 桌機：互動鍵放在操作說明上方；開著對話或視窗時，下面的說明與互動鍵收起來 */
 @media (pointer:fine) and (hover:hover){body:not(:has(#combat:not([hidden]))) #inspect{bottom:112px;right:16px}}
 body:has(:is(#dialog,#shop,#life).on) :is(output.hf,#inspect){visibility:hidden}
+@media (pointer:fine) and (hover:hover){body:has(:is(#dialog,#shop,#life).on) aside.hf{visibility:hidden}}
 /* 瀏海與圓角：視窗左右都讓出安全區；商販與生活技能的底色加深，後面的介面不會透出來干擾閱讀 */
 :is(#menu,#shop,#life,#dialog,#journal){max-width:calc(100vw - 2*max(8px,var(--sl,0px),var(--sr,0px)))}
 #mapview{padding-left:max(16px,var(--sl,0px));padding-right:max(16px,var(--sr,0px))}

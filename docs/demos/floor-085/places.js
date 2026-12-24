@@ -53,7 +53,7 @@ function stake(k, x, y, rot = 0) {
 }
 
 export function buildZones(scene, col) {
-  const k = new Kit(), glow = new Kit(), r = rng(9);
+  const k = new Kit(), r = rng(9);
   // 三道白漆木樁：尼德拉特→湖畔沿路每 30 公尺
   for (let i = 4; i < ROUTE.length; i += 1) {
     const p = ROUTE[i];
@@ -119,8 +119,6 @@ export function buildZones(scene, col) {
   // 湖畔：扁石、坡頂斜伸的燈花與半截白漆木樁
   k.add(G.cyl10, '#8d8f8a', lk.x + 30, H(lk.x + 30, lk.y) + 0.2, -(lk.y + 4), 0, 0, 0, 5, 0.6, 3.6);
   const tx = lk.x + 20, ty = lk.y + 46;
-  k.add(G.cyl6, '#3b6a4a', tx, H(tx, ty) + 1.6, -ty, 0.9, 0.5, 0, 0.18, 4, 0.18);
-  glow.add(new T.ConeGeometry(0.55, 0.8, 6, 1, true), '#8ff4ff', tx + 0.8, H(tx, ty) + 2.7, -ty - 1.4, Math.PI - 0.6, 0.5, 0);
   k.add(G.box, '#f5f2ea', tx - 1, H(tx, ty) + 0.4, -ty, 0, 0, 0, 0.3, 0.8, 0.3);
   // 流水迴廊：兩條石槽與石釘
   const pa = node('passage');
@@ -152,13 +150,12 @@ export function buildZones(scene, col) {
   // 手機：依區域分開，鏡頭外的區域不畫
   const areas = globalThis.__f085LowSpec ? splitByNode(k) : [k];
   const zones = areas.map((a) => Object.assign(a.mesh(mat), { name: 'zones' }));
-  const g = glow.mesh(new T.MeshBasicMaterial({ vertexColors: true }));
-  scene.add(...zones, g);
+  scene.add(...zones);
   // 白沫粒子：左槽繞回、右槽順流
   const foam = new T.InstancedMesh(new T.SphereGeometry(0.22, 6, 4), new T.MeshBasicMaterial({ color: '#f4ffff' }), 24);
   foam.name = 'foam';
   scene.add(foam);
-  return { troughs, foam, meshes: [...zones, g] };
+  return { troughs, foam, meshes: zones };
 }
 
 export function buildCave(scene, col, ground) {

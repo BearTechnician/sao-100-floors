@@ -159,6 +159,7 @@ export class Fight {
       f.hp -= dmg; any = true; this.lastFoe = f; this.lastFoeT = 3;
       wp.set(f.x, this.ph + 2.2, -f.y);
       this.pop(m < 1 ? `${dmg} 格擋` : m > 1 ? `${dmg}!` : `${dmg}`, wp, m < 1 ? 'block' : m > 1 ? 'crit' : '');
+      if (m < 1 && (this.walled = (this.walled ?? 0) + 1) % 12 === 3) this.hud.flash('正面被蟹鉗擋住：繞到側面，或等牠舉鉗再出手');
       this.feedback(f, x, y, m); this.sfx?.hit(f.kind, m); this.cutAt(f.x, f.y, FOE_BODY[f.kind].r * f.size * 0.8, 1, m > 1);
       if (f.hp <= 0) this.killFoe(f);
       else { this.aggro(f); if (FOE_STATS[f.kind].stagger && m >= 1) { f.st = 'hit'; f.tt = 0.45; this.ringFor(f, false); this.foes.play(f, 'Hit', 0.08); } }
@@ -520,7 +521,7 @@ export class Fight {
     for (const k of ['arc', 'leap']) if (e.cds[k]) e.cds[k].textContent = pc.cd[k] > 0 ? pc.cd[k].toFixed(1) : '';
     // Boss 血條
     const tri = this.tri, on = tri.engaged && !tri.dead;
-    e.boss.classList.toggle('on', on || (this.boss.dead && !this.defeatedShown));
+    e.boss.classList.toggle('on', on || this.bossBusy);
     if (on || this.boss.dead) {
       const bars = tri.barsLeft(), cur = (tri.hp - (bars - 1) * tri.barSize) / tri.barSize;
       e.bHp.style.width = `${Math.max(0, cur) * 100}%`;

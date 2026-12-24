@@ -186,7 +186,7 @@ export class Story {
   }
   showChoice(ch) {
     this.pendingChoice = null; this.choice = ch;
-    this.who.textContent = '選擇'; this.text.textContent = ch.id === 'lights' ? '在巡路圖上，第四盞燈該怎麼走？' : ch.id === 'follow' ? '要沿哪一條槽逆流而上？' : ch.id === 'inn' ? '要在旅店住一晚嗎？' : ch.id === 'sylvern' ? '要怎麼回應牠？' : '導板要轉向哪條槽？';
+    this.who.textContent = '選擇'; this.text.textContent = ch.id === 'lights' ? '在巡路圖上，第四盞燈該怎麼走？' : ch.id === 'follow' ? '要沿哪一條槽逆流而上？' : ch.id === 'inn' ? '要在旅店住一晚嗎？' : ch.id === 'sylvern' ? '要怎麼回應牠？' : ch.id === 'plate' ? '導板要轉向哪條槽？' : '方向印要壓在哪裡？';
     $('dnext').style.display = 'none'; $('dskip').style.display = 'none';
     this.choices.innerHTML = '';
     ch.options.forEach((o, i) => {
@@ -251,7 +251,9 @@ export class Story {
       const p = f.def.path && { ...f.def.path, r: f.at.r }, fx = p ? f.at.x + Math.cos(f.a) * p.r : f.at.x, fy = p ? f.at.y + Math.sin(f.a) * p.r : f.at.y;
       f.g.visible = Math.hypot(x - fx, y - fy) < (this.lowSpec ? 50 : 140);
       if (!f.g.visible) continue;
-      if (p && !(this.open && this.speaker === f)) { f.a += (p.speed / p.r) * dt * 3; f.g.position.set(fx, groundAt(fx, fy), -fy); f.g.rotation.y = Math.atan2(-Math.sin(f.a), -Math.cos(f.a)); }
+      if (p && !(this.open && this.speaker === f) && this.near !== f.def.id) { // 走到旁邊就停下來等人說話
+        setPose(f, 'Walk'); f.a += (p.speed / p.r) * dt * 3; f.g.position.set(fx, groundAt(fx, fy), -fy); f.g.rotation.y = Math.atan2(-Math.sin(f.a), -Math.cos(f.a)); }
+      else if (p && !this.open) { setPose(f, 'Idle'); f.g.rotation.y = Math.atan2(x - fx, -(y - fy)) + Math.PI; }
       if (p) { SPOTS[f.def.id].x = fx; SPOTS[f.def.id].y = fy; }
       if (this.speaker === f) f.g.rotation.y = Math.atan2(x - fx, -(y - fy)) + Math.PI;
       animate(f, dt);

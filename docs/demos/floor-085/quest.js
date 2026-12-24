@@ -310,8 +310,8 @@ export const SPOTS = {
   stone: { x: lk.x + 30, y: lk.y + 4, label: '在扁石旁撥動淺水', r: 4.5 },
   slope: { x: lk.x + 20, y: lk.y + 46, label: '察看坡頂斜伸的花', r: 3.5 },
   shaoheng: { ...NPCS.shaoheng, label: '和邵衡說話', r: 3 },
-  studL: { x: pa.x - 4.5, y: pa.y - 30, label: '查看左槽石釘', r: 3 },
-  studR: { x: pa.x + 4.5, y: pa.y - 30, label: '查看右槽石釘', r: 3 },
+  studL: { x: pa.x - 4.5, y: pa.y - 30, label: '查看左槽石釘', r: 4.8 },
+  studR: { x: pa.x + 4.5, y: pa.y - 30, label: '查看右槽石釘', r: 4.8 },
   inlet: { x: g7.x + 6, y: g7.y - 4, label: '在上游導板處標記巡路圖', r: 4 },
   spyLever: { ...at(-5, -7), label: '從岸邊辨認對岸的回程拉桿', r: 3 },
   plate: { ...at(-5, 7), label: '轉動入口導板', r: 3 },
@@ -326,8 +326,8 @@ export const SPOTS = {
   prints: { x: lk.x + 10, y: lk.y - 4, label: '查看乾岸上的兩串鞋印', r: 3.5 },
   shoe: { x: lk.x + 26, y: lk.y + 30, label: '撥開草叢', r: 3.5 },
   cobbler: { x: -17, y: 14, label: '把左鞋交給整備鋪', r: 3.5 },
-  mark1: { x: pa.x - 4, y: pa.y - 20, label: '查看被水沖淡的標記', r: 3 },
-  mark2: { x: pa.x + 4, y: pa.y - 12, label: '查看被水沖淡的標記', r: 3 },
+  mark1: { x: pa.x - 4, y: pa.y - 20, label: '查看被水沖淡的標記', r: 4.4 },
+  mark2: { x: pa.x + 4, y: pa.y - 12, label: '查看被水沖淡的標記', r: 4.4 },
 };
 
 // 支線定義：交給共用任務日誌（docs/shared/quest-log）記錄進度與一次性獎勵
