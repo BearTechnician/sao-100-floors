@@ -110,6 +110,8 @@ import { heroes as fighters } from './combat-data.js';
 import { createFight } from './fight.js';
 import { createBurstOverlay } from './burst-overlay.js';
 import { fitCamera } from './camera-clip.js';
+import { viewOf } from './entrance.js';
+import { pickTurn } from './burst-cinema.js';
 import { feel } from './feel.js';
 import { dummyPieces } from './dummies.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
@@ -493,7 +495,7 @@ const nearLayer = createNearLayer({scene,camera});
   fight = await createFight({quality:() => level,learn:{cast:info => skills.mastery?.cast(info),parried:who => skills.mastery?.parried(who)},player,hero,scene,pieces:town.pieces,field:yard,ground:{city,land},foes,vitals,status,struck:() => hero.face.hurt(),fallen:(...args) => { music.play('defeat'); return travel.recall(...args); },line:() => sound.line,rolled:(gain,pitch) => steps.touch(gain,pitch),underfoot:() => steps.material,kit:potions,edge:edgeOf(growth),wear:text => progress.say(text),skillsOf:skills.rules,debug:params.get('fight') === 'debug'});
   const inYard = () => Math.abs(player.position.x-yard.x) < yard.width/2+4 && Math.abs(-player.position.z-yard.y) < yard.depth/2+4;
   skills.mastery?.bind({flags:name => live.has(name),inYard,tell:text => progress.say(text),lend:(who,id) => skills.rules(who).lend(id ? fighters[who].skills.find(s => s.id === id) : null)});
-  const burstOverlay = createBurstOverlay();
+  const burstOverlay = createBurstOverlay(document,on => fight.press(on));
   const book = skills.book(fight.since,() => reserveCount(growth.level));
   const active = () => hero.party().find(h => h.active).id;
   let shownSkill = '';
@@ -522,7 +524,7 @@ const nearLayer = createNearLayer({scene,camera});
     const view = quest.view(), {notice,points,blocked} = travel.view();
     if (Boolean(view.dialog) && !talking) sfx.play('dialogue-start');
     talking = Boolean(view.dialog);
-    hud.render({...view,prompt:(sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : null) ?? view.prompt ?? progress.prompt(player.position) ?? travel.near(),party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && quest.hint(),...progress.lines].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
+    hud.render({...view,prompt:(sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : null) ?? view.prompt ?? progress.prompt(player.position) ?? travel.near(),party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && !fight.chief && quest.hint(),...progress.lines.filter(line => line !== guideHint || !fight.chief)].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
       place:placeLabel,crossing,cold:coldLevel,combat:book.open ? null : fight.view(camera),hp:arena || foes.engaged || vitals.now < vitals.max ? {now:vitals.now,max:vitals.max} : null,book:book.view(active()),sound:sound.on,mapOpen,mapNote,ready,status:notes,
       travel:{points,chosen,blocked}});
   }
@@ -809,7 +811,9 @@ const nearLayer = createNearLayer({scene,camera});
     const held = fight.cinema?.phase === 'cut' || book.open, shook = feel.shake.step(dt,held), fov = baseFov+(held ? 0 : wide*2/deg-feel.punch.step(dt));
     if (!held && feel.shake.trauma > 0) { camera.position.x += shook.x; camera.position.y += shook.y; camera.position.z += shook.z; camera.rotateZ(shook.roll); }
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    if (fight.cinema?.phase === 'cut' && !book.open) closeUp(fight.cinema.share);
+    const cut = fight.cinema?.phase === 'cut' ? fight.cinema : null;
+    if (!cut) side = null;
+    if (cut && !book.open) cut.foe ? showChief(cut) : closeUp(cut.share);
     if (book.open) besideBook();
     const point = [p.x,-p.z];
     zone = zones.at(point,zone?.id);
@@ -818,13 +822,39 @@ const nearLayer = createNearLayer({scene,camera});
     placeLabel = (road ? [road.name,road.stop ?? (road.to && '距'+road.to+' '+Math.round(road.left)+' m')]
       : [zone.name || '帕納雷澤',city.islands.find(i => inside(point,i.polygon))?.name]).filter(Boolean).join(' · ');
   }
-  // The cut-in of a burst: the camera stands before the hero, a little to his right, and creeps closer to the face.
+  // The cut-in of a burst: the camera stands before the hero, a little to one side where no wall and no foe hides the face, and creeps closer.
+  let side = null;
   function closeUp(share) {
-    const p = player.position, a = player.rotation.y+.6, far = 1.75-.35*Math.min(1,share);
+    const p = player.position, all = foes.foes?.all ?? [];
     target.set(p.x,p.y+1.5,p.z);
+    side ??= pickTurn(turn => {
+      const a = player.rotation.y+turn, x = -Math.cos(a), z = Math.sin(a);
+      return rayHit(target,direction.set(x,0,z),2.05) >= 1.9 && !all.some(f => !f.gone && [.7,1.2,1.9].some(d => Math.hypot(f.x-p.x-x*d,f.z-p.z-z*d) < (f.radius ?? .5)+.5));
+    });
+    const a = player.rotation.y+side, far = 1.75-.35*Math.min(1,share);
     offset.set(-far*Math.cos(a),.05,far*Math.sin(a));
     camera.position.copy(target).add(offset.setLength(Math.max(.6,Math.min(far,rayHit(target,direction.copy(offset).normalize(),far+.3)-.15))));
     camera.lookAt(target);
+  }
+  // The close-up of a chief as he wakes. Behind it the hero already faces him, with the usual camera at his back.
+  function showChief({foe,share,brief}) {
+    const p = player.position, {eye,look} = viewOf(foe.kind,share,foe,{aspect:camera.aspect,brief});
+    actions.face(player.rotation.y = Math.atan2(foe.z-p.z,p.x-foe.x));
+    target.copy(look);
+    offset.copy(eye).sub(target);
+    const far = offset.length();
+    camera.position.copy(target).add(offset.setLength(Math.max(1.2,Math.min(far,rayHit(target,direction.copy(offset).normalize(),far+.3)-.3))));
+    camera.lookAt(target);
+  }
+  // In that close-up only the room (without what is `bare`) and the chief are drawn, with the shadows as they were a moment ago. Lights stay, or every
+  // material would be made anew. Returns the way back.
+  function closedSet({room,bare = []}) {
+    const away = [], kept = renderer.shadowMap.autoUpdate, lit = o => o.isLight || o.children.some(lit), hide = o => { if (o.visible && !o.isLight) if (lit(o)) o.children.forEach(hide); else away.push(o); };
+    for (const o of scene.children) if (!room.includes(o.name)) hide(o);
+    for (const name of bare) { const o = scene.getObjectByName(name); if (o?.visible) away.push(o); }
+    for (const o of away) o.visible = false;
+    renderer.shadowMap.autoUpdate = false;
+    return () => { for (const o of away) o.visible = true; renderer.shadowMap.autoUpdate = kept; };
   }
   // The hero stands in the part of the picture the page leaves free, seen from the side that has the most room.
   function besideBook() {
@@ -985,11 +1015,11 @@ const nearLayer = createNearLayer({scene,camera});
     hemi.intensity *= 1-.45*fight.focus;
     const x = -430 + .65 * Math.sin(elapsed * .23);
     hud.tick(dt);
-    if (!toldGuide && elapsed > 5 && !paused()) { toldGuide = true; if (autoOpen({guided:settings.get('guided'),review,automated:navigator.webdriver === true,forced:params.has('tutorial')})) { if (menuReady()) menu.open('guide'); } else if (!settings.get('guided') && !review) progress.say(guideHint); }
+    if (!toldGuide && elapsed > 5 && !paused() && !fight.chief) { toldGuide = true; if (autoOpen({guided:settings.get('guided'),review,automated:navigator.webdriver === true,forced:params.has('tutorial')})) { if (menuReady()) menu.open('guide'); } else if (!settings.get('guided') && !review) progress.say(guideHint); }
     travel.step(dt);
     sail.step(dt);
     ride(dt);
-    if (!paused()) status.step(dt);
+    if (!paused() && !fight.entering) status.step(dt);
     carried = paused() ? 0 : carried+dt;
     while (carried >= step) {
       follow(step);
@@ -1103,7 +1133,7 @@ const nearLayer = createNearLayer({scene,camera});
     dayBoard.update(dt);
     if (elapsed >= mapDue) { mapDue = elapsed+1/15; drawMap(false); }
     fight.light(paused() && !book.open ? 0 : dt,camera);
-    burstOverlay.render(paused() ? null : fight.cinema);
+    burstOverlay.render(paused() ? null : fight.cinema,fight.chief);
     present();
     shoot?.aim();
     groupPhoto?.update(dt);
@@ -1111,7 +1141,9 @@ const nearLayer = createNearLayer({scene,camera});
     farView.update(camera,renderer.domElement.height);
     harbor.cull(camera,behindHouses);
     town.hide(camera.position);
+    const back = fight.entering && foes.entrance ? closedSet(foes.entrance) : null;
     pipeline.render(scene, camera);
+    back?.();
   }
   function resetTime() {
     carried = 0;
