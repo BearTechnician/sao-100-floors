@@ -27,11 +27,10 @@ export function freeSpot(w, h, rects, W, H, wantY, mid = (W - w) / 2) {
 
 export class HudLayout {
   constructor() {
-    const $ = (id) => document.getElementById(id);
     this.items = [
-      { el: $('bossbar'), widths: [520, 440, 380, 330, 280], fixed: true, y: () => 12, fightY: (H, h, W) => (H > W && W <= 640 ? 57 : 7) },
-      { el: $('subtitle'), widths: [760, 520, 400, 300, 230, 180], y: (H, h) => H * 0.82 - h, fightY: (H, h, W) => (W > H ? H - EDGE - h - (H > 520 ? 84 : 0) : H * 0.8 - h) },
-      { el: $('toast'), widths: [520, 400, 300, 230, 180], y: (H) => H * 0.18, fightY: (H, h, W) => (H > 520 && W > 640 ? 128 : EDGE), side: true },
+      { id: 'bossbar', widths: [520, 440, 380, 330, 280], fixed: true, y: () => 12, fightY: (H, h, W) => (H > W && W <= 640 ? 57 : 7) },
+      { id: 'subtitle', widths: [760, 520, 400, 300, 230, 180], y: (H, h) => H * 0.82 - h, fightY: (H, h, W) => (W > H ? H - EDGE - h - (H > 520 ? 84 : 0) : H * 0.8 - h) },
+      { id: 'toast', widths: [520, 400, 300, 230, 180], y: (H) => H * 0.18, fightY: (H, h, W) => (H > 520 && W > 640 ? 128 : EDGE), side: true },
     ];
     this.next = 0;
   }
@@ -40,7 +39,7 @@ export class HudLayout {
     const t = performance.now();
     if (!now && t < this.next) return;
     this.next = t + 150;
-    const live = this.items.filter((i) => i.el.classList.contains('on'));
+    const live = this.items.filter((i) => (i.el ??= document.getElementById(i.id))?.classList.contains('on')); // 血條在戰鬥程式啟動時才建立
     if (!live.length) return;
     const rects = [...document.querySelectorAll(UI)].filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height);
     for (const i of live) { this.place(i, rects); rects.push(i.el.getBoundingClientRect()); }

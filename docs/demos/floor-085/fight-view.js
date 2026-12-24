@@ -1,16 +1,20 @@
 // 圓廳首領戰的畫面：鏡頭（主角與三個頭都在介面沒蓋到的地方，出手的頭優先）、頭上提示字的位置、戰鬥中精簡介面的開關。
-// 怎麼挑角度在共用模組 docs/shared/camera/fight-view.js；這裡只有本層的柱子、牆、頭的大小與介面留白。介面樣式在 fight-view.css。
+// 怎麼挑角度在共用模組 docs/shared/camera/fight-view.js；這裡只有本層的柱子、牆、頭的大小與介面留白。介面樣式在 fight-view.css，
+// 血條與收合在共用模組 docs/shared/status-hud/boss-bar.js。
 import * as T from '../floor-041/three.module.min.js';
 import { createFightView } from '../../shared/camera/fight-view.js';
+import { createFightFold } from '../../shared/status-hud/boss-bar.js';
 import { NODES } from './data.js';
 
 const hall = NODES.find((n) => n.id === 'hall');
 const WALL = 41;          // 鏡頭最多退到離圓心幾公尺；廢墟牆在 37 公尺，會變透
 const LEAVE = 37;         // 走出這個距離就把鏡頭交還
 const HEADS = { L: 'Left', M: 'Mid', R: 'Right' };
+// 手機打首領時用不到的：小地圖、地名、等級與工具鈕，留下日誌（選單）與換主角
+const FOLD = { chief: ['#minimap', '#lv', '#hero', 'header.hf h1', '#quick b', '.gp-button', '.gp-phone', 'nav.hf>:not(#switch):not(#openJournal)'] };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function createHallView({ camera, state, fight, boss, collider, ground, lens = camera.fov, root = document.documentElement }) {
+export function createHallView({ camera, state, fight, boss, collider, ground, lens = camera.fov }) {
   const floor = ground(hall.x + 26, hall.y), cx = hall.x, cz = -hall.y;
   // 水晶柱、列柱與斷柱的碎塊：鏡頭可以經過（會變透），但盡量不隔著它們看
   const thin = [], known = new Set();
@@ -39,7 +43,7 @@ export function createHallView({ camera, state, fight, boss, collider, ground, l
     const c = box.getCenter(new T.Vector3()), h = box.getSize(new T.Vector3()).multiplyScalar(0.44);
     heads[k] = { node, at: [[0, 0, 0], [h.x, 0, 0], [-h.x, 0, 0], [0, h.y, 0], [0, -h.y, 0], [0, 0, h.z], [0, 0, -h.z]].map((d) => new T.Vector3(...d).add(c)), points: null };
   }
-  const toast = document.getElementById('toast');
+  const folded = createFightFold({ fold: FOLD }), toast = document.getElementById('toast');
   let weight = 0, wrote = null, wasCut = false, start = 0, on = false, since = 0, tight = null, measured = 0, free = {};
   // 被打掉的頭縮在頸子末端，照樣留在取景範圍裡：打掉一個頭鏡頭不會忽然拉近
   // 出手的頭；沒有出手時看露出破綻的頭
@@ -73,7 +77,7 @@ export function createHallView({ camera, state, fight, boss, collider, ground, l
       since = t.engaged && !t.dead ? 0 : since + dt;
       on = !off && !fight.pc.dead && r < LEAVE && (t.engaged && (!t.dead || since < 3));
       const chief = t.engaged && !t.dead && !cut;
-      if (chief !== tight) { tight = chief; root.classList.toggle('chief-fight', chief); measured = 0; }
+      if (chief !== tight) { tight = chief; folded.set(chief ? 'chief' : null); measured = 0; }
       weight = on ? (cut ? 1 : Math.min(1, weight + dt / 0.8)) : off || r > 45 ? 0 : Math.max(0, weight - dt / 0.8);
       if (!weight || !on) { if (!weight) { view.reset(); wrote = null; if (camera.fov !== lens) { camera.fov = lens; camera.updateProjectionMatrix(); } return; } }
       if ((measured -= dt) <= 0) { measured = 0.4; measure(); }

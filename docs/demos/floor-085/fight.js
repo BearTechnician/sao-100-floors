@@ -4,6 +4,8 @@ import * as T from '../floor-041/three.module.min.js';
 import { BOSS_COL } from './drops.js';
 import { EarlyTap, PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD, angDiff , FOE_BODY, foeExp, bossExp, rollShare } from './combat.js';
 import { rollWay } from '../floor-024/roll.js';
+import { createHitFlash } from '../../shared/feel/hit-flash.js';
+import { barView, createBossBar } from '../../shared/status-hud/boss-bar.js';
 import { HALL, groundAt, markAt } from './ground.js';
 import { LIFT, hallDisc, onFloor } from './kit.js';
 import { NODES, heightAt, walkable , WATER_LEVEL } from './data.js';
@@ -76,8 +78,9 @@ export class Fight {
 
   // ── UI ──
   ui() {
+    this.bar = createBossBar({ ids: { bar: 'bossbar', count: 'bbars', parts: 'bheads', note: 'bseal' } }); // 位置由 hud-layout.js 決定
     this.el = {
-      hp: $('hpfill'), hpT: $('hptext'), sp: $('spfill'), st: $('pstatus'), boss: $('bossbar'), bHp: $('bhpfill'), bBars: $('bbars'), bHeads: $('bheads'), bSeal: $('bseal'),
+      hp: $('hpfill'), hpT: $('hptext'), sp: $('spfill'), st: $('pstatus'),
       foe: $('foebar'), dmg: $('dmg'), tags: $('headtags'), dead: $('deadview'), result: $('result'), cds: { arc: $('cd-arc'), leap: $('cd-leap') },
     };
     this.pops = [];
@@ -190,9 +193,7 @@ export class Fight {
   // R26 打擊感：命中時魔物停頓（hit-stop）、白閃、擊退；樹人身重只退一點，被格擋時不退
   feedback(f, px, py, m) {
     f.hs = m > 1 ? 0.1 : 0.07;
-    if (!f.flashMats) { f.flashMats = []; f.g.traverse((o) => { if (o.isMesh && o.material && 'emissive' in o.material) { const mt = o.material = o.material.clone(); mt.userData.flash = { value: 0 }; // 材質有 emissiveMap，改 emissive 色看不出來；在光照後直接加白
-      mt.onBeforeCompile = (sh) => { sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
-      mt.customProgramCacheKey = () => 'foe-flash-r26'; f.flashMats.push(mt); } }); }
+    f.white ??= createHitFlash(f.g, { own: true }); // 同種的魔物共用材質：各自一份，才不會一起閃
     f.flash = 0.14;
     const kb = m < 1 ? 0 : f.kind === 'treefolk' ? 0.12 : (f.kind === 'crab' || f.kind === 'freshcrab') ? 0 : m > 1 ? 0.6 : 0.38, d = Math.hypot(f.x - px, f.y - py) || 1;
     const nx = f.x + (f.x - px) / d * kb, ny = f.y + (f.y - py) / d * kb;
@@ -229,7 +230,7 @@ export class Fight {
     const wp = new T.Vector3();
     for (const f of this.foes.list) {
       const S = FOE_STATS[f.kind];
-      if (f.flash > 0 || f.flashOn) { f.flashOn = f.flash > 0; f.flash = Math.max(0, f.flash - dt); const e = (f.flash / 0.14) * 0.6; for (const mt of f.flashMats) mt.userData.flash.value = e; }
+      if (f.flash > 0 || f.flashOn) { f.flashOn = f.flash > 0; f.flash = Math.max(0, f.flash - dt); f.white.set((f.flash / 0.14) * 0.6); }
       if (f.hs > 0 && f.st !== 'dead') { f.hs -= dt; continue; } // hit-stop：這幾十毫秒不動也不計時
       const dp = Math.hypot(px - f.x, py - f.y), dh = Math.hypot(f.x - f.hx, f.y - f.hy);
       if (f.st === 'dead') {
@@ -463,10 +464,7 @@ export class Fight {
     if (this.tri.engaged && !this.tri.dead) for (const e of this.tri.update(dt, () => this.biteTarget())) this.bossEvent(e);
     if (this.bite && this.bite.act.paused && this.tri.exposed[this.bite.head] <= 0) { this.bite.act.paused = false; this.bite = null; }
     if (this.bossFlash > 0 || this.bossFlashOn) { this.bossFlashOn = this.bossFlash > 0; this.bossFlash = Math.max(0, this.bossFlash - dt);
-      if (!this.bossMats) { this.bossMats = []; this.boss.g.traverse((o) => { const mt = o.isMesh && o.material; if (mt && 'emissive' in mt && !this.bossMats.includes(mt)) { mt.userData.flash = { value: 0 }; const prev = mt.onBeforeCompile, own = mt.customProgramCacheKey(); // three 預設以 onBeforeCompile 的文字當鍵：換掉之前先記下，否則有沒有邊光的材質會共用同一支程式，打中一次後邊光就不見
-        mt.onBeforeCompile = (sh, r) => { prev?.call(mt, sh, r); sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
-        mt.customProgramCacheKey = () => own + 'boss-flash-r26'; mt.needsUpdate = true; this.bossMats.push(mt); } }); }
-      for (const mt of this.bossMats) mt.userData.flash.value = (this.bossFlash / 0.12) * 0.35; }
+      this.bossWhite ??= createHitFlash(this.boss.g); this.bossWhite.set((this.bossFlash / 0.12) * 0.35); }
     for (const k in this.biteRings) { const r = this.biteRings[k]; if (r.g.visible) { r.t += dt; fill(r, r.t / r.tele); } }
     if (this.waveG.visible) {
       this.waveT += dt; const k = Math.min(1, this.waveT / TRIHEAD.waveCharge);
@@ -513,16 +511,12 @@ export class Fight {
     for (const k of ['arc', 'leap']) if (e.cds[k]) e.cds[k].textContent = pc.cd[k] > 0 ? pc.cd[k].toFixed(1) : '';
     // Boss 血條
     const tri = this.tri, on = tri.engaged && !tri.dead;
-    e.boss.classList.toggle('on', on || (this.boss.dead && !this.defeatedShown));
-    if (on || this.boss.dead) {
-      const bars = tri.barsLeft(), cur = (tri.hp - (bars - 1) * tri.barSize) / tri.barSize;
-      e.bHp.style.width = `${Math.max(0, cur) * 100}%`;
-      e.bBars.textContent = `×${bars}`;
-      e.bHeads.innerHTML = ['R', 'M', 'L'].map((k) => {
-        const h = tri.heads[k];
-        return `<span style="border-color:${HEAD_COL[k]}" class="${h.broken ? 'broken' : ''}">${TRIHEAD.name[k]} ${h.broken ? `重生 ${Math.ceil(h.t)}s` : `${Math.ceil((h.hp / tri.headMax) * 100)}%`}</span>`;
-      }).join('');
-      e.bSeal.textContent = tri.sealed ? '右頭破壞中：全身攻擊封印' : tri.act?.type === 'wave' ? '蓄力中！破壞右頭可中斷' : '';
+    if (!on && !(this.boss.dead && !this.defeatedShown)) this.bar.render(null);
+    else {
+      const { share, left } = barView({ now: tri.hp, max: tri.cfg.hpMax, bars: tri.cfg.bars });
+      this.bar.render({ name: '三頭漩渦', share, count: `×${left}`,
+        parts: ['R', 'M', 'L'].map((k) => { const h = tri.heads[k]; return { id: k, color: HEAD_COL[k], off: h.broken, text: `${TRIHEAD.name[k]} ${h.broken ? `重生 ${Math.ceil(h.t)}s` : `${Math.ceil((h.hp / tri.headMax) * 100)}%`}` }; }),
+        note: tri.sealed ? '右頭破壞中：全身攻擊封印' : tri.act?.type === 'wave' ? '蓄力中！破壞右頭可中斷' : '' });
     }
     // 頭部標籤：破綻中顯示部位名；重生前三秒在頸根冒泡
     const wp = new T.Vector3(), s = {};
