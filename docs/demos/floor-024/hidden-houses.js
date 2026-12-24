@@ -6,7 +6,7 @@
 
 // From the lake the view of the town changes slowly, so squares more than `off` metres from it are larger, the more
 // the farther: a runner does not outrun them.
-const fine = 4, coarse = 16, stay = .35, off = 80, across = 400, storey = 3, highest = 12, most = 4000; // `most` squares are remembered
+const fine = 4, coarse = 16, stay = .35, hurry = 2.5, off = 80, across = 400, storey = 3, highest = 12, most = 4000; // `most` squares are remembered
 
 /** Points round a box, a little outside it, at most `apart` metres from one another along its sides: none of them in sight means the thing itself is not. */
 export function outside({min,max}, room = .5, apart = 2) {
@@ -91,6 +91,17 @@ export function createHidden(blocked, boxes, {ms = 1.2, near = fine, floor = sto
     }
     return shown = list;
   }
+  // Starts a look from where the camera is now at what lies ahead and is not settled yet: from its square `s` when that was looked at
+  // from about here, else from a spot of its own that is not remembered.
+  function glance(eye, level, ahead, s = null) {
+    const y = (level+1)*floor, some = boxes.map(ahead), rest = order.slice(next), before = rest.filter(i => some[i]);
+    own = s?.known ? s : null;
+    if (!stays(eye)) own = blocked(eye.x,y,eye.z,eye.x,y+60,eye.z) ? null : {at:[eye.x,y,eye.z],known:new Uint8Array(boxes.length)};
+    order = [...order.slice(0,next),...before,...rest.filter(i => !some[i])];
+    first = next;
+    front = own ? next+before.length : 0;
+    tried = 0;
+  }
   // The camera has left the spot: what was hidden from there alone is drawn until the squares round it are known.
   function leave() {
     list = list.slice();
@@ -110,10 +121,10 @@ export function createHidden(blocked, boxes, {ms = 1.2, near = fine, floor = sto
       settled = known;
       if (eye.y > highest || eye.x < bounds[0]-reach || eye.x > bounds[1]+reach || eye.z < bounds[2]-reach || eye.z > bounds[3]+reach) { last = ''; next = boxes.length; first = front = 0; early.clear(); return shown = null; }
       const away = Math.max(bounds[0]-eye.x,eye.x-bounds[1],bounds[2]-eye.z,eye.z-bounds[3]), square = away > across ? 3*coarse : away > off ? coarse : near;
-      const ix = Math.floor(eye.x/square), iz = Math.floor(eye.z/square), level = Math.max(0,Math.floor(eye.y/floor)), until = now()+ms;
-      const key = [square,ix,level,iz].join();
+      const ix = Math.floor(eye.x/square), iz = Math.floor(eye.z/square), level = Math.max(0,Math.floor(eye.y/floor));
+      const key = [square,ix,level,iz].join(), until = now()+(key !== last || first < front ? hurry : 1)*ms;
       if (key === last) {
-        if ((early.size || first < front) && !stays(eye)) { leave(); shown = list; }
+        if (next < boxes.length && shown && ahead && !stays(eye)) { leave(); glance(eye,level,ahead); shown = list; }
         return next < boxes.length && shown && !wait ? work(until) : shown;
       }
       last = key;
@@ -123,17 +134,12 @@ export function createHidden(blocked, boxes, {ms = 1.2, near = fine, floor = sto
       const round = [[1,0],[-1,0],[0,1],[0,-1],...near === fine ? [[1,1],[1,-1],[-1,1],[-1,-1]] : []].sort((a,b) => middle(a)-middle(b));
       const all = [[0,0],...round].map(([dx,dz]) => place(ix+dx,level,iz+dz,{x:eye.x,z:eye.z,own:!dx && !dz},square));
       eyes = all.filter(s => s.known);
-      own = all[0].known ? all[0] : null;
       early.clear();
       tried = first = front = 0;
       if (eyes.length < 3) { next = boxes.length; return shown = null; }
-      if (ahead) {
-        const some = boxes.map(ahead);
-        order = [...order.filter(i => some[i]),...order.filter(i => !some[i])];
-        front = stays(eye) ? some.filter(Boolean).length : 0;
-      }
       // What the squares know already holds at once; the rest is drawn until it is looked up.
       next = 0;
+      if (ahead) glance(eye,level,ahead,all[0]);
       list = Uint8Array.from(boxes,(_,i) => Number(eyes.every(s => s.known[i] === 2)));
       return work(until);
     }
