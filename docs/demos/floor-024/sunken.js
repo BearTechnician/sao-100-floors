@@ -388,6 +388,8 @@ export function createSunken(scene, sun = null) {
   return {
     barrier, prepare,
     get loaded() { return Boolean(town); },
+    /** Whether one stands in the old town, where the camera keeps the hero in view before a wall also without a fight. */
+    around:({x,z}) => field.on(x,-z),
     /** For a comparison: the town as it was before it drew only what is seen. */
     get before() { return before; },
     set before(on) { before = on; },
