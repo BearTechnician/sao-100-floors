@@ -14,12 +14,12 @@ const tints = {wave:0x6fb7ff,fish:0xff9a4a,oars:0x7fe08a};
 const foot = {snowman:.6,gifts:.75};
 // Metres from the player within which a laptop draws the full fir, and the one with the same tiers in fewer faces.
 const firNear = 15, firMid = 60;
-// Metres from which a phone draws the fir by points `phoneCell` metres apart (about three pixels there); the laptop's points from `firMid` on are `cell` apart.
-const firFar = 42, cell = .14, phoneCell = .2;
+// Metres from which a phone draws the fir by points `cell` metres apart, and `phoneCell` from `firLess` on (about three pixels there); a laptop by the first ones from `firMid` on.
+const firFar = 26, firLess = 42, cell = .14, phoneCell = .2;
 // Metres from which it is drawn by points farther apart.
 const firTiny = 120, wideCell = .35;
-// From here on it is under thirty lines high on a phone.
-const firDot = 220, dotCell = .6;
+// From here on it is under forty lines high.
+const firDot = 220, dotCell = .8, firDotPhone = 140;
 // Only these are modelled finely enough to show a near model; the others draw the low one at every distance (one draw call fewer each).
 // Metres from which the small pieces are drawn by points `size` metres apart.
 const bare = {laptop:45,phone:28}, size = .06;
@@ -302,11 +302,11 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern, wal
     const fine = Boolean(near) && !phone && away < (mid ? firNear+(near.visible ? 1.5 : 0) : firMid), middle = Boolean(mid) && !phone && !fine && away < firMid;
     if (near) near.visible = fine;
     if (mid) mid.visible = middle;
-    speck.visible = away > firDot-(speck.visible ? 5 : 0);
+    speck.visible = away > (phone ? firDotPhone : firDot)-(speck.visible ? 5 : 0);
     tiny.visible = !speck.visible && away > firTiny-(tiny.visible ? 2 : 0);
     const apart = !speck.visible && !tiny.visible && !fine && !middle && away > (phone ? firFar : firMid)-(far.visible || less.visible ? 2 : 0);
-    far.visible = apart && !phone;
-    less.visible = apart && phone;
+    less.visible = apart && phone && away > firLess-(less.visible ? 2 : 0);
+    far.visible = apart && !less.visible;
     low.visible = !speck.visible && !tiny.visible && !fine && !middle && !apart;
     for (const [mesh,all,few] of little) mesh.geometry = away > 17 ? few : all;
     if (hooked) {

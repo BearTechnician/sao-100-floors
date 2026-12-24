@@ -295,8 +295,17 @@ export async function start() {
   mergeFlat(T,boat);
   const buoy = new T.Group();
   scene.add(buoy);
-  prop('Buoy',buoy,[0,0,0]);
-  prop('Pennant',buoy,[0,1.68,0],Math.PI/2);
+  // Something small on the harbour, by points `cell` metres apart from `swap` metres on.
+  const coarseFrom = (object, cell, swap) => {
+    const plain = new T.Mesh(distant(T,object.geometry,cell),object.material);
+    plain.position.copy(object.position); plain.quaternion.copy(object.quaternion); plain.scale.copy(object.scale);
+    plain.userData.flat = true;
+    object.parent.add(plain);
+    object.updateWorldMatrix(true,false);
+    farView.add(object,{stand:plain,swap});
+  };
+  coarseFrom(prop('Buoy',buoy,[0,0,0]),.3,130);
+  coarseFrom(prop('Pennant',buoy,[0,1.68,0],Math.PI/2),.3,130);
   buoy.position.set(-434,0,7.5); // where the waves lift it, below
   farView.add(buoy,{wall:behindHouses});
   scene.add(boat);
@@ -685,6 +694,7 @@ const nearLayer = createNearLayer({scene,camera});
   const turnBoard = await makeClerk(scene,notice,prop,level);
   farView.add(turnBoard.model,{size:1.8});
   farView.add(notice,{wall:behindHouses});
+  for (const part of notice.children.filter(o => o.isMesh && (o.geometry.index?.count ?? 0) > 300)) coarseFrom(part,.2,130);
   farView.add(turnBoard.rope,{wall:behindHouses});
   const board = new T.Group();
   board.position.set(-10,3.75,-8);

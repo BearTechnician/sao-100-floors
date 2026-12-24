@@ -7,8 +7,8 @@ import { terrain } from './reed-ground.js';
 import { distant, lightShadow, smallCoarse } from './fewer.js';
 
 // Metres from which the lanterns of the tree are drawn coarser (the small parts of the mast too), coarser still, and only in outline.
-const coarser = {laptop:20,phone:11}, plainer = {laptop:45,phone:20}, outline = {laptop:80,phone:32};
-const nearRange = {laptop:62,phone:30};
+const coarser = {laptop:20,phone:11}, plainer = {laptop:45,phone:20}, outline = {laptop:80,phone:22};
+const nearRange = {laptop:62,phone:18};
 
 // `height(x, z)` is the ground under a point of the scene; `open` tells whether the event is on.
 export async function placeWinter(scene, {height, open}) {
