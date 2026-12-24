@@ -1,7 +1,7 @@
 // 尼德拉特城鎮、五個野外區地標、石窟入口與兩個佔位房間（簡化幾何，同材質合併）
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ROUTE, heightAt, rng, routeDist } from './data.js';
-import { Kit, G, LIFT, onFloor, roofGeo, arch } from './kit.js';
+import { Kit, G, LIFT, onFloor, poolLight, roofGeo, arch } from './kit.js';
 import { HALL } from './ground.js';
 import { worldMaterial, GRASS_HOLES } from './dress.js';
 import { thinWall } from './sight.js';
@@ -232,7 +232,7 @@ vec3 sluiceK = vec3(1.0), sluiceAdd = vec3(0.0);
     sluiceK *= mix(1.0, 0.72, cap * (1.0 - floorF)); // 前景石欄頂壓暗（光照後才看得出）
   } }`); };
     const pk = mat.customProgramCacheKey?.bind(mat); mat.customProgramCacheKey = () => (pk ? pk() : '') + 'sluice-r30'; }
-  const cave = k.mesh(mat); cave.name = 'cave'; cave.receiveShadow = true;
+  const cave = k.mesh(poolLight(mat)); cave.name = 'cave'; cave.receiveShadow = true;
   const lamps = glow.mesh(new T.MeshBasicMaterial({ vertexColors: true }));
   const swirl = new T.Group();
   for (let i = 0; i < 4; i++) {

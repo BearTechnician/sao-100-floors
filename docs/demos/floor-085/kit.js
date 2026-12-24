@@ -126,3 +126,18 @@ export function blobField(pts, heightAt, name = 'blob-field') {
   const m = new T.Mesh(mergeGeometries(gs), blobMaterial()); m.name = name; m.renderOrder = 1;
   return m;
 }
+
+// 石廳裡主角腳邊的地面亮一些，深色衣服才不會融進暗的地板：直接加在地面材質上，不多一盞燈也不多一次繪製。
+// 只給 worldMaterial 的材質（要有 vW2、vN2）；值是主角的 x、z 與強度，由 world.js 每幀設定
+export const heroPool = { value: new T.Vector4() };
+export function poolLight(material) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey?.bind(material);
+  material.onBeforeCompile = (sh, r) => {
+    before?.call(material, sh, r); if (!sh.fragmentShader.includes('vW2')) return;
+    sh.uniforms.heroPool = heroPool;
+    sh.fragmentShader = 'uniform vec4 heroPool;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `if (heroPool.w > 0. && vN2.y > .6) { vec2 d = vW2.xz - heroPool.xy; outgoingLight += (diffuseColor.rgb * vec3(.5, .56, .56) + vec3(.012, .024, .026)) * heroPool.w * exp(-dot(d, d) / 30.); }
+#include <opaque_fragment>`);
+  };
+  material.customProgramCacheKey = () => (key ? key() : '') + 'hero-pool';
+  return material;
+}

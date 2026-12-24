@@ -463,9 +463,9 @@ export class Fight {
     if (this.tri.engaged && !this.tri.dead) for (const e of this.tri.update(dt, () => this.biteTarget())) this.bossEvent(e);
     if (this.bite && this.bite.act.paused && this.tri.exposed[this.bite.head] <= 0) { this.bite.act.paused = false; this.bite = null; }
     if (this.bossFlash > 0 || this.bossFlashOn) { this.bossFlashOn = this.bossFlash > 0; this.bossFlash = Math.max(0, this.bossFlash - dt);
-      if (!this.bossMats) { this.bossMats = []; this.boss.g.traverse((o) => { const mt = o.isMesh && o.material; if (mt && 'emissive' in mt && !this.bossMats.includes(mt)) { mt.userData.flash = { value: 0 }; const prev = mt.onBeforeCompile;
+      if (!this.bossMats) { this.bossMats = []; this.boss.g.traverse((o) => { const mt = o.isMesh && o.material; if (mt && 'emissive' in mt && !this.bossMats.includes(mt)) { mt.userData.flash = { value: 0 }; const prev = mt.onBeforeCompile, own = mt.customProgramCacheKey(); // three 預設以 onBeforeCompile 的文字當鍵：換掉之前先記下，否則有沒有邊光的材質會共用同一支程式，打中一次後邊光就不見
         mt.onBeforeCompile = (sh, r) => { prev?.call(mt, sh, r); sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
-        const k0 = mt.customProgramCacheKey?.bind(mt); mt.customProgramCacheKey = () => (k0 ? k0() : '') + 'boss-flash-r26'; mt.needsUpdate = true; this.bossMats.push(mt); } }); }
+        mt.customProgramCacheKey = () => own + 'boss-flash-r26'; mt.needsUpdate = true; this.bossMats.push(mt); } }); }
       for (const mt of this.bossMats) mt.userData.flash.value = (this.bossFlash / 0.12) * 0.35; }
     for (const k in this.biteRings) { const r = this.biteRings[k]; if (r.g.visible) { r.t += dt; fill(r, r.t / r.tele); } }
     if (this.waveG.visible) {

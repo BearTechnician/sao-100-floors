@@ -18,7 +18,7 @@ import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, bu
 import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud } from './hud.js';
 import { Collider } from './collide.js';
-import { Kit, LIFT, blobShadow, hallDisc, onFloor } from './kit.js';
+import { Kit, LIFT, heroPool, blobShadow, hallDisc, onFloor } from './kit.js';
 import { loadModels, placeBuildings, Foes, Boss } from './models.js';
 import { Quest, SLUICE, INN_PRICE, SPOTS as QSPOTS, minimapPois } from './quest.js';
 import { Sfx, stepSurface } from './sfx.js';
@@ -45,7 +45,8 @@ import { createBossEntrance } from './entrance.js';
 import { createPace } from './pace.js';
 import { lookOf } from './look.js';
 import { updateSight } from './sight.js';
-import { lightPeople, lightBeast, setPeopleLight } from '../../shared/anime/people-light.js';
+import { createHallView } from './fight-view.js';
+import { lightPeople, lightLead, lightBeast, setPeopleLight, setLeadLight } from '../../shared/anime/people-light.js';
 import { createTargetOutline } from '../../shared/outline/target.js';
 import { createDynres, enabled as dynresOn } from '../../shared/dynres/dynres.js';
 import { initialQuality, sampleQuality } from '../../shared/dynres/quality.js';
@@ -374,7 +375,7 @@ if (hero) for (const [k, run] of [['attack', () => hero.attack()], ['skill', (id
 }
 // 夜晚與石廳裡人物的臉仍看得清楚，魔物有冷色輪廓（共用 people-light）；主角換人時同樣套用
 for (const f of foes.list) f.g.traverse((o) => { if (o.isMesh) lightBeast(o.material); });
-if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => lightPeople(h.holder)).catch(() => {});
+if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => lightLead(h.holder)).catch(() => {});
 // 音速衝擊鍵（L）的特寫：先停住戰鬥、喊出招式名，再出招（burst.js，共用 docs/shared/burst）
 const burst = hero ? createHeroBurst({ chief: { view: () => entrance.view() }, fight, hero, foes, boss, state, collider, heightAt: groundAt, canvas: renderer.domElement }) : null;
 const entrance = createBossEntrance({ fight, boss, state, top: (x, y) => Math.max(meshTop(x, y), groundAt(x, y)), win: window });
@@ -478,6 +479,7 @@ let returnSeen = store.getItem(KEYS.returnSeen) === '1';
 let stepPhase = 0;
 const TALL = new Set(['cliff', 'ruin', 'grotto']);
 let camRoom = 99;
+const hallView = createHallView({ camera, state, fight, boss, collider, ground: groundAt }); // 首領戰的鏡頭與介面
 const foot = { x: 1e9, y: 0, h: 0, off: 0 };
 
 function travel(n) {
@@ -869,17 +871,19 @@ function frame() {
   blds.dark.material.opacity = Math.max(0, Math.min(1, (Math.hypot(camera.position.x - blds.dark.position.x, camera.position.z - blds.dark.position.z) - 9) / 6)); blds.dark.visible = blds.dark.material.opacity > 0; // 走近石門：漆黑的門洞淡出，露出後面的路
   camera.position.set(cx, ch, -cy);
   camera.lookAt(state.x, ph + 1.5, -state.y);
+  hallView.update(dt, { off: !!photo?.busy, cut: entrance.entering, holding: drags.size > 0 });
   if (entrance.entering) entrance.aim(camera); else if (burst?.cutting) burst.aim(camera, ph); // 特寫鏡頭
   camera.updateMatrixWorld();
   rollDust.update(dt, camera);
   { const v = feel.step(dt, hud.open || story.open || cutting()); camera.position.x += v.x; camera.position.y += v.y; camera.position.z += v.z; camera.rotateZ(v.roll); }
   photo?.update(dt); // 合照：鏡頭與三人姿勢，在本層鏡頭之後；下面的距離剔除用合照鏡頭
   if (photo?.busy) photoTrim.update();
+  hallView.tags();
   shud?.hp(fight.pc.hp, PLAYER.hp);
   skyset.follow(camera);
   sun.position.set(state.x + SUN_DIR.x * 150, ph + SUN_DIR.y * 150, -state.y + SUN_DIR.z * 150); sun.target.position.set(state.x, ph, -state.y);
   { const g = story.target(), id = g === QSPOTS.plate ? 'plate' : g === QSPOTS.lever || g === QSPOTS.spyLever ? 'lever' : null; goalGlow.update(id && Math.hypot(state.x - g.x, state.y - g.y) < 40 ? id : null, dt, story.open || hud.open || !!photo?.busy); }
-  updateSight(player.position, dt, { indoors: inTunnel || Math.hypot(state.x - NODES[8].x, state.y - NODES[8].y) < 40, on: !photo?.busy });
+  updateSight(player.position, dt, { indoors: inTunnel || Math.hypot(state.x - NODES[8].x, state.y - NODES[8].y) < 40, on: !photo?.busy, foe: hallView.foe });
   moon.position.set(camera.position.x + 240, camera.position.y + 320, camera.position.z - 420); moon.lookAt(camera.position);
   water.userData.uni.uMoon.value.set(240, 320, -420).normalize();
   moonStreak.visible = state.night && water.visible && Math.hypot(state.x - NODES[4].x, state.y - NODES[4].y) < 240;
@@ -947,12 +951,12 @@ function frame() {
     const h9 = NODES[8], w = Math.max(0, Math.min(1, (70 - Math.hypot(state.x - h9.x, state.y - h9.y)) / 30));
     if (state.night) { hemi.intensity = 1.0; sun.intensity = 0.45; scene.fog.color.set('#122a44'); scene.fog.near = 22; scene.fog.far = FAR * 0.5; }
     if (w > 0) {
-      hemi.intensity *= 1 - 0.78 * w; sun.intensity *= 1 - 0.9 * w;
+      hemi.intensity *= 1 - (lowSpec ? 0.45 : 0.78) * w; sun.intensity *= 1 - 0.9 * w;
       scene.fog.color.lerp(hallFog, w); scene.fog.near = scene.fog.near * (1 - w) + 18 * w; scene.fog.far = scene.fog.far * (1 - w) + 140 * w;
     }
     for (const l of hallSet.lights) l.intensity = 40 + 110 * w;
     hallGlow.visible = w > 0;
-    setPeopleLight(state.night ? 1 : w);
+    setPeopleLight(state.night ? 1 : w); setLeadLight(w); heroPool.value.set(state.x, -state.y, 0, w); // 主角在暗的石廳裡輪廓有光，黑衣仍是黑的
   }
   { // R29 分區打光與調色：依玩家離各節點距離混合（不加模型、不加燈，桌機走後製、手機只調光強）
     const u = post.comp.uniforms, acc = { sky: [0, 0, 0], tint: [0, 0, 0], sat: 0, vig: 0, con: 0, hemi: 0, sun: 0 }; let tw = 0;
@@ -991,7 +995,7 @@ live.hud = hud; if (store.problem()) hud.flash(store.problem());
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  hero, burst, entrance, switchHero, photo, photoEstimate: () => photoEstimate, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, store, life, LIFE_DATA, tools, potions, usePotion,
+  hero, burst, entrance, hallView, switchHero, photo, photoEstimate: () => photoEstimate, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, store, life, LIFE_DATA, tools, potions, usePotion,
   blocked: (x, y) => collider.blocked(x, y, 0.4), ground: groundAt, canClimb,
   get gameTime() { return gameTime; },
   get quality() { return { level, trim, scale: dynres.scale, ratio: renderer.getPixelRatio(), fixed: fixedLevel, ...look }; },

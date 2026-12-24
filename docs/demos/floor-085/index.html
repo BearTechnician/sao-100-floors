@@ -48,7 +48,7 @@ body.night header,body.night .btns button{border-color:rgba(160,200,255,.45)}
 #pstatus{color:#ffb4a0;min-height:14px}
 #bossbar{position:fixed;left:0;top:12px;box-sizing:border-box;width:min(520px,60vw);padding:8px 12px;display:none;z-index:5}
 #bossbar.on{display:block}
-#bossbar h3{margin:0;font-size:14px;display:flex;justify-content:space-between}
+#bossbar h3 i{font-style:normal}#bossbar h3{margin:0;font-size:14px;display:flex;justify-content:space-between}
 #bhpfill{background:#d8434a}
 #bheads{display:flex;gap:6px;font-size:12px;flex-wrap:wrap}
 #bheads span{border:2px solid;border-radius:6px;padding:1px 6px}
@@ -151,6 +151,7 @@ html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidde
 <!-- 共用介面外框（第 24 層同款）與 SAO 選單視窗，放在本層樣式之後 -->
 <link rel="stylesheet" href="../../shared/status-hud/frame.css">
 <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
+<link rel="stylesheet" href="./fight-view.css">
 </head>
 <body>
 <div id="stage"></div>
@@ -179,7 +180,7 @@ html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidde
 <div id="fade"></div>
 <div id="subtitle" aria-live="polite"><b></b><span></span></div>
 <div id="tracker" class="panel" aria-live="polite"></div>
-<div id="bossbar" class="panel"><h3><span>三頭漩渦 The Maelstrom Of Trihead</span><span id="bbars"></span></h3><div class="bar"><i id="bhpfill"></i></div><div id="bheads"></div><div id="bseal"></div></div>
+<div id="bossbar" class="panel"><h3><span>三頭漩渦<i> The Maelstrom Of Trihead</i></span><span id="bbars"></span></h3><div class="bar"><i id="bhpfill"></i></div><div id="bheads"></div><div id="bseal"></div></div>
 <div id="foebar" data-name=""><i></i></div>
 <div id="dmg"></div><div id="headtags"></div>
 <button id="prompt"></button>

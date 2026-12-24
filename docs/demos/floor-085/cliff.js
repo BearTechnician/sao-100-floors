@@ -4,7 +4,7 @@ import * as T from '../floor-041/three.module.min.js';
 import { glb } from './glb.js';
 import { NODES, heightAt, rng } from './data.js';
 import { Kit } from './kit.js';
-import { thinProp } from './sight.js';
+import { thinHall } from './sight.js';
 import { Collider } from './collide.js';
 import { addShell, addSolid, layTreads } from './ground.js';
 import { mergeMeshes } from './static-batch.js';
@@ -242,6 +242,13 @@ export function buildHallCliffs(scene, kit, lowSpec, collider) {
   for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + 0.5, x = h9.x + Math.cos(a) * 34.5, y = h9.y + Math.sin(a) * 34.5; P.add('crystal_ground', x, y, hh + 0.3, r() * 6, 1.3); }
   P.solid(collider, /crystal_ground/);
   const meshes = P.build(scene, 'hall', { shadow: false });
+  // 水晶在首領戰會變透；材質和石窟、圓頂共用，所以這裡用自己的一份
+  const own = new Map();
+  for (const q of meshes.filter((o) => /crystal/.test(o.name))) {
+    const m = q.material;
+    if (!own.has(m)) own.set(m, thinHall(Object.assign(m.clone(), { onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey })));
+    q.material = own.get(m);
+  }
   // 金色底座：水晶柱下的冠狀台座（圓台＋一圈尖瓣＋綠寶石），合併成一次繪製
   const k = new Kit();
   for (const v of lights) {
@@ -251,7 +258,7 @@ export function buildHallCliffs(scene, kit, lowSpec, collider) {
     for (let j = 0; j < 8; j++) { const b = (j / 8) * Math.PI * 2; k.add(new T.ConeGeometry(0.42, 1.3, 4), '#e0bb5c', x + Math.cos(b) * 1.5, y + 2.9, z + Math.sin(b) * 1.5, Math.sin(b) * 0.25, 0, -Math.cos(b) * 0.25); }
     k.add(new T.OctahedronGeometry(0.35, 0), '#4fe0c0', x, y + 1.6, z + 1.65);
   }
-  const bases = k.mesh(thinProp(new T.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: '#ffe2a0' })));
+  const bases = k.mesh(thinHall(new T.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: '#ffe2a0' })));
   bases.name = 'hall-crystal-bases'; scene.add(bases); meshes.push(bases);
   // 天井：圓頂頂端的光柱（加色漸層圓錐，交叉數道）
   const top = hh + 2 + 21 * ds, tex = shaftTexture();
@@ -289,7 +296,7 @@ export function buildHallCliffs(scene, kit, lowSpec, collider) {
     const arc = i % 4 === 1 ? Math.PI * 0.55 : Math.PI; // 每四拱斷一拱
     ck.add(new T.TorusGeometry(span / 2, 0.55, 4, 10, arc), '#b3ad9e', mx, Math.min(p.top, q.top) - 0.2, -my, 0, yaw, 0); // TorusGeometry 在 XY 平面，繞 y 轉到柱間連線
   }
-  const cols = ck.mesh(thinProp(new T.MeshLambertMaterial({ vertexColors: true })));
+  const cols = ck.mesh(thinHall(new T.MeshLambertMaterial({ vertexColors: true })));
   cols.name = 'hall-colonnade'; scene.add(cols); meshes.push(cols);
   return { meshes, crystalPts: lights };
 }
