@@ -73,7 +73,9 @@ def instrument(route):
         get groupPhoto(){ return groupPhoto; },
         hours(){ return clock.time.hours; },
         get fight(){ return typeof fight === 'undefined' ? null : fight; },
-        teleport(x,z){ player.position.set(x,.8,z); },
+        // The camera goes along at once, as in the game's own travel. Left to the next step, it could draw one frame from the old
+        // place with what is near the new one, and whatever that shows is uploaded and stays.
+        teleport(x,z,y=.8){ player.position.set(x,y,z); follow(0); },
         face(yaw){ actions.dispatch({id:'camera.look',dx:(actions.yaw-yaw)/.008}); },
         read(){return {rain:sky.rain.visible, fog:scene.fog.density,
           flip, hand:notice.rotation.x, lights:scene.children.filter(
