@@ -1,4 +1,4 @@
-"""Triangles of the whole frame, every pass counted, in eleven views on a phone and a laptop.
+"""Triangles of the whole frame, every pass counted, in fourteen views on a phone and a laptop.
 This is a ratchet, NOT the budget. The budget is 50,000 triangles on a phone and 120,000 on a laptop for each view, and it has not
 been raised: these views are under it, and the module prints by how much. It fails only when a view costs more than MEASURED plus 5%,
 so that nothing gets worse. After a reduction, lower MEASURED to the printed numbers; never raise it."""
@@ -15,16 +15,21 @@ VIEWS = {
 }
 # The heaviest places of the walk between the travel points, with the year-end decorations on and in the heaviest of their headings.
 WINTER = {
+    "by the fir": ((10, -16, .8), .39, True),
     "canal street": ((-44, 0, .8), 2.75, True),
+    "north street": ((0, -40, .8), 1.57, True),
+    "west gate": ((-131.9, 0, .8), 3.14, True),
     "harbor corner": ((-430, -10, .8), 2.75, False),
-    "causeway": ((0, -1547, .8), 0, False),
+    "causeway": ((0, -1547, .8), 1.57, False),
     "reed shore": ((-5, -1460, .8), 5.24, False),
-    "reed mud": ((-22, -1460, .22), 3.3, False),
+    "reed mud": ((-34, -1470, .2), 2.36, False),
 }
 # The highest frame of several runs, by day.
 MEASURED = {
-    "laptop": {"plaza": 101_997, "market": 78_776, "north canal": 89_121, "sunken town": 64_897, "harbor": 81_525, "isle": 104_047},
-    "phone": {"plaza": 41_389, "market": 33_853, "north canal": 38_995, "sunken town": 30_360, "harbor": 30_045, "isle": 38_680},
+    "laptop": {"plaza": 101_997, "market": 78_776, "north canal": 89_121, "sunken town": 64_897, "harbor": 81_525, "isle": 104_047,
+               "by the fir": 112_363, "canal street": 87_557, "north street": 87_222, "west gate": 90_106, "harbor corner": 105_195, "causeway": 72_949, "reed shore": 75_644, "reed mud": 111_306},
+    "phone": {"plaza": 41_389, "market": 33_853, "north canal": 36_715, "sunken town": 30_360, "harbor": 30_045, "isle": 38_680,
+              "by the fir": 44_893, "canal street": 45_562, "north street": 43_557, "west gate": 46_574, "harbor corner": 48_385, "causeway": 41_278, "reed shore": 36_678, "reed mud": 46_660},
 }
 SCREENS = {"laptop": dict(viewport=dict(width=1600, height=900)),
            "phone": dict(viewport=dict(width=844, height=390), device_scale_factor=2, has_touch=True, is_mobile=True)}
