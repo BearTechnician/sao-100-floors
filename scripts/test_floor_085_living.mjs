@@ -1,5 +1,6 @@
 // 第 85 層從第 24 層共用過來的項目：地面預兆、街上的人、近景天氣、異常狀態（[菁英] 在 test_floor_085_elite.mjs）。
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import * as T from '../docs/demos/floor-041/three.module.min.js';
@@ -19,6 +20,19 @@ test('預兆的範圍就是原本會受傷的範圍：蕈菇是圓，其他是�
     const hurt = S.aoe ? d < S.reach : d < S.reach + 0.4 && angDiff(Math.PI - yaw, Math.atan2(px - x, py - y)) < 1.1;
     assert.equal(covers(foeArea(kind, x, y, yaw), px, -py), hurt, kind);
   }
+});
+
+// 直線的 length 只往前延伸：起點沒有退到身體後面，緊貼在背後的人就會在標示外受傷
+const lineReaches = (a, foe, body) => a.length === undefined || [0, 0.5, 1].every((k) => covers(a, foe.x - Math.sin(a.facing) * body * k, foe.z - Math.cos(a.facing) * body * k));
+test('沒有任何預兆是起點停在身體中心的直線', () => {
+  const foe = { x: 3, z: -8 };
+  for (const kind of Object.keys(FOE_STATS)) for (const yaw of [0, 0.9, 2.7, -1.6]) assert.ok(lineReaches(foeArea(kind, foe.x, -foe.z, yaw), foe, 1), kind);
+  // 首領的預兆直接寫在 fight.js：有人改用直線時，要先在這裡補上檢查
+  const shows = [...readFileSync(new URL('../docs/demos/floor-085/fight.js', import.meta.url), 'utf8').matchAll(/\.show\(\{([^}]*)\}\)/g)].map((m) => m[1]);
+  assert.ok(shows.length && shows.every((s) => /radius:/.test(s) && !/length:/.test(s)), shows.join(' | '));
+  // 這個檢查抓得到錯的寫法
+  const wrong = { ...foe, facing: 0.9, length: 7, width: 2.6 }, right = { x: foe.x - Math.sin(0.9), z: foe.z - Math.cos(0.9), facing: 0.9, length: 8, width: 2.6 };
+  assert.ok(!lineReaches(wrong, foe, 1) && lineReaches(right, foe, 1 - 1e-6));
 });
 
 test('預兆貼著高低不平的地面、在鞋底下，水平方向的形狀不變；被擊退時跟著走', () => {
