@@ -51,6 +51,7 @@ test('預兆跨在圓廳那種台階上時沿著邊緣摺下去，高的那一�
 });
 
 const { STREETS, CROWD, POOL, openRoutes, avoid } = await import('../docs/demos/floor-085/townsfolk.js');
+const { SPELL, FADE, spellAt, createWeather } = await import('../docs/demos/floor-085/weather.js');
 const { bake, coarse, mergeByNode } = await import('../docs/demos/floor-085/static-batch.js');
 const { routeDist } = await import('../docs/demos/floor-085/data.js');
 
@@ -60,6 +61,19 @@ test('街上的人只走廣場石板與土路；路中間被擋住的整條不�
   assert.deepEqual(openRoutes((x, y) => !(Math.hypot(x, y) > 40)).map((r) => r.id), STREETS.filter((s) => s.id !== 'north-street').map((s) => s.id));
   assert.ok(CROWD.phone < CROWD.laptop && CROWD.laptop <= POOL);
   const me = { x: 1, y: 2 }, npc = { x: 5, y: 5 }; assert.deepEqual(avoid(me, [npc]), [npc, me, me]);
+});
+
+test('天氣每段頭尾漸變，換段的那一刻強度是零', () => {
+  for (let i = 0; i < 400; i++) { assert.ok(spellAt(i * SPELL).k === 0); const mid = spellAt((i + 0.5) * SPELL); assert.equal(mid.k, mid.type === 'clear' ? 0 : 1); }
+  let last = spellAt(0).k; for (let ms = 0; ms < SPELL * 6; ms += 250) { const { k } = spellAt(ms); assert.ok(Math.abs(k - last) <= 250 / FADE + 1e-9); last = k; }
+});
+
+test('晴天不動原本的光與霧，也不建立雨層；頭上有岩頂時雨天也一樣', () => {
+  const camera = new T.PerspectiveCamera(), light = () => ({ fog: { near: 10, far: 100 }, sun: { intensity: 2 }, hemi: { intensity: 1 }, sky: new T.Color(1, 1, 1), ridges: [{ material: { opacity: 0 } }] });
+  for (const [want, covered] of [['clear', false], ['rain', true], ['fog', true]]) {
+    const w = createWeather({ scene: new T.Scene(), camera, low: false, want }), l = light(); w.update(0.016, { hour: 12, covered, mist: 0, light: l });
+    assert.equal(w.layer, null); assert.deepEqual([l.fog.near, l.fog.far, l.sun.intensity, l.sky.r, l.ridges[0].material.opacity], [10, 100, 2, 1, 1]);
+  }
 });
 
 test('合併小道具：三角形數、位置與每個實例的顏色都不變', () => {

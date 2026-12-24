@@ -53,6 +53,7 @@ import { createFloorPhoto } from './group-photo-floor.js';
 import { createFeel, hitStop, browserVibrate } from '../../shared/feel/feel.js';
 import { buildP2Props } from './p2-props.js';
 import { createTownsfolk } from './townsfolk.js';
+import { createWeather } from './weather.js';
 import { glb } from './glb.js';
 import { loadCliffKit, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
 
@@ -400,6 +401,7 @@ for (const n of [...Object.values(story.npcs), ...story.folk]) lightPeople(n.g);
 // 街上走動的人（townsfolk.js，共用 town-life）；拍照時先離場
 const townsfolk = createTownsfolk({ scene, camera, glb, collider, ground: groundAt, low: lowSpec, shown: () => !photo?.busy });
 const standing = [...Object.values(story.npcs), ...story.folk].map((n) => ({ get x() { return n.g.position.x; }, get y() { return -n.g.position.z; } }));
+const weather = createWeather({ scene, camera, low: lowSpec, want: params.get('weather') });
 // 目前任務目標的暖色描邊（共用 outline，和第 24 層相同）；只有機關房的導板與拉桿是獨立模型
 const goalGlow = createTargetOutline(T, mergeVertices, { plate: [story.sl.plate], lever: [story.sl.armG] });
 const sfx = new Sfx(music);
@@ -963,6 +965,9 @@ function frame() {
     u.sat.value = mx(acc.sat, 1); u.vig.value = mx(acc.vig, 0.45); u.con.value = mx(acc.con, 1);
     hemi.intensity *= mx(acc.hemi, 1); sun.intensity *= mx(acc.sun, 1);
     skyset.sky.material.color.setRGB(mx(acc.sky[0], 1), mx(acc.sky[1], 1), mx(acc.sky[2], 1)); // R31：迷樹天空偏藍、提亮
+    // 天氣（weather.js）：洞裡、圓廳與石窟谷道有岩頂，不下雨
+    const by = (id, r) => { const n = NODES.find((m) => m.id === id); return Math.max(0, Math.min(1, (r - Math.hypot(state.x - n.x, state.y - n.y)) / 40)); };
+    weather.update(dt, { hour: gameHour(state.night), covered: inTunnel || by('hall', 60) > 0 || by('sluice', 60) > 0, mist: by('shroud', 110), light: { fog: scene.fog, sun, hemi, sky: skyset.sky.material.color, ridges: skyset.ridges.children } });
   }
   if (dist < 40 && hud.discover(node.id) && hud.open) hud.drawBig();
   if (dist < 40) quest.unlock('zones', node.id);
@@ -985,7 +990,7 @@ live.hud = hud; if (store.problem()) hud.flash(store.problem());
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  hero, burst, switchHero, photo, townsfolk, photoEstimate: () => photoEstimate, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, store, life, LIFE_DATA, tools, potions, usePotion,
+  hero, burst, switchHero, photo, townsfolk, weather, photoEstimate: () => photoEstimate, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, store, life, LIFE_DATA, tools, potions, usePotion,
   blocked: (x, y) => collider.blocked(x, y, 0.4), ground: groundAt, canClimb,
   get gameTime() { return gameTime; },
   get quality() { return { level, trim, scale: dynres.scale, ratio: renderer.getPixelRatio(), fixed: fixedLevel, ...look }; },

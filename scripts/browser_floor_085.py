@@ -20,6 +20,8 @@ MG_DIR = os.environ.get("F085_MINIGAMES")
 
 
 class Handler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".mjs": "text/javascript"}  # Windows 的預設是 text/plain，瀏覽器不收
+
     def log_message(self, *a):
         pass
 

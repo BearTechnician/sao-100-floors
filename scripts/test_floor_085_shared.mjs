@@ -31,6 +31,7 @@ const SHARED = {
   'shared/shop/shop.js': ['createShop'],
   'shared/ground-warn/ground-warn.js': ['createGroundWarn'],
   'shared/town-life/index.js': ['createTownCrowd', 'fit', 'routeFrom'],
+  'shared/near-weather/near-weather.mjs': ['createNearWeather'],
   'shared/burst/burst-cinema.js': ['createCinema'],
   'shared/burst/burst-overlay.js': ['createBurstOverlay'],
   'demos/floor-024/hero-shade.js': ['loadHero', 'outlineOnly'],
