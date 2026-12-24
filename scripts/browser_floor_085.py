@@ -130,7 +130,8 @@ def phase3(page, out):
     wait_game(page, 1.5, "window.__fl === 1 && __hm.hp < __hm.max && !!(__hm.white && __hm.white.materials.length)")
     fb = ev("[!!(__hm.white && __hm.white.materials.length), window.__fl === 1, __hm.hp < __hm.max]")
     assert all(fb), f"no hit feedback {fb}"
-    for _ in range(16):
+    for _ in range(40):  # 一般魔物改為約十下倒（原本五、六下），每一下還會被打退一點：給足時間，離遠了就走回去
+        ev("(() => { const f = __f085, o = window.__hm; if (Math.hypot(o.x - f.state.x, o.y - f.state.y) > 2.6) { f.place(o.x, o.y - 2.2, 0); f.state.camYaw = 0; } })()")
         page.keyboard.press("KeyJ"); wait_game(page, 0.25, f"__f085.fight.kills > {k0}")
         if ev("__f085.fight.kills") > k0:
             break
@@ -308,7 +309,7 @@ def main():
               s.skip(); await raf(); out.after = f.pose; return out; }})()""")
             assert r["near"] == fid and r["open"] and r["pose"] == "Talk" and r["who"], f"local {fid} not talkable {r}"
             assert r["pic"] and f"/portraits/{fid}_" in r["pic"], f"portrait missing for {fid} {r}"
-            assert r["after"] == ("Walk" if fid == "child" else "Idle"), f"local {fid} pose after talk {r}"
+            assert r["after"] == "Idle", f"local {fid} pose after talk {r}"
         # 商販：聊完開店；點購買扣 Col、進背包、換台詞；關店後收到告別句
         r = page.evaluate("""(() => { const f = __f085, u = f.shopUI, open = u.open, c0 = f.wallet.col(), n0 = f.bag.count('f085_vendor_salt');
           document.querySelector('#shoplist li[data-buy="f085_vendor_salt"] button').click();

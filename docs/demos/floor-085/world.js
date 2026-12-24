@@ -359,9 +359,9 @@ const music = new Music(document.getElementById('mutebtn'), store);
 const ok = (x, y) => walkable(x, y) && !collider.blocked(x, y, 0.4);
 const step = (nx, ny) => ok(nx, ny) && canClimb(state.x, state.y, nx, ny);
 // 站的地方突然有東西（導板轉過來、街坊換位置）：退到最近能站的地方，不會卡住
-function unstick() {
+function unstick(dt) { // 慢慢滑出來，不是一格跳開，鏡頭才不會跟著跳
   if (ok(state.x, state.y)) return;
-  for (let d = 0.2; d <= 3; d += 0.2) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, x = state.x + Math.sin(a) * d, y = state.y + Math.cos(a) * d; if (ok(x, y)) { state.x = x; state.y = y; return; } }
+  for (let d = 0.2; d <= 3; d += 0.2) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, x = state.x + Math.sin(a) * d, y = state.y + Math.cos(a) * d; if (ok(x, y)) { const k = Math.min(1, 6 * dt / d); state.x += (x - state.x) * k; state.y += (y - state.y) * k; return; } }
 }
 function tryMove(nx, ny) {
   if (step(nx, ny)) { state.x = nx; state.y = ny; }
@@ -815,7 +815,7 @@ function frame() {
   const mm = cutting() ? 0 : fight.moveMul();
   const mag = Math.min(1, Math.hypot(fx, fy)) * (mm > 0 ? 1 : 0);
   if (mag > 0.08) {
-    unstick();
+    unstick(dt);
     const speed = pace.speed({ move: mag, stick: shud ? 0 : Math.hypot(...face.vec()), held: keys.has('ShiftLeft') || keys.has('ShiftRight') || runToggle, boss: fight.tri.engaged && !fight.tri.dead }) * mm;
     const dir = state.camYaw + Math.atan2(fx, fy);
     tryMove(state.x + Math.sin(dir) * speed * dt, state.y + Math.cos(dir) * speed * dt);
