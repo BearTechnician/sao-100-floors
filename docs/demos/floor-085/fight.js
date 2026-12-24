@@ -1,8 +1,11 @@
 // 第 85 層戰鬥：玩家連擊／劍技／翻滾／格擋、野外魔物追擊與預兆攻擊、三頭漩渦 Boss 戰與結算。
 // 規則與數值在 combat.js（純邏輯），這裡負責畫面、動作與輸入。
 import * as T from '../floor-041/three.module.min.js';
-import { PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD, angDiff , FOE_BODY, foeExp, bossExp, rollShare } from './combat.js';
+import { BOSS_COL } from './drops.js';
+import { EarlyTap, PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD, angDiff , FOE_BODY, foeExp, bossExp, rollShare } from './combat.js';
 import { rollWay } from '../../shared/roll/roll.js';
+import { HALL, groundAt, markAt } from './ground.js';
+import { LIFT, hallDisc, onFloor } from './kit.js';
 import { NODES, heightAt, walkable , WATER_LEVEL } from './data.js';
 
 const IMPACT = 0.5; // 攻擊動作片段中的命中點比例
@@ -14,23 +17,33 @@ const dirTo = (ax, ay, bx, by) => Math.atan2(bx - ax, by - ay); // 與玩家 yaw
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 function ring(r0, r1, color) {
-  const m = new T.Mesh(new T.RingGeometry(r0, r1, 40), new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, side: T.DoubleSide }));
+  const m = new T.Mesh(new T.RingGeometry(r0, r1, 40), onFloor(new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, side: T.DoubleSide })));
   m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 4;
   return m;
 }
 function disc(color) {
-  const m = new T.Mesh(new T.CircleGeometry(1, 32), new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 2;
+  const m = new T.Mesh(new T.RingGeometry(0.001, 1, 32, 4), onFloor(new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.3 })));
+  m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 4;
   return m;
+}
+// 預兆圈鋪在 (x, y)：每個頂點貼著該處地面，坡地與台階上也在鞋底下；內圈隨 k 由小長到滿
+function lay(r, x, y, reach) {
+  r.g.position.set(x, 0, -y); r.g.scale.set(reach, 1, reach); r.reach = reach; drape(r.a, x, y, reach); fill(r, 0);
+}
+function fill(r, k) { k = Math.min(1, Math.max(0.01, k)); r.b.scale.set(k, k, 1); drape(r.b, r.g.position.x, -r.g.position.z, r.reach * k); }
+function drape(m, x, y, s) {
+  const p = m.geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, markAt(x + p.getX(i) * s, y + p.getY(i) * s) + LIFT);
+  p.needsUpdate = true; m.frustumCulled = false; // 高度寫在頂點裡，外接球不準
 }
 
 export class Fight {
-  constructor({ scene, camera, foes, boss, player, state, hud, music, quest, lowSpec, tryMove, onRespawn, onBossDefeated }) {
-    Object.assign(this, { scene, camera, foes, boss, player, state, hud, music, quest, lowSpec, tryMove, onRespawn, onBossDefeated });
-    this.pc = new PlayerCombat();
+  constructor({ scene, camera, foes, boss, player, state, hud, music, quest, lowSpec, tryMove, heading, onRespawn, onBossDefeated }) {
+    Object.assign(this, { scene, camera, foes, boss, player, state, hud, music, quest, lowSpec, tryMove, heading, onRespawn, onBossDefeated });
+    this.pc = new PlayerCombat(); this.early = new EarlyTap(this.pc);
     this.tri = new Trihead();
     this.swing = null; this.dash = null; this.roll = null; this.deadT = 0;
-    this.kills = 0; this.parries = 0; this.exp = 0;
+    this.kills = 0; this.parries = 0; this.exp = 0; this.expFrom = 0;
     this.pivot = player.userData.pivot; this.rig = player.userData.rig;
     // 魔物戰鬥欄位
     for (const f of foes.list) {
@@ -40,17 +53,16 @@ export class Fight {
     }
     // 預兆圈
     this.foeRings = [];
-    for (let i = 0; i < 6; i++) { const g = new T.Group(), a = ring(0.92, 1, '#ff4030'), b = disc('#ff4030'); g.add(a, b); a.visible = b.visible = true; g.visible = false; scene.add(g); this.foeRings.push({ g, b, used: null }); }
+    for (let i = 0; i < 6; i++) { const g = new T.Group(), a = ring(0.92, 1, '#ff4030'), b = disc('#ff4030'); g.add(a, b); a.visible = b.visible = true; g.visible = false; scene.add(g); this.foeRings.push({ g, a, b, used: null }); }
     this.biteRings = {};
-    for (const k of ['L', 'M', 'R']) { const g = new T.Group(), a = ring(0.92, 1, HEAD_COL[k]), b = disc(HEAD_COL[k]); a.visible = b.visible = true; g.add(a, b); g.visible = false; scene.add(g); this.biteRings[k] = { g, b }; }
+    for (const k of ['L', 'M', 'R']) { const g = new T.Group(), a = ring(0.92, 1, HEAD_COL[k]), b = disc(HEAD_COL[k]); a.visible = b.visible = true; g.add(a, b); g.visible = false; scene.add(g); this.biteRings[k] = { g, a, b }; }
     const hh = heightAt(hall.x, hall.y);
     this.waveG = new T.Group();
-    this.waveWater = new T.Mesh(new T.CircleGeometry(27.5, 48), new T.MeshBasicMaterial({ color: '#3aa8d8', transparent: true, opacity: 0, depthWrite: false }));
-    this.waveWater.rotation.x = -Math.PI / 2;
+    this.waveWater = new T.Mesh(hallDisc(27.5), onFloor(new T.MeshBasicMaterial({ color: '#3aa8d8', transparent: true, opacity: 0 })));
     this.waveRings = [0, 1, 2].map(() => { const r = ring(0.97, 1, '#bff2ff'); r.visible = true; return r; });
-    this.safeRing = ring(28, 32, '#9dff9a'); this.safeRing.visible = true;
+    this.safeRing = ring(28, 32, '#9dff9a'); this.safeRing.visible = true; this.safeRing.position.y = HALL.outer + LIFT;
     this.waveG.add(this.waveWater, ...this.waveRings, this.safeRing);
-    this.waveG.position.set(hall.x, hh + 1.0, -hall.y); this.waveG.visible = false; scene.add(this.waveG);
+    this.waveG.position.set(hall.x, hh, -hall.y); this.waveG.visible = false; scene.add(this.waveG);
     // 孢子煙
     this.puffs = [];
     for (let i = 0; i < 3; i++) { const m = new T.Mesh(new T.SphereGeometry(1, 10, 6), new T.MeshBasicMaterial({ color: '#c890ff', transparent: true, opacity: 0, depthWrite: false })); m.visible = false; scene.add(m); this.puffs.push({ m, t: 9 }); }
@@ -93,14 +105,22 @@ export class Fight {
     if (this.tri.engaged && !this.tri.dead && Math.hypot(hall.x - x, hall.y - y) < this.boss.radius + 6) return dirTo(x, y, hall.x, hall.y);
     return best ? dirTo(x, y, best.x, best.y) : null;
   }
+  // 還不能出招：快好了就先記住，否則說明原因
+  tooSoon(act, arg) {
+    const why = this.early.press(act, () => this[act](act === 'dodge' ? this.heading() : arg)); // 補出的翻滾往當時推的方向
+    if (why) this.hud.flash(why);
+    return false;
+  }
   attack() {
-    const s = this.pc.attack(); if (!s) return false;
+    const s = this.pc.attack(); if (!s) return this.tooSoon('attack');
+    this.early.drop();
     const a = this.softLock(); if (a !== null) this.state.yaw = a;
     this.swing = { t: 0, dur: s.dur, kind: 'combo', step: s.step, reach: s.reach, all: false, hits: [{ at: s.dur * 0.45, mult: s.hits[0] }] };
     return true;
   }
   skill(id) {
-    const s = this.pc.skill(id); if (!s) { if (this.pc.canAct()) this.hud.flash(this.pc.cd[id] > 0 ? '劍技冷卻中' : 'SP 不足'); return false; }
+    const s = this.pc.skill(id); if (!s) { if (!this.pc.canAct()) return this.tooSoon('skill', id); this.hud.flash(this.pc.cd[id] > 0 ? '劍技冷卻中' : 'SP 不足'); return false; }
+    this.early.drop();
     const a = this.softLock(); if (a !== null) this.state.yaw = a;
     this.swing = { t: 0, dur: s.dur, kind: id, reach: s.reach, all: !!s.all, hits: s.hits.map((m, i) => ({ at: s.dur * (0.35 + 0.4 * i / Math.max(1, s.hits.length)), mult: m })) };
     if (s.dash) this.dash = { a: this.state.yaw, v: s.dash / 0.22, t: 0.22 };
@@ -108,7 +128,8 @@ export class Fight {
     return true;
   }
   dodge(moveAngle) {
-    const d = this.pc.dodge(); if (!d) return false;
+    const d = this.pc.dodge(); if (!d) return this.tooSoon('dodge');
+    this.early.drop();
     this.swing = null;
     // 往推的方向滾；沒推方向時離開敵人（沒有敵人則往背後）。起身時面向敵人；沒有敵人時，後滾翻維持原來的面向，其餘面向滾的方向。
     const yaw = this.state.yaw, foe = this.softLock(), a = moveAngle ?? (foe ?? yaw) + Math.PI;
@@ -232,7 +253,7 @@ export class Fight {
           f.st = 'windup'; f.tt = S.tele; face();
           const a = f.acts.Attack, dur = a.getClip().duration;
           this.foes.play(f, 'Attack', 0.1); a.timeScale = (dur * IMPACT) / S.tele;
-          const r = this.ringFor(f, true); if (r) { r.g.scale.setScalar(S.reach); r.g.position.set(f.x, heightAt(f.x, f.y) + 0.15, -f.y); }
+          const r = this.ringFor(f, true); if (r) { lay(r, f.x, f.y, S.reach); }
         } else {
           face();
           let vx = px - f.x, vy = py - f.y; const L = Math.hypot(vx, vy) || 1; vx /= L; vy /= L;
@@ -242,7 +263,7 @@ export class Fight {
       } else if (f.st === 'windup') {
         f.tt -= dt;
         const r = this.foeRings.find((q) => q.used === f);
-        if (r) { const k = 1 - f.tt / S.tele; r.b.scale.setScalar(Math.max(0.01, k)); }
+        if (r) fill(r, 1 - f.tt / S.tele);
         if (f.tt <= 0) {
           this.ringFor(f, false);
           f.acts.Attack.timeScale = 1;
@@ -267,14 +288,14 @@ export class Fight {
       }
       let dyaw = f.yaw - f.g.rotation.y; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       f.g.rotation.y += dyaw * Math.min(1, dt * 6);
-      f.g.position.set(f.x, f.trough ? heightAt(f.x, f.y) - 0.1 : Math.max(heightAt(f.x, f.y), WATER_LEVEL - 0.6), -f.y); // 淺灘涉水：不沉到湖底
+      f.g.position.set(f.x, f.trough ? heightAt(f.x, f.y) - 0.1 : groundAt(f.x, f.y), -f.y); // 淺灘涉水：不沉到湖底
       f.mixer.update(dt);
     }
     // 魔物血條（最近攻擊的目標）
     this.lastFoeT = (this.lastFoeT || 0) - dt;
     const lf = this.lastFoe;
     if (lf && this.lastFoeT > 0 && lf.st !== 'dead' && lf.g.visible) {
-      wp.set(lf.x, heightAt(lf.x, lf.y) + FOE_BODY[lf.kind].top, -lf.y);
+      wp.set(lf.x, groundAt(lf.x, lf.y) + FOE_BODY[lf.kind].top, -lf.y);
       const s = this.screen(wp, {});
       this.el.foe.style.display = s.ok ? 'block' : 'none';
       this.el.foe.style.transform = `translate(${s.x - 50}px, ${s.y}px)`;
@@ -299,11 +320,13 @@ export class Fight {
   }
   puff(f) {
     const p = this.puffs.find((q) => q.t > 1) || this.puffs[0];
-    p.t = 0; p.m.position.set(f.x, heightAt(f.x, f.y) + 1, -f.y); p.m.visible = true;
+    p.t = 0; p.m.position.set(f.x, groundAt(f.x, f.y) + 1, -f.y); p.m.visible = true;
   }
 
   // ── Boss ──
   get defeated() { return this.quest.flag('flag_f085_trihead_defeated'); }
+  // Boss 戰進行中（接戰到倒下，或到結算畫面為止）：期間不存檔
+  get bossBusy() { return this.boss.dead ? this.deathT !== undefined && !this.defeatedShown : this.tri.engaged; }
   engage() {
     this.tri.reset(); this.tri.engaged = true; this.boss.quiet = true;
     this.hud.flash('三頭漩渦　The Maelstrom Of Trihead');
@@ -342,8 +365,7 @@ export class Fight {
       this.boss.play(BITE_CLIP[e.head], 0.15, (a.getClip().duration * IMPACT) / e.tele);
       this.bite = { head: e.head, act: a };
       this.lines?.fire('first_windup'); if (e.head === 'L') this.lines?.fire('left_hiss');
-      const rg = this.biteRings[e.head]; rg.g.visible = true; rg.g.scale.setScalar(3.5);
-      rg.g.position.set(e.target.x, heightAt(e.target.x, e.target.y) + 0.9, -e.target.y); rg.t = 0; rg.tele = e.tele;
+      const rg = this.biteRings[e.head]; rg.g.visible = true; lay(rg, e.target.x, e.target.y, 3.5); rg.t = 0; rg.tele = e.tele;
     } else if (e.type === 'impact') {
       this.biteRings[e.head].g.visible = false;
       if (this.bite?.head === e.head) this.bite.act.paused = true;
@@ -391,10 +413,10 @@ export class Fight {
   showResult() {
     const first = this.quest.bossDefeated(); this.quest.unlock?.('monsters', 'boss');
     this.onBossDefeated?.(first);
-    const exp = bossExp() + this.exp; this.exp = exp;
+    this.exp += bossExp(); const exp = this.exp - this.expFrom; // 結算只列這次遊玩獲得的，不含存檔裡原有的
     const got = first ? (this.onBossDrop?.() || []) : [];
     this.lines?.fire('exit_open'); this.lines?.fire('map_closeup');
-    $('result-body').innerHTML = `<p>獲得經驗值　<b>${exp.toLocaleString()}</b></p><p>獲得 Col　<b>8,500</b></p>
+    $('result-body').innerHTML = `<p>獲得經驗值　<b>${exp.toLocaleString()}</b></p><p>獲得 Col　<b>${first ? BOSS_COL.toLocaleString() : '（已領取）'}</b></p>
       <p>掉落：${got.length ? got.map((d) => `${d.name} ×${d.n}`).join('、') : '（已領取）'}</p><p>Last Attack Bonus：待定</p>
       <p class="sub">彈開 ${this.parries} 次・擊倒野外魔物 ${this.kills} 隻。上行出口已開放（圓廳北側）。</p>`;
     this.el.result.classList.add('on');
@@ -405,7 +427,7 @@ export class Fight {
   // ── 主更新 ──
   update(dt, t) {
     const pc = this.pc, st = this.state;
-    pc.tick(dt);
+    pc.tick(dt); this.early.tick();
     if (pc.guarding && !this.dash) { const a = this.tri.engaged ? dirTo(st.x, st.y, hall.x, hall.y) : this.softLock(); if (a !== null) st.yaw = a; }
     // 揮劍
     const sw = this.swing;
@@ -439,11 +461,11 @@ export class Fight {
         mt.onBeforeCompile = (sh, r) => { prev?.call(mt, sh, r); sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
         const k0 = mt.customProgramCacheKey?.bind(mt); mt.customProgramCacheKey = () => (k0 ? k0() : '') + 'boss-flash-r26'; mt.needsUpdate = true; this.bossMats.push(mt); } }); }
       for (const mt of this.bossMats) mt.userData.flash.value = (this.bossFlash / 0.12) * 0.35; }
-    for (const k in this.biteRings) { const r = this.biteRings[k]; if (r.g.visible) { r.t += dt; r.b.scale.setScalar(Math.min(1, r.t / r.tele)); } }
+    for (const k in this.biteRings) { const r = this.biteRings[k]; if (r.g.visible) { r.t += dt; fill(r, r.t / r.tele); } }
     if (this.waveG.visible) {
       this.waveT += dt; const k = Math.min(1, this.waveT / TRIHEAD.waveCharge);
       this.waveWater.material.opacity = 0.15 + k * 0.35;
-      this.waveRings.forEach((r, i) => { const s = 27.5 * (1 - ((k * 2 + i / 3) % 1)); r.scale.setScalar(Math.max(0.5, s)); });
+      this.waveRings.forEach((r, i) => { const s = 27.5 * (1 - ((k * 2 + i / 3) % 1)); r.scale.setScalar(Math.max(0.5, s)); r.position.y = (s < HALL.step ? HALL.inner : HALL.outer) + LIFT; });
       this.safeRing.material.opacity = 0.35 + Math.sin(t * 8) * 0.2;
     }
     // 擊破演出
@@ -464,7 +486,7 @@ export class Fight {
     if (pc.dead) {
       if (this.deadT === 0) { this.el.dead.classList.add('on'); this.swing = null; this.dash = null; pc.guard(false); if (this.tri.engaged && !this.tri.dead) this.disengage(); }
       this.deadT += dt;
-      if (this.deadT > 2.6) { this.deadT = 0; pc.reset(); this.el.dead.classList.remove('on'); this.onRespawn?.(); for (const f of this.foes.list) if (f.st !== 'dead' && f.st !== 'idle') { f.st = 'return'; this.ringFor(f, false); } }
+      if (this.deadT > 2.6) { this.deadT = 0; pc.reset(); this.early.drop(); this.el.dead.classList.remove('on'); this.onRespawn?.(); for (const f of this.foes.list) if (f.st !== 'dead' && f.st !== 'idle') { f.st = 'return'; this.ringFor(f, false); } }
     }
     if (this.tri.engaged && !this.tri.dead) this.music?.play(this.tri.tier() >= 1 ? 'boss2' : 'boss1');
     this.paint(dt);
