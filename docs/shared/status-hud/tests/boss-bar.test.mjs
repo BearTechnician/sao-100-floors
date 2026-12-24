@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { barView, createBossBar, createFightFold } from '../boss-bar.js';
-import { promptWords } from '../frame.js';
+import { byDevice, promptWords } from '../keys.js';
 
 class El {
   constructor(tag) { this.tagName = tag; this.children = []; this.dataset = {}; this.attrs = {}; this.className = ''; this.text = '';
@@ -88,4 +88,5 @@ test('the interact button names its key only where there are keys', () => {
   assert.equal(promptWords('F','打開木箱',false),'F · 打開木箱');
   assert.equal(promptWords('F','打開木箱',true),'打開木箱');
   assert.equal(promptWords('E','說話'),'E · 說話');
+  assert.deepEqual([byDevice('按 M','點地圖鈕'),byDevice('按 M','點地圖鈕',true)],['按 M','點地圖鈕']);
 });
