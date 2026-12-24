@@ -3,6 +3,8 @@
 Run after the builder of a model (Blender 4.5): blender -b -P scripts/build_floor_024_light_scenery.py -- [name ...]
 Edges are collapsed where the shape changes least; UVs, vertex colours and pictures stay, and every corner takes its normal from the full
 model, so the relief still comes from the normal map. A file that this script has written is marked and is never reduced a second time.
+Thin boards that stand free, like window shutters, would collapse into a single triangle: they keep their full shape (`boards`).
+To mend the boards of files that are already light: blender -b -P scripts/build_floor_024_light_scenery.py -- mend <name> <full model>
 """
 import json
 import struct
@@ -71,6 +73,61 @@ def array(gltf, body, number):
 
 def scale(kind, normalized):
     return np.iinfo(kind).max if normalized and kind != np.float32 else 1
+
+
+def pieces(points):
+    """Lists of the triangles that hang together, from the corners of a mesh."""
+    _, at = np.unique(np.round(points, 5), axis=0, return_inverse=True)
+    faces, root = at.reshape(-1, 3), np.arange(at.max() + 1)
+
+    def find(a):
+        while root[a] != a:
+            root[a] = root[root[a]]
+            a = root[a]
+        return a
+    for a, b, c in faces:
+        root[find(b)] = find(a)
+        root[find(c)] = find(a)
+    group = np.array([find(a) for a in faces[:, 0]])
+    return [np.flatnonzero(group == g) for g in np.unique(group)]
+
+
+def boards(corners, part, out, parts):
+    """Puts the free thin boards of the full model back whole and takes away what the reduction left of them."""
+    kept, added = np.ones(len(parts), bool), []
+    left = [(tris, out["POSITION"].reshape(-1, 3, 3)[tris].reshape(-1, 3)) for tris in pieces(out["POSITION"])]
+    for tris in pieces(corners["POSITION"]):
+        if len(tris) != 12:
+            continue
+        points = corners["POSITION"].reshape(-1, 3, 3)[tris].reshape(-1, 3)
+        points = np.unique(np.round(points, 5), axis=0)
+        middle = points.mean(axis=0)
+        axes = np.linalg.svd(points - middle)[2]
+        half = np.abs((points - middle) @ axes.T).max(axis=0)
+        if len(points) != 8 or half[2] * 8 > half[1] or half[1] * 5 < half[0]:
+            continue  # a post or a strip, whose shape the reduction keeps
+        for old, spots in left:
+            if (np.abs((spots - middle) @ axes.T) < half + half[2] * 4).all():
+                kept[old] = False
+        added.append(tris)
+    if not added:
+        return out, parts, 0
+    added = np.concatenate(added)
+    wide = lambda rows: (rows[:, None] * 3 + np.arange(3)).ravel()
+    out = {name: np.concatenate([values[np.repeat(kept, 3)], corners[name][wide(added)]]) for name, values in out.items()}
+    return out, np.concatenate([parts[kept], part[added]]), len(added) // 12
+
+
+def square(out, parts):
+    """A joist without the worn edges of a centimetre along its underside, for phones."""
+    points = out["POSITION"].copy()
+    low, high = points.min(axis=0), points.max(axis=0)
+    under = points[:, 1] < low[1] + (high[1] - low[1]) * .1
+    points[under, 1] = low[1]
+    points[under, 2] = np.where(points[under, 2] > (low[2] + high[2]) / 2, high[2], low[2])
+    a, b, c = points.reshape(-1, 3, 3).transpose(1, 0, 2)
+    whole = np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-7
+    return {k: (points if k == "POSITION" else v)[np.repeat(whole, 3)] for k, v in out.items()}, parts[whole]
 
 
 def full(gltf, body, mesh):
@@ -199,6 +256,9 @@ def lighter(corners, part, wanted, how, paper=None):
     parts = np.empty(len(got.polygons), np.int64)
     got.polygons.foreach_get("material_index", parts)
     bpy.data.objects.remove(thing)
+    out, parts, count = boards(corners, part, out, parts)
+    if count:
+        print(f"  {count} boards kept whole", flush=True)
     return out, parts
 
 
@@ -600,5 +660,32 @@ def main(names):
         write(DEMO / f"{name}_low.glb", gltf, body, made[1], images[1])
 
 
-if __name__ == "__main__":
+def mend(name, source):
+    """The thin boards of a light phone model made whole from its full model. The plank ways of the old town pay for them with square joists."""
+    whole, whole_body = unpacked(Path(source))
+    path = DEMO / f"{name}_low.glb"
+    gltf, body = unpacked(path)
+    meshes = {n["name"]: n["mesh"] for n in whole["nodes"] if "mesh" in n}
+    made = {}
+    for node in gltf["nodes"]:
+        if node.get("name") not in PLAN[name][2]:
+            continue
+        corners, part = full(whole, whole_body, whole["meshes"][meshes[node["name"]]])
+        out, parts = full(gltf, body, gltf["meshes"][node["mesh"]])
+        before = len(parts)
+        out, parts, count = boards(corners, part, out, parts)
+        if not count:
+            continue
+        made[node["mesh"]] = out, parts
+        print(f"MEND {name} {node['name']}: {count} boards, {before} -> {len(parts)}", flush=True)
+    for node in gltf["nodes"]:
+        if name == "sunken" and node.get("name") == "Joist":
+            made[node["mesh"]] = square(*full(gltf, body, gltf["meshes"][node["mesh"]]))
+            print(f"MEND {name} Joist: {len(made[node['mesh']][1])} triangles", flush=True)
+    write(path, gltf, body, made, {})
+
+
+if __name__ == "__main__" and "mend" in sys.argv:
+    mend(*sys.argv[sys.argv.index("mend") + 1:])
+elif __name__ == "__main__":
     main(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(PLAN))

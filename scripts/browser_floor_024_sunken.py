@@ -28,6 +28,27 @@ def walk(page, until, key="w"):
         page.keyboard.up(key)
 
 
+# Head and chest of the hero in the picture, and how wide the view is.
+HERO = """() => { const {camera,player} = test24, at = camera.position.clone();
+  return [...[1.6,1.25].map(h => { at.set(player.x,player.y+h,player.z).project(camera); return Math.max(Math.abs(at.x),Math.abs(at.y)); }),camera.fov]; }"""
+
+
+def before_walls(page):
+    """With his back to a wall the hero stays in the picture, also without a fight. In the town only a fight changes the view."""
+    for u, v, height, yaw in [(18, 8, 1.4, 1.57), (15, 8, 1.4, .52), (-2, 2, -.35, 1.57), (-2, 2, -.35, .52), (3, 1, -.35, 4.71), (0, -2, -.35, 4.2)]:
+        put(page, 1040+u, 1866+v, height, yaw)
+        page.wait_for_timeout(1500)
+        head, chest, wide = page.evaluate(HERO)
+        assert head < 1 and chest < 1, f"the hero is out of the picture at {u}, {v}, {yaw}: {head:.2f}, {chest:.2f}"
+        assert wide < 88.1, wide
+    put(page, 1061, 1868, -.35, .45)
+    page.wait_for_timeout(1500)
+    assert page.evaluate(HERO)[2] == 48, "in the open the view is as wide as ever"
+    put(page, -84, 74, .8, 3.1416)
+    page.wait_for_timeout(1500)
+    assert page.evaluate("!test24.fight.engaged") and page.evaluate(HERO)[2] == 48, "the town keeps its view"
+
+
 def check(session, quality, draws, triangles, **context):
     with session(**context) as page:
         assert not loaded(page), "the old town must not load in the city"
@@ -61,15 +82,19 @@ def check(session, quality, draws, triangles, **context):
             page.wait_for_timeout(600)
             worst = [max(a, b) for a, b in zip(worst, page.evaluate(BUDGET))]
         print(f"sunken {quality}: {worst[0]} draws and {worst[1]} triangles in view, shadows {worst[2]} and {worst[3]}", flush=True)
-        assert worst[0]+worst[2] <= draws and worst[1] <= triangles, worst
+        assert worst[0]+worst[2] <= draws and worst[1]+worst[3] <= triangles, worst
 
+        before_walls(page)
+        put(page, 1040, 1857, 1.4, 1.57)
+        page.wait_for_function(FIELD, timeout=60000)
+        page.wait_for_timeout(1000)
         before = page.evaluate("review24.renderer.info.memory.geometries")
         put(page, 1040, 1866-470, .8, 1.57)
         page.wait_for_function(f"!({FIELD})", timeout=10000)
         page.wait_for_timeout(400)
-        assert page.evaluate("review24.renderer.info.memory.geometries") <= before-8, "geometry was not released"
+        assert page.evaluate("review24.renderer.info.memory.geometries") <= before-3, "geometry was not released"  # walls, leaves and bed
 
 
 def run(session):
-    check(session, "laptop", 25, 135000)
-    check(session, "phone", 25, 65000, has_touch=True, viewport=dict(width=390, height=844))
+    check(session, "laptop", 6, 34000)
+    check(session, "phone", 6, 12500, has_touch=True, viewport=dict(width=390, height=844))
