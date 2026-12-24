@@ -55,11 +55,13 @@ SHOTS = [
 ]
 
 
-def wait_ready(page, url=None):
-    """等遊戲設 __f085.ready；冷啟動給 90 秒，逾時重新載入再等一次。"""
+def wait_ready(page, url=None, entrance=False):
+    """entrance：首領的進場特寫照常播；預設當作看過，不擋住其他檢查。等遊戲設 __f085.ready；冷啟動給 90 秒，逾時重新載入再等一次。"""
     for attempt in (0, 1):
         try:
             page.wait_for_function("window.__f085 && window.__f085.ready", timeout=90000)
+            if not entrance:
+                page.evaluate("__f085.entrance.known()")
             return
         except Exception:
             if attempt:

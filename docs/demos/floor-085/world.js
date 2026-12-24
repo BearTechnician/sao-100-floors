@@ -40,6 +40,7 @@ import { attachFrame } from './hud-frame.js';
 import { openFloorSave, loadExp, saveExp, KEYS, FILE } from './save.js';
 import { SavePanel } from './save-panel.js';
 import { createHeroBurst } from './burst.js';
+import { createBossEntrance } from './entrance.js';
 import { createPace } from './pace.js';
 import { lookOf } from './look.js';
 import { updateSight } from './sight.js';
@@ -373,7 +374,9 @@ if (hero) for (const [k, run] of [['attack', () => hero.attack()], ['skill', (id
 for (const f of foes.list) f.g.traverse((o) => { if (o.isMesh) lightBeast(o.material); });
 if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => lightPeople(h.holder)).catch(() => {});
 // 音速衝擊鍵（L）的特寫：先停住戰鬥、喊出招式名，再出招（burst.js，共用 docs/shared/burst）
-const burst = hero ? createHeroBurst({ fight, hero, foes, boss, state, collider, heightAt, canvas: renderer.domElement }) : null;
+const burst = hero ? createHeroBurst({ chief: { view: () => entrance.view() }, fight, hero, foes, boss, state, collider, heightAt, canvas: renderer.domElement }) : null;
+const entrance = createBossEntrance({ fight, boss, state, top: meshTop, win: window });
+const cutting = () => entrance.entering || !!burst?.cutting; // 任一種特寫播放中：戰鬥與主角停住
 // 翻滾的起步、背著地與起身：各一次腳步聲與少量塵土或水花。每次 [走到幾成、幾團]
 const rollDust = createRollDust(scene, { calm: still.matches }), CONTACTS = [[0, 3], [0.3, 4], [0.77, 3]];
 let rolledTo = 0;
@@ -781,7 +784,7 @@ function frame() {
   fitView();
   // 移動（相對鏡頭方向）
   const [fx, fy] = inputVec();
-  const mm = burst?.cutting ? 0 : fight.moveMul();
+  const mm = cutting() ? 0 : fight.moveMul();
   const mag = Math.min(1, Math.hypot(fx, fy)) * (mm > 0 ? 1 : 0);
   if (mag > 0.08) {
     const speed = pace.speed({ move: mag, stick: shud ? 0 : Math.hypot(...face.vec()), held: keys.has('ShiftLeft') || keys.has('ShiftRight') || runToggle, boss: fight.tri.engaged && !fight.tri.dead }) * mm;
@@ -797,11 +800,13 @@ function frame() {
   }
   const reading = story.open || hud.open || journal.open || shopUI.open || !!life.open;
   if (reading || photo?.busy) fight.early.drop(); // 開著對話、選單或合照時，先前早按的動作作廢
-  burst?.update(dt, reading);
-  if (!burst?.cutting) fight.update(dt, t); // 大招特寫期間戰鬥暫停
+  if (!reading) entrance.update(dt);
+  burst?.update(dt, reading || entrance.entering);
+  if (!cutting()) fight.update(dt, t); // 特寫期間戰鬥暫停
+  burst?.draw(reading);
   if (fight.exp !== savedExp) saveExp(store, savedExp = fight.exp);
   story.update(dt, t); sylvern.update(dt);
-  potions.update(dt);
+  if (!entrance.entering) potions.update(dt);
   { const k = potions.pick(), n = k ? bag.count(POTIONS[k].id) : 0, cd = Math.ceil(potions.cooldown); potionBtn.classList.toggle('off', !k); potionN.textContent = cd ? `${cd}s` : k ? `×${n}` : ''; }
   if (life.update() && !story.near && !story.open) { const p = document.getElementById('prompt'); p.classList.add('on'); p.textContent = `E　${life.label(life.near)}`; lifePrompt = true; } else if (lifePrompt && !story.near) { document.getElementById('prompt').classList.remove('on'); lifePrompt = false; }
   loot.update(dt, t, state.x, state.y);
@@ -816,7 +821,7 @@ function frame() {
   player.position.set(state.x, ph + (!hero && mag > 0.08 && !fight.roll ? Math.abs(Math.sin(t * 10)) * 0.06 : 0), -state.y);
   player.rotation.y = -state.yaw;
   rollContacts(ph);
-  hero?.update(dt, { time: t, fighting: fight.pc.guarding || !!fight.swing || !!burst?.cutting, roll: burst?.cutting ? null : fight.roll, tight, slope });
+  hero?.update(dt, { time: t, fighting: fight.pc.guarding || !!fight.swing || cutting(), roll: cutting() ? null : fight.roll, tight, slope });
   }
   // 鏡頭
   // 鏡頭被地形擋住時往角色拉近（谷道、岩壁）
@@ -853,10 +858,10 @@ function frame() {
   }
   camera.position.set(cx, ch, -cy);
   camera.lookAt(state.x, ph + 1.5, -state.y);
-  if (burst?.cutting) burst.aim(camera, ph); // 特寫鏡頭
+  if (entrance.entering) entrance.aim(camera); else if (burst?.cutting) burst.aim(camera, ph); // 特寫鏡頭
   camera.updateMatrixWorld();
   rollDust.update(dt, camera);
-  { const v = feel.step(dt, hud.open || story.open || !!burst?.cutting); camera.position.x += v.x; camera.position.y += v.y; camera.position.z += v.z; camera.rotateZ(v.roll); }
+  { const v = feel.step(dt, hud.open || story.open || cutting()); camera.position.x += v.x; camera.position.y += v.y; camera.position.z += v.z; camera.rotateZ(v.roll); }
   photo?.update(dt); // 合照：鏡頭與三人姿勢，在本層鏡頭之後；下面的距離剔除用合照鏡頭
   if (photo?.busy) photoTrim.update();
   shud?.hp(fight.pc.hp, PLAYER.hp);
@@ -973,7 +978,7 @@ live.hud = hud; if (store.problem()) hud.flash(store.problem());
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  hero, burst, switchHero, photo, photoEstimate: () => photoEstimate, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, store, life, LIFE_DATA, tools, potions, usePotion,
+  hero, burst, entrance, switchHero, photo, photoEstimate: () => photoEstimate, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, store, life, LIFE_DATA, tools, potions, usePotion,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
   get gameTime() { return gameTime; },
   get quality() { return { level, trim, scale: dynres.scale, ratio: renderer.getPixelRatio(), fixed: fixedLevel, ...look }; },

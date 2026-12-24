@@ -30,7 +30,7 @@ export class Fight {
     Object.assign(this, { scene, camera, foes, boss, player, state, hud, music, quest, lowSpec, tryMove, heading, onRespawn, onBossDefeated });
     this.pc = new PlayerCombat(); this.early = new EarlyTap(this.pc);
     this.tri = new Trihead();
-    this.swing = null; this.dash = null; this.roll = null; this.deadT = 0;
+    this.swing = null; this.dash = null; this.roll = null; this.deadT = 0; this.entrance = null; // 進場特寫（entrance.js）
     this.kills = 0; this.parries = 0; this.exp = 0; this.expFrom = 0;
     this.pivot = player.userData.pivot; this.rig = player.userData.rig;
     // 魔物戰鬥欄位
@@ -318,9 +318,15 @@ export class Fight {
   get bossBusy() { return this.boss.dead ? this.deathT !== undefined && !this.defeatedShown : this.tri.engaged; }
   engage() {
     this.tri.reset(); this.tri.engaged = true; this.boss.quiet = true;
-    this.hud.flash('三頭漩渦　The Maelstrom Of Trihead');
     this.boss.play('Roar', 0.2); this.boss.roars++;
-    this.lines?.reset(); this.lines?.group('opening'); this.lines?.fire('combat_start');
+    this.music?.play('boss1'); this.lines?.reset();
+    if (!this.entrance?.begin()) return this.opening();
+    this.swing = this.dash = this.roll = null; this.pc.busy = 0; this.guard(false); this.early.drop();
+  }
+  // 戰鬥開始的名號與開場台詞；有進場特寫時等特寫結束
+  opening() {
+    this.hud.flash('三頭漩渦　The Maelstrom Of Trihead');
+    this.lines?.group('opening'); this.lines?.fire('combat_start');
   }
   disengage() {
     this.tri.reset(); this.boss.quiet = false;
@@ -442,7 +448,7 @@ export class Fight {
     this.updateFoes(dt);
     // Boss 接戰
     const dh = Math.hypot(st.x - hall.x, st.y - hall.y);
-    if (!this.tri.engaged && !this.boss.dead && !this.defeated && !pc.dead && dh < 30) this.engage();
+    if (!this.tri.engaged && !this.boss.dead && !this.defeated && !pc.dead && dh < 30 && this.swing?.kind !== 'leap') { this.engage(); if (this.entrance?.entering) return; } // 大招先打完，兩個特寫不重疊
     if (this.tri.engaged && !this.tri.dead && dh > 62) this.disengage();
     if (this.tri.engaged && !this.tri.dead) for (const e of this.tri.update(dt, () => this.biteTarget())) this.bossEvent(e);
     if (this.bite && this.bite.act.paused && this.tri.exposed[this.bite.head] <= 0) { this.bite.act.paused = false; this.bite = null; }
@@ -474,7 +480,7 @@ export class Fight {
     for (const p of this.puffs) if (p.t < 1) { p.t += dt; p.m.scale.setScalar(0.5 + p.t * 3.5); p.m.material.opacity = 0.5 * (1 - p.t); if (p.t >= 1) p.m.visible = false; }
     // 玩家死亡與重生
     if (pc.dead) {
-      if (this.deadT === 0) { this.el.dead.classList.add('on'); this.swing = null; this.dash = null; pc.guard(false); if (this.tri.engaged && !this.tri.dead) this.disengage(); }
+      if (this.deadT === 0) { this.el.dead.classList.add('on'); this.swing = null; this.dash = null; pc.guard(false); if (this.tri.engaged && !this.tri.dead) { this.entrance?.lost(); this.disengage(); } }
       this.deadT += dt;
       if (this.deadT > 2.6) { this.deadT = 0; pc.reset(); this.early.drop(); this.el.dead.classList.remove('on'); this.onRespawn?.(); for (const f of this.foes.list) if (f.st !== 'dead' && f.st !== 'idle') { f.st = 'return'; this.ringFor(f, false); } }
     }
