@@ -133,13 +133,14 @@ export class EarlyTap {
   }
 }
 
+// 體力：普通攻擊約十下倒（test_floor_085_elite.mjs 打一場比對）；經驗與掉落跟著打的時間走。
 // 魔物（依 floors/floor-085/ecology.md）。每種一個特色：樹人掃中會緩速、蕈菇的孢子、毒蟹的毒、鮮蟹只舉鉗格擋
 export const FOE_STATS = {
   treefolk: { name: '樹人', hp: 480, atk: 170, tele: 1.15, reach: 3.4, aggro: 11, chase: 2.4, cd: 2.8, stagger: false, status: ['slow'], exp: 60 },
-  mushroom: { name: '狂熱蕈菇', hp: 220, atk: 55, tele: 0.8, reach: 3.6, aggro: 9, chase: 3.4, cd: 3.2, stagger: true, aoe: true, status: ['poison', 'spore'], exp: 35 },
-  crab: { name: '毒蟹', hp: 300, atk: 95, tele: 0.7, reach: 3.1, aggro: 8, chase: 3.0, cd: 2.2, stagger: true, block: true, status: ['poison'], exp: 45 },
+  mushroom: { name: '狂熱蕈菇', hp: 480, atk: 55, tele: 0.8, reach: 3.6, aggro: 9, chase: 3.4, cd: 3.2, stagger: true, aoe: true, status: ['poison', 'spore'], exp: 76 },
+  crab: { name: '毒蟹', hp: 490, atk: 95, tele: 0.7, reach: 3.1, aggro: 8, chase: 3.0, cd: 2.2, stagger: true, block: true, status: ['poison'], exp: 74 },
   // R28 鮮蟹（湖畔，README／ecology.md）：沿用毒蟹模型，鉗擊無毒，略弱、較快
-  freshcrab: { name: '鮮蟹', hp: 260, atk: 80, tele: 0.75, reach: 3.0, aggro: 7, chase: 3.1, cd: 2.4, stagger: true, block: true, exp: 40 },
+  freshcrab: { name: '鮮蟹', hp: 480, atk: 80, tele: 0.75, reach: 3.0, aggro: 7, chase: 3.1, cd: 2.4, stagger: true, block: true, exp: 74 },
 };
 // 受擊範圍（身體半徑）與頭頂高度；蟹的新模型高 2.23 公尺、雙鉗外張
 export const FOE_BODY = {

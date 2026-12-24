@@ -84,7 +84,7 @@ function duel(Fight, kind, elite, seed, style) {
   } finally { Math.random = real; }
 }
 
-test('三位主角打菁英的時間約為一般的兩倍，不會更久', async () => {
+test('一般魔物普通攻擊約十下倒；三位主角打菁英的時間約為一般的兩倍，不會更久', async () => {
   const Fight = await arena(), mean = (list, k) => list.reduce((n, d) => n + d[k], 0) / list.length;
   for (const [h, id] of ['kirito', 'asuna', 'yuuki'].entries()) for (const kind of Object.keys(FOE_STATS)) {
     assert.ok(skillName(id, 'arc') && skillName(id, 'leap'));
@@ -92,6 +92,7 @@ test('三位主角打菁英的時間約為一般的兩倍，不會更久', async
       const seeds = Array.from({ length: 8 }, (_, i) => 1000 * h + i * 7 + 1), [plain, elite] = [false, true].map((e) => seeds.map((s) => duel(Fight, kind, e, s, style)));
       const long = mean(elite, 't') / mean(plain, 't');
       if (process.env.SHOW) console.log(id, kind, style, `${mean(plain, 't').toFixed(1)}s ${mean(plain, 'hits').toFixed(1)}下 -${mean(plain, 'lost').toFixed(0)}　→　${mean(elite, 't').toFixed(1)}s ${mean(elite, 'hits').toFixed(1)}下 -${mean(elite, 'lost').toFixed(0)}　${long.toFixed(2)} 倍`);
+      if (style === '平砍' && !process.env.SHOW) assert.ok(mean(plain, 'hits') >= 9 && mean(plain, 'hits') <= 11, `${kind} ${mean(plain, 'hits')} 下`);
       if (!process.env.SHOW) assert.ok(long > 1.6 && long < 2.3, `${id} ${kind} ${long.toFixed(2)} 倍`);
     }
   }

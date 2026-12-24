@@ -442,7 +442,8 @@ await test('掉落：四種掉落表皆有稀有度與說明；擲骰依機率�
   const boss = rollDrops('boss', () => 0.5); assert.deepEqual(boss.map((d) => d.item), ['trihead_scale', 'clearflow_crystal']); assert.equal(boss[0].n, 3);
   let seq = 0; const lcg = () => (seq = (seq * 1103515245 + 12345) % 2147483648) / 2147483648; let rare = 0, common = 0;
   for (let i = 0; i < 4000; i++) for (const d of rollDrops('mushroom', lcg)) { if (d.item === 'glade_gold') rare++; if (d.item === 'frenzy_spore') common++; }
-  assert.ok(rare > 120 && rare < 300 && common > 2800 && common < 3200, `rare ${rare} common ${common}`);
+  // 掉落表寫幾成就掉幾成（誤差 3 個百分點內）；蕈菇打得比原本久，機率與份數照體力的比例放大
+  const p = Object.fromEntries(DROPS.mushroom); assert.ok(Math.abs(rare / 4000 - p.glade_gold) < 0.03 && Math.abs(common / 4000 - p.frenzy_spore) < 0.03, `rare ${rare} common ${common}`);
   const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
   const bag = createBag(store); assert.ok(bag.add('wet_leaf', 2)); assert.ok(bag.add('clearflow_crystal')); assert.ok(!bag.add('nope')); assert.ok(!bag.add('wet_leaf', 0));
   assert.equal(createBag(store).count('wet_leaf'), 2, '讀檔保留'); assert.equal(bag.list()[0].id, 'clearflow_crystal', '稀有度高者在前');
