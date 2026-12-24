@@ -11,7 +11,7 @@ import { drawBossEffects } from './boss-effects.js';
 import { guardian as spec } from './combat-data.js';
 import { floor, waters } from './chamber-plan.js';
 
-const barsWithin = 45, none = [];
+const none = [];
 
 export async function createGuardian({scene, chamber, store, line, won}) {
   const record = readRecord(store);
@@ -20,7 +20,7 @@ export async function createGuardian({scene, chamber, store, line, won}) {
   const rules = createBoss(), {boss,strikers} = rules, sound = createBossSound(line);
   const fx = createFoeFx(scene), areas = createBossFx(scene,{calm});
   const view = await createFoeView(scene,[boss]).catch(error => { fx.dispose(); areas.dispose(); throw error; });
-  const [holder] = view.holders, gills = [], targets = [boss], point = new T.Vector3();
+  const [holder] = view.holders, gills = [], targets = [boss];
   holder.name = 'Bellback';
   let glow = null, time = 0, warning = record.warning, splashed = 0;
   holder.traverse(o => {
@@ -103,15 +103,8 @@ export async function createGuardian({scene, chamber, store, line, won}) {
       areas.update?.(dt);
       fx.update(dt,none,rest);
     },
-    // The name and health over the guardian while it fights.
-    bars(camera, aimed) {
-      if (!boss.fighting || boss.state === 'calm') return none;
-      point.set(boss.x,boss.y+spec.height+.9,boss.z);
-      const far = point.distanceTo(camera.position);
-      point.project(camera);
-      if (far > barsWithin || point.z > 1) return none;
-      return [{id:boss.id,name:boss.name,level:boss.level,share:boss.health/spec.health,weak:boss.open,named:true,x:point.x*.5+.5,y:Math.max(.1,.5-point.y*.5)}];
-    },
+    // The name and health of the guardian while it fights, for the fixed bar.
+    bars:() => !boss.fighting || boss.state === 'calm' ? none : [{id:boss.id,name:boss.name,level:boss.level,share:boss.health/spec.health,weak:boss.open,chief:true}],
     dispose() {
       chamber.water = waters[0];
       rules.reset();

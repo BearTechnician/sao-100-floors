@@ -12,6 +12,9 @@ export const entrances = {
     [1,[.7,1.5,6.4],[0,1.4,1.9]]]}
 };
 
+// Those whose name and health stand in the fixed bar at the top; on a phone the rest of the interface makes room for it.
+export const chiefs = new Set(['bellback','guard','rival']);
+
 // Who has been seen, and who beat the hero since.
 export function createMeetings(table = entrances) {
   const seen = new Set(), again = new Set();

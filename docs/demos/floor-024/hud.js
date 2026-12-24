@@ -5,6 +5,8 @@ import { iconFile, rarityOf, rarities } from './icon-data.js';
 import { portraitOf } from './portraits.js';
 import { createMenu as createSheet, symbol } from '../../shared/aincrad-ui/menu.js';
 import { unlockOnTap } from '../../shared/phone/sound.js';
+import { createBossBar, createFightFold } from '../../shared/status-hud/boss-bar.js';
+import { promptWords } from '../../shared/status-hud/keys.js';
 
 const moves = {KeyW:'move.forward',KeyA:'move.left',KeyS:'move.back',KeyD:'move.right',ArrowUp:'move.forward',ArrowDown:'move.back'};
 const fires = {KeyF:{id:'world.interact'},KeyM:{id:'ui.map'},KeyC:{id:'ui.character'},KeyB:{id:'ui.inventory'},
@@ -15,6 +17,7 @@ const fires = {KeyF:{id:'world.interact'},KeyM:{id:'ui.map'},KeyC:{id:'ui.charac
 const holds = {...moves,ShiftLeft:'move.sprint',KeyN:'move.sprint',KeyR:'combat.parry'};
 const keys = {dash:'Q',main:'E',guard:'R',burst:'T'};
 const find = selector => document.querySelector(selector);
+const narrow = () => Boolean(globalThis.matchMedia?.('(pointer:coarse),(max-width:640px)').matches);
 
 // The picture of an item with the frame of its rarity; nothing for a piece without one.
 function badge(id) {
@@ -39,6 +42,10 @@ function controls(canvas, send, reset) {
   const turning = new Set(), down = new Set();
   let drag, attacking = false, dodging = false;
   const look = (dx, dy = 0) => send({id:'camera.look',dx,dy});
+  // The camera must not turn by itself under a finger that rests after a drag, see foe-turn.js.
+  const pressed = new Set(), hold = () => send({id:'camera.look',hold:pressed.size > 0});
+  canvas.addEventListener('pointerdown',e => { pressed.add(e.pointerId); hold(); });
+  for (const end of ['pointerup','pointercancel']) addEventListener(end,e => { if (pressed.delete(e.pointerId)) hold(); },true);
   function later(run, ms) {
     const id = setTimeout(run,ms);
     return () => clearTimeout(id);
@@ -703,11 +710,11 @@ export function createPages(canvas, drop) {
   }
   // Temporary look: the count on the left edge, and numbers that rise where a hit landed.
   const floats = new Map(), bars = new Map();
-  // The list of keys covers the fight. It folds away once he has fought for ten seconds. H opens or folds it until the
-  // fight begins or ends.
+  // The list of keys covers the fight. It folds away as soon as an enemy fights him, and after ten seconds before the straw dummies, where
+  // the keys are learned. H opens or folds it until the fight begins or ends.
   const lesson = 10;
   let fought = 0, fighting = false, chosen = null;
-  const folded = () => chosen ?? (fighting && fought >= lesson);
+  const folded = () => chosen ?? Boolean(state.fold || fighting && fought >= lesson);
   addEventListener('keydown', e => {
     if (e.code !== 'KeyH' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typingIn(e)) return;
     chosen = !folded();
@@ -716,7 +723,13 @@ export function createPages(canvas, drop) {
   function fold() { find('output').classList.toggle('folded',Boolean(state.ready && !state.status && folded())); }
   // A thin bar over every monster in the fight, with a name over the target and those that attack. They are kept and
   // moved, never built anew.
-  function foes(list = []) {
+  // A chief has the fixed bar at the top instead.
+  const chief = createBossBar(), folding = createFightFold({fold:{
+    field:['aside>:not(#heroMessage)','aside:not(:has(#heroMessage:not(:empty)))'],
+    chief:['#minimap','#hero','header h1','#lv','nav>:not(#openMenu):not(#switch)','.gp-button']}});
+  function foes(all = []) {
+    const first = all.find(f => f.chief), list = all.filter(f => !f.chief);
+    chief.render(first ? {name:`Lv.${first.level} ${first.name}`,share:first.share,weak:first.weak} : null);
     for (const [id,node] of bars) if (!list.some(f => f.id === id)) { node.remove(); bars.delete(id); }
     for (const {id,name,level,share,weak,named,x,y} of list) {
       if (!bars.has(id)) {
@@ -826,7 +839,7 @@ export function createPages(canvas, drop) {
     send, text,
     tick(dt) {
       tick(dt);
-      const now = Boolean(state.combat?.foes?.length);
+      const now = Boolean(state.fold || state.combat?.foes?.length);
       if (now) fought += dt;
       if (now !== fighting) [fighting,chosen] = [now,null];
       fold();
@@ -836,7 +849,8 @@ export function createPages(canvas, drop) {
     render(next) {
       state = {...state,...next};
       text('h1',state.place);
-      text('#board',state.board);
+      text('#board',narrow() ? state.boardShort ?? state.board : state.board);
+      folding.set(state.fold ?? null);
       text('#crossing',state.crossing);
       const veil = find('#cold');
       if (veil) veil.style.opacity = String(state.cold ?? 0);
@@ -917,7 +931,7 @@ export function createHud(canvas) {
     render(next) {
       state = pages.render(next);
       if (state.party) text('#hero',state.party.find(p => p.active)?.name);
-      const inspect = find('#inspect'), words = state.prompt ? 'F · '+state.prompt.label : '', mark = words+'|'+(state.prompt?.item ?? '');
+      const inspect = find('#inspect'), words = state.prompt ? promptWords('F',state.prompt.label) : '', mark = words+'|'+(state.prompt?.item ?? '');
       if (inspect.dataset.shown !== mark) {
         inspect.dataset.shown = mark;
         inspect.textContent = words;

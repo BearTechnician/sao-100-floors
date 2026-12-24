@@ -24,12 +24,12 @@ AWAY = """() => { const own = document.querySelector('#burst-cinema'), all = [..
   const name = own.querySelector('.name').getBoundingClientRect();
   return {seen:all.filter(e => Number(getComputedStyle(e).opacity) > .02).map(e => e.id || e.tagName),live:[...document.querySelectorAll('button,#stick')].filter(e => e.getClientRects().length && !own.contains(e) && getComputedStyle(e).pointerEvents !== 'none').map(e => e.id || e.className),
     name:[name.left,name.right,name.top/innerHeight,name.bottom/innerHeight,innerWidth],hint:getComputedStyle(own.querySelector('.hint')).display}; }"""
-# In the fight: the lines of the quest panel, and whether the panel lies over the chief's name and bar.
+# In the fight: the lines of the quest panel, whether it or the camera button lies over the chief's fixed bar. On phones both step aside.
 PANEL = """() => { const box = document.querySelector('aside'), a = box.getBoundingClientRect(), there = getComputedStyle(box).visibility !== 'hidden' && getComputedStyle(box).opacity > .5;
-  const over = [...document.querySelectorAll('#foes > *')].map(e => e.getBoundingClientRect()).filter(r => r.width).some(r => there && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top);
+  const over = [...document.querySelectorAll('#foes > *,.sh-boss.on')].map(e => e.getBoundingClientRect()).filter(r => r.width).some(r => there && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top);
   const camera = [...document.querySelectorAll('.gp-phone,.gp-desk')].map(e => e.getBoundingClientRect()).filter(r => r.width);
-  const named = [...document.querySelectorAll('#foes > *, #foes span')].map(e => e.getBoundingClientRect()).filter(r => r.width);
-  return {photo:camera.length === 1 && !named.some(r => camera.some(a => r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top)),said:document.querySelector('#heroMessage').textContent,board:document.querySelector('#board').getClientRects().length > 0,over,bars:document.querySelectorAll('#foes > *').length,classes:document.documentElement.className}; }"""
+  const named = [...document.querySelectorAll('#foes > *,#foes span,.sh-boss.on')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+  return {photos:camera.length,photo:!named.some(r => camera.some(a => r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top)),said:document.querySelector('#heroMessage').textContent,board:document.querySelector('#board').getClientRects().length > 0,over,bars:document.querySelectorAll('.sh-boss.on').length,classes:document.documentElement.className}; }"""
 
 
 def away(page):
@@ -74,8 +74,8 @@ def run(session):
             page.evaluate("tick(2,() => {},true)")
             strip(page, name, "after")
             panel = page.evaluate(PANEL)
-            assert panel["bars"] and not panel["over"] and panel["board"] == (name == "laptop") and "burst-cinema-shown" not in panel["classes"], panel
-            assert panel["photo"] and "撞鐘背甲醒了" in panel["said"] and "提示：" not in panel["said"] and "新手教學" not in panel["said"], panel
+            assert panel["bars"] == 1 and not panel["over"] and panel["board"] == (name == "laptop") and "burst-cinema-shown" not in panel["classes"], panel
+            assert panel["photo"] and panel["photos"] == (name == "laptop") and "撞鐘背甲醒了" in panel["said"] and "提示：" not in panel["said"] and "新手教學" not in panel["said"], panel
             assert row < 10 and not after["entering"] and after["shown"] == "none" and after["state"] == "wake", (row, after)
             assert after["ahead"] > .97 and after["toHero"] < 8 and after["turned"] > .95, after
             assert after["hp"] == first["hp"], after
