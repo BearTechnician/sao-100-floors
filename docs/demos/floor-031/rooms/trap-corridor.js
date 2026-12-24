@@ -1,13 +1,10 @@
 /**
  * Trap Corridor (雙徽要塞：機關走廊): the gate passage from the middle ward to the Twin-Crest Sanctum. A room of interiors.js.
- * Nine vaulted bays with winches in the niches and arrow slits in the walls. README of the floor, act 3: hidden crossbows and mixed poison
- * smoke (route 1), the barricade of the frenzied guard (route 2).
- * One stretch, one lesson, a safe bay after each: a pressure plate that makes the walls shoot; three swinging axes; falling blades with a
- * cracked slab between them that brings a hanging stone down; a bay that looks safe, where Nightcrow's assassin waits behind a false wall;
- * then all of it, with crow heads that breathe poison. Every machine is big, moves where one can see it and leaves
- * traces, and only the plates wait for a mistake. The rest runs on a fixed clock. Whoever is hit goes back to the last safe bay; there is
- * no damage here, because the page has no hit points yet. The red marks on the floor are Shen Shuang's intelligence: the walking player
- * sees them only on the side of Order.
+ * Nine vaulted bays with winches in the niches and arrow slits in the walls. Few machines, each big and by itself, a safe bay after each: two
+ * swinging axes; a cracked slab that lets a hanging stone go, which rolls across and breaks itself and the wall; a falling blade; a bay that looks
+ * safe, where Nightcrow's assassin waits behind a false wall; a last blade. The slab waits for a mistake, the rest runs on a fixed clock.
+ * Whoever is hit goes back to the last safe bay; there is no damage here, because the page has no hit points yet. The red marks on the floor are
+ * Shen Shuang's intelligence: the walking player sees them only on the side of Order.
  * Units: metres. One walks from z = +28 to z = -34.
  */
 import * as THREE from 'three';
@@ -18,23 +15,21 @@ import { archDoor, archPanel, bars, brazier, chain, drum, move, torch, voussoirs
 
 const HALF = 3.9; const BAY = 7; const BAYS = 9; const FROM = 28; const TO = FROM - BAY * BAYS;
 const PIER = 0.7; const SPRING = 4.3; const WALL = 6.6; const RISE = 2.2;       // depth of the pillars; feet of arches and vault
-const SLIT = 2.15;                                                               // arrow slits, metres from the middle of a bay
+const SLIT = 2.15;                                                               // arrow slits (empty now), metres from the middle of a bay
 const RAISED = 4.95;                                                             // point of a raised blade
 const middle = (bay) => FROM - BAY * (bay + 0.5);
 
-/** `at`: seconds this trap is ahead of the first of its kind. A volley and a stone have no clock: they answer to their plate. */
+/** `at`: seconds this trap is ahead of the first of its kind. A stone has no clock: it answers to its slab. */
 const TRAPS = [
-  { kind: 'volley', z: middle(1) },
-  { kind: 'swing', z: middle(3) + 2.1, at: 0 }, { kind: 'swing', z: middle(3), at: 1.05 }, { kind: 'swing', z: middle(3) - 2.1, at: 2.1 },
-  { kind: 'blade', z: -7, at: 0 }, { kind: 'stone', z: middle(5) }, { kind: 'blade', z: -14, at: 2.2 },
-  { kind: 'blade', z: -21, at: 0.9 }, { kind: 'gas', x: 2.5, z: middle(7) + SLIT, at: 1.3 }, { kind: 'swing', z: middle(7), at: 0.5 }, { kind: 'gas', x: -2.5, z: middle(7) - SLIT, at: 3.9 }, { kind: 'blade', z: -28, at: 3.2 },
+  { kind: 'swing', z: middle(3) + 1.4, at: 0 }, { kind: 'swing', z: middle(3) - 1.4, at: 1.05 },
+  { kind: 'stone', z: middle(5) }, { kind: 'blade', z: -14, at: 0 },
+  { kind: 'blade', z: -21, at: 2.2 },
 ];
-const CLOCK = { volley: { warn: 0.55, hit: 0.45, rest: 1.2 }, stone: { warn: 0.85, hit: 0.2, rest: 6.4 }, gas: { period: 5.2, warn: 1, hit: 2.1 }, blade: { period: 5.2, warn: 1.1, hit: 1.5 }, swing: { period: 3.2 } };
+const CLOCK = { stone: { warn: 0.85, hit: 0.95 }, blade: { period: 5.2, warn: 1.1, hit: 1.5 }, swing: { period: 3.2 } };
 const SLAM = 0.1;                                                                // share of `hit` in which a blade falls; afterwards it only bars the way
-const BAND = 0.55; const CLOUD = 1.75; const PLATE = { x: 1.15, z: 0.85 }; const SPREAD = 2.3;
+const BAND = 0.55; const PLATE = { x: 1.15, z: 0.85 };
 const SWING = { pivot: 8.2, arm: 6.95, reach: 2.8, half: 0.85, thick: 0.42 };    // arm: from the axle to the middle of the blade
-const STONE = { x: 1.2, z: 1, tall: 1.5, hang: 4.9, lie: 2.6 };                     // half its width and depth; how high it hangs; seconds it lies before it is wound up
-const BOLT_HEIGHTS = [1.35, 1.75, 2.15, 2.55];
+const STONE = { r: 1, hang: 4.9, from: -1.6, to: HALF - 1.3, fall: 0.35 };           // radius; height it hangs at; where it lands and where it meets the wall; share of `hit` in which it falls
 /** Bays where nothing can hit; `z` of the spot to go back to. */
 const SAFE = [0, 2, 4, 6, 8].map((bay) => ({ from: middle(bay) + 2.6 + (bay ? 0 : 9), to: middle(bay) - 2.6 - (bay === 8 ? 9 : 0), z: middle(bay) + (bay === 6 ? 1.9 : 0) }));   // bay 6: short of the false wall
 const LEVER = { x: HALF - 1, z: middle(8) };
@@ -51,8 +46,8 @@ export function speared(aim, { x, z }) { const [dx, dz] = [x - AMBUSH.x, z - AMB
 /** What a trap does at time t: warn 0..1 before it goes off, hit 0..1 while it is dangerous (otherwise 0). `pressed`: when its plate went down. */
 export function trapPhase({ kind, at }, t, pressed = -99) {
   if (kind === 'swing') return { warn: 1, hit: 1 };
-  const { period, warn, hit, rest } = CLOCK[kind];
-  if (rest) { const since = t - pressed; return since < warn ? { warn: since / warn, hit: 0 } : since < warn + hit ? { warn: 1, hit: (since - warn) / hit || 1e-6 } : { warn: 0, hit: 0 }; }
+  const { period, warn, hit } = CLOCK[kind];
+  if (!period) { const since = t - pressed; return since < warn ? { warn: since / warn, hit: 0 } : since < warn + hit ? { warn: 1, hit: (since - warn) / hit || 1e-6 } : { warn: 0, hit: 0 }; }
   const left = period - ((t + at) % period);
   if (left <= hit) return { warn: 1, hit: 1 - left / hit || 1e-6 };
   return { warn: left <= hit + warn ? 1 - (left - hit) / warn : 0, hit: 0 };
@@ -60,14 +55,15 @@ export function trapPhase({ kind, at }, t, pressed = -99) {
 /** Angle of a swinging axe; its blade is over x = arm * sin(angle). */
 const swingAngle = ({ at }, t) => Math.asin(SWING.reach / SWING.arm) * Math.sin(((t + at) / CLOCK.swing.period) * Math.PI * 2);
 const swingX = (trap, t) => SWING.arm * Math.sin(swingAngle(trap, t));
-export const onPlate = (trap, { x, z }) => (trap.kind === 'volley' || trap.kind === 'stone') && Math.abs(x) < PLATE.x && Math.abs(z - trap.z) < PLATE.z;
-export function caught(trap, { x, z }, t) {
-  if (trap.kind === 'gas') return Math.hypot(x - trap.x, z - trap.z) < CLOUD;
+export const onPlate = (trap, { x, z }) => trap.kind === 'stone' && Math.abs(x) < PLATE.x && Math.abs(z - trap.z) < PLATE.z;
+/** The stone while `hit` runs from 0 to 1: its middle, metres. */
+export function stoneAt(hit) { const u = hit / STONE.fall; const v = Math.max(0, (hit - STONE.fall) / (1 - STONE.fall)); return { x: STONE.from + (STONE.to - STONE.from) * (0.35 * v + 0.65 * v * v), y: STONE.r + (u < 1 ? STONE.hang * (1 - u * u) : 0) }; }
+export function caught(trap, { x, z }, t, pressed) {
   if (trap.kind === 'swing') return Math.abs(z - trap.z) < SWING.thick && Math.abs(x - swingX(trap, t)) < SWING.half;
-  if (trap.kind === 'stone') return Math.abs(x) < STONE.x && Math.abs(z - trap.z) < STONE.z;
-  return Math.abs(z - trap.z) < (trap.kind === 'volley' ? SPREAD : BAND);
+  if (trap.kind === 'stone') { const at = stoneAt(trapPhase(trap, t, pressed).hit); return at.y < 2.6 && Math.abs(z - trap.z) < STONE.r && Math.abs(x - at.x) < STONE.r; }
+  return Math.abs(z - trap.z) < BAND;
 }
-const plateIn = (bay) => TRAPS.some((trap) => (trap.kind === 'volley' || trap.kind === 'stone') && trap.z === middle(bay));
+const plateIn = (bay) => TRAPS.some((trap) => trap.kind === 'stone' && trap.z === middle(bay));
 
 function stakes(kit, x0, x1, z, seed) {   // cheval de frise with shields tied to it
   const y = 0; const rng = mulberry32(seed);
@@ -85,18 +81,6 @@ function winch(kit) {
   chain(kit, [0.05, 0.8, 0.05], [0.05, 2.1, -0.12], 0.02, 0.12); chain(kit, [-0.42, 0.95, -0.2], [-0.42, 2.1, -0.2], 0.02, 0.1);
 }
 
-/** Bronze head of a crow on a wall, its beak open: Nightcrow's work. The wall is at z = 0, the mouth at (0, 1.55, 0.75). */
-function crowHead(kit) {
-  const feather = (a, r, long, wide, z, lift) => kit.push(z < 0.2 ? 'iron' : 'copper', new THREE.ConeGeometry(wide, long, 4).scale(1, 1, 0.32).translate(0, long / 2, 0).rotateX(lift), [Math.cos(a) * r, 1.8 + Math.sin(a) * r, z], [0, 0, a - Math.PI / 2]);
-  kit.push('iron', new THREE.CylinderGeometry(0.62, 0.7, 0.1, 18).rotateX(Math.PI / 2), [0, 1.8, 0.1]);
-  for (let i = 0; i < 14; i++) feather((i / 14) * Math.PI * 2, 0.22, 0.56, 0.21, 0.16, 0.04); for (let i = 0; i < 11; i++) feather((i / 11) * Math.PI * 2 + 0.2, 0.12, 0.46, 0.2, 0.26, 0.2);   // two rows lying back on the wall
-  kit.push('copper', new THREE.SphereGeometry(0.4, 14, 10).scale(0.82, 0.9, 1.15), [0, 1.88, 0.42], [0.25, 0, 0]);
-  kit.push('soot', new THREE.SphereGeometry(0.2, 9, 6).scale(0.8, 0.8, 1.2), [0, 1.62, 0.66]);
-  const jaw = (r, long, drop, at) => kit.push('copper', new THREE.CylinderGeometry(0.012, r, long, 6).translate(0, long / 2, 0).scale(0.72, 1, 1).rotateX(Math.PI / 2 + drop), at);
-  jaw(0.24, 0.62, 0.12, [0, 1.8, 0.66]); jaw(0.13, 0.4, 0.55, [0, 1.79, 1.06]); jaw(0.17, 0.55, 0.85, [0, 1.5, 0.58]);      // upper beak with its hook, lower beak
-  for (const s of [-1, 1]) kit.push('copper', new THREE.ConeGeometry(0.09, 0.46, 4).scale(1, 1, 0.5).rotateX(-1.75), [s * 0.22, 2.1, 0.6], [0, s * -0.3, 0]);   // brows
-}
-
 function draw(kit) {
   sheet(kit, 'paving', 1, 1, (u, v) => [(u - 0.5) * 2 * HALF, 0, FROM + (TO - FROM) * v], (u, v) => [(u * 2 * HALF) / 4, ((TO - FROM) * v) / 4]);
   sheet(kit, 'vault', 18, 1, (u, v) => { const x = u * 2 - 1; return [x * (HALF + 0.1), WALL - 0.05 + RISE * Math.sqrt(Math.max(0, 1 - x * x)), FROM + (TO - FROM) * v]; }, (u, v) => [((TO - FROM) * v) / 2.6, (u * 10.4) / 2.6]);
@@ -110,7 +94,7 @@ function draw(kit) {
     dark(2, 2.6, 0, 1.95, -1.3); for (const s of [-1, 1]) kit.box('stone', [0.2, 2.6, 0.6], [s * 0.95, 1.95, -1.05]); kit.box('stone', [2, 0.2, 1.3], [0, 0.76, -0.66]); kit.box('stone', [2, 0.2, 0.6], [0, 3.15, -1.05]);
     kit.box('stone', [2.15, 0.5, 0.14], [0, 3.22, 0.05]); kit.box('stone', [2.1, 0.22, 0.3], [0, 0.82, 0.1]); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) kit.box('stone', [0.2 + (i % 2) * 0.1, 0.5, 0.1], [s * 0.98, 1.2 + i * 0.52, 0.03]);
     if (bay === 6 && side > 0) for (let i = 0; i < 7; i++) kit.box('soot', [0.013, 0.01, 0.25 + kit.rng() * 0.5], [-0.7 + i * 0.22 + kit.rng() * 0.1, 0.012, 1 + kit.rng() * 0.3], [0, (kit.rng() - 0.5) * 0.5, 0]);   // the false wall: scratches before it
-    else kit.within(move(0.05 * side, 0.86, -0.62), () => winch(kit));
+    else if (bay !== 5 || side < 0) kit.within(move(0.05 * side, 0.86, -0.62), () => winch(kit));
     // slits between iron plates
     for (const s of [-1, 1]) {
       dark(0.5, 1.9, s * SLIT, 2, -0.55);
@@ -148,7 +132,7 @@ function draw(kit) {
       chain(kit, [x, SPRING + Math.sqrt(r * r - x * x), z + 0.62], [x, y, z + 0.62], 0, 0.15); if (k) { kit.box('iron', [0.24, 0.3, 0.24], [x, y - 0.2, z + 0.62]); kit.box('iron', [0.14, 0.1, 0.14], [x, y - 0.02, z + 0.62]); }
     }
   }
-  // floor: a gutter down the middle; the frames of the pressure plates
+  // floor: a gutter down the middle; the frame of the slab
   for (let bay = 0; bay < BAYS; bay++) {
     const z = middle(bay); const plate = plateIn(bay); const [x0, z0] = [PLATE.x, plate ? PLATE.z : 0];
     for (const s of [-1, 1]) { const at = z + s * (BAY / 4 + z0 / 2); const l = BAY / 2 - z0; kit.box('soot', [0.16, 0.012, l], [0, 0.008, at]); for (const e of [-1, 1]) kit.box('stone', [0.13, 0.04, l], [e * 0.16, 0.005, at]); }
@@ -162,8 +146,7 @@ function draw(kit) {
       for (const s of [-1, 1]) { kit.box('iron', [0.42, 0.9, 0.12], [0, y + 0.2, trap.z + s * 0.42]); kit.box('timber', [2.6, 0.26, 0.28], [0, y + 0.42, trap.z + s * 0.42]); }
       for (let i = 0; i < 5; i++) kit.box('soot', [0.5 + kit.rng() * 0.9, 0.01, 0.035], [(kit.rng() - 0.5) * 1.6, 0.012, trap.z + (kit.rng() - 0.5) * 0.24], [0, (kit.rng() - 0.5) * 0.06, 0]);
     }
-    if (trap.kind === 'stone') { kit.box('soot', [2.9, 0.05, 2.4], [0, 8.62, trap.z]); for (const s of [-1, 1]) { kit.box('timber', [3.4, 0.26, 0.24], [0, 8.5, trap.z + s * 1.25]); kit.box('iron', [0.24, 0.24, 2.7], [s * 1.5, 8.4, trap.z]); } }
-    if (trap.kind === 'gas') kit.within(move(Math.sign(trap.x) * HALF, 0, trap.z, (-Math.sign(trap.x) * Math.PI) / 2), () => crowHead(kit));
+    if (trap.kind === 'stone') { kit.box('soot', [2.9, 0.05, 2.4], [STONE.from * 0.5, 8.62, trap.z]); for (const s of [-1, 1]) { kit.box('timber', [3.4, 0.26, 0.24], [0, 8.5, trap.z + s * 1.25]); kit.box('iron', [0.24, 0.24, 2.7], [s * 1.5, 8.4, trap.z]); } }
   }
   for (let i = 0; i < 26; i++) { const g = new THREE.IcosahedronGeometry(0.05 + kit.rng() ** 2 * 0.13, 0); g.scale(1.3, 0.6, 1); kit.push('stone', g, [(kit.rng() < 0.5 ? -1 : 1) * (2 + kit.rng() * 1.2), 0.03, FROM - 2 - kit.rng() * 60], [0, kit.rng() * 6, 0]); }
   for (const [x, z, a] of [[1.6, 20.2, 0.4], [-1.9, 14.8, 1.9], [2.1, 12.2, 2.6], [-1.2, -7.9, 0.9], [1.8, -15.2, 2.2]]) { kit.beam([x, 0.03, z], [x + Math.cos(a) * 0.7, 0.03, z + Math.sin(a) * 0.7], 0.025, 0.025); kit.box('cloth', [0.08, 0.05, 0.08], [x, 0.03, z]); }
@@ -204,32 +187,6 @@ function daylight() {
     mesh('trap_beams', beam, at, { blending: THREE.AdditiveBlending }, 'float a = smoothstep(0.0, 0.3, vAt.x) * smoothstep(1.0, 0.7, vAt.x) * (1.0 - 0.75 * vAt.y); gl_FragColor = vec4(vec3(0.78, 0.88, 1.0) * a * 0.035, 1.0);'),
     mesh('trap_sun', patch, soft, { blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor }, 'vec2 e = smoothstep(0.0, 0.12, vAt) * smoothstep(1.0, 0.88, vAt); float bar = 0.65 + 0.35 * smoothstep(0.03, 0.06, abs(abs(vAt.y - 0.5) - 0.17)); gl_FragColor = vec4(vec3(0.85, 0.93, 1.0) * e.x * e.y * bar, 1.0);'),
   ];
-}
-
-const PUFFS = 26;
-function gasClouds(vents) {
-  const rng = mulberry32(3177); const corner = []; const seed = []; const home = []; const index = [];
-  vents.forEach(({ x, z }, v) => { for (let i = 0; i < PUFFS; i++) {
-    const n = corner.length / 2; const s = [rng(), rng(), rng()];
-    for (const c of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { corner.push(...c); seed.push(...s); home.push(x, 0, z, v); }
-    index.push(n, n + 1, n + 2, n, n + 2, n + 3);
-  } });
-  const g = new THREE.BufferGeometry(); const put = (name, list, size) => g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-  put('position', new Array((corner.length / 2) * 3).fill(0), 3); put('corner', corner, 2); put('seed', seed, 3); put('home', home, 4); g.setIndex(index);
-  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, -10), 30);
-  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { clock: { value: 0 }, force: { value: vents.map(() => 0) } },
-    vertexShader: `attribute vec2 corner; attribute vec3 seed; attribute vec4 home; uniform float clock; uniform float force[${vents.length}]; varying vec2 vAt; varying float vThick; varying float vSeed;
-      void main() { float k = force[int(home.w + 0.5)]; float life = fract(clock * (0.32 + 0.2 * seed.z) + seed.x); float a = seed.y * 6.283 + life * 1.4; float r = (0.25 + 1.05 * life) * (0.35 + 0.65 * k);
-        vec3 cloud = home.xyz + vec3(cos(a) * r, 0.25 + life * (0.3 + 1.5 * k), sin(a) * r); vec3 beak = vec3(sign(home.x) * 3.1, 1.5, home.z);   // out of the beak, then spreading
-        vec4 e = modelViewMatrix * vec4(mix(beak, cloud, smoothstep(0.0, 0.3, life)), 1.0); float turn = seed.x * 6.283 + life * (seed.y - 0.5) * 2.0;
-        e.xy += mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * corner * (0.16 + 0.95 * life) * (0.5 + 0.5 * k); vAt = corner; vSeed = seed.x * 17.0; vThick = k * smoothstep(0.0, 0.06, life) * (1.0 - smoothstep(0.55, 1.0, life)); gl_Position = vThick < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * e; }`,
-    fragmentShader: `varying vec2 vAt; varying float vThick; varying float vSeed;
-      void main() { float d = length(vAt); float swirl = 0.5 + 0.25 * sin(vAt.x * 5.0 + vSeed + 2.0 * sin(vAt.y * 4.0 + vSeed)) + 0.25 * sin(vAt.y * 6.0 - vSeed); float a = vThick * smoothstep(1.0, 0.25, d) * (0.35 + 0.65 * swirl) * 0.5;
-        gl_FragColor = vec4(mix(vec3(0.12, 0.16, 0.05), vec3(0.42, 0.5, 0.17), swirl), a); }`,
-  }));
-  mesh.name = 'trap_gas'; mesh.renderOrder = 3;
-  return mesh;
 }
 
 const STEEL = 0x6c7075; const EDGE = 0xd3d8dc; const RUST = 0x54402f; const BLACK = 0x1b1c1f; const PALE = 0xa9a59a;
@@ -288,16 +245,6 @@ function bladeGeometry() {
   for (const s of [-1, 1]) for (const x of [0.55, 1.65, 2.75]) parts.push(tint(new THREE.BoxGeometry(0.2, 0.95, 0.17).translate(s * x, 1.4, 0), BLACK)); for (const s of [-1, 1]) parts.push(tint(new THREE.BoxGeometry(0.09, 5, 0.09).translate(s * 1.9, 4.6, 0), BLACK));
   return joined(parts);
 }
-/** Crossbow bolt with iron head and three vanes; the point is at 0 and flies along +X. */
-function boltGeometry() {
-  return joined([tint(new THREE.CylinderGeometry(0.024, 0.024, 0.95, 6).rotateZ(Math.PI / 2).translate(-0.6, 0, 0), 0x8a7350), tint(new THREE.ConeGeometry(0.055, 0.2, 4).rotateZ(-Math.PI / 2).translate(-0.08, 0, 0), EDGE),
-    ...[0, 1, 2].map((k) => tint(new THREE.BoxGeometry(0.24, 0.1, 0.012).translate(-0.93, 0.06, 0).rotateX((k * Math.PI * 2) / 3), 0x6d1f1b))]);
-}
-function plateGeometry() {
-  const { x, z } = PLATE; const parts = [tint(new THREE.BoxGeometry(x * 2 - 0.08, 0.1, z * 2 - 0.08), 0x6b4a34), tint(new THREE.BoxGeometry(x * 1.5, 0.05, z * 1.35).translate(0, 0.06, 0), 0x7d5a3f)];
-  for (const s of [-1, 1]) { parts.push(tint(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 18, 1, false, s > 0 ? 0 : Math.PI, Math.PI).translate(0, 0.09, 0), s > 0 ? BLACK : PALE)); for (const e of [-1, 1]) parts.push(tint(new THREE.IcosahedronGeometry(0.05, 0).translate(s * (x - 0.16), 0.06, e * (z - 0.16)), PALE)); }
-  return joined(parts);
-}
 /** Cracked flagstone that gives way: the trigger of the hanging stone. */
 function flagGeometry() {
   const [w, d] = [PLATE.x - 0.04, PLATE.z - 0.04]; const parts = []; const rng = mulberry32(58);
@@ -305,30 +252,29 @@ function flagGeometry() {
   cuts.forEach((a, i) => { const b = cuts[(i + 1) % cuts.length]; const middleOf = [(a[0] + b[0] + heart[0]) / 3, (a[1] + b[1] + heart[1]) / 3]; const g = slab([a, b, heart].map(([x, y]) => [middleOf[0] + (x - middleOf[0]) * 0.955, middleOf[1] + (y - middleOf[1]) * 0.955]), 0.12, [0x8a8578, 0x7b766b, 0x969082][i % 3]); parts.push(g.rotateX(Math.PI / 2).translate(0, (rng() - 0.5) * 0.035, 0)); });
   return joined(parts);
 }
-/** The hanging stone, its underside at y = 0: a rough block, sharper than a boulder. The second one is its harness and chains. */
+/** The hanging stone, its middle at 0: a rough boulder with hewn faces. */
 function stoneGeometry() {
-  const g = new THREE.BoxGeometry(STONE.x * 2 - 0.3, STONE.tall, STONE.z * 2 - 0.3, 9, 6, 7); const at = g.attributes.position; const v = new THREE.Vector3(); const half = new THREE.Vector3(STONE.x - 0.15, STONE.tall / 2, STONE.z - 0.15);
+  const g = new THREE.IcosahedronGeometry(STONE.r, 5); const at = g.attributes.position; const v = new THREE.Vector3();
   const wave = (a, b, c) => Math.sin(a * 3.1 + b * 1.7) * Math.cos(c * 2.9 - a * 1.3) + 0.5 * Math.sin(b * 7.3 + c * 5.1 + a * 6.7);
-  for (let i = 0; i < at.count; i++) {
-    v.fromBufferAttribute(at, i); const [a, b, c] = [v.x / half.x, v.y / half.y, v.z / half.z].map(Math.abs); const round = Math.max(0, a + b + c - 2) * 0.2 + Math.max(0, Math.max(a + b, b + c, a + c) - 1.7) * 0.22;
-    v.multiplyScalar(1 - round + 0.05 * wave(v.x, v.y, v.z) + 0.035 * Math.sin(v.x * 11 + v.y * 17 + v.z * 13)); at.setXYZ(i, v.x, v.y + STONE.tall / 2, v.z);
-  }
-  const cut = g.toNonIndexed(); g.dispose(); cut.computeVertexNormals(); return tint(cut, 0x8f897c);   // hewn faces
+  for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i); v.multiplyScalar(0.97 + 0.055 * wave(v.x, v.y, v.z) + 0.02 * Math.sin(v.x * 11 + v.y * 17 + v.z * 13)); at.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); return tint(g, 0x8f897c);
 }
-function harnessGeometry() {
-  const parts = []; const [w, d, h] = [STONE.x * 2 - 0.2, STONE.z * 2 - 0.2, STONE.tall]; const box = (size, at, hex = RUST) => parts.push(tint(new THREE.BoxGeometry(...size).translate(...at), hex));
-  for (const s of [-1, 1]) { for (const e of [-1, 1]) box([0.17, h + 0.06, 0.06], [s * 0.5, h / 2, e * (d / 2)]); box([0.17, 0.06, d + 0.05], [s * 0.5, h + 0.02, 0]); box([0.17, 0.05, d + 0.05], [s * 0.5, 0.0, 0]); box([0.06, 0.17, d + 0.05], [s * (w / 2), h * 0.55, 0]); box([w + 0.05, 0.17, 0.06], [0, h * 0.55, s * (d / 2 + 0.02)]); }
-  for (let i = -2; i <= 2; i++) for (const e of [-1, 1]) for (const f of [-1, 1]) parts.push(tint(new THREE.ConeGeometry(0.09, 0.3, 5).rotateX(Math.PI).translate(i * 0.38, -0.1, (e * d) / 4 + f * 0.18), STEEL));   // spikes under it
-  parts.push(tint(new THREE.TorusGeometry(0.2, 0.05, 6, 14).translate(0, h + 0.24, 0), BLACK));
-  for (let i = 0; i < 46; i++) parts.push(tint(new THREE.TorusGeometry(0.085, 0.024, 4, 8).scale(0.72, 1.15, 1).rotateY(i % 2 ? Math.PI / 2 : 0).translate(0, h + 0.5 + i * 0.145, 0), BLACK));
+/** What holds it: a chain and four claws, the middle of the stone at 0. */
+function clawGeometry() {
+  const parts = [tint(new THREE.TorusGeometry(0.2, 0.05, 6, 14).translate(0, 1.32, 0), BLACK), tint(new THREE.CylinderGeometry(0.3, 0.36, 0.16, 10).translate(0, 1.08, 0), RUST)];
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 6; i++) { const a = 0.32 + i * 0.27; const R = 1.09; parts.push(tint(new THREE.BoxGeometry(0.15 - i * 0.012, 0.32, 0.07).rotateX(Math.PI / 2 + a).translate(0, Math.cos(a) * R, Math.sin(a) * R).rotateY((k + 0.5) * Math.PI / 2), i === 5 ? STEEL : RUST)); }
+  for (let i = 0; i < 12; i++) parts.push(tint(new THREE.TorusGeometry(0.085, 0.024, 4, 8).scale(0.72, 1.15, 1).rotateY(i % 2 ? Math.PI / 2 : 0).translate(0, 1.58 + i * 0.145, 0), BLACK));
   return joined(parts);
 }
-/** Height of the hanging stone: trembles, drops, lies there, is wound up again. `since`: seconds since its plate went down. */
-function stoneHeight(since) {
-  const { warn, hit } = CLOCK.stone; const fall = since - warn;
-  if (fall < 0) return STONE.hang - (since < 0 ? 0 : 0.05 * Math.abs(Math.sin(since * 34)) + 0.12 * (since / warn));
-  if (fall < hit * 0.6) return STONE.hang * (1 - (fall / (hit * 0.6)) ** 2);
-  return Math.min(STONE.hang, Math.max(0, fall - hit - STONE.lie) * 1.4);
+/** Pieces of the stone and of the wall: where each starts, flies and comes to rest. Those without `way` hang on at the edge of the hole. */
+function fragments(z) {
+  const rng = mulberry32(606); const list = [];
+  for (let i = 0; i < 40; i++) {
+    const brick = i % 2; const s = brick ? 0.13 + rng() * 0.09 : 0.1 + rng() ** 2 * 0.26; const from = [HALF - 0.4 - rng() * 0.7, 0.7 + rng() * 1.9, z + (rng() - 0.5) * 1.7]; const way = [-(0.4 + rng() ** 2 * 5), 0.5 + rng() * 2.6, (rng() - 0.5) * 3];
+    const end = (way[1] + Math.sqrt(way[1] ** 2 + 19.6 * (from[1] - s * 0.6))) / 9.8; list.push({ size: brick ? [s * 1.5, s * 0.8, s] : [s, s * 0.85, s * 1.05], from, way, end, spin: [rng() * 9 - 4, rng() * 9 - 4, rng() * 6] });
+  }
+  for (let i = 0; i < 13; i++) { const a = Math.PI * (i / 6 - 0.0); const top = i < 7; const s = 0.15 + rng() * 0.13; list.push({ size: [s, s * 0.8, s * 1.2], from: [HALF + 0.12 + rng() * 0.2, top ? 2.3 + Math.sin(a) * 0.72 : 0.95 + rng() * 0.1, z + (top ? Math.cos(a) * 0.74 : (rng() - 0.5) * 1.5)], way: null, end: 0, spin: [rng() * 3, rng() * 3, rng() * 3] }); }
+  return list;
 }
 const CLOAK = 0x3f3d43; const FEATHER = 0x2b2e3a; const BRONZE = 0x8a6d46; const LEATHER = 0x5a4431;
 /** Nightcrow's assassin, facing +Z, feet at y = 0: torn cloak, mantle of crow feathers, bronze crow mask. */
@@ -392,16 +338,16 @@ function impacts(blades) {
 
 /**
  * Red warning on the floor, one instance per trap in one draw call: the outline is the place that gets hit, and it fills up until the trap
- * goes off. `state`: how full 0..1, how strong 0..1. `shape`: 0 a circle and 1 a box from the middle, 2 a band from its middle to both walls,
- * 3 a band from both walls to its middle, 4 a band in which a patch follows the swinging axe, `state.x` metres from its middle, 5 no mark but
- * the shadow under the hanging stone, 6 the lane of the spear, from the wall outwards.
+ * goes off. `state`: how full 0..1, how strong 0..1. `shape`: 0 a band from its middle to both walls, 1 a band in which a patch follows the
+ * swinging axe, `state.x` metres from its middle, 2 the way of the stone from left to right, 3 the slab, 4 no mark but the shadow under the
+ * hanging stone, 5 the lane of the spear, from the wall outwards.
  */
-const MARKS = TRAPS.flatMap((trap) => (trap.kind === 'volley' ? [{ trap, shape: 3 }, { trap, shape: 1, plate: true }] : [{ trap, shape: { gas: 0, stone: 1, blade: 2, swing: 4 }[trap.kind] }]));
-const markArea = ({ trap, plate }) => (plate ? [0, trap.z, PLATE.x * 2, PLATE.z * 2] : trap.kind === 'gas' ? [trap.x, trap.z, CLOUD * 2, CLOUD * 2] : trap.kind === 'stone' ? [0, trap.z, STONE.x * 2, STONE.z * 2] : trap.kind === 'swing' ? [0, trap.z, 2 * (SWING.reach + SWING.half), SWING.thick * 2]
-  : [0, trap.z, 2 * (HALF - (trap.kind === 'blade' ? PIER : 0.5)), (trap.kind === 'blade' ? BAND : SPREAD) * 2]);
+const MARKS = TRAPS.flatMap((trap) => (trap.kind === 'stone' ? [{ trap, shape: 2 }, { trap, shape: 3, plate: true }] : [{ trap, shape: { blade: 0, swing: 1 }[trap.kind] }]));
+const markArea = ({ trap, plate }) => (plate ? [0, trap.z, PLATE.x * 2, PLATE.z * 2] : trap.kind === 'stone' ? [(STONE.from + STONE.to) / 2, trap.z, STONE.to - STONE.from + 2 * STONE.r, 2 * STONE.r]
+  : trap.kind === 'swing' ? [0, trap.z, 2 * (SWING.reach + SWING.half), SWING.thick * 2] : [0, trap.z, 2 * (HALF - PIER), BAND * 2]);
 function warningMarks() {
   const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  g.setAttribute('shape', new THREE.InstancedBufferAttribute(new Float32Array([...MARKS.map(({ shape }) => shape), 5, 6]), 1));
+  g.setAttribute('shape', new THREE.InstancedBufferAttribute(new Float32Array([...MARKS.map(({ shape }) => shape), 4, 5]), 1));
   g.setAttribute('state', new THREE.InstancedBufferAttribute(new Float32Array((MARKS.length + 2) * 2), 2).setUsage(THREE.DynamicDrawUsage));
   const material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
     vertexShader: `attribute float shape; attribute vec2 state; varying vec2 vAt; varying vec2 vHalf; varying float vShape; varying vec2 vState;
@@ -410,15 +356,14 @@ function warningMarks() {
     fragmentShader: `varying vec2 vAt; varying vec2 vHalf; varying float vShape; varying vec2 vState;
       void main() {
         if (vState.y <= 0.0) discard;
-        if (vShape > 4.5 && vShape < 5.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, smoothstep(1.0, 1.0 - vState.x, max(length(vAt / vHalf), 0.0)) * vState.y); return; }
+        if (vShape > 3.5 && vShape < 4.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, smoothstep(1.0, 1.0 - vState.x, max(length(vAt / vHalf), 0.0)) * vState.y); return; }
         vec2 away = abs(vAt); vec2 gap = vHalf - away;                                          // metres to the outline
-        float rim = vShape < 0.5 ? vHalf.x - length(vAt) : min(gap.x, gap.y);
+        float rim = min(gap.x, gap.y);
         if (rim < 0.0) discard;
-        float run = vShape < 0.5 ? length(vAt) / vHalf.x : vShape < 1.5 ? max(away.x / vHalf.x, away.y / vHalf.y) : vShape < 2.5 ? away.x / vHalf.x : vShape > 5.5 ? 0.5 + 0.5 * vAt.y / vHalf.y
-          : 1.0 - away.x / vHalf.x;
+        float run = vShape < 0.5 ? away.x / vHalf.x : vShape < 2.5 ? 0.5 + 0.5 * vAt.x / vHalf.x : vShape < 3.5 ? max(away.x / vHalf.x, away.y / vHalf.y) : 0.5 + 0.5 * vAt.y / vHalf.y;
         float soft = max(fwidth(rim), 0.004); float edge = 1.0 - smoothstep(0.05, 0.05 + soft, rim); float halo = exp(-rim * 7.0);
         float full = 1.0 - smoothstep(vState.x - 0.012, vState.x + 0.012, run); float front = full * smoothstep(vState.x - 0.16, vState.x, run) * step(vState.x, 0.999);
-        if (vShape > 3.5 && vShape < 4.5) { float off = abs(vAt.x - vState.x); full = 1.0 - smoothstep(0.55, 0.9, off); front = 0.5 * full; }
+        if (vShape > 0.5 && vShape < 1.5) { float off = abs(vAt.x - vState.x); full = 1.0 - smoothstep(0.55, 0.9, off); front = 0.5 * full; }
         vec3 tone = mix(vec3(0.62, 0.015, 0.02), vec3(1.3, 0.3, 0.1), max(edge, front * 0.7));
         gl_FragColor = vec4(tone, min(1.0, 0.14 + 0.36 * full + 0.22 * halo + 0.2 * front + 0.75 * edge) * vState.y);
         #include <tonemapping_fragment>
@@ -430,43 +375,38 @@ function warningMarks() {
 /** Traps of one visit. `track(position)` returns null or { kind, spot } when the visitor is hit; `things` can be used with F. */
 function start(scene) {
   const own = []; const keep = (thing) => { own.push(thing); return thing; };
-  const of = (kind) => TRAPS.filter((t) => t.kind === kind); const volleys = of('volley'); const vents = of('gas'); const swings = of('swing'); const blades = of('blade'); const stones = of('stone'); const plates = [...volleys, ...stones];
+  const of = (kind) => TRAPS.filter((t) => t.kind === kind); const swings = of('swing'); const blades = of('blade'); const stones = of('stone');
   const pool = (name, geometry, material, count) => { const mesh = new THREE.InstancedMesh(keep(geometry), keep(material), count); mesh.name = name; mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), 40); scene.add(mesh); own.push(mesh); return mesh; };
-  const metal = wornMetal();
-  const shafts = pool('trap_bolts', boltGeometry(), metal, volleys.length * 16);
-  const falling = pool('trap_blades', bladeGeometry(), metal, blades.length); const axes = pool('trap_axes', axeGeometry(), metal, swings.length); const treads = pool('trap_plates', plateGeometry(), metal, volleys.length);
-  const flags = pool('trap_flags', flagGeometry(), metal, stones.length); const harness = pool('trap_harness', harnessGeometry(), metal, stones.length);
+  const metal = wornMetal(); const rough = wornMetal(true);
+  const falling = pool('trap_blades', bladeGeometry(), metal, blades.length); const axes = pool('trap_axes', axeGeometry(), metal, swings.length);
+  const flags = pool('trap_flags', flagGeometry(), rough, stones.length); const claws = pool('trap_claws', clawGeometry(), metal, stones.length);
   const masonry = scene.getObjectByName('room_trap-corridor_stone').material;   // the room's own stone; it frees that itself
   const single = (name, geometry, material) => { const mesh = new THREE.Mesh(keep(geometry), material); mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh); return mesh; };
-  const rough = keep(wornMetal(true));
   const rocks = stones.map(({ z }) => { const mesh = single('trap_stone', stoneGeometry(), rough); mesh.position.z = z; return mesh; });
-  const cover = (() => { const g = new THREE.BoxGeometry(0.16, 2.36, 1.74); const [at, uv] = [g.attributes.position, g.attributes.uv]; for (let i = 0; i < uv.count; i++) uv.setXY(i, at.getZ(i) / 2.6 + 0.31, at.getY(i) / 2.6 + 0.17); return single('trap_false_wall', g, masonry); })();
+  const pieces = stones.map(({ z }) => fragments(z)); const rubble = pool('trap_rubble', tint(new THREE.IcosahedronGeometry(1, 0), 0x86807a), rough, pieces.flat().length); rubble.castShadow = rubble.receiveShadow = true;
+  const brickedUp = (() => { const g = new THREE.BoxGeometry(0.16, 2.36, 1.74); const [at, uv] = [g.attributes.position, g.attributes.uv]; for (let i = 0; i < uv.count; i++) uv.setXY(i, at.getZ(i) / 2.6 + 0.31, at.getY(i) / 2.6 + 0.17); return g; })();
+  const cover = single('trap_false_wall', brickedUp, masonry); const weak = stones.map(({ z }) => { const mesh = single('trap_weak_wall', brickedUp, masonry); mesh.position.set(HALF + 0.2, 2.02, z); return mesh; });
   const cloth = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.08, side: THREE.DoubleSide }));
   const killer = single('trap_assassin', assassinGeometry(), cloth); const spear = single('trap_spear', spearGeometry(), cloth); killer.rotation.order = spear.rotation.order = 'YXZ';
-  for (const mesh of [falling, axes, harness]) mesh.castShadow = mesh.receiveShadow = true;
+  for (const mesh of [falling, axes, claws]) mesh.castShadow = mesh.receiveShadow = true;
   const glow = (colour) => new THREE.MeshBasicMaterial({ color: colour, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-  const eyes = pool('trap_eyes', new THREE.BoxGeometry(1, 1, 1), glow(0xffffff), volleys.length * 4 + vents.length * 2 + 2);   // light behind the slits, eyes of the crows and of the mask
-  const [red, green] = [new THREE.Color(1.5, 0.16, 0.05), new THREE.Color(0.12, 0.9, 0.05)]; for (let i = 0; i < eyes.count; i++) eyes.setColorAt(i, i < volleys.length * 4 ? red : green);
+  const eyes = pool('trap_eyes', new THREE.BoxGeometry(1, 1, 1), glow(new THREE.Color(0.12, 0.9, 0.05)), 2);   // of the assassin's mask
   const marks = pool('trap_marks', ...warningMarks(), MARKS.length + 2); marks.renderOrder = 2;
   const signs = marks.geometry.attributes.state;
-  const gas = gasClouds(vents); const blows = impacts([...blades, ...stones.map(({ z }) => ({ z, wide: 2.6 })), { x: HALF - 0.6, z: AMBUSH.z, wide: 1.7 }]); for (const mesh of [gas, blows]) { own.push(mesh.geometry, mesh.material); scene.add(mesh); }
+  const blows = impacts([...blades, ...stones.map(({ z }) => ({ x: STONE.to, z, wide: 2.2 })), { x: HALF - 0.6, z: AMBUSH.z, wide: 1.7 }]); own.push(blows.geometry, blows.material); scene.add(blows);
   for (const mesh of daylight()) { own.push(mesh.geometry, mesh.material); scene.add(mesh); }
   const handle = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.035, 0.045, 1.05, 8).translate(0, 0.5, 0)), keep(new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.55, metalness: 0.6 }))); handle.position.set(HALF + 0.35, 1.45, LEVER.z + 0.3); scene.add(handle);
 
-  const m = new THREE.Matrix4(); const q = new THREE.Quaternion(); const p = new THREE.Vector3(); const size = new THREE.Vector3();
+  const m = new THREE.Matrix4(); const q = new THREE.Quaternion(); const p = new THREE.Vector3(); const size = new THREE.Vector3(); const spun = new THREE.Quaternion(); const turn = new THREE.Euler(); const size3 = new THREE.Vector3();
   const place = (mesh, i, x, y, z, sx = 1, sy = sx, sz = sx) => mesh.setMatrixAt(i, m.compose(p.set(x, y, z), q, size.set(sx, sy, sz)));
-  // flight of each bolt: from its slit across to the other wall, clear of the niches, where it stays until the next volley
-  const flights = volleys.flatMap(({ z }) => [-1, 1].flatMap((side) => [-1, 1].flatMap((end) => BOLT_HEIGHTS.map((h, i) => {
-    const from = new THREE.Vector3(side * HALF, h, z + end * SLIT); const to = new THREE.Vector3(-side * (HALF - 0.02), h - 0.3 + (i % 2) * 0.12, z - end * [1.35, 2.62, 1.6, 2.8][i]);
-    return { from, to, late: ((i * 7 + side + end * 2 + 9) % 5) / 14, turn: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), to.clone().sub(from).normalize()) };
-  }))));
-  const force = vents.map(() => 0); const sink = volleys.map(() => 0); const height = blades.map(() => RAISED); const age = [...blades, ...stones, 0].map(() => 9); const lift = stones.map(() => STONE.hang); const tread = stones.map(() => 0); const pressed = new Map(plates.map((trap) => [trap, -99])); const one = new THREE.Vector3(1, 1, 1);
+  const height = blades.map(() => RAISED); const age = [...blades, ...stones, 0].map(() => 9); const broken = stones.map(() => 99); const landed = stones.map(() => false); const tread = stones.map(() => 0); const pressed = new Map(stones.map((trap) => [trap, -99]));
   let clock = 0; let armed = true; let intel = true; let last = SAFE[0]; let swing = 0; let hoist = 0; let wake = 0; let visited = -99;
   // the assassin: `woken` seconds ago they noticed someone; `stage`: hidden, awake, waiting (wall open, seen before), down, gone
   const foe = { stage: 'hidden', woken: 0, aim: aimAt({ x: 1.8, z: AMBUSH.z - 2.1 }), wall: 0, down: 0, struck: false, x: 0, z: 0 }; let guest = false;
   const running = () => armed && wake <= 0;
   const phase = (trap) => (trap.kind === 'swing' ? (hoist < 0.05 ? trapPhase(trap, clock) : { warn: 0, hit: 0 }) : running() ? trapPhase(trap, clock, pressed.get(trap)) : { warn: 0, hit: 0 });
-  function press(trap) { const { warn, hit, rest } = CLOCK[trap.kind]; if (running() && clock - pressed.get(trap) > warn + hit + rest) pressed.set(trap, clock); }
+  function press(trap) { if (running() && pressed.get(trap) < 0) pressed.set(trap, clock); }   // once in a visit: afterwards the stone is in pieces
+  function restore() { stones.forEach((trap, i) => { pressed.set(trap, -99); landed[i] = false; broken[i] = 99; }); }
   let here = null;                       // where the visitor stands
 
   function wakeFoe(at) { if (!running() || (foe.stage !== 'hidden' && foe.stage !== 'waiting')) return; if (foe.stage === 'hidden') { age[age.length - 1] = 0; machine.onSlam?.({ z: AMBUSH.z, light: true }); } Object.assign(foe, { stage: 'awake', woken: clock, aim: aimAt(at), struck: false }); }
@@ -487,7 +427,7 @@ function start(scene) {
     const pull = stage === 'warn' ? -0.32 * k : stage === 'hit' ? -0.32 + 0.95 * k : stage === 'stun' ? 0.63 - 0.5 * k : 0;
     const grip = p.set(0.06, 1.07, 0.3 + pull).applyEuler(killer.rotation).add(killer.position); const side = foe.down;
     spear.position.set(grip.x + foe.aim.z * 0.75 * side, grip.y + (0.05 - grip.y) * side, grip.z - foe.aim.x * 0.75 * side); spear.rotation.set((stage === 'warn' || stage === 'waiting' || stage === 'open' ? 0.24 : 0.05) * (1 - side), yaw + 0.9 * side, 0);
-    killer.updateMatrix(); [-1, 1].forEach((s, i) => { p.set(s * 0.047, 1.675, 0.158).applyMatrix4(killer.matrix); place(eyes, volleys.length * 4 + vents.length * 2 + i, p.x, p.y, p.z, killer.visible && foe.down < 0.5 ? 0.017 : 0); });
+    killer.updateMatrix(); [-1, 1].forEach((s, i) => { p.set(s * 0.047, 1.675, 0.158).applyMatrix4(killer.matrix); place(eyes, i, p.x, p.y, p.z, killer.visible && foe.down < 0.5 ? 0.017 : 0); });
     const mark = MARKS.length + 1; const early = stage === 'hidden' || stage === 'waiting';   /* only the intelligence shows it beforehand; while they aim everybody sees it */ const long = AMBUSH.reach;
     marks.setMatrixAt(mark, m.makeRotationY(yaw).scale(size.set(AMBUSH.half * 2, 1, long)).setPosition(AMBUSH.x + (foe.aim.x * long) / 2, 0.075, AMBUSH.z + (foe.aim.z * long) / 2)); marks.instanceMatrix.needsUpdate = true;
     signs.setXY(mark, stage === 'warn' ? k : stage === 'hit' ? 1 : 0, !running() ? 0 : early ? (intel ? 0.55 : 0) : stage === 'open' || stage === 'warn' ? 1 : stage === 'hit' ? 1 - k : 0);
@@ -495,24 +435,22 @@ function start(scene) {
 
   function pose(dt) {
     hoist += Math.max(-dt * 0.9, Math.min(dt * 0.9, (armed ? 0 : 1) - hoist)); wake = Math.max(0, wake - dt);
-    volleys.forEach((trap, v) => {
-      const { warn, hit } = phase(trap); const down = warn > 0 || (here && onPlate(trap, here)) ? 1 : 0; sink[v] += (down - sink[v]) * Math.min(1, dt * 22);
-      place(treads, v, 0, 0.055 - 0.07 * sink[v], trap.z);
-      [-1, 1].forEach((side, i) => [-1, 1].forEach((end, k) => place(eyes, v * 4 + i * 2 + k, side * (HALF + 0.3), 2, trap.z + end * SLIT, warn > 0 ? 0.04 : 0, 1.7, 0.3)));
-      for (let i = 0; i < 16; i++) { const { from, to, late, turn } = flights[v * 16 + i]; const run = hit > 0 ? Math.min(1, Math.max(0, hit * 2.4 - late)) : 1; shafts.setMatrixAt(v * 16 + i, m.compose(p.lerpVectors(from, to, run), turn, one)); }
-    });
     stones.forEach((trap, i) => {
-      const { warn } = phase(trap); tread[i] += ((warn > 0 || (here && onPlate(trap, here)) ? 1 : 0) - tread[i]) * Math.min(1, dt * 22); place(flags, i, 0, 0.05 - 0.06 * tread[i], trap.z);
-      const n = blades.length + i; const before = lift[i]; const aim = armed ? stoneHeight(clock - pressed.get(trap)) : STONE.hang; age[n] += dt; lift[i] = aim > before ? Math.min(aim, before + dt * 1.6) : aim;
-      if (before > 0.05 && lift[i] === 0) { age[n] = 0; machine.onSlam?.(trap); }
-      rocks[i].position.y = lift[i]; place(harness, i, 0, lift[i], trap.z);
-      signs.setXY(MARKS.length + i, 0.35 + 0.4 * (lift[i] / STONE.hang), 0.75 - 0.42 * (lift[i] / STONE.hang) + 0.25 * warn);
+      const since = clock - pressed.get(trap); const { warn, hit } = CLOCK.stone; const loose = pressed.get(trap) >= 0; const n = blades.length + i; age[n] += dt;
+      tread[i] += ((loose || (here && onPlate(trap, here)) ? 1 : 0) - tread[i]) * Math.min(1, dt * 22); place(flags, i, 0, 0.05 - 0.06 * tread[i], trap.z);
+      const shiver = loose && since < warn ? 0.05 * Math.sin(since * 41) : 0; const now = loose && since >= warn ? stoneAt(Math.min(1, (since - warn) / hit)) : { x: STONE.from + shiver, y: STONE.hang + STONE.r };
+      if (loose && !landed[i] && now.y <= STONE.r + 0.01) { landed[i] = true; machine.onSlam?.(trap); }
+      if (loose && broken[i] === 99 && since >= warn + hit) { broken[i] = 0; age[n] = 0; machine.onSlam?.(trap); }
+      const whole = broken[i] === 99; rocks[i].visible = weak[i].visible = whole; rocks[i].position.set(now.x, now.y, trap.z); rocks[i].rotation.z = (STONE.from - now.x) / STONE.r;
+      place(claws, i, STONE.from + shiver, STONE.hang + STONE.r + (loose && since > warn ? 0.35 : 0), trap.z);
+      if (!whole) broken[i] += dt;
+      if (whole || broken[i] < 3) pieces[i].forEach(({ size: [a, b, c], from, way, end, spin }, k) => {   // they fly, land and stay
+        const t = Math.min(broken[i], end); p.set(...from); if (way) p.set(Math.max(-2.6, from[0] + way[0] * t), from[1] + way[1] * t - 4.9 * t * t, from[2] + way[2] * t);
+        rubble.setMatrixAt(i * pieces[0].length + k, m.compose(p, spun.setFromEuler(turn.set(spin[0] * (way ? t : 1), spin[1] * (way ? t : 1), spin[2] * (way ? t : 1))), size3.set(a, b, c).multiplyScalar(whole ? 0 : 1)));
+      });
+      const high = whole && !landed[i] ? (now.y - STONE.r) / STONE.hang : 0; place(marks, MARKS.length + i, now.x, 0.066, trap.z, 2.7, 1, 2.7); signs.setXY(MARKS.length + i, 0.35 + 0.4 * high, whole ? 0.75 - 0.42 * high : 0);
     });
     age[age.length - 1] += dt; poseFoe(dt);
-    vents.forEach((trap, v) => {
-      const { warn, hit } = phase(trap); const aim = hit > 0 ? 1 : warn > 0 ? 0.22 : 0; force[v] += (aim - force[v]) * Math.min(1, dt * (aim > force[v] ? 7 : 2.4));
-      const lit = warn > 0 ? 0.6 + 0.4 * warn : 0; [-1, 1].forEach((s, i) => place(eyes, volleys.length * 4 + v * 2 + i, Math.sign(trap.x) * (HALF - 0.74), 1.95, trap.z + s * 0.24, 0.14 * lit, 0.06 * lit, 0.1 * lit));
-    });
     swings.forEach((trap, i) => axes.setMatrixAt(i, m.makeRotationZ(swingAngle(trap, clock) * (1 - hoist)).setPosition(0, SWING.pivot + hoist * hoist * 7, trap.z)));
     blades.forEach((trap, i) => {
       const now = phase(trap); const aim = running() ? bladeHeight(trap, now, clock) : RAISED; const before = height[i]; age[i] += dt;
@@ -522,32 +460,32 @@ function start(scene) {
     MARKS.forEach(({ trap, plate }, i) => {
       const { warn, hit } = phase(trap); const fade = Math.min(1, warn * 8) * Math.min(1, hit > 0 ? (1 - hit) * 6 : 1);
       if (trap.kind === 'swing') signs.setXY(i, swingX(trap, clock), intel && hit > 0 ? 0.7 : 0);
-      else if (plate || trap.kind === 'stone') signs.setXY(i, warn, intel && running() ? 0.6 + 0.4 * fade : 0);
+      else if (plate) signs.setXY(i, warn, intel && running() && pressed.get(trap) < 0 ? 0.6 : 0);
       else signs.setXY(i, warn, intel ? fade : 0);
     });
-    gas.material.uniforms.clock.value = clock; gas.material.uniforms.force.value = force; blows.material.uniforms.age.value = age;
+    blows.material.uniforms.age.value = age;
     swing += ((armed ? -0.6 : 0.6) - swing) * Math.min(1, dt * 9); handle.rotation.x = swing;
-    for (const mesh of [shafts, eyes, falling, axes, treads, flags, harness]) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [eyes, falling, axes, flags, claws, rubble]) mesh.instanceMatrix.needsUpdate = true;
     signs.needsUpdate = true;
   }
-  MARKS.forEach((mark, t) => { const [x, z, w, d] = markArea(mark); place(marks, t, x, 0.07, z, w, 1, d); }); stones.forEach(({ z }, i) => place(marks, MARKS.length + i, 0, 0.066, z, STONE.x * 2.5, 1, STONE.z * 2.6)); marks.instanceMatrix.needsUpdate = true;
+  MARKS.forEach((mark, t) => { const [x, z, w, d] = markArea(mark); place(marks, t, x, 0.07, z, w, 1, d); }); marks.instanceMatrix.needsUpdate = true;
   blows.onBeforeRender = (renderer) => { blows.material.uniforms.tall.value = renderer.domElement.height; };
   const machine = {
     /** Called with the trap when a blade hits the floor. */
     onSlam: null,
     update(dt) {
       clock += dt;
-      if (clock - visited > 1) { here = null; plates.forEach((trap, v) => { if ((clock + v * 3.5) % 7 < dt) press(trap); }); if (!guest && clock % 9 < dt) { if (foe.stage === 'gone') foe.stage = 'hidden'; wakeFoe({ x: 1.8, z: AMBUSH.z - 2.1 }); } }   // nobody walks here: show in the map view what the plates do
+      if (clock - visited > 1) { here = null; if (!guest && clock % 9 < dt) restore(); if (!guest && (clock + 6.5) % 9 < dt) stones.forEach(press); if (!guest && clock % 9 < dt) { if (foe.stage === 'gone') foe.stage = 'hidden'; wakeFoe({ x: 1.8, z: AMBUSH.z - 2.1 }); } }   // nobody walks here: show in the map view what the slab does
       pose(dt);
     },
     track(position) {
-      if (!guest) { guest = true; Object.assign(foe, { stage: 'hidden', wall: 0 }); }
+      if (!guest) { guest = true; Object.assign(foe, { stage: 'hidden', wall: 0 }); restore(); }
       visited = clock; here = position; if (position.z < AMBUSH.line && position.z > AMBUSH.end) wakeFoe(position);
       if (foe.stage === 'awake' && !foe.struck && ambushPhase(clock - foe.woken).stage === 'hit' && position.z > AMBUSH.end && speared(foe.aim, position)) return { kind: 'spear', spot: { x: 1.8, y: 0, z: SAFE[3].z } };
-      for (const trap of plates) if (onPlate(trap, position)) press(trap);
+      for (const trap of stones) if (onPlate(trap, position)) press(trap);
       const zone = SAFE.find(({ from, to }) => position.z <= from && position.z >= to);
       if (zone) { last = zone; return null; }
-      const trap = TRAPS.find((t) => { const { hit } = phase(t); return hit > 0 && (t.kind !== 'blade' || hit < SLAM * 1.6) && caught(t, position, clock); });
+      const trap = TRAPS.find((t) => { const { hit } = phase(t); return hit > 0 && (t.kind !== 'blade' || hit < SLAM * 1.6) && caught(t, position, clock, pressed.get(t)); });
       return trap ? { kind: trap.kind, spot: { x: 1.8, y: 0, z: last.z } } : null;
     },
     /** Is the way from z to `next` barred by a blade that is down? */
@@ -561,11 +499,6 @@ function start(scene) {
       if (foe.stage !== 'awake' || ambushPhase(clock - foe.woken).stage !== 'stun') return false;
       const [dx, dz] = [foe.x - x, foe.z - z]; const far = Math.hypot(dx, dz); if (far > 2.6 || (far > 0.6 && (dx * Math.sin(heading) + dz * Math.cos(heading)) / far < 0.2)) return false;
       foe.stage = 'down'; return true;
-    },
-    /** Out of the stone that lies on the floor. */
-    shove(position) {
-      stones.forEach((trap, i) => { const [px, pz] = [STONE.x + 0.1 - Math.abs(position.x), STONE.z + 0.1 - Math.abs(position.z - trap.z)]; if (lift[i] > 1.9 || px <= 0 || pz <= 0) return;
-        if (px < pz) position.x += px * (Math.sign(position.x) || 1); else position.z += pz * (Math.sign(position.z - trap.z) || 1); });
     },
     /** Shen Shuang's marks on the floor. */
     setIntel(on) { intel = on; pose(0); },

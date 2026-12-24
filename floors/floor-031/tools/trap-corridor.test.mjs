@@ -1,38 +1,35 @@
 // node floors/floor-031/tools/trap-corridor.test.mjs : the timetable of the trap corridor. Reads the rules out of trap-corridor.js, which needs a browser for the rest.
 // The timetable was replaced in December 2026 with the traps themselves (plate, axes, falling blades, crow heads), so the checks follow the new rules:
-// Later that month the plate between the falling blades became a cracked slab under a hanging stone, and an assassin moved in behind bay 7: a plate now
-// belongs to a volley or to a stone, each with its own checks. Nothing that was proved before was dropped.
-// a plate is something one walks round, and an axe never rests, so it has to leave the middle free for long enough instead of warning.
+// Later that month an assassin moved in behind bay 7, and the user asked for fewer kinds of traps: the plates with bolts and the crow heads with poison are
+// gone, and with them the checks of the bolts. The slab under the hanging stone is the only thing left that waits for a step; it has its own checks.
+// An axe never rests, so it has to leave the middle free for long enough instead of warning.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../../../docs/demos/floor-031/rooms/trap-corridor.js', import.meta.url), 'utf8');
 const rules = source.slice(source.indexOf('const HALF'), source.indexOf('function stakes(')).replace(/^export /gm, '');
-const { TRAPS, SAFE, CLOCK, SLAM, SPREAD, PLATE, trapPhase, caught, onPlate, STONE, AMBUSH, ambushPhase, aimAt, speared } = new Function(`${rules}; return { TRAPS, SAFE, CLOCK, SLAM, SPREAD, PLATE, trapPhase, caught, onPlate, STONE, AMBUSH, ambushPhase, aimAt, speared };`)();
+const { TRAPS, SAFE, CLOCK, SLAM, PLATE, trapPhase, caught, onPlate, STONE, stoneAt, AMBUSH, ambushPhase, aimAt, speared } = new Function(`${rules}; return { TRAPS, SAFE, CLOCK, SLAM, PLATE, trapPhase, caught, onPlate, STONE, stoneAt, AMBUSH, ambushPhase, aimAt, speared };`)();
 const areas = source.slice(source.indexOf('const MARKS'), source.indexOf('function warningMarks('));
 const { MARKS, markArea } = new Function(`${rules}; ${areas}; return { MARKS, markArea };`)();
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('  ok -', name); };
 const LANES = [-2.6, -1.6, 0, 1.6, 2.6];
 
-const CLOCKED = TRAPS.filter(({ kind }) => CLOCK[kind].period && CLOCK[kind].warn); const VOLLEYS = TRAPS.filter(({ kind }) => kind === 'volley'); const STONES = TRAPS.filter(({ kind }) => kind === 'stone'); const PLATES = [...VOLLEYS, ...STONES]; const AXES = TRAPS.filter(({ kind }) => kind === 'swing');
+const CLOCKED = TRAPS.filter(({ kind }) => CLOCK[kind].period && CLOCK[kind].warn); const STONES = TRAPS.filter(({ kind }) => kind === 'stone'); const AXES = TRAPS.filter(({ kind }) => kind === 'swing');
 t('every kind of trap warns before it can hit', () => {
   for (const trap of CLOCKED) for (let s = 0; s < 40; s += 0.02) if (trapPhase(trap, s).hit > 0 && !trapPhase(trap, s - 0.02).hit) assert.ok(trapPhase(trap, s - CLOCK[trap.kind].warn / 2).warn > 0.3, `${trap.kind} ${trap.z}`);
 });
-t('a plate warns before the walls shoot: whoever runs gets out, whoever strolls does not', () => {
-  assert.ok(PLATES.length >= 2 && VOLLEYS.length && STONES.length);
-  for (const trap of VOLLEYS) {
-    assert.equal(trapPhase(trap, 5, 5).hit, 0); assert.ok(trapPhase(trap, 5 + CLOCK.volley.warn + 0.01, 5).hit > 0); assert.equal(trapPhase(trap, 50).hit, 0);
-    const way = PLATE.z + SPREAD; assert.ok(way / 7.5 < CLOCK.volley.warn, 'running'); assert.ok(way / 4 > CLOCK.volley.warn, 'walking');
-    assert.ok(!onPlate(trap, { x: 1.6, z: trap.z }) && !onPlate(trap, { x: -1.6, z: trap.z }), 'room to walk round it');
+t('there are few traps: three kinds, at most five in all', () => { assert.equal(new Set(TRAPS.map(({ kind }) => kind)).size, 3); assert.ok(TRAPS.length <= 5); });
+const passes = (trap, spot) => { for (let s = 0; s < 3; s += 0.005) if (trapPhase(trap, 5 + s, 5).hit > 0 && caught(trap, spot(s), 5 + s, 5)) return true; return false; };
+t('the stone warns for at least 0.8 s: whoever walks on or steps back gets out, whoever stops does not, and one can walk round the slab', () => {
+  const { warn } = CLOCK.stone; assert.ok(warn >= 0.8 && STONES.length);
+  for (const trap of STONES) {
+    assert.equal(trapPhase(trap, 5, 5).hit, 0); assert.equal(trapPhase(trap, 5 + warn - 0.01, 5).hit, 0); assert.ok(trapPhase(trap, 5 + warn + 0.01, 5).hit > 0); assert.equal(trapPhase(trap, 50).hit, 0);
+    for (const x of [-1.1, 0, 1.1]) { assert.ok(passes(trap, () => ({ x, z: trap.z })), 'standing still'); for (const way of [-1, 1]) assert.ok(!passes(trap, (s) => ({ x, z: trap.z + way * (4 * s - PLATE.z) })), 'walking on'); }
+    for (const x of [-1.6, 1.6]) assert.ok(!onPlate(trap, { x, z: trap.z }), 'room to walk round it');
   }
 });
-t('the hanging stone warns for at least 0.8 s: whoever walks on gets out, whoever stops does not, and one can walk round the slab', () => {
-  const { warn, hit } = CLOCK.stone; assert.ok(warn >= 0.8);
-  for (const trap of STONES) {
-    assert.equal(trapPhase(trap, 5, 5).hit, 0); assert.equal(trapPhase(trap, 5 + warn - 0.01, 5).hit, 0); assert.ok(trapPhase(trap, 5 + warn + 0.01, 5).hit > 0); assert.equal(trapPhase(trap, 5 + warn + hit + 0.01, 5).hit, 0);
-    assert.ok((PLATE.z + STONE.z) / 4 < warn, 'walking on'); assert.ok(caught(trap, { x: 0, z: trap.z }, 0), 'standing still');
-    for (const x of [-1.6, 1.6]) assert.ok(!onPlate(trap, { x, z: trap.z }) && !caught(trap, { x, z: trap.z }, 0), 'room to walk round it');
-  }
+t('the stone rolls from the left all the way to the wall on the right', () => {
+  assert.ok(stoneAt(0).x < -1 && stoneAt(1).x + STONE.r > 3.4 && stoneAt(1).y === STONE.r); for (let h = 0; h < 0.98; h += 0.02) assert.ok(stoneAt(h + 0.02).x >= stoneAt(h).x && stoneAt(h + 0.02).y <= stoneAt(h).y);
 });
 t('the assassin warns for at least 0.8 s after the aim is fixed, thrusts once, and then stands open', () => {
   assert.ok(AMBUSH.warn >= 0.8 && AMBUSH.stun >= 1);
@@ -66,19 +63,19 @@ t('from every safe bay the next one can be reached unhurt, at any moment, walkin
       const live = [...CLOCKED, ...AXES].filter((trap) => trapPhase(trap, s + step).hit > 0 || trapPhase(trap, s + step / 2).hit > 0); const next = new Set();
       for (const place of here) { const [lane, k] = place.split(',').map(Number); for (const [a, b] of [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]]) {
         const [l, m] = [lane + a, Math.max(0, k + b)]; if (Math.abs(l) > half) continue; const spot = { x: l * dz, z: SAFE[i - 1].to - m * dz };
-        if (PLATES.some((trap) => onPlate(trap, spot)) || live.some((trap) => caught(trap, spot, s + step) || caught(trap, spot, s + step / 2))) continue; if (m >= goal) done = true; next.add(`${l},${m}`); } }
+        if (STONES.some((trap) => onPlate(trap, spot)) || live.some((trap) => caught(trap, spot, s + step) || caught(trap, spot, s + step / 2))) continue; if (m >= goal) done = true; next.add(`${l},${m}`); } }
       here = next;
     }
     assert.ok(done, `bay ${i}, speed ${speed}, second ${begin}`);
   }
 });
 t('the red mark on the floor is the place that gets hit', () => {
-  assert.equal(MARKS.length, TRAPS.length + VOLLEYS.length);
+  assert.equal(MARKS.length, TRAPS.length + STONES.length);
   for (const mark of MARKS) {
     const { trap, plate } = mark; const [x, z, w, d] = markArea(mark); const name = `${trap.kind} ${trap.z}`;
-    // the place at any moment; for an axe the whole sweep
-    const inside = (spot) => (plate ? onPlate(trap, spot) : trap.kind === 'swing' ? Array.from({ length: 330 }, (_, i) => i / 100).some((s) => caught(trap, spot, s)) : caught(trap, spot, 0));
-    const band = trap.kind === 'blade' || (trap.kind === 'volley' && !plate);   // reaches the walls or pillars, which end the floor
+    // the place at any moment; for an axe and the stone the whole sweep
+    const inside = (spot) => (plate ? onPlate(trap, spot) : trap.kind === 'swing' ? Array.from({ length: 330 }, (_, i) => i / 100).some((s) => caught(trap, spot, s)) : trap.kind === 'stone' ? passes(trap, () => spot) : caught(trap, spot, 0));
+    const band = trap.kind === 'blade';   // reaches the pillars, which end the floor
     if (band) assert.ok(x === 0 && w > 6, `${name} too short`);
     for (const e of [-0.02, 0.02]) {
       assert.equal(inside({ x, z: z + d / 2 + e }), e < 0, `${name} along`);

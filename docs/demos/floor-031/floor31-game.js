@@ -317,15 +317,13 @@ export async function startFloor31Game(viewer, {
   }
 
   const TRAP_WORDS = {
-    volley: '踩中壓板，牆縫暗弩齊射！繞過地上的大鐵板走。 A pressure plate: the walls shoot. Walk round the big plate.',
     swing: '被擺斧掃中！看準斧刃盪開，再走過它的正下方。 The axe caught you. Let the blade swing away, then cross under it.',
     blade: '鍘刀落下！刀身抖動時別站在拱門底下。 The blade came down. Keep out from under the arch while it shudders.',
-    stone: '踩中裂石板，巨石落下！石板一沉就往前衝，別停。 The slab gave way and the stone came down. Keep moving when it sinks.',
+    stone: '踩中裂石板，巨石滾過來了！石板一沉就往前走，別停。 The slab gave way and the stone rolled over you. Keep moving when it sinks.',
     spear: '牆後竄出刺客！聽見石牆滑動就側移、閃避，或在槍尖刺到時彈反。 An assassin behind the wall. Step aside, dodge, or parry as the spear comes.',
-    gas: '吸入毒煙！鴉首雙眼亮起綠光就別靠近。 Poison smoke. Keep away when the eyes of the crow glow green.',
   };
   // A fallen blade bars the way until it is wound up again.
-  function bounceOff(z0) { if (room?.interior.machine?.barred?.(z0, position.z)) position.z = z0; room?.interior.machine?.shove?.(position); }
+  function bounceOff(z0) { if (room?.interior.machine?.barred?.(z0, position.z)) position.z = z0; }
   // A trap got the player: back to the last safe bay they stood in. A dodge gets them through.
   function meetTraps(now) {
     const hit = room?.interior.machine?.track(position);
