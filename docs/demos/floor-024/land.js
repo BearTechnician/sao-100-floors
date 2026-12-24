@@ -89,6 +89,9 @@ export function createLand({places,routes}, city, fields = []) {
     return Math.abs(x-s.center[0]) <= far && Math.abs(y-s.center[1]) <= far && distance([x,y],s) < margin;
   });
   const on = (x,y) => surfaces.some(({ring,box:[[x0,x1],[y0,y1]]}) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && inside([x,y],ring));
+  // Where two climbing roads meet at an angle, the outer side of the bend is filled up round the corner; the open wedge between them would hold the walker.
+  const ends = g => [g.points[0],g.points.at(-1)], joints = grades.flatMap((g,i) => grades.slice(i+1).flatMap(o => ends(g).filter(([x,y]) => ends(o).some(([u,v]) => Math.hypot(u-x,v-y) < .1)).map(at => ({at,g,o}))));
+  const joint = (x,y) => joints.find(({at,g,o}) => g.open && o.open && Math.hypot(x-at[0],y-at[1]) <= Math.min(g.width,o.width)/2);
   const ground = (x,y) => on(x,y) || Math.abs((city?.surface(x,y) ?? -9)-level) < .35;
   // The climbing road under a point whose height the walker can step to, or null.
   const grade = (x,y,from) => {
@@ -98,10 +101,11 @@ export function createLand({places,routes}, city, fields = []) {
       const h = g.heightAt(x,y);
       if (Math.abs(h-from) <= .35 && (best === null || Math.abs(h-from) < Math.abs(best-from))) best = h;
     }
+    if (best === null) { const h = joint(x,y)?.g.heightAt(x,y); if (Math.abs(h-from) <= .35) best = h; }
     return best;
   };
   const spans = grades.map(g => ({g,box:[0,1].map(k => [Math.min(...g.polygon.map(p => p[k])),Math.max(...g.polygon.map(p => p[k]))])}));
-  const gradeOn = (x,y) => spans.some(({g,box:[[x0,x1],[y0,y1]]}) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && g.open && inside([x,y],g.polygon));
+  const gradeOn = (x,y) => spans.some(({g,box:[[x0,x1],[y0,y1]]}) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && g.open && inside([x,y],g.polygon)) || Boolean(joint(x,y));
 
   // Open sides of every deck. They carry the railings, and a walker who hits one slides along it.
   const sides = [];

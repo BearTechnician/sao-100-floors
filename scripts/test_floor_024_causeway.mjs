@@ -63,3 +63,9 @@ test('causeway-kit.glb holds every piece and level that the modules ask for', ()
   for (const name of asked) for (const level of [name,name+'_Low']) assert.ok(names.has(level),level);
   assert.ok(names.has('Rail_8_Far'));
 });
+test('a bend between two climbing roads has no gap that holds the walker', () => {
+  const stairs = land.grades.find(g => g.to === 'old-sluice'), [x,y] = stairs.points.at(-1), h = stairs.heightAt(x,y);
+  for (let u = -1.6; u <= 1.6; u += .1) for (let v = -.6; v <= .6; v += .05) assert.notEqual(land.stand(x+u,y+v,h),null,[u,v].map(n => n.toFixed(2)).join());
+  const shut = createLand(mapData(read('data'),read('shapes'),new Set()),createCity(read('city')));
+  assert.equal(shut.stand(x,y+1,h),null,'nobody walks on past the end while the next road is closed');
+});
