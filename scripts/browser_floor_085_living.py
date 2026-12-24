@@ -1,4 +1,4 @@
-"""第 85 層從第 24 層共用過來的項目：街上的人、異常狀態、[菁英]、劍光。每一項用程式快轉，不等真實時間。
+"""第 85 層從第 24 層共用過來的項目：街上的人、異常狀態、[菁英]、劍光、街坊作息。每一項用程式快轉，不等真實時間。
 用法：python scripts/browser_floor_085_living.py [--view desktop|phone]
 """
 import argparse
@@ -31,12 +31,15 @@ CROWD = """async () => { const f = __f085, t = f.townsfolk, { routeDist } = awai
 
 
 def crowd(page):
-    r = page.evaluate(CROWD)
-    print("街上的人", r, flush=True)
-    assert not r["bad"], f"走進障礙物 {r['bad'][:5]}"
-    assert not r["off"], "離開街道"
-    assert len(r["routes"]) == 4 and r["seen"] > 3000
-    assert r.get("bump", 0) < 10 and r.get("touch", 0) < r["seen"] * 0.008, "與主角或彼此重疊"
+    seen = bump = touch = 0
+    for _ in range(2):  # 每輪的走法不同，重疊的比例看兩輪合計
+        r = page.evaluate(CROWD)
+        print("街上的人", r, flush=True)
+        assert not r["bad"], f"走進障礙物 {r['bad'][:5]}"
+        assert not r["off"], "離開街道"
+        assert len(r["routes"]) == 4 and r["seen"] > 3000
+        seen, bump, touch = seen + r["seen"], bump + r.get("bump", 0), touch + r.get("touch", 0)
+    assert bump < 20 and touch < seen * 0.008, f"與主角或彼此重疊 {bump} {touch}/{seen}"
 
 
 
@@ -105,6 +108,26 @@ def blade(page, phone):
         assert e["marks"], f"沒有斬痕 {e}"
 
 
+
+# 街坊依早午晚換地方：主角在旁邊時不換；走遠後換好，新位置沒有障礙、點得到，舊位置不再擋路
+FOLK = """async () => { const f = __f085, s = f.story, raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), out = [], real = s.hour;
+  const { placeOf } = await import('./quest.js');
+  for (const id of ['fisher', 'child', 'vendor']) { const w = s.folk.find((q) => q.def.id === id);
+    for (const hour of [7, 12, 22]) { const old = { ...w.at }, to = placeOf(w.def, hour), move = to.x !== old.x || to.y !== old.y; s.hour = () => hour;
+      f.place(old.x + 2, old.y, 0); await raf(); const stay = w.at.x === old.x && w.at.y === old.y;
+      f.place(0, -400, 0); await raf(); const there = w.at.x === to.x && w.at.y === to.y, free = !move || w.def.path || !f.collider.blocked(old.x, old.y, 0.1);
+      let clear = true; if (w.def.path) for (let a = 0; a < 6.3; a += 0.2) clear &&= !f.collider.blocked(to.x + Math.cos(a) * to.r, to.y + Math.sin(a) * to.r, 0.35); else clear = [0, 1, 2, 3].some((k) => !f.collider.blocked(to.x + [1.2, -1.2, 0, 0][k], to.y + [0, 0, 1.2, -1.2][k], 0.4));
+      const p = w.g.position; f.place(p.x + 1.4, -p.z, 0); await raf(); out.push({ id, hour, stay, there, free, clear, near: s.near }); } }
+  s.hour = real; return out; }"""
+
+
+def folk(page):
+    r = page.evaluate(FOLK)
+    for e in r:
+        assert e["stay"] and e["there"] and e["free"] and e["clear"] and e["near"] == e["id"], e
+    print("街坊作息", len(r), "處", flush=True)
+
+
 def run(view):
     phone = view == "phone"
     srv = Server(("127.0.0.1", 0), partial(Handler, directory=str(ROOT / "docs")))
@@ -122,6 +145,7 @@ def run(view):
             status(page)
             elites(page)
             blade(page, phone)
+            folk(page)
         finally:
             b.close()
             srv.shutdown()

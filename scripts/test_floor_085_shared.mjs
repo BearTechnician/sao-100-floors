@@ -29,6 +29,7 @@ const SHARED = {
   'shared/life-skills/life-skills.js': ['createInventory'],
   'shared/quest-log/quest-log.js': ['createQuestLog'],
   'shared/shop/shop.js': ['createShop'],
+  'shared/interact/target.js': ['createInteractTargets'],
   'shared/status/status.js': ['createStatus'],
   'shared/ground-warn/ground-warn.js': ['createGroundWarn'],
   'shared/sword-trail/sword-trail.js': ['createSwordTrail'],

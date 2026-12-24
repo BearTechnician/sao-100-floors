@@ -29,9 +29,11 @@ export const NPCS = {
 // 城鎮與湖畔的路人（第 85 層專屬模型，不可互動）；path 為繞圈行走的圓心與半徑
 export const FOLK = [
   { id: 'vendor', name: '商販', model: 'vendor', x: -14, y: 20 },
-  { id: 'fisher', name: '漁夫', model: 'fisher', x: -28, y: 44 },
-  { id: 'child', name: '孩子', model: 'child', x: -6, y: 32, path: { r: 4, speed: 0.35 } },
+  { id: 'fisher', name: '漁夫', model: 'fisher', x: -28, y: 44, places: { noon: { x: -19, y: -1 }, night: { x: 18, y: 13 } } },
+  { id: 'child', name: '孩子', model: 'child', x: -6, y: 32, path: { r: 4, speed: 0.35 }, places: { night: { x: 2, y: -17.5, r: 2.2 } } },
 ];
+/** 街坊在這個鐘點站的地方；places 沒寫的時段就是平常的位置 */
+export const placeOf = (def, hour) => ({ x: def.x, y: def.y, r: def.path?.r, ...def.places?.[timeSlot(hour)] });
 
 // 街坊閒聊（原創）：每次一句，tone 為 smile／worry／none
 export const LOCALS = {

@@ -167,3 +167,12 @@ test('腳步聲看腳下是什麼：廣場與橋面是石面、土路與湖岸�
   for (let i = 0; i < 4000; i++) { const x = n.x + r() * 160 - 80, y = n.y + r() * 160 - 80; if (!walkable(x, y)) continue; const k = stepAt(x, y, 'lake'); seen.add(k); if (signedDist(x, y, LAKE) > 7 && k === 'step-water') assert.ok(heightAt(x, y) < WATER_LEVEL); }
   assert.deepEqual([...seen].sort(), ['step-grass', 'step-mud', 'step-water']);
 });
+
+test('街坊的作息：商販不動，換過的地方離傳送門、旅店與整備鋪都有距離', async () => {
+  const { FOLK, placeOf, SPOTS } = await import('../docs/demos/floor-085/quest.js');
+  for (const def of FOLK) for (const hour of [6, 12, 21]) {
+    const p = placeOf(def, hour); if (def.id === 'vendor') assert.deepEqual([p.x, p.y], [def.x, def.y]);
+    assert.ok(Math.hypot(p.x, p.y) > 8 + (p.r || 0)); for (const id of ['inn', 'cobbler', 'heqing', 'barrel']) assert.ok(Math.hypot(p.x - SPOTS[id].x, p.y - SPOTS[id].y) > 5, `${def.id} ${hour} ${id}`);
+  }
+  assert.equal(new Set([6, 12, 21].map((h) => JSON.stringify(placeOf(FOLK.find((f) => f.id === 'fisher'), h)))).size, 3);
+});
