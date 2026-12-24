@@ -235,7 +235,7 @@ export async function start() {
   farView.add(swell,{size:Infinity,stand:still,swap:70});
   const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:underfoot({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),seen:(x,y,z) => inPicture(x,y,z),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
   const harbor = await loadHarbor(scene,land);
-  const lightPath = landmarks(scene,world,land,harbor,level,(object,stand) => farView.add(object,{stand,swap:350,wall:(...line) => behindHouses(...line)}));
+  const lightPath = landmarks(scene,world,land,harbor,level,(object,stand,swap = 350) => farView.add(object,{stand,swap,wall:(...line) => behindHouses(...line)}));
   const townKit = (await getSmartGltfLoader().loadAsync('./town.glb')).scene;
   const town = buildCity(scene,city,townKit,[...land.props,...dummyPieces(yard.objects)]);
   const shopHouses = await placeShopHouses(scene,city);

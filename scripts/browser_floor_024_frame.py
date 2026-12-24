@@ -1,20 +1,27 @@
-"""Triangles of the whole frame, every pass counted, in six views on a phone and a laptop.
+"""Triangles of the whole frame, every pass counted, in eleven views on a phone and a laptop.
 This is a ratchet, NOT the budget. The budget is 50,000 triangles on a phone and 120,000 on a laptop for each view, and it has not
-been raised: these six views are under it, and the module prints by how much. It fails only when a view costs more than MEASURED plus 5%,
+been raised: these views are under it, and the module prints by how much. It fails only when a view costs more than MEASURED plus 5%,
 so that nothing gets worse. After a reduction, lower MEASURED to the printed numbers; never raise it."""
 BUDGET = {"laptop": 120_000, "phone": 50_000}
 SLACK = 1.05
-# Player x, z and height, camera and its target, in scene metres, and whether the town's people are about.
+# Player x, z and height, camera and its target in scene metres (or a heading for the player's own camera), and whether the town's people are about.
 VIEWS = {
     "plaza": ((3, 0, .8), ((9, 3.6, 6.5), (0, 2.4, -3)), True),
     "market": ((-97, -36, .8), ((-109, 3.4, -30), (-91, 2.6, -19)), True),
     "north canal": ((0, -40, .8), ((12, 2.2, -50), (0, 1.4, -50)), True),
-    "sunken town": ((1033, -1856.6, 1.4), None, False),
+    "sunken town": ((1033, -1856.6, 1.4), .45, False),
     "harbor": ((-426, 1, .8), ((-421, 3.4, 3.6), (-430, 1.9, -3)), False),
     "isle": ((394, -699, .8), ((388, 3.4, -694), (400, 3, -700)), False),
 }
-SUNKEN_YAW = .45
-# The highest frame of several runs, by day and without the year-end decorations.
+# The heaviest places of the walk between the travel points, with the year-end decorations on and in the heaviest of their headings.
+WINTER = {
+    "canal street": ((-44, 0, .8), 2.75, True),
+    "harbor corner": ((-430, -10, .8), 2.75, False),
+    "causeway": ((0, -1547, .8), 0, False),
+    "reed shore": ((-5, -1460, .8), 5.24, False),
+    "reed mud": ((-22, -1460, .22), 3.3, False),
+}
+# The highest frame of several runs, by day.
 MEASURED = {
     "laptop": {"plaza": 101_997, "market": 78_776, "north canal": 89_121, "sunken town": 64_897, "harbor": 81_525, "isle": 104_047},
     "phone": {"plaza": 41_389, "market": 33_853, "north canal": 38_995, "sunken town": 30_360, "harbor": 30_045, "isle": 38_680},
@@ -56,7 +63,7 @@ def settled(page, name):
     raise AssertionError(f"{name} never settled, last {spells[-5:]}, still with a full shadow: {page.evaluate(LOADING)}")
 
 
-def measure(session, level):
+def measure(session, level, winter, views):
     got = {}
     with session(**SCREENS[level]) as page:
         page.add_init_script(SEED)
@@ -64,11 +71,11 @@ def measure(session, level):
         page.on("request", lambda q: asked.add(q))
         for done in ("requestfinished", "requestfailed"):
             page.on(done, lambda q: asked.discard(q))
-        page.goto(page.url.split("?")[0] + f"?winter=off&travel=all&flag=flag_f024_channel_open&quality={level}")
+        page.goto(page.url.split("?")[0] + f"?winter={winter}&travel=all&flag=flag_f024_channel_open&quality={level}")
         page.wait_for_function("window.test24 && document.querySelector('output').textContent.includes('WASD')", timeout=90000)
-        for name, ((x, z, y), camera, town) in VIEWS.items():
-            page.evaluate("([x,y,z,camera,yaw]) => { test24.player.set(x,y,z); window.shotCamera = camera; if (!camera) test24.face(yaw); }",
-                          [x, y, z, camera, SUNKEN_YAW])
+        for name, ((x, z, y), camera, town) in views.items():
+            page.evaluate("([x,y,z,camera]) => { test24.player.set(x,y,z); const own = typeof camera === 'number'; window.shotCamera = own ? null : camera; if (own) test24.face(camera); }",
+                          [x, y, z, camera])
             page.evaluate(PEOPLE, town)
             page.wait_for_timeout(6000)  # people and the place's own scenery arrive
             # A busy machine needs longer: the isle was once measured before its tree and stones were there, 31,914 for 42,530.
@@ -86,7 +93,8 @@ def measure(session, level):
 def run(session):
     worse = []
     for level, budget in BUDGET.items():
-        for name, triangles in measure(session, level).items():
+        got = measure(session, level, "off", VIEWS) | measure(session, level, "preview", WINTER)
+        for name, triangles in got.items():
             known = MEASURED[level].get(name)
             print(f"FRAME {level} {name}: {triangles:,} triangles, {triangles - budget:+,} against the budget of {budget:,}", flush=True)
             if known is None or triangles > known * SLACK:
