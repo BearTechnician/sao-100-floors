@@ -32,6 +32,7 @@ const SHARED = {
   'shared/interact/target.js': ['createInteractTargets'],
   'shared/status/status.js': ['createStatus'],
   'shared/ground-warn/ground-warn.js': ['createGroundWarn'],
+  'shared/ground-warn/ground-drape.js': ['drapeGroundWarn'],
   'shared/elite/elite.js': ['ELITE', 'FIELD', 'createElites', 'stronger'],
   'shared/elite/elite-look.js': ['createEliteLook'],
   'shared/outline/outline.js': ['createOutline'],

@@ -49,7 +49,22 @@ warn.dispose();
 
 預警是一片水平面，畫在 `y` 上方 0.05 公尺（`lift`），角色的鞋子和身體會正常擋住它。
 
-地面不會自動貼合。地面稍有起伏時，在範圍內取幾個點的高度（直線取起點、中間、終點），把最高的當作 `y`。高低差大到低處看起來明顯浮空時，這個模組不適合。`overGround` 雖然不會被地面擋住，但也會蓋在角色和鞋子上，只在看不到預警更糟時使用。
+地面不會自動貼合。地面稍有起伏時，在範圍內取幾個點的高度（直線取起點、中間、終點），把最高的當作 `y`。高低差大到低處看起來明顯浮空時，改用下一節的貼地。`overGround` 雖然不會被地面擋住，但也會蓋在角色和鞋子上，只在看不到預警更糟時使用。
+
+## 貼著地面起伏（選用）
+
+斜坡、土丘或台階多的樓層，把預警交給 `ground-drape.js`，樓層給一個查地面高度的函式：
+
+```js
+import { drapeGroundWarn } from '../../shared/ground-warn/ground-drape.js';
+
+const warn = drapeGroundWarn({ THREE, warn: createGroundWarn({ THREE, scene }), height: (x, z) => groundAt(x, z) });
+warn.show({ x: foe.x, z: foe.z, radius: 3.9 });   // 不必給 y，其餘用法不變
+```
+
+- 水平方向的形狀與 `covers` 不變。高度突然差超過 0.1 公尺當作台階，預警會沿著邊緣摺下去。
+- `lift` 預設 0.05 公尺，和 `createGroundWarn` 的分開給。`cells` 是每邊切幾格，預設 16：512 個三角形、仍是 1 次繪製。
+- `height` 只在 `show` 和位置有變的 `follow` 時呼叫，每次約三百次；高度要含鋪面與台階，不要用射線。
 
 ## 效能
 
