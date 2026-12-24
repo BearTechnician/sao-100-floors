@@ -1,7 +1,7 @@
 """Triangles of the whole frame, every pass counted, in six views on a phone and a laptop.
 This is a ratchet, NOT the budget. The budget is 50,000 triangles on a phone and 120,000 on a laptop for each view, and it has not
-been raised: most views are over it, and the module prints by how much. It fails only when a view costs more than MEASURED plus 5%,
-so that nothing gets worse while the views come down. After a reduction, lower MEASURED to the printed numbers; never raise it."""
+been raised: these six views are under it, and the module prints by how much. It fails only when a view costs more than MEASURED plus 5%,
+so that nothing gets worse. After a reduction, lower MEASURED to the printed numbers; never raise it."""
 BUDGET = {"laptop": 120_000, "phone": 50_000}
 SLACK = 1.05
 # Player x, z and height, camera and its target, in scene metres, and whether the town's people are about.
@@ -16,8 +16,8 @@ VIEWS = {
 SUNKEN_YAW = .45
 # The highest frame of several runs, by day and without the year-end decorations.
 MEASURED = {
-    "laptop": {"plaza": 120_580, "market": 94_065, "north canal": 108_703, "sunken town": 125_796, "harbor": 84_808, "isle": 107_099},
-    "phone": {"plaza": 52_898, "market": 53_786, "north canal": 50_963, "sunken town": 57_043, "harbor": 38_128, "isle": 42_530},
+    "laptop": {"plaza": 101_997, "market": 78_776, "north canal": 90_071, "sunken town": 65_288, "harbor": 81_525, "isle": 104_047},
+    "phone": {"plaza": 41_389, "market": 33_853, "north canal": 38_995, "sunken town": 30_360, "harbor": 30_045, "isle": 38_680},
 }
 SCREENS = {"laptop": dict(viewport=dict(width=1600, height=900)),
            "phone": dict(viewport=dict(width=844, height=390), device_scale_factor=2, has_touch=True, is_mobile=True)}
