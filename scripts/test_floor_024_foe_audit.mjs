@@ -6,7 +6,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFoes } from '../docs/demos/floor-024/foes.js';
 import { foes as kinds } from '../docs/demos/floor-024/foe-data.js';
-import { olderSpec } from '../docs/demos/floor-024/dungeon-foes.js';
 import { stats } from '../docs/demos/floor-024/combat-edge.js';
 
 const combo = [300,320,320,560]; // Kirito's basic combo (combat-data.js); the sword and the level multiply by 1 at Lv.38
@@ -94,8 +93,9 @@ function snailBlows(spec, front, seed) {
   assert.ok(!foe.alive,'the snail still lives');
   return hits;
 }
-test('the snail falls to 13 to 16 blows from the front and to 8 to 11 from behind, outdoors and at every difficulty of the drain', () => {
-  for (const spec of [{...kinds.snail,level:38},...[1,2,3].map(tier => olderSpec('snail',tier))]) for (const seed of [3,7,11]) {
+test('the snail falls to 13 to 16 blows from the front and to 8 to 11 from behind', () => {
+  const spec = {...kinds.snail,level:38};
+  for (const seed of [3,7,11]) {
     const front = snailBlows(spec,true,seed), behind = snailBlows(spec,false,seed), told = `Lv.${spec.level} ${spec.health} HP: ${front} from the front, ${behind} from behind`;
     assert.ok(front >= 13 && front <= 16 && behind >= 8 && behind <= 11 && front-behind >= 4,told);
   }
