@@ -300,8 +300,10 @@ def build():
     low = [props.light(models["Nest"], .4), props.light(models["Shells"], .5), props.thin(extra["Sticks"])]
     props.join(low, "Nest-low")
     props.join([models["Nest"], extra["Sticks"], models["Shells"]], "Nest")
-    for name, share in (("Steps", .36), ("Boat", .40), ("Driftwood", .34), ("Post", .42)):
-        props.light(models[name], share)
+    for name, share in (("Steps", .36), ("Boat", .40), ("Driftwood", .34), ("Post", .42), ("Rock_A", .40), ("Rock_B", .40), ("Rope", .35), ("Iron", .40)):
+        props.light((models | extra)[name], share)
+    for name, share in (("Nest", .17), ("Driftwood", .15), ("Post", .17)):
+        props.light(models[name], share, "-far")
     pebble = props.light(models["Rock_B"], .09)
     pebble.name = pebble.data.name = "Pebble"
     leafy = material("Reed", image("reed", atlas))

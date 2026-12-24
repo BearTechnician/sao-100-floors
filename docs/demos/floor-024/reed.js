@@ -1,14 +1,18 @@
-// Draws the reed shore: mud, shallows, deck, finds on the ground, thousands of reed stems, morning haze and two lanterns in nine draws. reed-ground.js decides
+// Draws the reed shore: mud, shallows, deck, finds on the ground, thousands of reed stems, morning haze and two lanterns in ten draws. reed-ground.js decides
 // where everything is. The model is loaded within 400 m of the player and let go beyond 450 m.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, terrain, shore, pool, reeds, litter, pieces, arms, boat, lanterns, tracks, pebbles, field } from './reed-ground.js';
 import { markThin, seeThrough } from './see-through.js';
 import { leafPaint } from './shade-lift.js';
+import { shadowIndex } from './fewer.js';
 
 const moonlit = new T.Color(), load = 400, release = 450, centre = {x:-16,z:-1461}, grid = .5;
 // Metres at which a group of reed changes to its middle and its far model.
 const ranges = {laptop:[7.2,30],phone:[2.6,11],low:[2.2,8]};
+// Metres at which a thing changes to its light and to its far shape. Boards and beams become plain boxes, which moves no edge by as much as a pixel.
+// Boat, steps, piles, nests and driftwood are always light on a phone.
+const solids = {laptop:[11,24],phone:[6,13],low:[6,13]}, always = /^(Boat|Steps|Post|Nest|Driftwood)/;
 
 const uniforms = {reedTime:{value:0},reedWind:{value:6},reedWet:{value:0},reedSky:{value:new T.Color()},reedSun:{value:new T.Vector3(0,1,0)},
   reedGlint:{value:new T.Color()},reedGaze:{value:new T.Vector3()},reedHaze:{value:0},reedNight:{value:0}};
@@ -286,7 +290,7 @@ function makeFlames(glass) {
 }
 
 // Both surfaces share one grid. `keep` picks the cells by the heights of their corners.
-function sheet(heights, [x0,y0,x1,y1], step, name, values, at, keep) {
+function sheet(heights, [x0,y0,x1,y1], step, name, values, at, keep, gone = () => false) {
   const nx = Math.round((x1-x0)/step), ny = Math.round((y1-y0)/step), position = [], extra = [], index = [];
   for (let j=0;j<=ny;j++) for (let i=0;i<=nx;i++) {
     const x = x0+i*step, y = y0+j*step, h = heights[j*(nx+1)+i];
@@ -295,7 +299,7 @@ function sheet(heights, [x0,y0,x1,y1], step, name, values, at, keep) {
   }
   const cell = (i,j,size) => {
     const a = j*(nx+1)+i, b = a+size, c = a+size*(nx+1), d = c+size;
-    if (keep(heights[a],heights[b],heights[c],heights[d])) index.push(a,b,d,a,d,c);
+    if (keep(heights[a],heights[b],heights[c],heights[d]) && ![a,b,c,d].every(k => gone(extra,4*k))) index.push(a,b,d,a,d,c);
   };
   // Cells over deep water are four times as large.
   for (let j=0;j<ny;j+=2) for (let i=0;i<nx;i+=2) {
@@ -322,6 +326,46 @@ function batch(sources, count, material) {
   return {mesh,ids};
 }
 
+// Only the sun draws it: seen from the pocket camera below no part of a batch is in the picture.
+const nowhere = new T.OrthographicCamera(-.01,.01,.01,-.01,.01,.02);
+nowhere.position.y = -1e4;
+nowhere.updateMatrixWorld();
+function shadowOnly(mesh) {
+  mesh.onBeforeRender = (renderer,scene,camera,...rest) => T.BatchedMesh.prototype.onBeforeRender.call(mesh,renderer,scene,nowhere,...rest);
+}
+
+// A board or a beam as a plain box: eight corners, and for each side the picture of the points it had there.
+function boxed({geometry:g}, name) {
+  g.computeBoundingBox();
+  const {min,max} = g.boundingBox, names = Object.keys(g.attributes), out = Object.fromEntries(names.map(n => [n,[]])), index = [], at = g.attributes.position, facing = g.attributes.normal;
+  const p = new T.Vector3(), n = new T.Vector3(), corner = new T.Vector3(), normal = new T.Vector3(), size = max.clone().sub(min), tops = [];
+  // Boards are bowed a little: the box lies at their mean height.
+  for (let i=0;i<at.count;i++) if (facing.getY(i) > .9) tops.push(at.getY(i));
+  max.y = tops.reduce((sum,y) => sum+y,0)/tops.length;
+  for (const [axis,sign] of [['y',1],['z',1],['z',-1],['x',1],['x',-1],...name === 'Beam' ? [['y',-1]] : []]) {
+    const [u,v] = {x:['y','z'],y:['z','x'],z:['x','y']}[axis], first = out.position.length/3;
+    normal.set(0,0,0)[axis] = sign;
+    for (const [a,b] of [[0,0],[1,0],[1,1],[0,1]]) {
+      corner[axis] = sign > 0 ? max[axis] : min[axis];
+      corner[u] = a ? max[u] : min[u];
+      corner[v] = b ? max[v] : min[v];
+      let best = 0, least = Infinity;
+      for (let i=0;i<at.count;i++) {
+        const d = p.fromBufferAttribute(at,i).sub(corner).divide(size).lengthSq()+2*(1-n.fromBufferAttribute(facing,i).dot(normal));
+        if (d < least) { least = d; best = i; }
+      }
+      for (const key of names) for (let k=0;k<g.attributes[key].itemSize;k++) out[key].push(g.attributes[key].getComponent(best,k));
+      out.position.splice(-3,3,...corner);
+      out.normal.splice(-3,3,...normal);
+    }
+    index.push(...(sign > 0 ? [0,1,2,0,2,3] : [0,2,1,0,3,2]).map(i => first+i));
+  }
+  const geometry = new T.BufferGeometry();
+  for (const key of names) geometry.setAttribute(key,new T.BufferAttribute(new g.attributes[key].array.constructor(out[key]),g.attributes[key].itemSize,g.attributes[key].normalized));
+  geometry.setIndex(index);
+  return {name:name+'-low',geometry};
+}
+
 function build(kit) {
   const group = new T.Group(), seat = new T.Object3D(), tint = new T.Color();
   group.name = 'Reed shore';
@@ -346,7 +390,7 @@ function build(kit) {
   const thin = new T.Mesh(sheet(heights,wide,grid,'depth',(x,y,h) => {
     const rim = Math.min(x-wide[0],wide[2]-x,y-wide[1],wide[3]-y), dark = gloomAt(x,y);
     return [-h,dark,Math.min(1,rim/5)*(1-T.MathUtils.smoothstep(-h,.75,1.05)*(1-dark)),0];
-  },() => .012,(...h) => Math.min(...h) < .05),shallowsMaterial());
+  },() => .012,(...h) => Math.min(...h) < .05,(all,k) => all[k+2] < .004),shallowsMaterial()); // the last number is how much of the water shows
   thin.renderOrder = 1; // over the lake
   soil.receiveShadow = thin.receiveShadow = true;
   // plants
@@ -378,10 +422,10 @@ function build(kit) {
   const close = stands.filter(s => !s.far), shade = batch(['Reed_A-far','Reed_B-far','Reed_C-far'].map(model),close.length,
     new T.MeshBasicMaterial({map:leafy.map,alphaTest:.4,side:T.DoubleSide,colorWrite:false,depthWrite:false}));
   for (const s of close) shade.mesh.setMatrixAt(shade.mesh.addInstance(shade.ids['Reed_'+letters[s.model]+'-far']),set(s,s.level,s.size,s.high));
+  shadowOnly(shade.mesh);
   // Straw follows every dent of the mud.
-  const point = new T.Vector3(), parts = {position:[],normal:[],uv:[],color:[],index:[]};
-  for (const f of flat) {
-    const g = model(f.kind).geometry, first = parts.position.length/3, matrix = set(f,0,f.size,1);
+  const point = new T.Vector3(), wisps = flat.map((f,k) => {
+    const g = model(f.kind).geometry, matrix = set(f,0,f.size,1), parts = {position:[],normal:[],uv:[],color:[]}, geometry = new T.BufferGeometry();
     for (let i=0;i<g.attributes.position.count;i++) {
       point.fromBufferAttribute(g.attributes.position,i).applyMatrix4(matrix);
       parts.position.push(point.x,Math.max(.012,terrain(point.x,-point.z))+.014+.006*f.tone,point.z);
@@ -390,16 +434,26 @@ function build(kit) {
       const shade = .55+.45*f.tone;
       parts.color.push(shade*.62,shade*.66,shade*.84);
     }
-    for (const i of g.index.array) parts.index.push(first+i);
-  }
-  const straw = new T.Mesh(new T.BufferGeometry(),leafy);
-  for (const [name,size] of [['position',3],['normal',3],['uv',2],['color',3]]) straw.geometry.setAttribute(name,new T.Float32BufferAttribute(parts[name],size));
-  straw.geometry.setIndex(parts.index);
+    for (const [name,size] of [['position',3],['normal',3],['uv',2],['color',3]]) geometry.setAttribute(name,new T.Float32BufferAttribute(parts[name],size));
+    geometry.setIndex(g.index);
+    return {name:k,geometry};
+  });
+  // A shape for each, so that those outside the picture are left out.
+  const {mesh:straw,ids:wisp} = batch(wisps,wisps.length,leafy);
+  for (const {name} of wisps) straw.setMatrixAt(straw.addInstance(wisp[name]),seat.matrix.identity());
   straw.receiveShadow = true;
   // solid things
-  const things = [...pieces(),...pebbles().map(({x,y,turn,size}) => ({kind:'Pebble',x,y,level:terrain(x,y)-.03*size,rot:turn*57.3,size:[size,size,size]}))], kinds = [...new Set(things.map(t => t.kind))].flatMap(k => model(k+'-low') ? [k,k+'-low'] : [k]);
-  for (const kind of kinds) markThin(model(kind).geometry,/^(Post|Rope|Iron)/.test(kind));
-  const solid = batch(kinds.map(model),things.length,seeThrough(solidMaterial(model('Boat').material),true)), blocks = [];
+  const things = [...pieces(),...pebbles().map(({x,y,turn,size}) => ({kind:'Pebble',x,y,level:terrain(x,y)-.03*size,rot:turn*57.3,size:[size,size,size]}))], plain = /^(Board|Beam)/;
+  const whole = [...new Set(things.map(t => t.kind))], shapes = whole.map(model), light = shapes.map(m => plain.test(m.name) ? boxed(m,m.name) : model(m.name+'-low') ?? null), kinds = [...shapes,...light.filter(Boolean),...whole.map(k => model(k+'-far')).filter(Boolean)];
+  for (const {name,geometry} of kinds) markThin(geometry,/^(Post|Rope|Iron)/.test(name));
+  const solid = batch(kinds,things.length,seeThrough(solidMaterial(model('Boat').material),true)), blocks = [];
+  // Their shadow comes from the light shapes, with points closer than the shadow map can show joined. Pebbles throw none that could be seen.
+  const heavy = things.filter(t => t.kind !== 'Pebble'), dark = batch(whole.filter(k => k !== 'Pebble').map(name => {
+    const from = (light[whole.indexOf(name)] ?? model(name)).geometry, geometry = new T.BufferGeometry();
+    geometry.setAttribute('position',from.attributes.position);
+    geometry.setIndex(plain.test(name) ? from.index : shadowIndex(T,from,.05));
+    return {name,geometry};
+  }),heavy.length,new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false,depthWrite:false}));
   for (const {kind,x,y,level,rot,size = [1,1,1],pitch = 0,roll = 0} of things) {
     seat.position.set(x,level,-y);
     seat.rotation.set(roll,rot*Math.PI/180,pitch,'YZX');
@@ -408,14 +462,16 @@ function build(kit) {
     const id = solid.mesh.addInstance(solid.ids[kind]);
     solid.mesh.setMatrixAt(id,seat.matrix);
     if (kind === 'Pebble') blocks.push({id,x,z:-y,reach:16});
-    if (kind+'-low' in solid.ids) blocks.push({id,x,z:-y,kinds:[solid.ids[kind],solid.ids[kind+'-low']],now:0});
+    if (kind+'-low' in solid.ids) blocks.push({id,x,z:-y,kinds:['','-low','-far'].map(end => solid.ids[kind+end]).filter(k => k !== undefined),now:0,always:always.test(kind)});
+    if (kind !== 'Pebble') dark.mesh.setMatrixAt(dark.mesh.addInstance(dark.ids[kind]),seat.matrix);
   }
+  shadowOnly(dark.mesh);
   seat.rotation.order = 'XYZ';
   solid.mesh.sortObjects = false;
   solid.mesh.receiveShadow = true;
   const haze = makeHaze(), {flame,halo,at} = makeFlames(model('Flame'));
-  group.add(soil,thin,plants.mesh,shade.mesh,straw,solid.mesh,haze,flame,halo);
-  return {group,swaps,blocks,haze,flame,halo,lights:at,sheets:[soil.geometry,thin.geometry],plants:plants.mesh,straw,solid:solid.mesh,shade:shade.mesh};
+  group.add(soil,thin,plants.mesh,shade.mesh,straw,solid.mesh,dark.mesh,haze,flame,halo);
+  return {group,swaps,blocks,haze,flame,halo,lights:at,sheets:[soil.geometry,thin.geometry],plants:plants.mesh,straw,solid:solid.mesh,shade:shade.mesh,dark:dark.mesh};
 }
 
 export function makeReed(scene) {
@@ -477,14 +533,15 @@ export function makeReed(scene) {
         lamp.position.copy(light);
         lamp.intensity = evening*38;
       }
-      const [near,middle] = ranges[level], phone = level !== 'laptop', {plants,straw,solid,shade,sheets,swaps} = shown;
+      const [near,middle] = ranges[level], phone = level !== 'laptop', {plants,straw,solid,shade,dark,sheets,swaps} = shown;
       for (const b of blocks) {
         if (b.reach) {
           const seen = Math.hypot(b.x-eye.x,b.z-eye.z) < b.reach*(phone ? .5 : 1);
           if (seen !== b.seen) solid.setVisibleAt(b.id,b.seen = seen);
           continue;
         }
-        const now = +(phone || Math.hypot(b.x-eye.x,b.z-eye.z) > 11+(b.now === 0));
+        const d = Math.hypot(b.x-eye.x,b.z-eye.z), [light,far] = solids[level];
+        const now = b.kinds.length > 2 && d > far-(b.now === 2) ? 2 : +(phone && b.always || d > light+(b.now === 0));
         if (now !== b.now) solid.setGeometryIdAt(b.id,b.kinds[b.now = now]);
       }
       for (const g of sheets) g.setDrawRange(...g.userData[phone ? 'phone' : 'laptop']);
@@ -501,7 +558,7 @@ export function makeReed(scene) {
         if (now !== s.now) plants.setGeometryIdAt(s.id,s.kinds[s.now = now]);
         if (seen !== s.seen) plants.setVisibleAt(s.id,s.seen = seen);
       }
-      solid.castShadow = shade.castShadow = shade.visible = !phone && away < 90;
+      for (const m of [shade,dark]) m.castShadow = m.visible = !phone && away < 90;
       straw.visible = away < (phone ? 60 : 110);
     }
   };
