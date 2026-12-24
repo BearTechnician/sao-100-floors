@@ -11,7 +11,7 @@ import { createStrikeSound } from './strike-sound.js';
 import { createStrikeDebug } from './strike-debug.js';
 import { createCombo } from './combo.js';
 import { createCinema, createShown } from './burst-cinema.js';
-import { createMeetings, entrances, short } from './entrance.js';
+import { chiefs, createMeetings, entrances, short } from './entrance.js';
 import { createDummies } from './dummies.js';
 import { createGait, gaits } from './gait.js';
 import { foldSword, rollPose, rollWay } from '../../shared/roll/roll.js';
@@ -780,6 +780,8 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     get entering() { return cinema.entering; },
     // While one of those with a close-up is fought.
     get chief() { return !down && Boolean(foes.engaged && foes.foes?.all.some(foe => entrances[foe.kind] && foe.fighting && foe.state !== 'calm')); },
+    // What the interface makes room for: 'field' in any fight, 'chief' with the fixed bar, null when it is over.
+    get fold() { return down || !foes.engaged ? null : foes.foes?.all.some(foe => chiefs.has(foe.kind) && foe.fighting && foe.state !== 'calm') ? 'chief' : 'field'; },
     press:on => cinema.press(on),
     get notice() { return clock-told < reading ? message : ''; },
     // Numbers float at a share of the picture's width and height.

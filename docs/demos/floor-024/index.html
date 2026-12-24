@@ -174,6 +174,20 @@ aside,output{margin:var(--st) var(--sr) var(--sb) var(--sl)}
 #stick{margin:0 0 var(--sb) var(--sl)}#combo{margin-left:var(--sl)}
 #inspect,#combat button{margin:0 var(--sr) var(--sb) 0}
 </style>
+<link rel="stylesheet" href="../../shared/status-hud/boss-bar.css">
+<style>
+@media(pointer:coarse){.key{display:none}}
+/* The fixed bar of a chief. What a phone puts away meanwhile stands in hud.js; of the corners only the bar of health, the menu and the change of hero stay. */
+:root{--boss-left:300px;--boss-right:380px}
+@media(pointer:coarse),(max-width:640px){
+  .chief-fight:not([data-hud=shared]){--boss-top:66px;--boss-left:8px;--boss-right:8px}
+  .chief-fight:not([data-hud=shared]) aside{top:112px!important}}
+@media(max-height:520px){.chief-fight:not([data-hud=shared]){--boss-top:10px;--boss-left:186px;--boss-right:140px}}
+@media(pointer:coarse) and (max-height:520px){:is(.field-fight,.chief-fight):not([data-hud=shared]) aside{left:12px!important;right:auto!important;top:146px!important;max-width:min(270px,32vw)!important;max-height:76px!important}
+  .chief-fight:not([data-hud=shared]) aside{top:52px!important}}
+/* With the shared touch HUD the panel folds the same way. */
+@media(pointer:coarse),(max-width:640px){[data-hud=shared]:is(.field-fight,.chief-fight) aside>:not(#heroMessage),[data-hud=shared]:is(.field-fight,.chief-fight) aside:not(:has(#heroMessage:not(:empty))){display:none!important}}
+</style>
 <style>
 body:has(#menu[open])>:not(canvas):not(#menu){visibility:hidden}
 </style>
@@ -214,7 +228,7 @@ body:has(#menu[open])>:not(canvas):not(#menu){visibility:hidden}
 <button class="round" id="openBook" aria-label="開啟技能書"><svg viewBox="0 0 24 24"><path d="M12 6q-4-3-9-2v14q5-1 9 2 4-3 9-2V4q-5-1-9 2zm0 0v14"/></svg></button>
 <button class="round" id="openMenu" aria-label="開啟選單"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <button class="round" id="switch" aria-label="切換主角"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="3"/><path d="M3 20q0-10 13-6m1-11 4 4-4 4m-2-4h6"/></svg></button></nav>
-<aside><strong>24F　／　湖岸調查</strong><div id="board"></div><div id="crossing"></div><div id="summary"></div><div id="heroMessage" role="status"></div><button hidden id="reset">用本次進度取代損壞存檔</button></aside>
+<aside><strong>24F　／　湖岸調查</strong><div id="summary"></div><div id="heroMessage" role="status"></div><div id="board"></div><div id="crossing"></div><button hidden id="reset">用本次進度取代損壞存檔</button></aside>
 <div id="foes"></div><div id="hits"></div><div hidden id="combo"><b></b>連擊<i></i></div><div hidden id="combat"><button data-act="dash"></button><button data-act="main"></button><button data-act="guard"></button><button data-act="burst"></button><button data-act="attack">攻擊</button><button data-act="dodge">翻滾</button></div><div hidden id="skillName"></div><div hidden id="quick"><b></b></div>
 <button hidden id="inspect"></button><output aria-live="polite">正在載入湖岸…</output>
 <dialog id="clueDialog" aria-labelledby="clue">
@@ -232,8 +246,8 @@ body:has(#menu[open])>:not(canvas):not(#menu){visibility:hidden}
     </g>
   </svg>
   <div id="clueChoices" role="group" aria-label="選項"></div>
-  <div id="clueSteps" hidden><button type="button" id="clueNext"></button><button type="button" id="clueSkip">跳過 · Esc</button></div>
-  <form method="dialog" id="clueClose"><button autofocus>關閉 · Esc</button></form>
+  <div id="clueSteps" hidden><button type="button" id="clueNext"></button><button type="button" id="clueSkip">跳過<span class="key"> · Esc</span></button></div>
+  <form method="dialog" id="clueClose"><button autofocus>關閉<span class="key"> · Esc</span></button></form>
 </dialog>
 <button id="minimap" aria-label="開啟全層地圖"></button>
 <div id="hosts" hidden>

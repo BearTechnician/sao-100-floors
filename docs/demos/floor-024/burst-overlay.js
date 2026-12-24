@@ -9,11 +9,6 @@ const css = `
 #burst-cinema .hint{display:none}
 #burst-cinema.chief .hint{display:block;position:absolute;z-index:1;top:calc(12px + env(safe-area-inset-top,0px));right:calc(16px + env(safe-area-inset-right,0px));font-size:13px;color:#cfdde0;opacity:.75;animation:chief-hint .2s .2s ease-out backwards}
 @keyframes chief-hint{from{opacity:0}}
-/* On a phone the quest panel folds while a chief is fought: only what is said in the fight stays, beside his name and bar. */
-@media(pointer:coarse),(max-width:640px){
-  .chief-fight aside>:not(#heroMessage){display:none!important}
-  .chief-fight aside:not(:has(#heroMessage:not(:empty))){visibility:hidden}}
-@media(pointer:coarse) and (max-height:520px){.chief-fight:not([data-hud=shared]) aside{left:12px!important;right:auto!important;top:146px!important;max-width:min(270px,32vw)!important;max-height:76px!important}}
 `;
 
 // `press(on)` hears of every finger and button that goes down or up: during the close-up of a chief it ends it.
@@ -31,9 +26,8 @@ export function createBurstOverlay(doc = document, press = null) {
   doc.body.prepend(root);
   const flash = root.querySelector('.flash');
   return {
-    // view is fight.cinema, or null to hide everything; `fought` while a chief is.
-    render(view, fought = false) {
-      doc.documentElement.classList.toggle('chief-fight',fought);
+    // view is fight.cinema, or null to hide everything.
+    render(view) {
       shared.render(view);
       root.classList.toggle('chief',Boolean(view?.foe));
       // Before a chief only a dim tint, so that the room stays in sight.

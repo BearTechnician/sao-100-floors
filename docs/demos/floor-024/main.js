@@ -38,6 +38,8 @@ import { cartBlockers, herbalist as herbalistData } from './herb-data.js';
 import { createHerbView } from './herb-view.js';
 import { shops as gearShops } from './gear-data.js';
 import { createSettings, levels as qualityLevels } from './settings.js';
+import { createFoeTurn, halfWidth } from './foe-turn.js';
+import { byDevice } from '../../shared/status-hud/keys.js';
 import { createMenu } from './menu.js';
 import { readRecord } from './boss.js';
 import { makeCeiling } from './ceiling.js';
@@ -524,7 +526,7 @@ const nearLayer = createNearLayer({scene,camera});
     const view = quest.view(), {notice,points,blocked} = travel.view();
     if (Boolean(view.dialog) && !talking) sfx.play('dialogue-start');
     talking = Boolean(view.dialog);
-    hud.render({...view,prompt:(sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : null) ?? view.prompt ?? progress.prompt(player.position) ?? travel.near(),party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && !fight.chief && quest.hint(),...progress.lines.filter(line => line !== guideHint || !fight.chief)].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
+    hud.render({...view,prompt:sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : fight.fold ? null : view.prompt ?? progress.prompt(player.position) ?? travel.near(),fold:fight.fold,party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && !fight.fold && quest.hint(),...progress.lines.filter(line => line !== guideHint || !fight.fold)].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
       place:placeLabel,crossing,cold:coldLevel,combat:book.open ? null : fight.view(camera),hp:arena || foes.engaged || vitals.now < vitals.max ? {now:vitals.now,max:vitals.max} : null,book:book.view(active()),sound:sound.on,mapOpen,mapNote,ready,status:notes,
       travel:{points,chosen,blocked}});
   }
@@ -546,7 +548,7 @@ const nearLayer = createNearLayer({scene,camera});
   }
   if (shoot) { Object.assign(shoot.api,{stand:(x,y,yaw) => arrive({arrive:[x,y],level:footing({city,land})(x,-y) ?? .8,yaw}),select:slot => hero.select(slot),party:() => hero.party(),player}); Object.defineProperty(shoot.api,'ready',{get:() => ready}); }
   const actions = createActions({
-    'world.interact':() => sail.active ? sail.hurry() : quest.target() ? quest.inspect() : progress.prompt(player.position) ? progress.take(player.position) : travel.near() ? toggleMap() : false,
+    'world.interact':() => sail.active ? sail.hurry() : fight.fold ? false : quest.target() ? quest.inspect() : progress.prompt(player.position) ? progress.take(player.position) : travel.near() ? toggleMap() : false,
     ...fight.handlers,
     'party.select':e => hero.select(e.slot),
     'sound.toggle'() { sound.toggle(); music.mute(!sound.on); },
@@ -787,9 +789,15 @@ const nearLayer = createNearLayer({scene,camera});
     ahead.normalize().multiplyScalar(Math.cos(look)).setY(-Math.sin(look));
     camera.lookAt(ahead.add(camera.position));
   }
+  const foeTurn = createFoeTurn();
   function follow(dt) {
-    const p = player.position, {yaw} = actions;
-    if (dt) fight.step(actions);
+    const p = player.position;
+    if (dt) {
+      fight.step(actions);
+      const on = settings.get('foeTurn') && !fight.cinema && fight.fold !== null && !wilds?.duelling;
+      actions.turn(foeTurn.step(dt,{yaw:actions.yaw,eye:camera.position,hero:p,foes:foes.foes?.all,half:halfWidth(camera.fov,camera.aspect),on,holding:actions.holding}));
+    }
+    const {yaw} = actions;
     // Just under three metres above the ground, looking down 6 degrees, so buildings fill the view.
     target.set(p.x,p.y+2.15,p.z);
     lookAtHero(p);
@@ -1084,7 +1092,7 @@ const nearLayer = createNearLayer({scene,camera});
     // The boats are six or seven pieces each; past this far they are fog and are not drawn.
     boat.visible = Math.hypot(boat.position.x-player.position.x,boat.position.z-player.position.z) < 280;
     ferry.visible = Math.hypot(ferry.position.x-player.position.x,ferry.position.z-player.position.z) < 280;
-    crossing = sail.active ? (sail.phase === 'sailing' ? '渡船航行中・約 '+sail.left+' 秒　Esc 或輕點加快' : sail.phase === 'boarding' ? '登船中' : '靠岸') : player.position.x < -423 ? '渡船 · '+route.status+' ｜ 船班牌可登船' : '';
+    crossing = sail.active ? (sail.phase === 'sailing' ? '渡船航行中・約 '+sail.left+' 秒　'+byDevice('按 Esc 加快','輕點加快') : sail.phase === 'boarding' ? '登船中' : '靠岸') : player.position.x < -423 ? '渡船 · '+route.status+' ｜ 船班牌可登船' : '';
     updateWater(elapsed,wind,sun,clock.time.hours);
     updateHarbor(trip,dt,elapsed);
     updateCeiling(sky.lighting,scene.fog.density);
@@ -1132,7 +1140,7 @@ const nearLayer = createNearLayer({scene,camera});
     dayBoard.update(dt);
     if (elapsed >= mapDue) { mapDue = elapsed+1/15; drawMap(false); }
     fight.light(paused() && !book.open ? 0 : dt,camera);
-    burstOverlay.render(paused() ? null : fight.cinema,fight.chief);
+    burstOverlay.render(paused() ? null : fight.cinema);
     present();
     shoot?.aim();
     groupPhoto?.update(dt);

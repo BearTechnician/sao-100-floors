@@ -104,11 +104,10 @@ def help_folds(page):
     page.evaluate("() => { for (const f of foes().all) f.damage = 0; }")
     beside(page, "wolf", .22)
     page.wait_for_function("document.querySelectorAll('#foes div').length > 1", timeout=20000)
-    assert not page.evaluate(folded)
+    page.wait_for_function(folded, timeout=2000)  # as soon as the fight begins, long before the ten seconds of the straw dummies
     # A name for the target and for those that attack, a bar alone for the others.
     page.wait_for_function("""() => { const named = [...document.querySelectorAll('#foes div')].map(n => [n.classList.contains('named'),n.firstChild.checkVisibility()]);
       return named.some(n => n[0]) && named.some(n => !n[0]) && named.every(n => n[0] === n[1]); }""", timeout=20000)
-    page.wait_for_function(folded, timeout=30000)
     page.keyboard.press("h")
     page.wait_for_function(f"!{folded}", timeout=2000)
     page.keyboard.press("h")
