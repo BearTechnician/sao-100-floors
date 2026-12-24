@@ -13,7 +13,7 @@ const range = {laptop:{near:14,drop:55},phone:{near:0,drop:55}};
 const tints = {wave:0x6fb7ff,fish:0xff9a4a,oars:0x7fe08a};
 const foot = {snowman:.6,gifts:.75};
 // Metres from the player within which a laptop draws the full fir, and the one with the same tiers in fewer faces.
-const firNear = 15, firMid = 60;
+const firNear = 4, firMid = 60;
 // Metres from which a phone draws the fir by points `cell` metres apart, and `phoneCell` from `firLess` on (about three pixels there); a laptop by the first ones from `firMid` on.
 const firFar = 26, firLess = 42, cell = .14, phoneCell = .2;
 // Metres from which it is drawn by points farther apart.

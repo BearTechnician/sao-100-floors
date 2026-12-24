@@ -34,8 +34,8 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     load: url => getSmartGltfLoader().loadAsync(url),
     ground: (x,z,last) => ground(x,z) ?? last ?? .8,
     detail: level => level === 'laptop' ? talking : talkingPhone+1.5,
-    // On a phone one person at a time wears the full body, and none of the crowd while a walker is beside the player.
-    fine: level => level === 'laptop' ? Infinity : 1-close,
+    // On a laptop the nearest four of the crowd wear the full body. On a phone it is one, and none while a walker is beside the player.
+    fine: level => level === 'laptop' ? 4 : 1-close,
     caps: crowdCap, pool: crowdPool, outfits: crowdOutfits, hair: crowdHair, shader: peopleShader
   });
   let time = 0, loading = false, level = null;
