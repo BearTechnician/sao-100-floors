@@ -864,6 +864,7 @@
         doorLocks: () => DOOR_LOCKS,
         skills: { readSlot, colors: lessons.map((lesson) => lesson[5]) },
         onSkill: showSkill,
+        calm,
         hasFlag: (flag) => travelState().flags.has(flag),
         onPrompt: showPrompt,
         onPlace: showWhereabouts,

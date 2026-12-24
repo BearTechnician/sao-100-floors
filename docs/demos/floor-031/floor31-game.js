@@ -8,6 +8,7 @@ import { loadKiritoAvatar } from '../../shared/avatar/kirito-rig.js';
 import { createSwordPlay, createTrainingSword } from './sword-skills.js';
 import { createGround, loadGround } from './walk-ground.js';
 import { LIN_MO } from './world-engine.js';
+import { browserVibrate, createFeel } from '../../shared/feel/feel.js';
 import { createDrainQuest } from './quests/drain-quest.js';
 import { createIronQuest, MENTORED } from './quests/iron-quest.js';
 import { RUIN_STEPS } from './assets/architecture/slum-ruin.js';
@@ -63,9 +64,10 @@ function createFootShadow() {
  * onPlace(landmark | null, room | null). `isMenuOpen()` stops the controls; `behindFade(change)` runs `change` while the screen
  * is dark; `mayEnter(door, from)` returns false (and says why) when a door stays shut; `doorLocks()`: do
  * the conditions of the floor's doors hold? `skills`: { readSlot(code), colors } of the shared quick bar; onSkill(id | null).
+ * `calm()`: does the player want little motion?
  */
 export async function startFloor31Game(viewer, {
-  onStateChange, onDialogue, onAction, onMenu, onPrompt, onPlace, isMenuOpen, behindFade, mayEnter, doorLocks, hasFlag, skills, onSkill,
+  onStateChange, onDialogue, onAction, onMenu, onPrompt, onPlace, isMenuOpen, behindFade, mayEnter, doorLocks, hasFlag, skills, onSkill, calm,
 } = {}) {
   const { contract } = await viewer.ready;
   const camera = viewer.getCamera();
@@ -102,6 +104,7 @@ export async function startFloor31Game(viewer, {
   const sword = createTrainingSword();
   avatar.rightHandSocket.add(sword);
   player.traverse((object) => { if (object.isMesh) object.castShadow = false; });
+  const feel = createFeel({ vibrate: phone ? browserVibrate() : null });   // the floor shakes under heavy machines
   const play = createSwordPlay({ avatar, sword, camera, colors: skills.colors, phone, onSkill });
   const footShadow = createFootShadow();
   player.add(footShadow);
@@ -209,6 +212,7 @@ export async function startFloor31Game(viewer, {
     Object.assign(position, spot);
     heading = entry.yaw; look.yaw = heading + Math.PI; look.pitch = 0.2; look.distance = CAMERA.room;
     interior.machine?.setIntel(state.faction === 'Order');
+    if (interior.machine && 'onSlam' in interior.machine) interior.machine.onSlam = ({ z }) => { const far = Math.abs(z - position.z); feel.setReducedMotion(!!calm?.()); if (far < 11 && !calm?.()) feel.emit(far < 5 ? 'slam' : 'guard'); };
     if (interior.machine?.setSluice) {
       interior.machine.setSluice(drain.open, true); interior.machine.setStage(drain.stage);
       interior.machine.onClear = () => { if (room?.interior === interior) ground.setPeople(interior.obstacles()); };
@@ -311,11 +315,13 @@ export async function startFloor31Game(viewer, {
   }
 
   const TRAP_WORDS = {
-    bolts: '暗弩命中！看牆上箭孔亮起紅光，就先停步。 Hit by a bolt. Wait when the slits in the wall glow red.',
-    gas: '吸入毒煙！等煙散去，或從另一側繞過。 Poison smoke. Let it clear, or pass on the other side.',
-    gate: '閘門落下！鐵柵抖動時別站在拱門底下。 The grille came down. Keep out from under the arch while it rattles.',
-    spikes: '地刺彈出！別踩走廊中央的鐵板。 Spikes. Walk round the iron plates in the middle.',
+    volley: '踩中壓板，牆縫暗弩齊射！繞過地上的大鐵板走。 A pressure plate: the walls shoot. Walk round the big plate.',
+    swing: '被擺斧掃中！看準斧刃盪開，再走過它的正下方。 The axe caught you. Let the blade swing away, then cross under it.',
+    blade: '鍘刀落下！刀身抖動時別站在拱門底下。 The blade came down. Keep out from under the arch while it shudders.',
+    gas: '吸入毒煙！鴉首雙眼亮起綠光就別靠近。 Poison smoke. Keep away when the eyes of the crow glow green.',
   };
+  // A fallen blade bars the way until it is wound up again.
+  function bounceOff(z0) { if (room?.interior.machine?.barred?.(z0, position.z)) position.z = z0; }
   // A trap got the player: back to the last safe bay they stood in. A dodge gets them through.
   function meetTraps(now) {
     const hit = room?.interior.machine?.track(position);
@@ -409,6 +415,8 @@ export async function startFloor31Game(viewer, {
     look.distance = free < look.distance ? free : Math.min(free, look.distance + dt * 5);
     camera.position.lerpVectors(focus, wanted, look.distance / reach);
     camera.lookAt(focus);
+    const jolt = feel.step(dt, !!isMenuOpen?.());
+    camera.position.x += jolt.x; camera.position.y += jolt.y; camera.position.z += jolt.z; camera.rotateZ(jolt.roll);
     controls.target.copy(focus);   // the viewer's fog reads this distance
     player.visible = look.distance > CAMERA.near;
   }
@@ -421,7 +429,7 @@ export async function startFloor31Game(viewer, {
     const now = performance.now();
     if (isMenuOpen?.()) releaseInput();
 
-    let moving = false;
+    let moving = false; const z0 = position.z;
     if (!busy) {
       const before = { x: position.x, z: position.z };
       if (now < dodgeUntil) {
@@ -450,7 +458,7 @@ export async function startFloor31Game(viewer, {
       setTarget(findTarget());
       if (!room) { const next = findPlace(); if (next !== place || nextLook === 0) { place = next; onPlace?.(place, null); } }
     }
-    if (!busy) meetTraps(now);
+    if (!busy) { bounceOff(z0); meetTraps(now); }
     placeCamera(dt);
   }
   rafId = requestAnimationFrame(animate);
