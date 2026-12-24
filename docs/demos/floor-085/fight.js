@@ -8,6 +8,7 @@ import { HALL, groundAt, markAt } from './ground.js';
 import { createMark, foeArea } from './ground-mark.js';
 import { ELITE, statsOf } from './elites.js';
 import { LIFT, hallDisc, onFloor } from './kit.js';
+import { floatOpacity } from '../../shared/status-hud/status-hud.js';
 import { NODES, heightAt, walkable , WATER_LEVEL } from './data.js';
 
 const IMPACT = 0.5; // 攻擊動作片段中的命中點比例
@@ -73,7 +74,9 @@ export class Fight {
   }
   pop(text, wp, cls = '') {
     const p = this.pops.find((q) => q.t > 0.9) || this.pops[0];
-    p.t = 0; p.p.copy(wp); p.d.textContent = text; p.d.className = `pop on ${cls}`;
+    // 同一處剛跳過的數字還在：這個往上疊，才不會糊在一起
+    const same = this.pops.filter((q) => q !== p && q.t < 0.35 && q.p.distanceToSquared(wp) < 1).length;
+    p.t = 0; p.p.copy(wp); p.p.y += same * 0.5; p.d.textContent = text; p.d.className = `pop on ${cls}`;
   }
   screen(v, out) {
     const p = v.clone().project(this.camera);
@@ -536,13 +539,13 @@ export class Fight {
       d.style.display = txt && s.ok ? 'block' : 'none';
       if (txt) { d.textContent = txt; d.style.transform = `translate(${s.x - 30}px, ${s.y - 30}px)`; }
     }
-    // 傷害數字
+    // 傷害數字：字級、描邊與淡出同共用 status-hud（第 24 層）
     for (const p of this.pops) {
       if (p.t > 0.9) continue;
       p.t += dt;
       wp.copy(p.p); wp.y += p.t * 1.5; this.screen(wp, s);
-      p.d.style.transform = `translate(${s.x}px, ${s.y}px)`;
-      p.d.style.opacity = s.ok ? String(1 - p.t / 0.9) : '0';
+      p.d.style.transform = `translate(${s.x}px, ${Math.max(40 - p.t * 30, s.y)}px) translate(-50%, -50%)`; // 鏡頭貼近時傷口在畫面上緣之外，數字留在畫面內
+      p.d.style.opacity = s.ok ? floatOpacity(p.t / 0.9) : '0';
       if (p.t > 0.9) p.d.className = 'pop';
     }
   }
