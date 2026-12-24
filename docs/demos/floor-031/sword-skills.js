@@ -1,6 +1,6 @@
 /**
  * What the player does with the sword: the three sword skills of the shared quick bar (floor-001/palette.js), cuts, parry and dodge.
- * Movements: docs/shared/avatar. Trail of the blade: docs/shared/sword-trail. Nobody is hurt: there are no fights on this page yet.
+ * Movements: docs/shared/avatar. Trail of the blade: docs/shared/sword-trail. Nobody has hit points on this page yet.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -27,7 +27,7 @@ export function createSwordPlay({ avatar, sword, camera, colors, phone = false, 
   const looks = { cut: { color: '#d8ecff', inner: 0.35 } }; colors.forEach((color, i) => { looks[i] = { color, inner: 0.3 }; });
   const trail = createSwordTrail({ THREE, scene: stage, camera, colors: looks, level: phone ? 'phone' : 'full' });
   const hilt = new THREE.Vector3(); const tip = new THREE.Vector3();
-  let now = 0; let until = 0; let heldUntil = 0; let guardUntil = 0; let glow = 0; let look = null; let current = null; let cut = 0;
+  let now = 0; let until = 0; let heldUntil = 0; let guardUntil = 0; let glow = 0; let look = null; let current = null; let cut = 0; let parryUntil = 0;
   const free = () => now >= until;
   function play(clip, seconds, colour = null) {
     if (avatar.getState().form === 'relaxed') avatar.setForm('combat', { animate: false });
@@ -40,13 +40,15 @@ export function createSwordPlay({ avatar, sword, camera, colors, phone = false, 
     /** May the player walk? Not during a sword skill and the stiffness after it. */
     get held() { return now < heldUntil; },
     get current() { return current; },
+    /** Would a blow that lands now be turned aside? */
+    get parrying() { return now < parryUntil; },
     skill(id) {
       if (!free() || !SKILLS[id]) return false;
       const [clip, seconds, stiff] = SKILLS[id];
       play(clip, seconds, id); until = heldUntil = now + seconds + stiff; current = id; onSkill?.(id); return true;
     },
     cut() { if (!free()) return false; play(CUTS[cut], CUT, 'cut'); cut = now < guardUntil ? (cut + 1) % CUTS.length : 0; until = now + CUT * 0.8; return true; },
-    parry() { if (!free()) return false; play('ParryDeflect', PARRY); until = now + PARRY * 0.8; return true; },
+    parry() { if (!free()) return false; play('ParryDeflect', PARRY); until = parryUntil = now + PARRY * 0.8; return true; },
     dodge() { if (!free()) return false; play('DodgeForward', DODGE + 0.12); until = now + DODGE; return true; },
     update(dt, pose) {
       now += dt;

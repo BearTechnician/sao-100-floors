@@ -142,14 +142,16 @@ export async function startFloor31Game(viewer, {
   }
 
   function attack() {
-    if (!disposed && !busy && play.cut()) setAction('Trial strike');
+    if (!disposed && !busy && play.cut()) { setAction('Trial strike'); strikeFoe(); }
   }
   function parry() {
     if (!disposed && !busy && play.parry()) setAction('Parry ready');
   }
+  // The assassin of the trap corridor is open to a blow after a thrust that missed.
+  function strikeFoe() { if (room?.interior.machine?.strike?.(position, heading)) { setAction('Assassin felled'); onDialogue?.('擊倒刺客！面具下傳來夜鴉的暗號聲。 The assassin is down. Nightcrow knows you are coming.'); } }
   function useSkill(id) {
     if (disposed || busy || id == null || isMenuOpen?.() || !play.skill(id)) return false;
-    setAction(['Horizontal', 'Slant', 'Vertical'][id]);
+    setAction(['Horizontal', 'Slant', 'Vertical'][id]); strikeFoe();
     return true;
   }
   // Where the held keys point, seen from the camera; false = standing still.
@@ -212,7 +214,7 @@ export async function startFloor31Game(viewer, {
     Object.assign(position, spot);
     heading = entry.yaw; look.yaw = heading + Math.PI; look.pitch = 0.2; look.distance = CAMERA.room;
     interior.machine?.setIntel(state.faction === 'Order');
-    if (interior.machine && 'onSlam' in interior.machine) interior.machine.onSlam = ({ z }) => { const far = Math.abs(z - position.z); feel.setReducedMotion(!!calm?.()); if (far < 11 && !calm?.()) feel.emit(far < 5 ? 'slam' : 'guard'); };
+    if (interior.machine && 'onSlam' in interior.machine) interior.machine.onSlam = ({ z, light }) => { const far = Math.abs(z - position.z); feel.setReducedMotion(!!calm?.()); if (far < 11 && !calm?.()) feel.emit(far < 5 && !light ? 'slam' : 'guard'); };
     if (interior.machine?.setSluice) {
       interior.machine.setSluice(drain.open, true); interior.machine.setStage(drain.stage);
       interior.machine.onClear = () => { if (room?.interior === interior) ground.setPeople(interior.obstacles()); };
@@ -318,10 +320,12 @@ export async function startFloor31Game(viewer, {
     volley: '踩中壓板，牆縫暗弩齊射！繞過地上的大鐵板走。 A pressure plate: the walls shoot. Walk round the big plate.',
     swing: '被擺斧掃中！看準斧刃盪開，再走過它的正下方。 The axe caught you. Let the blade swing away, then cross under it.',
     blade: '鍘刀落下！刀身抖動時別站在拱門底下。 The blade came down. Keep out from under the arch while it shudders.',
+    stone: '踩中裂石板，巨石落下！石板一沉就往前衝，別停。 The slab gave way and the stone came down. Keep moving when it sinks.',
+    spear: '牆後竄出刺客！聽見石牆滑動就側移、閃避，或在槍尖刺到時彈反。 An assassin behind the wall. Step aside, dodge, or parry as the spear comes.',
     gas: '吸入毒煙！鴉首雙眼亮起綠光就別靠近。 Poison smoke. Keep away when the eyes of the crow glow green.',
   };
   // A fallen blade bars the way until it is wound up again.
-  function bounceOff(z0) { if (room?.interior.machine?.barred?.(z0, position.z)) position.z = z0; }
+  function bounceOff(z0) { if (room?.interior.machine?.barred?.(z0, position.z)) position.z = z0; room?.interior.machine?.shove?.(position); }
   // A trap got the player: back to the last safe bay they stood in. A dodge gets them through.
   function meetTraps(now) {
     const hit = room?.interior.machine?.track(position);
@@ -332,7 +336,11 @@ export async function startFloor31Game(viewer, {
       goThrough(() => goOutside(room.door));
       return;
     }
-    setAction('Caught in a trap');
+    if (hit.kind === 'spear') {
+      if (play.parrying) { room.interior.machine.parried(); setAction('Spear parried'); onDialogue?.('彈開長槍！刺客失去平衡倒地。 You turned the spear aside, and the assassin falls.'); return; }
+      room.interior.machine.speared();
+    }
+    setAction(hit.kind === 'spear' ? 'Ambushed' : 'Caught in a trap');
     onDialogue?.(`${TRAP_WORDS[hit.kind]} 退回上一處安全區。 Back to the last safe bay.`);
     goThrough(() => { Object.assign(position, ground.near(hit.spot.x, hit.spot.z, hit.spot.y, 1.5) ?? hit.spot); });
   }
