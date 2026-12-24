@@ -1140,7 +1140,7 @@ const nearLayer = createNearLayer({scene,camera});
     farView.update(camera,renderer.domElement.height);
     harbor.cull(camera,behindHouses);
     causeway.userData.update(player.position,level,photo || groupPhoto?.busy ? null : camera);
-    town.hide(camera.position);
+    town.hide(camera);
     const back = fight.entering && foes.entrance ? closedSet(foes.entrance) : null;
     pipeline.render(scene, camera);
     back?.();

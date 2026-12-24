@@ -1,11 +1,12 @@
 // Which pieces of the town are wholly behind houses, as seen from the streets. The ground is divided into squares; for each square the
 // pieces that can be seen from it are looked up once, a little every frame. A piece is left out only when it can be seen neither from the
 // camera's square nor from the eight round it, so it is back in the picture before the camera comes round the corner. A piece that is
-// not looked up yet is drawn. Plain numbers, no three.js; `blocked` says whether a house stands between two points.
+// not looked up yet is drawn. After a quick turn the camera stands in a new square: what lies ahead of it is looked at first, from where the
+// camera is, and what cannot be seen from there goes at once. That holds only while the camera stays there, until the squares round it are known. Plain numbers, no three.js; `blocked` says whether a house stands between two points.
 
 // From the lake the view of the town changes slowly, so squares more than `off` metres from it are larger, the more
 // the farther: a runner does not outrun them.
-const fine = 4, coarse = 16, off = 80, across = 400, storey = 3, highest = 12, most = 4000; // `most` squares are remembered
+const fine = 4, coarse = 16, stay = .35, off = 80, across = 400, storey = 3, highest = 12, most = 4000; // `most` squares are remembered
 
 /** Points round a box, a little outside it, at most `apart` metres from one another along its sides: none of them in sight means the thing itself is not. */
 export function outside({min,max}, room = .5, apart = 2) {
@@ -20,12 +21,13 @@ export function outside({min,max}, room = .5, apart = 2) {
 
 /**
  * `boxes` are {min, max}, with `away` for what is not in the town but may stand behind it; `ms` is the time a frame may spend. `update(eye)` gives a list of 0 and 1 (1: hidden), or null when everything
- * is to be drawn. The time is looked at after every line of sight, so a frame goes over by one line at most. The same list object comes back as long as nothing changes.
+ * is to be drawn. `ahead(box)` says whether a piece may be in the picture. The time is looked at after every line of sight, so a frame goes over by one line at most. The same list object comes back as long as nothing changes.
  */
 export function createHidden(blocked, boxes, {ms = 1.2, near = fine, floor = storey, now = () => performance.now()} = {}) {
   const points = boxes.map(box => outside(box)), squares = new Map(), hint = new Uint8Array(boxes.length);
   const reach = 900, bounds = boxes.filter(b => !b.away).reduce((b,{min,max}) => [Math.min(b[0],min.x),Math.max(b[1],max.x),Math.min(b[2],min.z),Math.max(b[3],max.z)],[Infinity,-Infinity,Infinity,-Infinity]);
-  let settled = null, shown = null, last = '', eyes = [], list = null, next = boxes.length, tried = 0;
+  let settled = null, shown = null, last = '', eyes = [], list = null, next = boxes.length, tried = 0, order = boxes.map((_,i) => i), own = null, front = 0, first = 0;
+  const early = new Set(); // hidden by the look from the camera alone
   // Whether a house stands between two points. The line over the lake up to the edge of the town meets none, so it is left out.
   function behind([x,y,z], p) {
     let from = 0;
@@ -60,44 +62,76 @@ export function createHidden(blocked, boxes, {ms = 1.2, near = fine, floor = sto
     s.known[i] = 2;
     return true;
   }
+  const stays = eye => own !== null && Math.hypot(own.at[0]-eye.x,own.at[2]-eye.z) < stay;
   // Goes on with the pieces where the last frame stopped. A piece seen from one square is settled; one that no square sees is hidden at once.
   function work(until) {
     let changed = false;
+    const set = (i,hidden) => { if (list[i] === hidden) return; if (!changed) list = list.slice(); changed = true; list[i] = hidden; };
+    // First what is ahead, from the camera alone.
+    for (;first < front;first++) {
+      const i = order[first];
+      if (settled?.[i] || list[i] || own.known[i] === 1) continue;
+      if (!own.known[i] && !look(own,i,until)) return shown = list;
+      if (own.known[i] === 2) { set(i,1); early.add(i); }
+      if (now() > until) { first++; return shown = list; }
+    }
     while (next < boxes.length) {
-      if (settled?.[next]) { next++; continue; }
-      if (!eyes.some(s => s.known[next] === 1)) {
-        const s = eyes.find(e => !e.known[next]);
+      const i = order[next];
+      if (settled?.[i]) { next++; continue; }
+      if (!eyes.some(s => s.known[i] === 1)) {
+        const s = eyes.find(e => !e.known[i]);
         if (s) {
-          if (!look(s,next,until) || now() > until) break;
+          if (!look(s,i,until) || now() > until) break;
           continue;
         }
-        if (!list[next]) { if (!changed) list = list.slice(); changed = true; list[next] = 1; }
-      }
+        set(i,1);
+      } else set(i,0);
+      early.delete(i);
       next++;
     }
     return shown = list;
   }
+  // The camera has left the spot: what was hidden from there alone is drawn until the squares round it are known.
+  function leave() {
+    list = list.slice();
+    for (const i of early) list[i] = 0;
+    early.clear();
+    first = front;
+  }
   return {
     squares,
     get done() { return next >= boxes.length; },
+    /** Whether all that lies ahead has been looked at from the camera. */
+    get ready() { return first >= front; },
     /** Whether the last look was from the small squares in and near the town. */
     get inTown() { return last.startsWith(near+','); },
-    /** `known`: a list of those (1) that need no look, as they are hidden already. */
-    update(eye, known = null) {
+    /** `known`: a list of those (1) that need no look, as they are hidden already. `wait`: no further looks in this frame, unless the square is new. */
+    update(eye, known = null, {ahead = null, wait = false} = {}) {
       settled = known;
-      if (eye.y > highest || eye.x < bounds[0]-reach || eye.x > bounds[1]+reach || eye.z < bounds[2]-reach || eye.z > bounds[3]+reach) { last = ''; next = boxes.length; return shown = null; }
+      if (eye.y > highest || eye.x < bounds[0]-reach || eye.x > bounds[1]+reach || eye.z < bounds[2]-reach || eye.z > bounds[3]+reach) { last = ''; next = boxes.length; first = front = 0; early.clear(); return shown = null; }
       const away = Math.max(bounds[0]-eye.x,eye.x-bounds[1],bounds[2]-eye.z,eye.z-bounds[3]), square = away > across ? 3*coarse : away > off ? coarse : near;
       const ix = Math.floor(eye.x/square), iz = Math.floor(eye.z/square), level = Math.max(0,Math.floor(eye.y/floor)), until = now()+ms;
       const key = [square,ix,level,iz].join();
-      if (key === last) return next < boxes.length && shown ? work(until) : shown;
+      if (key === last) {
+        if ((early.size || first < front) && !stays(eye)) { leave(); shown = list; }
+        return next < boxes.length && shown && !wait ? work(until) : shown;
+      }
       last = key;
       if (squares.size > most) squares.clear();
       // The camera's own square first, then the others by how near they are.
       const middle = ([dx,dz]) => Math.hypot((ix+dx+.5)*square-eye.x,(iz+dz+.5)*square-eye.z);
       const round = [[1,0],[-1,0],[0,1],[0,-1],...near === fine ? [[1,1],[1,-1],[-1,1],[-1,-1]] : []].sort((a,b) => middle(a)-middle(b));
-      eyes = [[0,0],...round].map(([dx,dz]) => place(ix+dx,level,iz+dz,{x:eye.x,z:eye.z,own:!dx && !dz},square)).filter(s => s.known);
-      tried = 0;
+      const all = [[0,0],...round].map(([dx,dz]) => place(ix+dx,level,iz+dz,{x:eye.x,z:eye.z,own:!dx && !dz},square));
+      eyes = all.filter(s => s.known);
+      own = all[0].known ? all[0] : null;
+      early.clear();
+      tried = first = front = 0;
       if (eyes.length < 3) { next = boxes.length; return shown = null; }
+      if (ahead) {
+        const some = boxes.map(ahead);
+        order = [...order.filter(i => some[i]),...order.filter(i => !some[i])];
+        front = stays(eye) ? some.filter(Boolean).length : 0;
+      }
       // What the squares know already holds at once; the rest is drawn until it is looked up.
       next = 0;
       list = Uint8Array.from(boxes,(_,i) => Number(eyes.every(s => s.known[i] === 2)));
@@ -116,8 +150,9 @@ export function createHiddenTwice(blocked, boxes, options) {
   let a = null, b = null, list = null;
   return {
     get done() { return wide.done && close.done; },
-    update(eye) {
-      const one = wide.update(eye), two = one && wide.done && wide.inTown ? close.update(eye,one) : null;
+    // What lies ahead comes first, with the large squares and then with the small ones, then the rest: a frame spends its time on one of the two.
+    update(eye, ahead = null) {
+      const one = wide.update(eye,null,{ahead,wait:b !== null && wide.ready && !close.ready}), two = one && wide.ready && wide.inTown ? close.update(eye,one,{ahead,wait:close.ready && !wide.done}) : null;
       if (!two) { a = b = list = null; return one; }
       if (one !== a || two !== b) { a = one; b = two; list = Uint8Array.from(one,(v,i) => v | two[i]); }
       return list;

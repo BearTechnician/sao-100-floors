@@ -86,3 +86,26 @@ test('城外的東西也能藏在屋後，但不把城的範圍變大', () => {
   hidden.update({x:0,y:2,z:400});
   assert(!hidden.inTown);
 });
+
+test('快速轉身：前方的先查，從鏡頭看不到的馬上收起；離開原地就先畫回來，周圍查完再收', () => {
+  // Forty things behind the camera and two ahead: one behind the wall, one in front of it. One look a frame.
+  const boxes = [...Array.from({length:40},(_,i) => box(60+i,-60)),box(0,15),box(0,-6)], eye = {x:0,y:2,z:-10};
+  const ahead = ({min}) => min.z > -20, run = way => { const h = createHidden(blocked,boxes,{ms:-1}); let n = 0; while (h.update(eye,null,way)[40] === 0) if (++n > 5000) break; return [h,n]; };
+  const [quick,few] = run({ahead}), [,many] = run({});
+  assert(few < 60 && many > 5*few,`${few} against ${many}`);
+  for (let i=0;i<50 && !quick.ready;i++) quick.update(eye,null,{ahead});
+  assert.deepEqual([...quick.update(eye,null,{ahead})].slice(40),[1,0]);
+  assert.equal(quick.done,false);
+  assert.equal(quick.update({...eye,x:.5},null,{ahead})[40],0);
+  for (let i=0;i<20000 && !quick.done;i++) quick.update({...eye,x:.5},null,{ahead});
+  assert.deepEqual([...quick.update({...eye,x:.5},null,{ahead})].slice(40),[1,0]);
+});
+
+test('先查前方與全部查完的結果相同，等一下的那幀不再查', () => {
+  const boxes = [box(0,15),box(0,-15),box(60,15),box(10,15),box(0,15,30)], eye = {x:0,y:2,z:-10}, plain = createHiddenTwice(blocked,boxes,{ms:1e9}).update(eye);
+  const slow = createHiddenTwice(blocked,boxes,{ms:-1});
+  for (let i=0;i<50000 && !(slow.done && i > 5);i++) for (const [k,v] of slow.update(eye,({min}) => min.z > 0)?.entries() ?? []) assert(v <= plain[k]);
+  assert.deepEqual([...slow.update(eye,({min}) => min.z > 0)],[...plain]);
+  const h = createHidden(blocked,boxes,{ms:-1}), first = h.update(eye);
+  assert.equal(h.update(eye,null,{wait:true}),first);
+});

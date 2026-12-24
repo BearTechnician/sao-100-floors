@@ -243,7 +243,7 @@ function models(scene, city, kit, outside) {
     // Anything else that is not a house goes when its longest side is under about three pixels.
     batch.getBoundingBoxAt(far ?? near,box).getSize(size);
     if (!b.out && !b.type && !b.moves && !b.range) b.out = Math.min(900,300*Math.max(size.x,size.y,size.z));
-    if (b.out && (far !== undefined || !b.range)) outs.push({id,x:b.center[0],z:-b.center[1],out:b.out,seen:true});
+    if (b.out && (far !== undefined || !b.range)) outs.push({id,x:b.center[0],z:-b.center[1],out:b.out,tiny:!b.type && !b.moves && !b.range,seen:true});
     // What is seen from afar can stand behind houses; the paving's edges and what moves are left alone.
     // So is a quay as long as an island: between any few points of it another stretch can show.
     if ((far !== undefined || b.out) && !b.moves && Math.max(size.x,size.z) < 40) {
@@ -272,8 +272,16 @@ function models(scene, city, kit, outside) {
     for (const h of back) batch.setVisibleAt(h.id,false);
     for (const h of shaded) batch.setGeometryIdAt(h.id,h.now);
   };
-  function hide(eye) {
-    const now = behind?.update(eye) ?? null;
+  // What may be in the picture is looked at first: in front of the camera within some 53 degrees to either side, or close by.
+  const gaze = new T.Vector3(), eye = new T.Vector3();
+  const ahead = ({min,max}) => {
+    const x = (min.x+max.x)/2-eye.x, z = (min.z+max.z)/2-eye.z, d = Math.hypot(x,z);
+    return d < 15 || x*gaze.x+z*gaze.z > .6*d*Math.hypot(gaze.x,gaze.z)-8;
+  };
+  function hide(camera) {
+    eye.setFromMatrixPosition(camera.matrixWorld);
+    gaze.set(0,0,-1).transformDirection(camera.matrixWorld);
+    const now = behind?.update(eye,ahead) ?? null;
     if (now === was) return;
     was = now;
     hideable.forEach((h,i) => {
@@ -298,7 +306,8 @@ function models(scene, city, kit, outside) {
     }
     shaded = swaps.filter(h => (h.now === h.near || h.now === h.middle) && h.near !== h.far && h.cast !== undefined);
     for (const o of outs) {
-      const seen = Math.hypot(o.x-p.x,o.z-p.z) < o.out+(o.seen ? 20 : 0);
+      // A phone's picture has under half as many lines, so three pixels are reached at half the distance.
+      const seen = Math.hypot(o.x-p.x,o.z-p.z) < o.out*(device && o.tiny ? .5 : 1)+(o.seen ? 20 : 0);
       if (seen === o.seen) continue;
       o.seen = seen;
       if (seen) gone.delete(o.id); else gone.add(o.id);
