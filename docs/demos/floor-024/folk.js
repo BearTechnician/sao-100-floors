@@ -5,8 +5,8 @@ import { joined } from './joined.js';
 import { lighten, lodFile } from './npcs.js';
 import { folk, needed, shaded, shown } from './folk-places.js';
 
-// Townspeople who stand at their trade, breathe, glance and blink.
-export function createFolk(scene, quality = () => 'laptop') {
+// Townspeople who stand at their trade, breathe, glance and blink. `seen(x, y, z)`: someone out of the picture is not drawn.
+export function createFolk(scene, quality = () => 'laptop', seen = () => true) {
   const people = folk.map(({file,center:[x,y],yaw,always},i) => ({file,yaw,always,at:new T.Vector3(x,.8,-y),start:i*1.7,blink:2+i}));
   let time = 0, loading = false;
 
@@ -38,7 +38,7 @@ export function createFolk(scene, quality = () => 'laptop') {
       // One file at a time, so that a group does not arrive in a single frame.
       if (!p.asked && !loading && needed(distance)) load(p);
       if (!p.model) continue;
-      p.model.visible = shown(distance,hours,p.always);
+      p.model.visible = shown(distance,hours,p.always) && seen(p.at.x,p.at.y,p.at.z);
       if (!p.model.visible) continue;
       p.body.castShadow = shaded(distance);
       p.mixer.update(dt);

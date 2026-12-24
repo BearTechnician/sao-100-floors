@@ -27,7 +27,21 @@ export async function placeShopHouses(scene, city) {
     houses.push({group,near:near.scene,far:far.scene,x:b.center[0],z:-b.center[1],close:null});
     scene.add(group);
   }
-  return {houses,update(p,quality) {
+  /** What hides things from the eye: the far models as they are, open front and all, without their glass. */
+  function screens() {
+    const list = [];
+    for (const {group,far} of houses) {
+      group.updateMatrixWorld(true);
+      far.traverse(o => {
+        if (!o.isMesh || o.material.transparent || o.material.alphaTest) return;
+        const screen = new T.Mesh(o.geometry,new T.MeshBasicMaterial({side:T.DoubleSide}));
+        o.matrixWorld.decompose(screen.position,screen.quaternion,screen.scale);
+        list.push(screen);
+      });
+    }
+    return list;
+  }
+  return {houses,screens,update(p,quality) {
     const range = nearRange[quality === 'laptop' ? 'laptop' : 'phone'];
     for (const h of houses) {
       const close = Math.hypot(h.x-p.x,h.z-p.z) < range+(h.close ? 4 : 0);

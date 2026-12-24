@@ -49,12 +49,17 @@ export function createFarView(T) {
   const cone = new T.Frustum(), matrix = new T.Matrix4(), ball = new T.Sphere();
   return {
     things,
-    /** Whether someone standing at a scene point can be in the picture. The room round him also covers a quick turn within one frame. */
-    person:camera => (x, y, z) => {
+    /**
+     * Whether someone standing at a scene point can be in the picture. The room round him also covers a quick turn within one frame. With `wall`
+     * someone behind the houses is not, once he is so far off that his shadow does not fall into the picture either.
+     */
+    person:(camera, wall = null) => (x, y, z) => {
       cone.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       ball.center.set(x,y+.9,z);
       ball.radius = 1.5+.15*ball.center.distanceTo(camera.getWorldPosition(spot));
-      return cone.intersectsSphere(ball);
+      if (!cone.intersectsSphere(ball)) return false;
+      const dx = x-spot.x, dz = z-spot.z, d = Math.hypot(dx,dz);
+      return !wall || d < casting+6 || [.3,1.2,2.3].some(up => [-1,0,1].some(side => !wall(spot,[x-dz/d*side,y+up,z+dx/d*side])));
     },
     add(object, {size, detail, stand = null, swap = Infinity, wall = null} = {}) {
       if (!object) return object;

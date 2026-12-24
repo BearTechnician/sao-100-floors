@@ -78,14 +78,14 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
       people.forEach((p, i) => {
         const w = p.walker, far = Math.hypot(w.x-here[0],w.y-here[1]);
         // Who is out follows the hour, but nobody appears or vanishes in front of the player.
-        if (far > 25 || !p.model?.visible) p.here = w.rank <= share && (!phone || i === 0);
+        if (far > 25 || !p.out) p.here = w.rank <= share && (!phone || i === 0);
         w.update(dt,far < 30 ? here : null,free,walkersOnly);
         w.h = ground(w.x,-w.y) ?? w.h ?? .8;
         if (!p.asked && !loading && far < 60 && p.here) load(p);
         if (!p.model) return;
-        const visible = p.here && shown() && far < (phone ? 30 : 45);
-        p.model.visible = visible;
-        if (!visible) return;
+        p.out = p.here && shown() && far < (phone ? 30 : 45);
+        p.model.visible = p.out && seen(w.x,w.h,-w.y);
+        if (!p.model.visible) return;
         p.model.position.set(w.x,w.h,-w.y);
         p.model.rotation.y = w.yaw;
         p.body.castShadow = far < 16;

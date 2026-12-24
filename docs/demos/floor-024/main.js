@@ -224,11 +224,11 @@ export async function start() {
   glow.position.set(2.2,2.6,.8);
   player.add(glow);
   scene.add(recorder.model);
-  const updateFolk = createFolk(scene,() => level);
+  const updateFolk = createFolk(scene,() => level,(x,y,z) => inPicture(x,y,z));
   const lookDir = new T.Vector3();
   const farView = createFarView(T);
   farView.add(swell,{size:Infinity,stand:still,swap:70});
-  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:underfoot({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),seen:farView.person(camera),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
+  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:underfoot({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),seen:(x,y,z) => inPicture(x,y,z),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
   const harbor = await loadHarbor(scene,land);
   const lightPath = landmarks(scene,world,land,harbor,level,(object,stand) => farView.add(object,{stand,swap:350,wall:(...line) => behindHouses(...line)}));
   const townKit = (await getSmartGltfLoader().loadAsync('./town.glb')).scene;
@@ -237,8 +237,10 @@ export async function start() {
   const solids = [...town.solids,sunken.barrier,chamber.barrier];
   // The town's shell is far too big to test triangle by triangle for every camera ray, so it sits in a grid; the small proxies go through a Raycaster.
   const grid = createSolidGrid(town.solids);
-  const {blocked} = createSolidGrid([town.screen]), behindHouses = (from,[x,y,z]) => blocked(from.x,from.y,from.z,x,y,z);
-  town.walls(blocked);
+  const {blocked} = createSolidGrid([town.screen,...shopHouses.screens()]), behindHouses = (from,[x,y,z]) => blocked(from.x,from.y,from.z,x,y,z);
+  const inPicture = farView.person(camera,behindHouses);
+  // A causeway reaches far from the town; from the streets most of it is behind houses.
+  town.walls(blocked,causeway.children.flatMap(road => road.userData.pieces ?? []));
   const loose = new T.Raycaster();
   function rayHit(from, dir, far) {
     let best = grid.cast(from.x,from.y,from.z,dir.x,dir.y,dir.z,far);
@@ -296,8 +298,9 @@ export async function start() {
   // The year-end tree is drawn from the plaza and the lanterns of the harbour boat hang on its gunwale.
   const winterScene = await placeWinter(scene,{height:(x,z) => footing({city,land})(x,z),open:() => Boolean(winter?.open)});
   winterScene.hang(boat);
+  farView.add(winterScene.body,{wall:behindHouses});
 const nearLayer = createNearLayer({scene,camera});
-  xmas = placeXmas(scene,{data:city,ground:{surface:city.surface,stand:stoodOn},height:(x,z) => footing({city,land})(x,z),open:() => Boolean(winter?.open),hung:() => winter?.hung ?? '',lantern:winterScene.lantern});
+  xmas = placeXmas(scene,{data:city,ground:{surface:city.surface,stand:stoodOn},height:(x,z) => footing({city,land})(x,z),open:() => Boolean(winter?.open),hung:() => winter?.hung ?? '',lantern:winterScene.lantern,wall:behindHouses,placed:body => farView.add(body,{wall:behindHouses})});
   const snowCover = createSnowCover(scene);
   // Builds the shaders of what the scene holds, for the cinema pipeline's target (colour space and tone mapping differ from the screen's).
   // Things that stream in later (people, far houses, the fir) are picked up by `watchPrograms` as soon as they appear, so that the first
@@ -366,7 +369,7 @@ const nearLayer = createNearLayer({scene,camera});
   async function warmPrograms() { await watchPrograms(); }
   // The camera sees the tree as solid only while the event is on.
   // The modeled workshops with their keepers; an unseen box of the same body keeps the player and the camera out.
-  const gearHouses = await placeGearShops(scene,gearShops,{height:(x,z) => footing({city,land})(x,z)});
+  const gearHouses = await placeGearShops(scene,gearShops,{height:(x,z) => footing({city,land})(x,z),seen:inPicture});
   for (const s of Object.values(gearShops)) { const box = block(scene,s.box.size,[s.box.at[0],(s.box.size[1]/2)+(footing({city,land})(s.box.at[0],-s.box.at[1]) ?? .8),-s.box.at[1]],0); box.visible = false; solids.push(box); }
   const mastBlock = block(scene,[2.3,7.3,2.3],[winterMast.center[0],.8+3.65,-winterMast.center[1]],0);
   mastBlock.visible = false;
@@ -447,6 +450,8 @@ const nearLayer = createNearLayer({scene,camera});
   let mg = null;
   loadMinigames().then(m => { mg = m; if (m) { life.attach(m); folkLines.fisher.lines.push(...life.chatLines('fishing_fisher')); } dayBoard?.rearm(); });
   const herbalist = createHerbalist(scene,{height:(x,z) => footing({city,land})(x,z),quality:() => level}), herbView = createHerbView(scene,{herbs,height:(x,z) => footing({city,land})(x,z)});
+  farView.add(herbalist.stand,{wall:behindHouses});
+  farView.add(scene.getObjectByName('Isle ground'),{wall:behindHouses});
   // The awning of the stall keeps the third-person camera out of it, like the shop boxes do.
   { const {at:[cx,cy],size:[w,d]} = herbalistData.cart, box = block(scene,[w+.1,2.3,d+.1],[cx,(footing({city,land})(cx,-cy) ?? .8)+1.15,-cy],0); box.visible = false; solids.push(box); }
   const chests = createChests({store,bag,wallet,sfx,busy:() => paused(),say:text => progress.say(text)}), chestView = createChestView(scene,{chests,height:(x,z) => footing({city,land})(x,z)});
@@ -811,9 +816,14 @@ const nearLayer = createNearLayer({scene,camera});
     scene.add(shadowProxy(name));
     let stand = farShape(name), swap = 260;
     if (name === 'gate' && afar[0]) {
-      const middle = new T.Group();
-      middle.add(afar[0],stand);
-      farView.add(afar[0],{stand,swap});
+      const middle = new T.Group(), light = new T.Group(), plain = afar[0].clone(true);
+      // From 75 m its carving is under two pixels.
+      plain.updateMatrixWorld(true);
+      plain.traverse(o => { if (o.isMesh) o.geometry = distant(T,o.geometry,(level === 'laptop' ? .2 : .3)/o.matrixWorld.getMaxScaleOnAxis()); });
+      light.add(afar[0],plain);
+      middle.add(light,stand);
+      farView.add(afar[0],{stand:plain,swap:75});
+      farView.add(light,{stand,swap});
       stand = middle;
       swap = level === 'laptop' ? 30 : 16; // its carving shows longer on the larger picture
     }
@@ -1060,7 +1070,7 @@ const nearLayer = createNearLayer({scene,camera});
     groupPhoto?.update(dt);
     lightBodies.update(player.position,{phone:level !== 'laptop',hold:talking});
     farView.update(camera,renderer.domElement.height);
-    harbor.cull(camera);
+    harbor.cull(camera,behindHouses);
     town.hide(camera.position);
     pipeline.render(scene, camera);
   }

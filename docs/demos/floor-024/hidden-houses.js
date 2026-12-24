@@ -15,12 +15,12 @@ export function outside({min,max}, room = .5) {
 }
 
 /**
- * `boxes` are {min, max}; `ms` is the time a frame may spend. `update(eye)` gives a list of 0 and 1 (1: hidden), or null when everything
+ * `boxes` are {min, max}, with `away` for what is not in the town but may stand behind it; `ms` is the time a frame may spend. `update(eye)` gives a list of 0 and 1 (1: hidden), or null when everything
  * is to be drawn. The time is looked at after every line of sight, so a frame goes over by one line at most. The same list object comes back as long as nothing changes.
  */
-export function createHidden(blocked, boxes, {ms = 1.2, now = () => performance.now()} = {}) {
+export function createHidden(blocked, boxes, {ms = 1.2, near = fine, floor = storey, now = () => performance.now()} = {}) {
   const points = boxes.map(box => outside(box)), squares = new Map(), hint = new Uint8Array(boxes.length);
-  const reach = 900, bounds = boxes.reduce((b,{min,max}) => [Math.min(b[0],min.x),Math.max(b[1],max.x),Math.min(b[2],min.z),Math.max(b[3],max.z)],[Infinity,-Infinity,Infinity,-Infinity]);
+  const reach = 900, bounds = boxes.filter(b => !b.away).reduce((b,{min,max}) => [Math.min(b[0],min.x),Math.max(b[1],max.x),Math.min(b[2],min.z),Math.max(b[3],max.z)],[Infinity,-Infinity,Infinity,-Infinity]);
   let shown = null, last = '', eyes = [], list = null, next = boxes.length, tried = 0;
   // Whether a house stands between two points. The line over the lake up to the edge of the town meets none, so it is left out.
   function behind([x,y,z], p) {
@@ -32,9 +32,12 @@ export function createHidden(blocked, boxes, {ms = 1.2, now = () => performance.
     const key = [square,ix,level,iz].join();
     let s = squares.get(key);
     if (!s) {
-      const covered = (x,y,z) => blocked(x,y,z,x,y+60,z), y = (level+1)*storey;
-      // The camera's own square is looked at from the camera, its neighbours from their middle; inside a house there is nothing to see.
-      const at = [[eye.x,y,eye.z],[(ix+.5)*square,y,(iz+.5)*square]].slice(eye.own ? 0 : 1).find(p => !covered(...p));
+      const covered = (x,y,z) => blocked(x,y,z,x,y+60,z), y = (level+1)*floor;
+      // The camera's own square is looked at from the camera, its neighbours from their middle. Under a roof there is nothing to see: along the
+      // houses, where that is so for most of them, another place in the square does as well, for the camera one a step away with nothing between.
+      const steps = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]], middle = [(ix+.5)*square,y,(iz+.5)*square];
+      const spots = (from,room) => steps.map(([a,b]) => [from[0]+a*room,y,from[2]+b*room]), own = eye.own ? [eye.x,y,eye.z] : null;
+      const at = (own && spots(own,1).find(p => !covered(...p) && (p[0] === own[0] && p[2] === own[2] || !blocked(...own,...p)))) ?? spots(middle,square*.4).find(p => !covered(...p));
       squares.set(key,s = {at,known:at ? new Uint8Array(boxes.length) : null}); // 0 not looked up, 1 seen from here, 2 not seen
     }
     return s;
@@ -69,10 +72,12 @@ export function createHidden(blocked, boxes, {ms = 1.2, now = () => performance.
   return {
     squares,
     get done() { return next >= boxes.length; },
+    /** Whether the last look was from the small squares in and near the town. */
+    get inTown() { return last.startsWith(near+','); },
     update(eye) {
       if (eye.y > highest || eye.x < bounds[0]-reach || eye.x > bounds[1]+reach || eye.z < bounds[2]-reach || eye.z > bounds[3]+reach) { last = ''; next = boxes.length; return shown = null; }
-      const away = Math.max(bounds[0]-eye.x,eye.x-bounds[1],bounds[2]-eye.z,eye.z-bounds[3]), square = away > across ? 3*coarse : away > off ? coarse : fine;
-      const ix = Math.floor(eye.x/square), iz = Math.floor(eye.z/square), level = Math.max(0,Math.floor(eye.y/storey)), until = now()+ms;
+      const away = Math.max(bounds[0]-eye.x,eye.x-bounds[1],bounds[2]-eye.z,eye.z-bounds[3]), square = away > across ? 3*coarse : away > off ? coarse : near;
+      const ix = Math.floor(eye.x/square), iz = Math.floor(eye.z/square), level = Math.max(0,Math.floor(eye.y/floor)), until = now()+ms;
       const key = [square,ix,level,iz].join();
       if (key === last) return next < boxes.length && shown ? work(until) : shown;
       last = key;
@@ -86,6 +91,24 @@ export function createHidden(blocked, boxes, {ms = 1.2, now = () => performance.
       next = 0;
       list = Uint8Array.from(boxes,(_,i) => Number(eyes.every(s => s.known[i] === 2)));
       return work(until);
+    }
+  };
+}
+
+/**
+ * Looks twice: with the squares above and, once those are known, with squares half as large and from a metre above the camera at most, so they see less round corners and over roofs.
+ * Only what the small squares add costs time, and someone on the run is helped by the large ones.
+ */
+export function createHiddenTwice(blocked, boxes, options) {
+  const wide = createHidden(blocked,boxes,options), close = createHidden(blocked,boxes,{...options,near:fine/2,floor:1});
+  let a = null, b = null, list = null;
+  return {
+    get done() { return wide.done && close.done; },
+    update(eye) {
+      const one = wide.update(eye), two = one && wide.done && wide.inTown ? close.update(eye) : null;
+      if (!two) { a = b = list = null; return one; }
+      if (one !== a || two !== b) { a = one; b = two; list = Uint8Array.from(one,(v,i) => v | two[i]); }
+      return list;
     }
   };
 }

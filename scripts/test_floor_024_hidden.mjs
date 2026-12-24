@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSolidGrid } from '../docs/demos/floor-024/solid-grid.js';
-import { createHidden, outside } from '../docs/demos/floor-024/hidden-houses.js';
+import { createHidden, createHiddenTwice, outside } from '../docs/demos/floor-024/hidden-houses.js';
 
 // One wall 40 m long and 10 m high along x at z = 0, as two triangles.
 const wall = [-20,0,0, 20,0,0, 20,10,0, -20,0,0, 20,10,0, -20,10,0];
@@ -67,4 +67,22 @@ test('blocked 在一片高低不同的房子之間也與 cast 一致', () => {
     hits += hit;
   }
   assert(hits > 500 && hits < 3500,String(hits));
+});
+
+test('小格子再查一次：從鏡頭的高度看不到的，不因為高處看得到就畫', () => {
+  // Seen from 6 m up, over the wall, but not from 4 m.
+  const boxes = [box(0,15),{min:{x:-2,y:10.5,z:8},max:{x:2,y:12.5,z:12}},box(0,-15)], eye = {x:0,y:3.5,z:-10}, all = {ms:1e9};
+  assert.deepEqual([...createHidden(blocked,boxes,all).update(eye)],[1,0,0]);
+  const twice = createHiddenTwice(blocked,boxes,all), list = twice.update(eye);
+  assert.deepEqual([...list],[1,1,0]);
+  assert.equal(twice.update({x:.1,y:3.5,z:-10}),list);
+  assert.equal(twice.update({x:0,y:20,z:-10}),null);
+});
+
+test('城外的東西也能藏在屋後，但不把城的範圍變大', () => {
+  const far = {...box(0,700),away:true}, hidden = createHidden(blocked,[box(0,15),far,box(0,-15)],{ms:1e9});
+  assert.deepEqual([...hidden.update({x:0,y:2,z:-10})],[1,1,0]);
+  assert(hidden.inTown);
+  hidden.update({x:0,y:2,z:400});
+  assert(!hidden.inTown);
 });

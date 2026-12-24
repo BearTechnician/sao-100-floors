@@ -5,7 +5,7 @@ import { local, deckHeight } from './city-map.js';
 import { groundMaterial } from './ground.js';
 import { markThin, seeThrough } from './see-through.js';
 import { caster, distant, plainHouse, smallCoarse, wholeBars, partsWhere } from './fewer.js';
-import { createHidden } from './hidden-houses.js';
+import { createHiddenTwice } from './hidden-houses.js';
 import { liftShade, marks, stoneLight } from './shade-lift.js';
 
 const tone = {wall:0xb9b4a8,roof:0x5f7079,stone:0x8f8f88,wood:0x7c6a58,copper:0x5d8378,lamp:0xe6c68a,awning:0xa65a48};
@@ -173,7 +173,7 @@ const horizons = {lamp:[140,140],bridge:[260,170],house:[700,390]};
 // Metres from which the small things of a near model (fish, fruit, flowers) are drawn coarser.
 const coarser = [23,8];
 // On a phone a stone bridge farther than this has no thin rails and posts: they are less than a line on its screen.
-const slimFrom = 70, stoneBridge = /^bridge-.*(arch|small|north|dock)/;
+const slimFrom = 70, slimSlack = 6, stoneBridge = /^bridge-.*(arch|small|north|dock)/;
 const thick = ({min, max}) => { const s = [0,1,2].map(k => max.getComponent(k)-min.getComponent(k)).sort((a,b) => a-b); return s[2] > 5 || s[2] > .5 && s[0] >= .08 && (s[1] >= .15 || s[2] > 2); };
 const crossing = /^(bridge-(?!gate)|quay-islet)/;
 const furnitureRange = 48, castRange = 16, white = new T.Color(1,1,1);
@@ -260,7 +260,7 @@ function models(scene, city, kit, outside) {
   batch.onBeforeShadow = (...all) => {
     for (const h of shaded) batch.setGeometryIdAt(h.id,h.away > castRange ? h.far ?? h.cast : h.cast);
     // A house out of sight can still throw a shadow into the picture.
-    const back = hideable.filter(h => h.hidden && !gone.has(h.id));
+    const back = hideable.filter(h => h.hidden && h.id !== undefined && !gone.has(h.id));
     for (const h of back) batch.setVisibleAt(h.id,true);
     cast.apply(batch,all);
     for (const h of back) batch.setVisibleAt(h.id,false);
@@ -274,17 +274,17 @@ function models(scene, city, kit, outside) {
       const hidden = now ? now[i] : 0;
       if (hidden === h.hidden) return;
       h.hidden = hidden;
-      batch.setVisibleAt(h.id,!hidden && !gone.has(h.id));
+      if (h.id !== undefined) batch.setVisibleAt(h.id,!hidden && !gone.has(h.id));
     });
   }
-  return {pieces,hide,walls(blocked) { behind = createHidden(blocked,hideable); },update(p,quality,evening,wet) {
+  return {pieces,hide,walls(blocked,more = []) { hideable.push(...more); behind = createHiddenTwice(blocked,hideable); },update(p,quality,evening,wet) {
     uniforms.evening.value = evening;
     uniforms.wet.value = wet;
     const scale = quality === 'laptop' ? 1 : .62, device = quality === 'laptop' ? 0 : 1;
     for (const h of swaps) {
       // A few metres of slack stop a model from flickering at the edge of the range.
       const away = h.away = Math.hypot(h.x-p.x,h.z-p.z), close = away < h.reach*scale+(h.now === h.near || h.now !== undefined && h.now === h.middle ? 4 : 0);
-      const now = close ? h.middle !== undefined && away > coarser[device]-(h.now === h.middle ? 2 : 0) ? h.middle : h.near : away > h.from[device]+(h.now === h.distant ? 0 : 20) ? h.distant : h.slim !== undefined && device && away > slimFrom+(h.now === h.slim ? 0 : 20) ? h.slim : h.far;
+      const now = close ? h.middle !== undefined && away > coarser[device]-(h.now === h.middle ? 2 : 0) ? h.middle : h.near : away > h.from[device]+(h.now === h.distant ? 0 : 20) ? h.distant : h.slim !== undefined && device && away > slimFrom+(h.now === h.slim ? 0 : slimSlack) ? h.slim : h.far;
       if (now === h.now) continue;
       h.now = now;
       if (h.far === undefined) batch.setVisibleAt(h.id,close);

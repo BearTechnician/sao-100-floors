@@ -57,3 +57,16 @@ test('a heap of small pieces far from its origin stays while one stands beside i
     assert.equal(heap.visible,shown);
   }
 });
+
+test('someone out of the picture or wholly behind a house far off is not drawn; one near or half in sight is', () => {
+  const view = createFarView(T), camera = new T.PerspectiveCamera(48,1.8,.1,9000);
+  camera.position.set(0,3,0); camera.updateMatrixWorld(); // looks along -z
+  // A wall at z = -10 from x = -5 to 5.
+  const wall = (from,[x,,z]) => z < -10 && Math.abs(from.x+(x-from.x)*(from.z+10)/(from.z-z)) < 5;
+  const seen = view.person(camera,wall), any = view.person(camera);
+  assert.equal(seen(0,0,-40),false);
+  assert.equal(any(0,0,-40),true);
+  assert.equal(seen(0,0,-15),true);  // his shadow may still fall into the picture
+  assert.equal(seen(20.5,0,-40),true); // one shoulder past the end of the wall
+  assert.equal(seen(0,0,40),false);
+});

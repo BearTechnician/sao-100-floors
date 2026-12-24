@@ -12,7 +12,7 @@ const wares = {laptop:23,phone:10};
 const keepers = {smithy:'./npc_daiheng.glb',tailor:'./npc_qianxu.glb'};
 
 /** `shops` is gear-data.js's table; `height(x, z)` the ground; `deck(id)` says whether the back of the shop stands on water. */
-export async function placeGearShops(scene, shops, {height, deck = () => false}) {
+export async function placeGearShops(scene, shops, {height, deck = () => false, seen:inPicture = () => true}) {
   const loader = getSmartGltfLoader(), placed = [];
   for (const [id,shop] of Object.entries(shops)) {
     const [near,far] = await Promise.all([loader.loadAsync(`./${id}.glb`),loader.loadAsync(`./${id}_low.glb`)]);
@@ -55,7 +55,7 @@ export async function placeGearShops(scene, shops, {height, deck = () => false})
           loadNpc(lodFile(keepers[s.id],q),s.at,0).then(keeper => { s.keeper = keeper; scene.add(keeper.model); });
         }
         if (!s.keeper) continue;
-        s.keeper.model.visible = seen && away < 2;
+        s.keeper.model.visible = seen && away < 2 && inPicture(...s.at);
         if (seen) s.keeper.update(dt,talking(s.id));
       }
     }

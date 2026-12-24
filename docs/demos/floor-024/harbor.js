@@ -206,7 +206,9 @@ export async function loadHarbor(scene, land) {
   // little; the room round each piece covers what the camera can turn in between.
   let seen = null;
   const cone = new T.Frustum(), view = new T.Matrix4(), ball = new T.Sphere(), eye = new T.Vector3(), way = new T.Vector3();
-  function cull(camera) {
+  // Wholly behind houses, as seen from the camera: its middle, its top and its ends with some room, for the step until the next look.
+  const covered = (p, wall) => [[0,2,0],[0,5,0],[2.8,2,0],[-2.8,2,0],[0,2,2.8],[0,2,-2.8]].every(([a,h,b]) => wall(eye,[p.x+a,h,p.z+b]));
+  function cull(camera, wall = null) {
     camera.getWorldPosition(eye);
     camera.getWorldDirection(way);
     if (seen && seen.eye.distanceTo(eye) < .5 && seen.way.dot(way) > .9985 && seen.fov === camera.fov && seen.wide === camera.aspect) return;
@@ -221,6 +223,7 @@ export async function loadHarbor(scene, land) {
         ball.radius = 5+.08*away;
         // A shadow can fall into the picture from beside it.
         if (!cone.intersectsSphere(ball) && !(mesh.castShadow && away < 20)) continue;
+        if (wall && away > 25 && covered(p,wall)) continue;
         if (plain && away > from) plain.setMatrixAt(far++,p.m); else mesh.setMatrixAt(n++,p.m);
       }
       for (const [m,count] of [[mesh,n],[plain,far]]) if (m) {

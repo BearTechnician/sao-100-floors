@@ -4,10 +4,10 @@
 import { ribbon } from './land.js';
 import { onlyInView } from './in-view.js';
 
-const every = 10, parapet = .9, skirt = 1.6, lift = .015, bare = 8; // metres; `bare` keeps the ends free of parapet
+const step = 10, plainStep = 30, parapet = .9, skirt = 1.6, lift = .015, bare = 8; // metres; `plainStep` is for the gray box, seen from over 400 m; `bare` keeps the ends free of parapet
 
 // The polyline again with a point at least every `every` metres, and the metres run from the start at each point.
-export function resample(points) {
+export function resample(points, every = step) {
   const out = [{at:points[0],run:0}];
   let run = 0;
   for (let i=1;i<points.length;i++) {
@@ -61,7 +61,7 @@ export function pieces(m) {
 export function makeCauseway(T, scene, land) {
   const group = new T.Group(); group.name = 'causeway'; const material = new T.MeshStandardMaterial({color:0x8d908a,roughness:.92,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   for (const road of land.grades) {
-    const list = resample(road.points), ring = ribbon(list.map(p => p.at),road.width), n = list.length, total = list.at(-1).run;
+    const list = resample(road.points,plainStep), ring = ribbon(list.map(p => p.at),road.width), n = list.length, total = list.at(-1).run;
     const right = i => ring[i], left = i => ring[2*n-1-i], high = i => road.heightAt(...list[i].at)+lift;
     const position = [], index = [];
     const vertex = ([x,y],h) => { position.push(x,h,-y); return position.length/3-1; };
