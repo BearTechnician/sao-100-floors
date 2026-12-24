@@ -86,13 +86,13 @@ export async function bakeCrowdModel(gltf, {clip = 'Walk',frames = 12,neck = .84
 }
 
 // The crowd. `models` is {laptop:[{name,url,neck?}], phone:[...]} (phone a subset); `routes` are built with routeFrom and fit;
-// A model may name a lighter twin, `low` (same clip): members farther than `detail` metres (a number, or a function of the level) wear it. `seen(x, y, z)` (optional, scene metres)
+// A model may name a lighter twin, `low` (same clip): members farther than `detail` metres (a number, or a function of the level) wear it. `fine`: how many at most wear the full body, the nearest first (a number, or a function of the level); it holds only for models with a twin. `seen(x, y, z)` (optional, scene metres)
 // says whether a person standing there can be in the picture; who cannot is not drawn.
 // `load(url)` returns a glTF ({scene, animations}); `ground(x,z,last)` is the height to stand on (null keeps the last one).
 export function createTownCrowd({
   scene, routes, models, load, ground = () => 0, shown = () => true, look = () => null, quality = () => 'laptop',
   caps = {laptop:30,phone:10}, pool = 110, reach = {laptop:50,phone:32}, outfits = DEFAULT_OUTFITS, hair = DEFAULT_HAIR,
-  share = crowdShare, rng = Math.random, frames = 12, clip = 'Walk', shader = null, detail = 15, seen = () => true, onError = e => console.warn(e), walk = {}
+  share = crowdShare, rng = Math.random, frames = 12, clip = 'Walk', shader = null, detail = 15, fine = Infinity, seen = () => true, onError = e => console.warn(e), walk = {}
 }) {
   const kinds = kindsFor([models.laptop.length,models.phone.length]);
   // `walk` passes options on to createCrowd (pairs, meander, vary, room). A body marked `kid` (or named child/kid) runs loops.
@@ -145,6 +145,11 @@ export function createTownCrowd({
     }
     // The nearest are drawn, whatever their body, so a thin street on the phone still shows all it may.
     for (const [d,m] of near.sort((x,y) => x[0]-y[0]).slice(0,cap)) bins[m.kind % names.length].push([d,m]);
+    // Two metres of slack, so nobody changes body back and forth on the line; and one metre when they are too many for the full body.
+    for (const [d,m] of near.slice(0,cap)) m.away = d > from-(m.away ? 2 : 0);
+    const full = typeof fine === 'function' ? fine(level) : fine, rank = ([d,m]) => d+(m.light ? 1 : 0);
+    const best = near.slice(0,cap).filter(([,m]) => !m.away && list[m.kind % names.length].low).sort((x,y) => rank(x)-rank(y));
+    best.forEach(([,m],i) => { m.light = i >= full; });
     list.forEach((entry,k) => {
       const mesh = meshes.get(entry.name);
       if (!mesh) { if (!asked.has(entry.name)) make(entry); return; }
@@ -154,11 +159,9 @@ export function createTownCrowd({
       for (const one of bins[k]) {
         const [d,m] = one, y = ground(m.x,-m.y,m.h) ?? m.h ?? 0;
         m.h = y;
-        // Two metres of slack, so nobody changes body back and forth on the line.
-        m.away = d > from-(m.away ? 2 : 0);
         const l = crowdLook(m.index,names,{kinds,outfits:cloth.length,hairs:hairs.length});
         drawn.push(`${entry.name}|${l.outfit}|${l.hair}`);
-        if (seen(m.x,y,-m.y)) (low && m.away ? away : close).push([d,m,l]);
+        if (seen(m.x,y,-m.y)) (low && (m.away || m.light) ? away : close).push([d,m,l]);
       }
       fill(mesh,close,far);
       if (low) fill(low,away,far);

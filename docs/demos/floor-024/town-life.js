@@ -33,6 +33,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     load: url => getSmartGltfLoader().loadAsync(url),
     ground: (x,z,last) => ground(x,z) ?? last ?? .8,
     detail: level => level === 'laptop' ? talking : talkingPhone+1.5,
+    fine: level => level === 'laptop' ? Infinity : 2,
     caps: crowdCap, pool: crowdPool, outfits: crowdOutfits, hair: crowdHair, shader: peopleShader
   });
   let time = 0, loading = false, level = null;

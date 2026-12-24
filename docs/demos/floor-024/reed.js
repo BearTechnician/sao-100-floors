@@ -10,10 +10,10 @@ import { distant, shadowIndex } from './fewer.js';
 const moonlit = new T.Color(), load = 400, release = 450, centre = {x:-16,z:-1461}, grid = .5;
 // Metres at which a group of reed changes to its light model (every blade, with fewer bends), its middle and its far one. In the thick of the belt
 // all three come nearer, a little every frame, until no more than `most` groups ahead wear the first two; the third goes half that way.
-const ranges = {laptop:[1.7,7.2,24],phone:[0,2.6,11],low:[0,2.2,8]}, most = {laptop:22,phone:6,low:6};
+const ranges = {laptop:[1.7,7.2,20],phone:[0,2.6,11],low:[0,2.2,8]}, most = {laptop:22,phone:6,low:6};
 // Metres at which a thing changes to its light and to its far shape. Boards and beams become plain boxes, which moves no edge by as much as a pixel.
 // Boat, steps, piles, nests and driftwood are always light on a phone.
-const solids = {laptop:[9,18],phone:[6,10],low:[6,10]}, always = /^(Boat|Steps|Post|Nest|Driftwood)/;
+const solids = {laptop:[7,16],phone:[6,10],low:[6,10]}, always = /^(Boat|Steps|Post|Nest|Driftwood)/;
 // Metres beyond which the place is a view over the water: every second reed, wider (from `thinned`), no straw on the ground (from `strewn`); one plank for four boards; neither ropes nor lantern arms; coarse
 // shapes for the big things and a coarse ground; cells of half a metre only under `halfMetre`. Ropes and single boards are thinner than a pixel before that.
 const afar = {laptop:90,phone:40,low:40}, halfMetre = 15, thinned = {laptop:50,phone:27,low:27}, strewn = {laptop:42,phone:22,low:22}, fine = {laptop:55,phone:24,low:24}, bulky = /^(Steps|Nest|Driftwood)/, slender = /^(Rope|Iron|Bilge)/;
@@ -478,7 +478,7 @@ function build(kit) {
   const solid = batch(kinds,things.length+planks.length,seeThrough(solidMaterial(model('Boat').material),true)), blocks = [];
   // Their shadow comes from the light shapes, with points closer than the shadow map can show joined. Pebbles throw none that could be seen.
   const heavy = things.filter(t => t.kind !== 'Pebble'), dark = batch(whole.filter(k => k !== 'Pebble').map(name => {
-    const from = (light[whole.indexOf(name)] ?? model(name)).geometry, geometry = new T.BufferGeometry();
+    const from = (model(name+'-far') ?? light[whole.indexOf(name)] ?? model(name)).geometry, geometry = new T.BufferGeometry();
     geometry.setAttribute('position',from.attributes.position);
     geometry.setIndex(plain.test(name) ? from.index : shadowIndex(T,from,.05));
     return {name,geometry};

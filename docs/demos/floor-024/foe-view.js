@@ -173,7 +173,7 @@ function createOne(scene, foe, bodies) {
       if (++owed >= (far < closeBy ? 1 : far < farOff ? 2 : 4)) { owed = 0; pose(use); for (const m of members) { const keep = {...times}; for (const n of names) times[n] += m.phase*.1; pose(m); Object.assign(times,keep); } }
       if (members.length) circle(far);
       const casts = shades && far < closeBy;
-      if (casts !== turn) { turn = casts; holder.traverse(o => { if (o.isMesh) o.castShadow = casts && !o.userData.shadeless; }); }
+      if (casts !== turn) { turn = casts; holder.traverse(o => { if (o.isMesh) o.castShadow = casts && !o.userData.shadeless && o.name !== 'Glow'; }); }
       glare();
       if (foe.health < health) flash = flashing;
       health = foe.health;
