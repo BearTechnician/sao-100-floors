@@ -94,7 +94,7 @@ export function createTownCrowd({
   caps = {laptop:30,phone:10}, pool = 110, reach = {laptop:50,phone:32}, outfits = DEFAULT_OUTFITS, hair = DEFAULT_HAIR,
   share = crowdShare, rng = Math.random, frames = 12, clip = 'Walk', shader = null, detail = 15, seen = () => true, onError = e => console.warn(e), walk = {}
 }) {
-  const all = models.laptop, kinds = kindsFor([models.laptop.length,models.phone.length]);
+  const kinds = kindsFor([models.laptop.length,models.phone.length]);
   // `walk` passes options on to createCrowd (pairs, meander, vary, room). A body marked `kid` (or named child/kid) runs loops.
   const crowd = createCrowd(routes,pool,{kinds,share,rng,...walk});
   const young = e => e.kid ?? /child|kid/.test(e.name), me = {x:0,y:0};
@@ -127,7 +127,9 @@ export function createTownCrowd({
     for (const m of crowd.members) m.kid = young(list[m.kind % list.length]);
     me.x = player.x; me.y = -player.z;
     crowd.update(dt,hours,me,others);
-    for (const e of all) if (!names.includes(e.name)) for (const key of [e.name,twin(e.name)]) { const m = meshes.get(key); if (m) { m.count = 0; m.visible = false; } }
+    // Whatever this device's list does not wear, a body or only its light twin, is put away.
+    const worn = new Set(list.flatMap(e => e.low ? [e.name,twin(e.name)] : [e.name]));
+    for (const [key,m] of meshes) if (!worn.has(key)) { m.count = 0; m.visible = false; }
     const from = typeof detail === 'function' ? detail(level) : detail;
     const bins = names.map(() => []), near = [];
     drawn = [];

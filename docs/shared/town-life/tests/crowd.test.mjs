@@ -90,3 +90,21 @@ test('a body without a light twin is the only file loaded and is worn at every d
   }
   crowd.dispose();
 });
+
+test('when only one device has light twins, a change to the other leaves none of them standing', async () => {
+  const routes = [routeFrom([{id:'main',path:[[-30,0],[30,0]]}],{streets:['main']})];
+  for (const r of routes) fit(r,(x, y) => Math.abs(y) < 3 && Math.abs(x) < 32);
+  const heavy = {name:'a',url:'a'}, light = {...heavy,low:'a_low'}, wait = () => new Promise(r => setTimeout(r,20));
+  for (const [first,then,models] of [['laptop','phone',{laptop:[light],phone:[heavy]}],['phone','laptop',{laptop:[heavy],phone:[light]}]]) {
+    const crowd = createTownCrowd({scene:new THREE.Scene(),routes,models,load:async () => tinyModel(),caps:{laptop:4,phone:4},pool:8,detail:0,rng:() => .5});
+    for (let i = 0; i < 3; i++) { crowd.update({x:0,z:0},12,.1,first); await wait(); }
+    const twin = crowd.meshes.get('a~low');
+    assert.ok(twin.visible && twin.count > 0,'the twins are on show at first');
+    crowd.update({x:0,z:0},12,.1,then);
+    assert.deepEqual([twin.visible,twin.count],[false,0]);
+    assert.ok(crowd.meshes.get('a').count > 0,'the street is not empty');
+    crowd.update({x:0,z:0},12,.1,first);
+    assert.ok(twin.visible && twin.count > 0,'and they come back');
+    crowd.dispose();
+  }
+});
