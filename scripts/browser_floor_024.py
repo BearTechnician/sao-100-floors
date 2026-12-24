@@ -168,7 +168,8 @@ def check(browser, url, mobile, long_walk):
     page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
     page.route("**/floor-024/main.js", instrument)
     ready(page,url)
-    expect(page.locator("#board")).to_contain_text("強風、湖霧")
+    # A phone gets the short line; the reasons stand on the board at the harbour.
+    expect(page.locator("#board")).to_contain_text("湖霧 · 渡船停航" if mobile else "強風、湖霧")
     assert page.evaluate("test24.read().lights > 0")
     page.evaluate("window.slot=1")
     page.wait_for_function("test24.read().rain")
