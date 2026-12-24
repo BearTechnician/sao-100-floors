@@ -118,6 +118,7 @@ body.touch:has(#dialog.on) :is(#joy,#runbtn,#actpad,#prompt){visibility:hidden}
 body.touch :is(.btns,#mapview,#life,#shop,#journal) kbd{display:none}
 /* 介面用第 24 層同一套共用外框（hud-frame.js）。本層原本的按鈕列、搖桿、動作鍵、標題框、HP 條與任務追蹤只留著給程式讀寫，不顯示 */
 :is(.btns,#help,#joy,#runbtn,#actpad,#prompt,header.panel,#pbar,#tracker,#foebar){display:none!important}
+#foes .elite span{color:#ffd45e;font-size:1.15em;margin:0 -20px}
 /* 手機打 Boss 時收起任務面板；血條改成三行以內，封印提示換到名稱那一行 */
 @media (pointer:coarse),(max-width:640px){
   body:has(#bossbar.on) aside.hf{visibility:hidden}

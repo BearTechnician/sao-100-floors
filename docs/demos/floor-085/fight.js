@@ -6,7 +6,10 @@ import { EarlyTap, PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDa
 import { rollWay } from '../floor-024/roll.js';
 import { HALL, groundAt, markAt } from './ground.js';
 import { createMark, foeArea } from './ground-mark.js';
-import { ELITE, statsOf } from './elites.js';
+import { ELITE } from '../../shared/elite/elite.js';
+import { createEliteLook } from '../../shared/elite/elite-look.js';
+import { createOutline } from '../../shared/outline/outline.js';
+import { statsOf } from './elites.js';
 import { LIFT, hallDisc, onFloor } from './kit.js';
 import { floatOpacity } from '../../shared/status-hud/status-hud.js';
 import { NODES, heightAt, walkable , WATER_LEVEL } from './data.js';
@@ -33,6 +36,7 @@ export class Fight {
     this.swing = null; this.dash = null; this.roll = null; this.deadT = 0;
     this.kills = 0; this.parries = 0; this.exp = 0; this.expFrom = 0;
     this.pivot = player.userData.pivot; this.rig = player.userData.rig;
+    this.edges = createOutline(T, { level: lowSpec ? 'phone' : 'desktop', maxMeshes: 1 }); // 菁英的描邊
     // 魔物戰鬥欄位
     for (const f of foes.list) {
       Object.assign(f, { st: 'idle', tt: 0, cd: 0, hitT: 0 }); this.dress(f);
@@ -187,13 +191,12 @@ export class Fight {
     f.flashMats = []; f.g.traverse((o) => { if (o.isMesh && o.material && 'emissive' in o.material) { const was = o.material.onBeforeCompile, mt = o.material = o.material.clone(); mt.userData.flash = { value: 0 }; // 材質有 emissiveMap，改 emissive 色看不出來；在光照後直接加白
       mt.onBeforeCompile = (sh, r) => { was(sh, r); sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
       mt.customProgramCacheKey = () => 'foe-flash-r26'; f.flashMats.push(mt); } });
-    f.colors = f.flashMats.map((mt) => mt.color.clone());
   }
   // 魔物出現時的體力、大小與顏色；elites（elites.js）決定這次是不是菁英
   dress(f) {
-    f.elite = !!this.elites?.roll(f); f.size = f.elite ? ELITE.size : 1; f.hp = f.max = statsOf(f).hp; f.g.scale.setScalar(f.size);
-    if (f.elite) this.ownMats(f);
-    f.flashMats?.forEach((mt, i) => { mt.color.copy(f.colors[i]); if (f.elite) { const [r, g, b] = ELITE.tint[f.kind]; mt.color.r *= r; mt.color.g *= g; mt.color.b *= b; } });
+    f.elite = !!this.elites?.roll(f); f.size = f.elite ? ELITE.scale : 1; f.hp = f.max = statsOf(f).hp; f.g.scale.setScalar(f.size);
+    if (f.elite && !f.look) { this.ownMats(f); f.look = createEliteLook(); for (const mt of f.flashMats) f.look.add(mt, { glow: true }); this.edges.add(f, f.g, ELITE.line); }
+    if (f.look) { f.look.wear(...(f.elite ? [ELITE.hue, ELITE.shade] : [])); this.edges.show(f, f.elite); }
   }
   useElites(elites) { this.elites = elites; for (const f of this.foes.list) if (f.st === 'idle') this.dress(f); }
   // R26 打擊感：命中時魔物停頓（hit-stop）、白閃、擊退；樹人身重只退一點，被格擋時不退
@@ -210,7 +213,7 @@ export class Fight {
     this.ringFor(f, false);
     this.foes.play(f, 'Death', 0.1); this.sfx?.fell();
     this.hud.flash(`擊倒 ${statsOf(f).name}　EXP +${gain.toLocaleString()}`);
-    this.onDrop?.(f.kind, f.x, f.y, f.elite ? ELITE : null); if (f.elite) this.elites.fell(f); this.quest.unlock?.('monsters', f.kind);
+    this.onDrop?.(f.kind, f.x, f.y, f.elite ? ELITE.drops : null); if (f.elite) { this.elites.fell(f); this.edges.show(f, false); } this.quest.unlock?.('monsters', f.kind);
   }
   // 魔物蓄力時的預兆；on 為 false 時收掉（被打斷、倒下或放棄）
   ringFor(f, on) {
@@ -458,7 +461,7 @@ export class Fight {
       d.t -= dt; if (d.t <= 0) this.dash = null;
     }
     this.rig.rotation.x = this.roll ? this.roll.share * Math.PI * 2 * (this.roll.back ? 1 : -1) : 0;
-    this.updateFoes(dt);
+    this.updateFoes(dt); this.edges.update(dt, this.camera, innerWidth, innerHeight);
     // Boss 接戰
     const dh = Math.hypot(st.x - hall.x, st.y - hall.y);
     if (!this.tri.engaged && !this.boss.dead && !this.defeated && !pc.dead && dh < 30) this.engage();

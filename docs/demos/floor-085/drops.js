@@ -50,7 +50,7 @@ export const DROPS = {
   boss: [['trihead_scale', 1, 3, 3], ['clearflow_crystal', 1, 1, 1], ['seal_horn', 0.3, 1, 1]],
 };
 
-// elite（elites.js 的 ELITE）：表上第一列（最常見的那樣）至少 sure 份，稀有掉落的機率乘上 rare
+// elite（共用 ELITE.drops）：表上第一列（最常見的那樣）至少 sure 份，稀有掉落的機率乘上 rare
 export function rollDrops(kind, rnd = Math.random, elite = null) {
   const out = [];
   for (const [i, [item, p, lo, hi]] of (DROPS[kind] || []).entries()) if (elite && !i) out.push({ item, n: Math.max(elite.sure, lo + Math.floor(rnd() * (hi - lo + 1))) });

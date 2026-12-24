@@ -62,6 +62,7 @@ status: integration_guide
 |S41|手機轉向後畫面沒跟著轉、連點放大頁面、iPhone 沒有聲音、切到背景仍在播放|可用|docs/shared/phone/README.md docs/shared/phone/orient.js#watchOrientation docs/shared/phone/zoom.js#stopZoom docs/shared/phone/sound.js#unlockOnTap,playWhenSilent,pauseInBackground|
 |S42|樓層頁面放進 The Seed 的網站時跟 NPC 對話（登入與對話內容都在樓層外面）|原型|docs/shared/seed-port/README.md docs/shared/seed-port/example.html docs/shared/seed-port/scene-port.js#connectShell|
 |S43|怪物出手前的地面攻擊預警（圓形、扇形、直線），範圍與傷害判定一致|可用|docs/shared/ground-warn/README.md docs/shared/ground-warn/example.html docs/shared/ground-warn/LICENSE.txt docs/shared/ground-warn/ground-warn.js#createGroundWarn,covers,DEFAULT_COLOR,LAND_TIME,CANCEL_TIME docs/shared/ground-warn/ground-warn-core.js#resolveArea,covers|
+|S45|野外菁英魔物「名字 [菁英]」：倍率、出現機率與等待、掉落加成、換色|可用|docs/shared/elite/README.md docs/shared/elite/elite.js#ELITE,FIELD,createElites,eliteName,stronger docs/shared/elite/elite-look.js#createEliteLook|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -335,6 +336,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S43　地面攻擊預警
 
 適用：怪物或首領有蓄力動作，要在地上標出會打到的圓形、扇形或直線範圍。來源：第 24 層與第 85 層的攻擊預警。先讀 `docs/shared/ground-warn/README.md`。`createGroundWarn({THREE,scene,color,lift,overGround,calm})` 由樓層傳入 three.js，`show({x,y,z,radius,facing,halfAngle})` 直接用傷害判定的半徑與角度，直線改給 `length` 與 `width`，還在瞄準時用 `follow()` 跟著怪物，蓄力期間每幀 `progress(0–1)` 與 `update(dt)`，命中 `land()`，被打斷 `cancel()`，離開 `dispose()`。判定可用同一份範圍的 `covers(x,z)`；另加體型或緩衝距離時，傳入的半徑、長與寬也要加。只有水平面，不貼合斜坡。替代：樓層已有範圍正確的預警可保留。驗圈內外的判定與畫面一致、打斷後圖形消失；執行 `node --test "docs/shared/ground-warn/tests/*.test.mjs"`。著色器改自 MIT 授權的 00GameDevs-VFX-Library，`LICENSE.txt` 要一併保留。
+
+### S45　野外菁英魔物
+
+適用：野外的一般魔物偶爾要以強化版出現。來源：第 24 層的野外菁英，第 85 層共用同一套數值。先讀 `docs/shared/elite/README.md`。`createElites({key,store,rules,near,vary})` 決定哪一隻是：魔物每次出現時呼叫 `roll(ground,place,foe,spec)`，傳回這次用的數值或 `null`；擊倒時 `fell(ground,foe)`，那一區開始等，重開網頁照算；收起一區時 `left(ground)`。每層用自己的 `key`，傳送門等地點由 `near` 判斷。數值單純的樓層用 `stronger()`，其他傳自己的 `vary`。外觀用 `createEliteLook()` 加 S34 描邊，不加光環。替代：Boss 與任務指定的魔物不套用，列入 `rules.never`。驗同一區最多一隻、擊倒後不會馬上再出現、變回一般時大小與顏色復原、打一隻的時間約為一般的兩倍；執行 `node --test "docs/shared/elite/tests/*.test.mjs"`。
 
 ### 新增或更新共用系統
 

@@ -65,7 +65,7 @@ python -m http.server 3000 --bind localhost --directory docs
 - **Boss 三頭漩渦**（依[戰術頁](../../../floors/floor-085/boss.md)）：九條血條，三個頭輪流咬擊，咬完露出破綻可打。頭可各自破壞並計時重生；右頭破壞期間封印角消失、不放「環廳捲浪」。捲浪不能格擋，要退到外圈高階。戰鬥中有旁白、階段台詞與勝利字幕（`boss-lines.js`）。
 - **對話**：對話框有立繪，表情依每句語氣切換（`portraits/`）。
 - **NPC**：禾青、岑舟、邵衡三位任務 NPC，以及商販、漁夫、孩子三位路人，都是第 85 層專屬模型，有姿勢與表情。路人依章節與早午晚換話；漁夫中午與晚上到廣場，孩子晚上在花圃前玩，商販不動。任務 NPC 也有各章閒聊。
-- **[菁英]**（`elites.js`）：野外魔物每次出現有 8% 是「名字 [菁英]」，一區同時最多一隻，擊倒後十分鐘內不再出現，不站在傳送點旁。體型大一成、顏色偏紅（蕈菇偏紫），HP 1.5 倍、攻擊 1.2 倍、經驗 2 倍，最常見的掉落必得、稀有掉落機率 2.5 倍；動作與出招時間不變。
+- **[菁英]**（`elites.js`，共用 `docs/shared/elite`，數值與第 24 層相同）：野外魔物每次出現有 8% 是「名字 [菁英]」，一區同時最多一隻，擊倒後十分鐘內不再出現，不站在傳送點旁。體型大一成、身體壓暗並描一圈骨白色的邊、名牌用金色大字；HP 2 倍、攻擊 1.25 倍、經驗 2 倍，打一隻的時間約為一般的兩倍，最常見的掉落必得、稀有掉落機率 2.5 倍；動作與出招時間不變。
 - **掉落**（`drops.js`）：四張掉落表（樹人、蕈菇、蟹、Boss），四個稀有度。魔物掉落在地上，走近 1.8 公尺自動拾取；Boss 掉落在首次擊敗時直接放進背包，列在結算畫面。
 - **日誌與圖鑑**（`journal.js`、`codex.js`、`codex-life.js`）：任務頁列主線與已接支線；背包頁；圖鑑頁分魔物、地點、物品、魚、藥草、礦石、煉金與商品，第一次擊敗、到訪或取得才解鎖。
 - **商販**（`shop.js`、`shop-data.js`）：和廣場商販說完話開店。貨架 10 種（藥水、餌、採集工具、料理材料），收購 33 種，每天收購上限 9,600 Col，玩家本地時間午夜補貨並重置額度。起始 1,620 Col。
@@ -94,6 +94,8 @@ python -m http.server 3000 --bind localhost --directory docs
 | `docs/shared/link-start-login.js` | 開場 |
 | `docs/shared/minigames/` | 生活技能小遊戲（以開關控制） |
 | `docs/shared/ground-warn/ground-warn.js` | 攻擊預兆 `createGroundWarn` |
+| `docs/shared/elite/` | [菁英] 的倍率、出現規則與換色 `createElites`、`createEliteLook` |
+| `docs/shared/outline/outline.js` | [菁英] 的描邊 `createOutline` |
 | `docs/shared/interact/target.js` | 互動提示選哪一個 `createInteractTargets` |
 | `docs/shared/status/status.js` | 異常狀態 `createStatus` |
 | `docs/shared/sword-trail/sword-trail.js` | 劍光與斬痕 `createSwordTrail` |

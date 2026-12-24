@@ -54,7 +54,7 @@ import { createFeel, hitStop, browserVibrate } from '../../shared/feel/feel.js';
 import { buildP2Props } from './p2-props.js';
 import { createTownsfolk } from './townsfolk.js';
 import { createWeather } from './weather.js';
-import { createElites } from './elites.js';
+import { fieldElites } from './elites.js';
 import { createBladeLight } from './blade-light.js';
 import { glb } from './glb.js';
 import { loadCliffKit, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
@@ -381,7 +381,7 @@ if (hero) for (const [k, run] of [['attack', () => hero.attack()], ['skill', (id
 }
 // 夜晚與石廳裡人物的臉仍看得清楚，魔物有冷色輪廓（共用 people-light）；主角換人時同樣套用
 for (const f of foes.list) f.g.traverse((o) => { if (o.isMesh) lightBeast(o.material); });
-fight.useElites(createElites({ store, want: params.get('elites') })); // 「名字 [菁英]」，每次出現時擲一次（elites.js）
+fight.useElites(fieldElites({ store, want: params.get('elites') })); // 「名字 [菁英]」，每次出現時擲一次（elites.js）
 const farHero = lowSpec && new FarHero();
 if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => { lightPeople(h.holder); farHero && farHero.add(h.holder); }).catch(() => {});
 // 音速衝擊鍵（L）的特寫：先停住戰鬥、喊出招式名，再出招（burst.js，共用 docs/shared/burst）

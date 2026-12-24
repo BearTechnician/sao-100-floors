@@ -5,7 +5,8 @@ import * as T from '../floor-041/three.module.min.js';
 import { createHudFrame } from '../../shared/status-hud/frame.js';
 import { createStatusHud } from '../../shared/status-hud/status-hud.js';
 import { createMenuFrame } from '../../shared/status-hud/menu-frame.js';
-import { ELITE, statsOf } from './elites.js';
+import { ELITE, FIELD } from '../../shared/elite/elite.js';
+import { statsOf } from './elites.js';
 import { PLAYER, SKILLS, PLAYER_LEVEL, growthAt } from './combat.js';
 import { POTIONS } from './potions.js';
 
@@ -97,7 +98,7 @@ export function attachFrame(act, { fight, story, hud, state, hero, journal, bag,
         if (f.st === 'dead' || !f.g.visible) continue;
         const d = Math.hypot(f.x - state.x, f.y - state.y);
         if (f.st !== 'idle' || d < 9) near = near || d < 24;
-        if (f.st === 'idle' && !(f.elite && d < ELITE.notice)) continue; // 菁英走近就看得到名牌
+        if (f.st === 'idle' && !(f.elite && d < FIELD.notice)) continue; // 菁英走近就看得到名牌
         fight.screen(v.copy(f.g.position).setY(f.g.position.y + 2.6 * f.size), out);
         if (!out.ok) continue;
         foes.push({ id: f.id ?? f.g.id, name: statsOf(f).name, level: PLAYER_LEVEL, share: f.hp / f.max, named: true, x: out.x / innerWidth, y: out.y / innerHeight });
@@ -122,6 +123,7 @@ export function attachFrame(act, { fight, story, hud, state, hero, journal, bag,
         quick, wallet: wallet.col(),
         combat: { foes, ready },
       });
+      for (const n of ui.nodes.status.foes.children) n.classList.toggle('elite', n.textContent.endsWith(ELITE.suffix)); // 菁英的名字用金色大字
       menu();
     },
   };

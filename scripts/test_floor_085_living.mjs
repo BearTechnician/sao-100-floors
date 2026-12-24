@@ -1,4 +1,4 @@
-// 第 85 層從第 24 層共用過來的項目：地面預兆、街上的人、近景天氣、異常狀態、[菁英]。
+// 第 85 層從第 24 層共用過來的項目：地面預兆、街上的人、近景天氣、異常狀態（[菁英] 在 test_floor_085_elite.mjs）。
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
@@ -107,40 +107,7 @@ test('每種魔物一個特色；格擋、彈開與翻滾都不會中', () => {
   assert.deepEqual(p.status, {});
 });
 
-const { ELITE, statsOf, mayStand, createElites } = await import('../docs/demos/floor-085/elites.js');
-const { DROPS, ITEMS, rollDrops } = await import('../docs/demos/floor-085/drops.js');
-const { KEYS } = await import('../docs/demos/floor-085/save.js');
 const { NODES } = await import('../docs/demos/floor-085/data.js');
-
-test('菁英只是強一點：名字、體力、攻擊與大小；出招時間、追擊速度與特色不變，畫出來的範圍也跟著放大', () => {
-  for (const [kind, S] of Object.entries(FOE_STATS)) {
-    const E = statsOf({ kind, elite: true }); assert.equal(statsOf({ kind, elite: false }), S);
-    assert.equal(E.name, `${S.name} [菁英]`); assert.ok(E.hp > S.hp && E.hp <= S.hp * 2 && E.atk > S.atk && E.atk <= S.atk * 1.25);
-    for (const k of ['tele', 'chase', 'cd', 'aggro', 'status', 'aoe']) assert.equal(E[k], S[k]);
-    assert.ok(E.atk < PLAYER.hp / 5, '五下打不死主角'); const a = foeArea(kind, 0, 0, 0, ELITE.size); assert.ok(Math.abs(a.radius - (E.reach + (S.aoe ? 0 : 0.4))) < 1e-9);
-  }
-});
-
-test('菁英：一區一隻、擊倒後十分鐘不再出現且重開網頁照算、不站在傳送點旁', () => {
-  const far = [5000, 5000], box = new Map(), store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) };
-  let t = 1e12, dice = 0; const make = (want) => createElites({ store, now: () => t, random: () => dice, want }), foe = (zone, x = far[0]) => ({ kind: 'crab', zone, hx: x, hy: far[1] });
-  let e = make(); const a = foe('lake'), b = foe('lake'), c = foe('maze');
-  assert.deepEqual([e.roll(a), e.roll(b), e.roll(c)], [true, false, true]); dice = ELITE.chance; assert.ok(!e.roll(foe('shroud'))); dice = 0;
-  e.fell(b); assert.equal(box.has(KEYS.elites), false, '不是菁英的不算'); e.fell(a); assert.ok(!e.roll(a));
-  e = make(); assert.ok(!e.roll(foe('lake'))); assert.ok(e.roll(foe('maze'))); t += ELITE.cooldown; assert.ok(e.roll(foe('lake')));
-  box.set(KEYS.elites, JSON.stringify({ lake: t * 2 })); e = make(); assert.ok(!e.roll(foe('lake'))); t += ELITE.cooldown; assert.ok(e.roll(foe('lake')), '時鐘調回去也只等一輪');
-  for (const bad of ['{', '[1]', 'null', '{"lake":"x"}']) { box.set(KEYS.elites, bad); assert.ok(make().roll(foe('lake')), bad); }
-  assert.ok(!make('none').roll(foe('lake'))); dice = 0.99; assert.ok(make('all').roll(foe('lake')));
-  for (const n of NODES) for (const kind of Object.keys(FOE_STATS)) assert.ok(!mayStand(kind, n.x + 17, n.y));
-});
-
-test('菁英掉落：最常見的那樣必得，稀有的機率 2.5 倍；一般魔物的掉落不變', () => {
-  for (const kind of Object.keys(FOE_STATS)) {
-    assert.deepEqual(rollDrops(kind, () => 0.99), []); assert.deepEqual(rollDrops(kind, () => 0.99, ELITE).map((d) => d.item), [DROPS[kind][0][0]]);
-    const r = rng(9); let rare = 0; const N = 40000, row = DROPS[kind].find((d) => ITEMS[d[0]].rarity === 'rare'); for (let i = 0; i < N; i++) rare += rollDrops(kind, r, ELITE).some((d) => d.item === row[0]);
-    assert.ok(Math.abs(rare / N / row[1] - ELITE.rare) < 0.25, `${kind} ${rare / N}`);
-  }
-});
 
 const { createBladeLight, cutAt } = await import('../docs/demos/floor-085/blade-light.js');
 

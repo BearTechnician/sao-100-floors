@@ -64,14 +64,14 @@ def status(page):
 
 
 
-# 每一區最多一隻；名牌走近就有；擊倒後給兩倍經驗、必有掉落，再出現時變回一般的大小、顏色與體力
+# 每一區最多一隻；名牌走近就有；擊倒後給兩倍經驗、必有掉落，再出現時變回一般的大小與體力，也沒有描邊
 ELITES = """async () => { const f = __f085, raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), out = [], all = f.foes.list.filter((q) => q.elite);
   for (const e of all) {
-    const same = f.foes.list.find((q) => q.kind === e.kind && !q.elite), size = e.g.scale.x, red = e.flashMats[0].color.r, plain = e.colors[0].r, max = e.max;
-    f.fight.pc.reset(); f.place(e.x, e.y - 14, 0); await raf(); await raf(); const plate = document.getElementById('foes').innerText.includes('[菁英]');
+    const same = f.foes.list.find((q) => q.kind === e.kind && !q.elite), size = e.g.scale.x, max = e.max, line = () => { let on = false; e.g.traverse((o) => { if (o.userData.sharedOutline) on ||= o.visible; }); return on; };
+    f.fight.pc.reset(); f.place(e.x, e.y - 14, 0); await raf(); await raf(); const plate = [...document.querySelectorAll('#foes .elite')].some((n) => n.innerText.includes('[菁英]')); f.place(e.x, e.y - 5, 0); await raf(); f.fight.update(0.3, 0); const edge = line();
     const exp = f.fight.exp, n = f.loot.items.length; f.fight.killFoe(e); const gain = f.fight.exp - exp, drops = f.loot.items.length - n; f.fight.killFoe(same); const usual = f.fight.exp - exp - gain;
-    f.place(0, -14, 0); e.tt = 21; f.fight.update(1 / 30, 0); // 走遠後再出現
-    out.push({ kind: e.kind, zone: e.zone, size, tinted: red !== plain, plate, ratio: gain / usual, drops, max, back: [e.st, e.elite, e.g.scale.x, e.flashMats[0].color.r === plain, e.max] });
+    f.place(0, -14, 0); e.tt = 21; f.fight.update(0.3, 0); // 走遠後再出現
+    out.push({ kind: e.kind, zone: e.zone, size, edge, plate, ratio: gain / usual, drops, max, back: [e.st, e.elite, e.g.scale.x, line(), e.max] });
   }
   return { out, waits: Object.keys(JSON.parse(f.store.getItem('f085.elites') || '{}')).length }; }"""
 
@@ -81,8 +81,8 @@ def elites(page):
     print("菁英", r, flush=True)
     assert len(r["out"]) >= 4 and len({e["zone"] for e in r["out"]}) == len(r["out"]) == r["waits"]
     for e in r["out"]:
-        assert e["size"] == 1.12 and e["tinted"] and e["plate"] and e["ratio"] == 2 and e["drops"] >= 1, e
-        assert e["back"][1:4] == [False, 1, True] and e["back"][4] < e["max"], e
+        assert e["size"] == 1.12 and e["edge"] and e["plate"] and e["ratio"] == 2 and e["drops"] >= 1, e
+        assert e["back"][1:4] == [False, 1, False] and e["back"][4] * 2 == e["max"], e
 
 
 
