@@ -69,24 +69,22 @@ export function createBossBar({document:doc = globalThis.document, parent = doc.
  * fold: {field: [selectors], chief: [selectors]}. `field` goes in every fight, `chief` only while a chief is fought.
  * set('field' | 'chief' | null) every frame. The interface is back the moment it says null.
  * With <html data-hud="shared"> the touch HUD owns the screen and nothing is folded.
+ * It works through one style sheet, so nodes built anew during the fight stay folded too.
  */
 export function createFightFold({document:doc = globalThis.document, fold = {}} = {}) {
-  const root = doc.documentElement;
-  let now = null, marked = [];
-  const clear = () => { for (const node of marked) delete node.dataset.fightFold; marked = []; };
-  function mark() {
-    clear();
-    for (const kind of ['chief','field']) for (const one of fold[kind] ?? []) for (const node of doc.querySelectorAll(one)) { node.dataset.fightFold = kind; marked.push(node); }
-  }
+  const root = doc.documentElement, sheet = doc.createElement('style');
+  const rule = (kind, list = []) => list.length ? `.${FIGHT_CLASSES[kind]}:not([data-hud=shared]) :is(${list.join(',')}){display:none!important}\n` : '';
+  sheet.textContent = `@media(pointer:coarse),(max-width:640px){\n${rule('field',fold.field)}${rule('chief',[...fold.field ?? [],...fold.chief ?? []])}}`;
+  doc.head.append(sheet);
+  let now = null;
   return {
     get now() { return now; },
     set(kind = null) {
       if (kind === now) return;
       if (kind && !FIGHT_CLASSES[kind]) throw Error('createFightFold: '+kind);
       now = kind;
-      if (kind) mark(); else clear();
       for (const [id,name] of Object.entries(FIGHT_CLASSES)) root.classList.toggle(name,id === kind);
     },
-    dispose() { this.set(null); }
+    dispose() { this.set(null); sheet.remove(); }
   };
 }

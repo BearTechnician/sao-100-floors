@@ -16,7 +16,7 @@ class El {
   setAttribute(k,v) { this.attrs[k] = v; }
   remove() { this.parent.children = this.parent.children.filter(c => c !== this); }
 }
-const page = (nodes = {}) => ({documentElement:new El('html'),body:new El('body'),createElement:t => new El(t),querySelectorAll:s => nodes[s] ?? []});
+const page = () => ({documentElement:new El('html'),head:new El('head'),body:new El('body'),createElement:t => new El(t)});
 
 test('barView: one bar, several bars, the edges', () => {
   assert.deepEqual(barView({now:50,max:200}),{share:.25,left:1});
@@ -54,25 +54,33 @@ test('the bar shows what it is given, writes only what changed and goes away', (
   assert.equal(doc.body.children.length,0);
 });
 
-test('folding marks what steps aside, and nothing of it stays behind', () => {
-  const [panel,map] = [new El('aside'),new El('button')], doc = page({aside:[panel],'#map':[map]}), root = doc.documentElement;
-  const fold = createFightFold({document:doc,fold:{field:['aside'],chief:['#map','#gone']}});
+test('folding: every fight, only a chief, never over the shared touch HUD, and gone afterwards', () => {
+  const doc = page(), root = doc.documentElement, fold = createFightFold({document:doc,fold:{field:['aside'],chief:['#map','#gone']}});
+  const css = doc.head.children[0].textContent;
+  assert.match(css,/^@media\(pointer:coarse\),\(max-width:640px\)\{/);
+  assert.ok(css.includes('.field-fight:not([data-hud=shared]) :is(aside){'));
+  assert.ok(css.includes('.chief-fight:not([data-hud=shared]) :is(aside,#map,#gone){'));
   root.className = 'mine';
   fold.set('field');
   assert.equal(root.className,'mine field-fight');
-  assert.deepEqual([panel.dataset.fightFold,map.dataset.fightFold],['field','chief']);
   fold.set('chief');
   assert.equal(root.className,'mine chief-fight');
   fold.set(null);
   assert.equal(root.className,'mine');
-  assert.deepEqual([panel.dataset,map.dataset],[{},{}]);
   assert.throws(() => fold.set('duel'));
+  fold.set('chief');
+  fold.dispose();
+  assert.deepEqual([root.className,doc.head.children.length],['mine',0]);
 });
 
-test('the sheet folds on touch and narrow screens only, never over the shared touch HUD', () => {
-  const css = readFileSync(new URL('../boss-bar.css',import.meta.url),'utf8'), wide = css.slice(0,css.indexOf('@media(pointer:coarse)'));
-  assert.ok(!wide.includes('data-fight-fold'));
-  assert.match(css,/\.field-fight:not\(\[data-hud=shared\]\) \[data-fight-fold=field\]/);
+test('an empty list makes no rule, so nothing of the page is hidden by mistake', () => {
+  const doc = page();
+  createFightFold({document:doc,fold:{chief:['#map']}});
+  assert.ok(!doc.head.children[0].textContent.includes('field-fight'));
+});
+
+test('the sheet of the bar knows no floor', () => {
+  const css = readFileSync(new URL('../boss-bar.css',import.meta.url),'utf8');
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,''),/#[a-z][\w-]*[ ,{.:]/i);
 });
 
