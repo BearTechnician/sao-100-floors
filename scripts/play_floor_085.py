@@ -12,10 +12,11 @@ PATH = """async ([tx, ty, near]) => {
   const heap = [], push = (n) => { let k = heap.push(n) - 1; while (k) { const p = (k - 1) >> 1; if (heap[p].f <= heap[k].f) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
   const pop = () => { const r = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; for (let k = 0; ;) { let m = k; for (const c of [2 * k + 1, 2 * k + 2]) if (c < heap.length && heap[c].f < heap[m].f) m = c; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return r; };
   push({ i: 0, j: 0, g: 0, f: Math.hypot(tx - sx, ty - sy), p: null }); let best = null, n = 0;
-  while (heap.length && n++ < 260000) {
+  while (heap.length && n++ < 90000) {
     const c = pop(), k = id(c.i, c.j); if (seen.has(k)) continue; seen.set(k, c);
     const [x, y] = at(c.i, c.j), d = Math.hypot(tx - x, ty - y); if (!best || d < best.d) best = { c, d };
     if (d <= near) break;
+    const reach = [0.4, 0.8, 1.2].find((e) => ok(x + (tx - x) / d * e, y + (ty - y) / d * e) && d - e <= near); if (reach) { best = { c, d: near }; break; } // 最後不到一格，直直靠過去
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const i = c.i + a, j = c.j + b; if (seen.has(id(i, j))) continue;
       const [u, v] = at(i, j); if (!ok(u, v) || !G.canClimb(x, y, u, v) || !ok((x + u) / 2, (y + v) / 2)) continue;
@@ -28,7 +29,7 @@ PATH = """async ([tx, ty, near]) => {
 }"""
 LOOK = """() => { const f = __f085, s = f.state, pc = f.fight.pc; return { x: s.x, y: s.y, cam: s.camYaw, yaw: s.yaw, hp: pc.hp, dead: pc.dead, near: f.story.near,
   open: f.story.open, step: f.quest.step.id, node: s.lastNode, time: f.gameTime, choice: !!f.story.choice,
-  foes: f.foes.list.filter((q) => q.st !== 'dead' && Math.hypot(q.x - s.x, q.y - s.y) < 16).map((q) => [q.x, q.y, q.st, q.kind, q.elite]) }; }"""
+  foes: f.foes.list.filter((q) => q.st !== 'dead' && Math.hypot(q.x - s.x, q.y - s.y) < 16).map((q) => [q.x, q.y, q.st, q.kind, q.elite, q.g.rotation.y]) }; }"""
 
 
 class Player:
@@ -142,7 +143,7 @@ class Player:
                 assert len(r["path"]) > 1 or r["left"] <= near + 1, f"走不到 {x:.0f},{y:.0f}：人在 {s['x']:.0f},{s['y']:.0f}，最近只能到 {r['left']:.1f} 公尺"
                 path, i, stuck = r["path"], 0, 0
                 if r["left"] > near + 1:
-                    raise AssertionError(f"走不到 {x:.0f},{y:.0f}，還差 {r['left']:.1f} 公尺")
+                    raise AssertionError(f"走不到 {x:.0f},{y:.0f}，還差 {r['left']:.1f} 公尺：人在 {s['x']:.1f},{s['y']:.1f}")
             while i < len(path) - 1 and math.hypot(path[i][0] - s["x"], path[i][1] - s["y"]) < 2.6:
                 i += 1
             to = path[i] if i < len(path) - 1 else (x, y)
@@ -157,14 +158,18 @@ class Player:
 
     def go(self, spot, **kw):
         """走到互動點，直到畫面出現它的提示"""
-        spot_at = "async (id) => { const { SPOTS } = await import(new URL('./quest.js', location.href)); return [SPOTS[id].x, SPOTS[id].y]; }"
-        t, near = 0, kw.pop("near", 1.6)
-        for _ in range(12):  # 孩子會繞圈跑，追到為止
-            t += self.walk(*self.p.evaluate(spot_at, spot), near=near, until=lambda s: s["near"] == spot, **kw)
+        spot_at = "async (id) => { const { SPOTS } = await import(new URL('./quest.js', location.href)); return [SPOTS[id].x, SPOTS[id].y, SPOTS[id].r]; }"
+        t = 0
+        end = time.time() + 150
+        tight = True  # 隔著水槽的標記，站在槽邊伸手就搆得到：先走到剛好夠近，不夠再靠過去
+        while time.time() < end:  # 孩子會繞圈跑，追到為止
+            x, y, r = self.p.evaluate(spot_at, spot)
+            t += self.walk(x, y, near=r - (0.1 if tight else 0.6), until=lambda s: s["near"] == spot, **kw)
             self.p.wait_for_timeout(120)
             if self.see()["near"] == spot:
                 return t
-        raise AssertionError(f"走到 {spot} 旁邊了，畫面卻沒有出現它的提示（現在是 {self.see()['near']}）")
+            tight = False
+        raise AssertionError(f"走到 {spot} 旁邊了，畫面卻沒有出現它的提示：{self.see()}")
 
     # ── 說話 ──
     def use(self):
@@ -196,7 +201,7 @@ class Player:
     # ── 戰鬥 ──
     def fight(self, near=16, limit=60, dodge=True):
         """打到附近沒有魔物；看到腳下的預警就翻滾"""
-        end = time.time() + limit
+        end, side = time.time() + limit, 0
         while time.time() < end:
             s = self.see()
             foes = sorted((math.hypot(f[0] - s["x"], f[1] - s["y"]), f) for f in s["foes"] if f[2] != "return")
@@ -211,8 +216,17 @@ class Player:
                 self.steer(0 if not self.touch else rel)
                 self.p.wait_for_timeout(60)
                 continue
+            # 蟹會用鉗擋正面：繞到側面再砍，舉鉗時正面也打得到，還會打斷牠
+            a = math.pi - f[5] - math.atan2(s["x"] - f[0], s["y"] - f[1])
+            a = math.atan2(math.sin(a), math.cos(a))
+            if f[3].endswith("crab") and abs(a) < 1.15 and f[2] != "windup":
+                side = side or (1 if a > 0 else -1)
+                self.steer(rel + side * 1.45)
+                self.p.wait_for_timeout(50)
+                continue
+            side = 0
             self.steer(None)
-            if dodge and self.p.evaluate("__f085.fight.foeRings.some((r) => r.g.visible)"):
+            if dodge and not f[3].endswith("crab") and self.p.evaluate("__f085.fight.foeRings.some((r) => r.g.visible)"):
                 self.act("dodge")
                 self.p.wait_for_timeout(250)
             else:
@@ -224,3 +238,120 @@ class Player:
         if self.touch:
             return self.tap(f'#combat [data-act="{what}"]')
         self.key({"attack": "KeyJ", "dodge": "Space", "main": "KeyK", "burst": "KeyL", "guard": "KeyQ"}[what])
+
+    # ── 地圖傳送 ──
+    def travel(self, name):
+        """打開地圖，點已發現的地點"""
+        self.tap("#openMap") if self.touch else self.key("KeyM")
+        self.p.wait_for_selector("#mapview.on", timeout=3000)
+        self.press_button(f'#travel [data-node="{name}"]')
+        self.p.wait_for_function("(id) => __f085.state.lastNode === id", arg=name, timeout=8000)
+        self.p.wait_for_timeout(700)
+
+    # ── 生活技能 ──
+    def spot(self, kind, zone=None, ore=None):
+        """走到最近的採集點，開始小遊戲"""
+        at = self.p.evaluate("""([kind, zone, ore]) => { const f = __f085, s = f.life.spots.filter((q) => q.kind === kind && (!zone || q.zone === zone) && (!ore || q.ore === ore) && (!q.gate || q.gate()))
+          .sort((a, b) => Math.hypot(a.x - f.state.x, a.y - f.state.y) - Math.hypot(b.x - f.state.x, b.y - f.state.y))[0]; return [s.x, s.y]; }""", [kind, zone, ore])
+        self.walk(*at, near=2)
+        self.p.wait_for_function("(k) => __f085.life.near?.kind === k", arg=kind, timeout=4000)
+        self.p.wait_for_timeout(700)
+
+    def start_life(self):
+        self.use()
+        self.p.wait_for_selector("#life.on .mg-hold", timeout=4000)
+
+    def game(self):
+        return self.p.evaluate("(() => { const g = __f085.life.game; return g ? { phase: g.phase, ...g.state } : { phase: 'over', last: __f085.life.lastResult }; })()")
+
+    def hold_on(self, on):
+        """按住／放開小遊戲的大按鈕"""
+        if on == getattr(self, "_on", False):
+            return
+        self._on = on
+        if not self.touch:
+            return self.p.keyboard.down("Space") if on else self.p.keyboard.up("Space")
+        r = self.p.locator("#life .mg-hold").bounding_box() if on else None
+        self.finger(7, (r["x"] + r["width"] / 2, r["y"] + r["height"] / 2) if on else None)
+
+    def canvas(self, x, y, again=False):
+        r = self.p.locator("#life canvas").bounding_box()
+        at = (r["x"] + r["width"] * x, r["y"] + r["height"] * y)
+        for _ in range(2 if again and self.touch else 1):
+            if self.touch:
+                self.finger(6, at)
+                self.p.wait_for_timeout(40)
+                self.finger(6, None)
+            else:
+                self.p.mouse.click(*at)
+            self.p.wait_for_timeout(120)
+
+    def choice(self, text):
+        self.press_button(f'#life .mg-row button:has-text("{text}")')
+        self.p.wait_for_timeout(80)
+
+    def play(self, shot=lambda name: None, limit=60):
+        """看著畫面把目前的小遊戲玩完；回傳結果"""
+        self._on, seen, end, warm = False, set(), time.time() + limit, 0
+        while time.time() < end:
+            g = self.game()
+            ph = g["phase"]
+            if ph == "brew" and g["recipe"]["temp"][0] <= g["temp"]:
+                warm = warm or time.time()
+            if ph == "over":
+                self.hold_on(False)
+                return g["last"]
+            if ph not in seen and ph != "done":
+                seen.add(ph)
+                shot(ph)
+            if ph == "ready":
+                self.hold_on(True)
+            elif ph == "cast":
+                self.hold_on(g["power"] < 0.6)
+            elif ph == "wait":
+                self.hold_on(False)
+            elif ph == "bite":
+                self.hold_on(True)
+            elif ph == "fight":
+                self.hold_on(g["tension"] < (0.72 if self._on else 0.5))
+            elif ph == "find":
+                q = next(q for q in g["plants"] if q["variant"] == 0)
+                self.canvas(q["x"], q["y"], again=True)
+            elif ph == "clear":
+                self.hold_on(g["soil"] > 0.04)
+            elif ph == "tool":
+                self.choice({"dig": "挖根", "cut": "剪莖", "pinch": "摘花"}[g["herb"]["method"]])
+            elif ph == "extract":
+                lo, hi = g["band"]
+                self.hold_on(g["pressure"] < (lo + (hi - lo) * (0.6 if self._on else 0.25)))
+            elif ph == "survey":
+                for a in range(0, 360, 45):
+                    self.canvas(0.5 + 0.17 * math.sin(math.radians(a)), 0.54 - 0.3 * math.cos(math.radians(a)))
+                    if self.game()["phase"] != "survey":
+                        break
+            elif ph == "strike":
+                lo, hi = g["powerBand"]
+                off = min((abs((c["angle"] + 180) % 360 - 180) for c in g["cracks"] if c["found"]), default=99)
+                if not self._on:
+                    self.hold_on(off < 40 or not any(c["found"] for c in g["cracks"]))
+                elif off < g["tolerance"] * 0.7 and lo + 0.03 < g["power"] < hi - 0.05:
+                    self.hold_on(False)
+            elif ph == "grind":
+                self.hold_on(g["grinding"]["fineness"] < g["grinding"]["target"] - 0.02)
+                if not self._on:
+                    self.choice("下一樣")
+            elif ph == "brew":
+                left = [i for i in g["recipe"]["order"] if i not in g["added"]]
+                lo, hi = g["recipe"]["temp"]
+                if left:
+                    self.choice(f'投入 {self.p.evaluate("(id) => __f085.life.names(id)", left[0])}')
+                elif g["mix"] >= 0.97 and time.time() - warm > 5:
+                    self.hold_on(False)
+                    self.choice("出鍋")
+                elif lo <= g["temp"] <= hi and g["mix"] < 0.97:
+                    self.hold_on(False)
+                    self.choice("順時針" if g["recipe"]["stir"]["dir"] == "cw" else "逆時針")
+                else:
+                    self.hold_on(g["temp"] < lo)
+            self.p.wait_for_timeout(25)
+        raise AssertionError(f"小遊戲 {limit} 秒沒有玩完：{self.game()}")
