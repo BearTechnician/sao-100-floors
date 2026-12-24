@@ -1,10 +1,11 @@
 // The close-up of a chief as the fight begins: who gets one, how long it is, what a press does and where the camera stands.
 // Same clock as burst-cinema.js (fixed steps of 1/60 s) and the same overlay (burst-overlay.js). No DOM, except listenForSkip(); no three.js.
 // A table row is data of the floor:
-//   { name, reading, color, length, view, wide }
+//   { name, reading, color, length, view, wide, from }
 //   length  steps the first time; SHORT on another try after a defeat, and with reduced motion
 //   view    [share of the time, where the camera stands, what it looks at], both as [left, up, ahead] of the chief in metres
 //   wide    how many times farther off the camera may stand in a narrow picture (1.7 when left out)
+//   from    share of the time at which the name comes in (0 when left out); a short one shows it at once
 import { createCinema } from './burst-cinema.js';
 
 export const SHORT = 36;
@@ -72,7 +73,7 @@ export function createEntrance({ table, calm = false } = {}) {
     lost: id => meetings.lost(id),
     clear() { over(); pressed = false; quiet = 0; },
     // For burst-overlay.js; `chief` is the id.
-    view() { return who === null ? null : { ...cinema.view(), ...(ended && { share: 1 }), chief: who, brief }; },
+    view() { return who === null ? null : { ...cinema.view(), ...(ended && { share: 1 }), chief: who, brief, from: brief ? 0 : table[who].from ?? 0 }; },
     // For the camera: { eye, look } in world metres.
     camera(foe, aspect) { const { view, wide } = table[who]; return viewOf(view, ended ? 1 : cinema.view().share, foe, { aspect, brief, most: wide }); },
   };

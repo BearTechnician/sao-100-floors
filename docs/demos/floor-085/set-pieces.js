@@ -253,13 +253,12 @@ export function buildHallDress(scene, env, lowSpec, collider) {
   outgoingLight = outgoingLight * mix(0.82, 1.05, wet) + wet * (vec3(0.012, 0.04, 0.05) + smoothstep(0.86, 0.97, gl) * vec3(0.1, 0.26, 0.28)); }
 #include <opaque_fragment>`); };
     const pk = fm.customProgramCacheKey?.bind(fm); fm.customProgramCacheKey = () => (pk ? pk() : '') + 'hall-wet-r17'; }
-  // 發光環紋：同心圓、刻度、符文與放射線
+  // 地上的水位刻度：一圈圈水位線與長短刻度，像石頭上的量水標；不畫像字或法陣的記號
   const glyph = canvasTex(1024, 1024, (x, w) => {
     const c = w / 2; x.translate(c, c); x.strokeStyle = '#ffffff'; x.fillStyle = '#ffffff';
     for (const [rad, lw] of [[500, 6], [470, 2], [380, 5], [350, 2], [250, 4], [228, 2], [150, 3]]) { x.lineWidth = lw; x.beginPath(); x.arc(0, 0, rad, 0, 6.29); x.stroke(); }
     for (let i = 0; i < 96; i++) { const a = (i / 96) * 6.283; x.lineWidth = i % 4 ? 2 : 4; x.beginPath(); x.moveTo(Math.cos(a) * 470, Math.sin(a) * 470); x.lineTo(Math.cos(a) * (i % 4 ? 452 : 430), Math.sin(a) * (i % 4 ? 452 : 430)); x.stroke(); }
-    for (let i = 0; i < 24; i++) { x.save(); x.rotate((i / 24) * 6.283); x.translate(0, -300); x.lineWidth = 3; x.beginPath(); x.moveTo(-12, 14); x.lineTo(0, -16); x.lineTo(12, 14); x.moveTo(-8, 2); x.lineTo(8, 2); x.stroke(); x.restore(); }
-    for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.283 - Math.PI / 2; x.lineWidth = 4; x.beginPath(); x.moveTo(Math.cos(a) * 150, Math.sin(a) * 150); x.lineTo(Math.cos(a) * 500, Math.sin(a) * 500); x.stroke(); }
+    for (let i = 0; i < 72; i++) { const a = (i / 72) * 6.283, r = i % 6 ? 302 : 284; x.lineWidth = i % 6 ? 2 : 4; x.beginPath(); x.moveTo(Math.cos(a) * 316, Math.sin(a) * 316); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); x.stroke(); }
   }, false);
   const ring = new T.Mesh(hallDisc(22), onFloor(new T.MeshBasicMaterial({ map: glyph, color: new T.Color('#3fe6ff').multiplyScalar(2.2), transparent: true, opacity: 0.75, blending: T.AdditiveBlending, toneMapped: false })));
   // 外圈兩階低台（向外下降）與金色嵌環

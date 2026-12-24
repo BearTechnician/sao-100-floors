@@ -38,10 +38,10 @@ test('點一下跳過；那一下不出招，放開後才接受下一下', () =>
   press('pointerup'); for (let i = 0; i < 6; i++) entrance.update(1 / 60);
   fight.attack(); assert.deepEqual(log, ['opening', 'attack']);
 });
-test('短版從張口吼叫開始；被傳到遠處時馬上結束，不出現開場台詞，下次播短的', () => {
-  const { log, state, boss, entrance, run } = setup(); boss.cur = { time: 0 }; entrance.begin(); assert.equal(boss.cur.time, 0); entrance.update(1 / 60);
+test('短版從快吼完開始；被傳到遠處時馬上結束，不出現開場台詞，下次播短的', () => {
+  const { log, state, boss, entrance, run } = setup(); boss.cur = { time: 0 }; entrance.begin(); assert.equal(boss.cur.time, 0.1); entrance.update(1 / 60);
   state.y = -500; entrance.update(1 / 60); assert.equal(entrance.entering, false); assert.equal(entrance.view(), null); assert.deepEqual(log, []);
-  state.y = -20; assert.equal(entrance.begin(), true); assert.equal(boss.cur.time, 0.6); assert.equal(run(), SHORT);
+  state.y = -20; assert.equal(entrance.begin(), true); assert.equal(boss.cur.time, 1.7); assert.equal(run(), SHORT);
 });
 test('名號不提魔法；鏡頭在首領前方、不跳動、離頭夠遠', () => {
   for (const r of Object.values(ENTRANCES)) {

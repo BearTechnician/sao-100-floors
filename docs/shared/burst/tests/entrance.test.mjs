@@ -36,6 +36,14 @@ test('it shows the name, ends by itself and leaves nothing behind', () => {
   assert.equal(run(calm), SHORT);
 });
 
+test('the name may wait; a short one shows it at once', () => {
+  const e = createEntrance({ table: { chief: { ...table.chief, from: .5 } } });
+  e.begin('chief');
+  assert.equal(e.view().from, .5);
+  run(e); e.lost('chief'); e.begin('chief');
+  assert.equal(e.view().from, 0);
+});
+
 test('a press ends it at the next step and counts for nothing else until a moment after it is let go', () => {
   const e = createEntrance({ table });
   e.press(true); e.press(false);

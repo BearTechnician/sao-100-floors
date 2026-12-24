@@ -95,7 +95,9 @@ export function createBurstOverlay({ doc = globalThis.document, container, ...op
       if (phase === 'cut') {
         if (name.textContent !== view.name) { name.textContent = view.name; reading.textContent = view.reading; }
         // The name slides in from the right and settles, then holds; no slide or flash with reduced motion.
-        const s = view.share, enter = view.calm ? 1 : Math.min(1, s / .25), out = Math.max(0, (s - .88) / .12);
+        // With view.from the name waits until that share and has the rest of the time.
+        const s = view.share, from = view.from ?? 0, own = (s - from) / (1 - from);
+        const enter = own < 0 ? 0 : view.calm ? 1 : Math.min(1, own / .25), out = Math.max(0, (own - .88) / .12);
         box.style.transform = `translate(${view.calm ? 0 : (1 - enter) ** 3 * 40}%,${over}%) scale(${view.calm ? 1 : 1 + (1 - enter) * .4})`;
         box.style.opacity = String(enter * (1 - out));
         slash.style.transform = `translateY(${over}%) skewY(-4deg) scaleX(${enter})`;

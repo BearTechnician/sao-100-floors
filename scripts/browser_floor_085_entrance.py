@@ -1,5 +1,5 @@
 """三頭漩渦進場特寫的瀏覽器檢查，以固定步長（每秒 60 步）播放：真的走進圓廳、播一次、戰鬥與傷害停住、介面收起、整幀繪製量在上限內；
-主要時刻三個頭與頭冠都在黑邊之間；鏡頭四周 0.6 公尺內沒有東西；播放時不編譯著色器；
+主要時刻三個頭與頭冠都在黑邊之間；名號出現時已吼完、三個頭低下來；手機補的光結束後還原；鏡頭四周 0.6 公尺內沒有東西；播放時不編譯著色器；
 結束後按住的方向馬上走得動；走出再進不重播；被打倒重生後播短的；點一下跳過且不出招；中途開選單、換主角、切到別的分頁、被傳走都回得來。
 python scripts/browser_floor_085_entrance.py [--hero kirito|asuna|yuuki] [--shots 資料夾]"""
 import argparse
@@ -60,10 +60,12 @@ def contact(shots, hero):
 def check(page, name, unit, limit, shots, hero):
     ev, touch = page.evaluate, name != "laptop"
     assert not ev(OUTSIDE)
+    ev("() => { window.lightsNow = () => { const out = []; __f085.scene.traverse((o) => { if (o.isLight) out.push(o.color.getHexString(), o.groundColor?.getHexString() ?? '', +o.intensity.toFixed(3)); }); return out.join(); }; advance(1); window.usualLights = lightsNow(); }")
     page.keyboard.down("KeyW")
     assert ev("() => { let n = 0; show(); for (; n < 400 && !__f085.fight.tri.engaged; n++) { if (n % 10 === 0) show(); advance(1); } return n; }") < 400, "走不進圓廳"  # 走近時照常畫，同玩家看到的
     first, most, cells = ev(STATE), 0, []
     assert first["on"] and first["engaged"], first
+    lights = ev("window.usualLights")
     programs = ev("__f085.renderer.info.programs.length")
     ev("advance(4)")
     page.wait_for_timeout(400)  # 介面以 CSS 淡出，走真正的時鐘
@@ -71,13 +73,17 @@ def check(page, name, unit, limit, shots, hero):
         most = max(most, ev("show()")[unit])
         room = ev(ROOM)
         assert not room["near"] and not room["solid"] and room["up"] > .5, (i, room)
-        if shots and i in (0, 12, 18):  # 開頭、三個頭、名號
+        if shots and i in (0, 10, 19):  # 開頭、三個頭吼叫、低頭與名號
             cells.append(page.screenshot(type="jpeg", quality=90))
-        if 11 <= i <= 21:  # 三個頭一起吼叫的主要時刻（1.2–2.2 秒）
+        if 9 <= i <= 22:  # 三個頭都入鏡的主要時刻（約 1–2.3 秒）
             heads = ev(HEADS)
             left, right, low, high = heads["b"]
             assert heads["n"] == 10 and left > -.97 and right < .97 and low > -.74 and high < .74, (i, heads)
-        if i == 18:
+        if i == 10:
+            assert ev("[__f085.boss.cur.getClip().name, +document.querySelector('#burst-cinema .name').style.opacity]") == ["Roar", 0]
+        if i == 19:
+            low = ev("[__f085.boss.cur.getClip().name, __f085.boss.cur.getEffectiveWeight(), +document.querySelector('#burst-cinema .name').style.opacity]")
+            assert low == ["Idle", 1, 1], f"名號出現時還在吼叫 {low}"
             middle = ev(STATE)
             assert middle == first, "特寫中戰鬥沒有停住"
             look = ev(LOOK)
@@ -105,6 +111,7 @@ def check(page, name, unit, limit, shots, hero):
         SHEET[name] = [Image.open(io.BytesIO(c)) for c in cells]
     assert "on" in ev("document.getElementById('bossbar').className"), "特寫後沒有血條"
     assert not ev("document.documentElement.classList.contains('burst-cinema-shown')")
+    assert ev("lightsNow()") == lights, "特寫後燈光沒有還原"
     print(f"  {name} {hero}: 特寫中最多 {most} {unit}（上限 {limit}），結束後 {after[unit]}", flush=True)
 
     # 走出去再進來：重新接戰，不重播

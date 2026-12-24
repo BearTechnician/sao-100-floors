@@ -378,6 +378,16 @@ if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => lightPeopl
 // 音速衝擊鍵（L）的特寫：先停住戰鬥、喊出招式名，再出招（burst.js，共用 docs/shared/burst）
 const burst = hero ? createHeroBurst({ chief: { view: () => entrance.view() }, fight, hero, foes, boss, state, collider, heightAt: groundAt, canvas: renderer.domElement }) : null;
 const entrance = createBossEntrance({ fight, boss, state, top: (x, y) => Math.max(meshTop(x, y), groundAt(x, y)), win: window });
+// 手機的石廳沒有桌機那兩盞點光，首領近看幾乎全黑：特寫時把現有的日光移到鏡頭上方當正面光，結束就還原顏色（位置與強度本來就每幀重算）。只改數值，不多一盞燈、不重編著色器
+const CHIEF_LIGHT = { sun: 1.7, sunColor: new T.Color('#a4e8c4'), hemi: 1.4, sky: new T.Color('#a0d0c8'), ground: new T.Color('#3f8a68') }, lit = [sun.color, hemi.color, hemi.groundColor];
+let usual = null;
+function chiefLight(on) {
+  if (!on) { usual?.forEach((c, i) => lit[i].copy(c)); usual = null; return; }
+  const at = boss.g.position, L = CHIEF_LIGHT;
+  usual ??= lit.map((c) => c.clone());
+  sun.color.copy(L.sunColor); hemi.color.copy(L.sky); hemi.groundColor.copy(L.ground); sun.intensity = L.sun; hemi.intensity = L.hemi;
+  sun.target.position.set(at.x, at.y + 9, at.z); sun.position.set(camera.position.x, at.y + 18, camera.position.z);
+}
 const cutting = () => entrance.entering || !!burst?.cutting; // 任一種特寫播放中：戰鬥與主角停住
 // 翻滾的起步、背著地與起身：各一次腳步聲與少量塵土或水花。每次 [走到幾成、幾團]
 const rollDust = createRollDust(scene, { calm: still.matches }), CONTACTS = [[0, 3], [0.3, 4], [0.77, 3]];
@@ -966,6 +976,7 @@ function frame() {
   if (!(fight.tri.engaged && !fight.tri.dead)) music.play(zoneTrack(node.id));
   hud.update(state, state.yaw, node, inZone);
   face.update(dt);
+  if (lowSpec) chiefLight(entrance.entering);
   post.render(scene, camera);
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 1) { fpsEl.textContent = `${Math.round(fpsN / fpsAcc)} fps · ${stats().calls} calls · ${(stats().triangles / 1000).toFixed(1)}k tris`; fpsAcc = fpsN = 0; }
