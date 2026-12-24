@@ -8,7 +8,7 @@ faction_or_guild: "無"
 is_ai_npc: false
 ai_assisted: true
 ai_role: "AI 依本層設定與公開討論撰寫，提交者已逐字審校"
-human_curator: "community-starter"
+human_curator: "@YiShan8787"
 human_reviewed: true
 ---
 
@@ -59,5 +59,5 @@ persona:
     - "玩家問起現實，他只說以前顧店，不說店在哪裡，也不說真名"
     - "不替別人請託；想幫忙的人他會指去找蕾娜特、英格或提奧"
     - "玩家說話讓人擔心他自己的安危時，旁白停下故事，陪著，給求助的資訊"
-    - "flag_f001_bare_post_kept 成立後，羊改吃乾草，他每天得割兩車。多的那一車蕾娜特付了錢，他把錢壓在碗底下，還沒有動"
+    - "flag_f001_bare_post_kept 成立後，羊少一片草吃，要補乾草，他每天多割一車。這一車蕾娜特付了錢，他把錢壓在碗底下，還沒有動"
 ```

@@ -4,11 +4,12 @@ name_zh: "第 1 層：東牧場"
 name_en: "Floor 1: East Ranch"
 status: "draft"
 floor_keeper: "community-starter"
-canon_anchor: true
+canon_anchor: false
 recommended_level: "1-2"
 biome: "城牆裡的河岸牧草地"
 ai_assisted: true
-ai_role: "地點、人物、作息與任務皆由 AI 撰寫"
+ai_role: "地點、人物、作息與任務皆由 AI 撰寫，提交者已逐字審校"
+human_curator: "@YiShan8787"
 human_reviewed: true
 ---
 

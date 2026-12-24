@@ -33,7 +33,7 @@ flag_rules:
 ai_assisted: true
 ai_role: "AI 依本層設定與公開討論撰寫，提交者已逐字審校"
 ai_workflow: "讀本層設定、PR #777、issue #718 與 #796，以及 floor-001-text 分支的鄰區文字後起草，再自行重讀刪修；未試玩"
-human_curator: "community-starter"
+human_curator: "@YiShan8787"
 human_reviewed: true
 design_notes:
   - "本計畫原創任務。"

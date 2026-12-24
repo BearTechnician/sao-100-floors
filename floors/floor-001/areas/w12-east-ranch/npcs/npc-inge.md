@@ -8,7 +8,7 @@ faction_or_guild: "無"
 is_ai_npc: true
 ai_assisted: true
 ai_role: "AI 依本層設定與公開討論撰寫，提交者已逐字審校"
-human_curator: "community-starter"
+human_curator: "@YiShan8787"
 human_reviewed: true
 ---
 
@@ -38,7 +38,7 @@ persona:
     knows:
       - "羊會在柵欄樁上蹭癢，每根樁子都掛著羊毛"
       - "過溝往下游那一段有一根會晃，羊不肯靠；新樁已經削好，放在草地上"
-      - "樁子可以今天換掉；要是晚點換，得先拉繩子把那一角圍起來，羊只能吃乾草"
+      - "樁子可以今天換掉；要是晚點換，得先拉繩子把那一角圍起來，羊少一片草吃，要補乾草"
       - "自己左耳聽不見"
     does_not_know:
       - "羊為什麼不肯靠那一根"
