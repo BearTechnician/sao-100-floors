@@ -30,6 +30,7 @@ const SHARED = {
   'shared/quest-log/quest-log.js': ['createQuestLog'],
   'shared/shop/shop.js': ['createShop'],
   'shared/ground-warn/ground-warn.js': ['createGroundWarn'],
+  'shared/town-life/index.js': ['createTownCrowd', 'fit', 'routeFrom'],
   'shared/burst/burst-cinema.js': ['createCinema'],
   'shared/burst/burst-overlay.js': ['createBurstOverlay'],
   'demos/floor-024/hero-shade.js': ['loadHero', 'outlineOnly'],

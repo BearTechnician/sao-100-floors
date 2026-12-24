@@ -116,7 +116,7 @@ export function buildPlazaDress(scene, env, lowSpec) {
   const r = rng(851), pts = [];
   const soilG = [];
   for (const [a0, a1] of [[1.13, 1.42], [1.58, 1.87]]) {
-    const g = new T.RingGeometry(24.0, 26.0, 28, 1, a0 * Math.PI, (a1 - a0) * Math.PI); g.rotateX(-Math.PI / 2); g.scale(1, 1, -1); g.translate(0, 0.66, 0);
+    const g = new T.RingGeometry(24.0, 26.0, 28, 1, a0 * Math.PI, (a1 - a0) * Math.PI); g.rotateX(-Math.PI / 2); g.translate(0, 0.66, 0); // 花圃在門後（南側）
     soilG.push(g);
     const n = Math.round((a1 - a0) * Math.PI * 25 * 2 * (lowSpec ? 3 : 6));
     for (let i = 0; i < n; i++) {
@@ -133,11 +133,12 @@ export function buildPlazaDress(scene, env, lowSpec) {
     for (let i = 0; i < n; i++) { const t = r() * 6.28, d = r() * 1.4; pts.push([cx + Math.cos(t) * d, cy + Math.sin(t) * d, kind, 1.2 + r() * 0.6]); }
   }
   const beds = cardPatch(env, pts, env.mats.card, 0.68); beds.name = 'plaza-beds'; scene.add(beds); out.push(beds);
-  // 矮籬：沿花圃外緣
+  // 矮籬：沿花圃外緣；往霧林道的街口留空，人才走得出廣場
   const I = new Instancer(env);
   for (const [a0, a1] of [[1.12, 1.43], [1.57, 1.88], [0.08, 0.3], [0.7, 0.92]]) for (let a = a0; a <= a1; a += 0.022) {
     const x = Math.cos(a * Math.PI) * 27, y = Math.sin(a * Math.PI) * 27;
-    if (!nearSpot(x, y, 1)) I.add('shrub_round', x, y, a * 9, 0.95 + r() * 0.2);
+    if (nearSpot(x, y, 1)) continue;
+    const s = 0.95 + r() * 0.2; if (routeDist(x, y) > 3.6) I.add('shrub_round', x, y, a * 9, s);
   }
   out.push(...I.build(scene, null, { shadow: false, tag: 'hedge', cell: 1000 }).meshes);
   // 門後兩段方整樹籬（花圃後緣），頂面帶亮綠
@@ -579,7 +580,7 @@ export function buildPass12Dress(scene, env, lowSpec, terrain) {
   if (lowSpec) return { bounty: [trail], town: out };
   // 廣場：鏡頭前景兩側苔岩（廣場外緣、花圃之外）
   const I = new Instancer(env);
-  for (const [x, y, s] of [[-15.5, 22, 1.6], [-18, 19.5, 1.3], [-13.5, 24.5, 1.0], [12.5, 22.5, 2.2], [10, 25, 1.1], [15, 20.5, 0.9]]) if (!nearSpot(x, y, 1)) I.add('rock_mossy', x, y, r() * 6.28, s);
+  for (const [x, y, s] of [[-13.6, 23.2, 1.6], [-13.5, 24.5, 1.0], [12.5, 22.5, 2.2], [10, 25, 1.1], [15, 20.5, 0.9]]) if (!nearSpot(x, y, 1)) I.add('rock_mossy', x, y, r() * 6.28, s);
   out.push(...I.build(scene, null, { shadow: ['rock_mossy'], tag: 'plaza-rock', cell: 1000 }).meshes);
   // 街道：籬笆內側繡球花叢、籬笆上的攀爬玫瑰（合併一次繪製）
   const d = { x: -200 / 297, y: 220 / 297 }, n = { x: d.y, y: -d.x }, doors = [48, 66, 84, 102], k = new Kit();

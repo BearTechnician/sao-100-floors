@@ -49,3 +49,25 @@ test('預兆跨在圓廳那種台階上時沿著邊緣摺下去，高的那一�
   }
   assert.ok(under / n < 0.01, `${under}/${n} 個取樣點在地面下`);
 });
+
+const { STREETS, CROWD, POOL, openRoutes, avoid } = await import('../docs/demos/floor-085/townsfolk.js');
+const { bake, coarse, mergeByNode } = await import('../docs/demos/floor-085/static-batch.js');
+const { routeDist } = await import('../docs/demos/floor-085/data.js');
+
+test('街上的人只走廣場石板與土路；路中間被擋住的整條不用', () => {
+  const all = openRoutes(() => true); assert.equal(all.length, STREETS.length);
+  for (const s of STREETS) for (const [x, y] of s.points) assert.ok(Math.hypot(x, y) < 24 || routeDist(x, y) < 3, `${s.id} ${x},${y}`);
+  assert.deepEqual(openRoutes((x, y) => !(Math.hypot(x, y) > 40)).map((r) => r.id), STREETS.filter((s) => s.id !== 'north-street').map((s) => s.id));
+  assert.ok(CROWD.phone < CROWD.laptop && CROWD.laptop <= POOL);
+  const me = { x: 1, y: 2 }, npc = { x: 5, y: 5 }; assert.deepEqual(avoid(me, [npc]), [npc, me, me]);
+});
+
+test('合併小道具：三角形數、位置與每個實例的顏色都不變', () => {
+  const scene = new T.Scene(), mat = new T.MeshStandardMaterial(), box = new T.BoxGeometry(), a = new T.InstancedMesh(box, mat, 2), b = new T.Mesh(box, mat), nodes = [{ id: 'l', x: -50, y: 0 }, { id: 'r', x: 50, y: 0 }];
+  a.name = 'p:a'; b.name = 'p:b'; b.position.set(40, 0, 3); a.setMatrixAt(0, new T.Matrix4().makeTranslation(-40, 0, 0)); a.setMatrixAt(1, new T.Matrix4().makeTranslation(45, 0, 0)); a.setColorAt(0, new T.Color(1, 0, 0)); a.setColorAt(1, new T.Color(0, 1, 0));
+  scene.add(a, b); const list = [a, b]; mergeByNode(scene, [list], nodes, 'm', { tint: true });
+  assert.equal(list.length, 2); assert.equal(list.reduce((s, m) => s + m.geometry.index.count / 3, 0), 36);
+  const left = list.find((m) => m.name === 'm:l').geometry; assert.deepEqual([...left.attributes.color.array.slice(0, 3)], [1, 0, 0]); left.computeBoundingBox(); assert.equal(left.boundingBox.min.x, -40.5);
+  const right = list.find((m) => m.name === 'm:r').geometry.attributes.color.array; assert.deepEqual([...right.slice(0, 3), ...right.slice(-3)], [0, 1, 0, 1, 1, 1]);
+  const ball = new T.SphereGeometry(1, 48, 32), less = coarse(ball, 10); assert.ok(less.index.count < ball.index.count / 2 && less.attributes.position === ball.attributes.position); assert.ok(bake([{ geo: ball, matrix: new T.Matrix4() }], ['position']).index.count === ball.index.count);
+});

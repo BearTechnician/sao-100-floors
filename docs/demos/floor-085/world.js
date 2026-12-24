@@ -5,12 +5,12 @@ import { createTools, toolOf } from './tools.js';
 import { createPotions, POTIONS } from './potions.js';
 import { PLAYER } from './combat.js';
 import { createWallet, createVendorShop, createTutorialLock, ShopUI } from './shop.js';
-import { Life } from './life.js';
+import { Life, gameHour } from './life.js';
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL, LAKE, signedDist } from './data.js';
 import { CAVE_BOX, HALL, canClimb, groundAt, solidify } from './ground.js';
 import { buildTerrain, buildRoute, buildMist, buildLanternFlowers } from './nature.js';
-import { StaticShadows, FarBuildings, FarFolk, FogCull, chunk } from './static-batch.js';
+import { StaticShadows, FarBuildings, FarFolk, FarHero, FogCull, chunk, mergeByNode } from './static-batch.js';
 import { loadEnv, terrainMaterial, worldMaterial, Trees, Grass, buildProps, buildTunnel, buildWater, LampLights, mergeGeos, GRASS_HOLES } from './dress.js';
 import { glowTexture } from './kit.js';
 import { mergeGeometries, mergeVertices } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
@@ -52,6 +52,8 @@ import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
 import { createFloorPhoto } from './group-photo-floor.js';
 import { createFeel, hitStop, browserVibrate } from '../../shared/feel/feel.js';
 import { buildP2Props } from './p2-props.js';
+import { createTownsfolk } from './townsfolk.js';
+import { glb } from './glb.js';
 import { loadCliffKit, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
 
 const params = new URLSearchParams(location.search);
@@ -280,8 +282,11 @@ solidify(scene, collider, blds.placed.filter((b) => b.kind !== 'grotto'), () => 
 pieces.find((p) => p.list.includes(hallSet.meshes[0])).list.push(cave.swirl); // 石廳的漩渦跟石廳一起顯示
 const street = []; // 街邊燈籠、藤籃與花：跟其他小道具用同一個可見距離（手機）
 const small = []; // 霧林道的樹根與路樁：140 公尺外只剩兩三個像素又隔著霧，不畫（手機）
-// 手機：橫跨整層或圍著廣場一圈的網格分塊，讓鏡頭外的部分不畫
-if (lowSpec) {
+// 桌機：小道具照材質與區域合併，碰撞已經量好。手機：橫跨整層或圍著廣場一圈的網格分塊，讓鏡頭外的部分不畫
+if (!lowSpec) {
+  mergeByNode(scene, [props.meshes], NODES, 'props', { tint: true, pick: /^prop:(?!shore_stones|rock_slab)/ }); // 沿湖岸排開的石頭照舊分格
+  mergeByNode(scene, pieces.map((p) => p.list), NODES, 'rims', { pick: /^(hedge|curb|plaza-rock):/ });
+} else {
   for (const m of [...routes.children]) chunk(m, 150);
   flowers.mesh = chunk(flowers.mesh, 120);
   const ring = /^(p2-curb|hedge:|plaza-beds$)/;
@@ -373,7 +378,8 @@ if (hero) for (const [k, run] of [['attack', () => hero.attack()], ['skill', (id
 }
 // 夜晚與石廳裡人物的臉仍看得清楚，魔物有冷色輪廓（共用 people-light）；主角換人時同樣套用
 for (const f of foes.list) f.g.traverse((o) => { if (o.isMesh) lightBeast(o.material); });
-if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => lightPeople(h.holder)).catch(() => {});
+const farHero = lowSpec && new FarHero();
+if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => { lightPeople(h.holder); farHero && farHero.add(h.holder); }).catch(() => {});
 // 音速衝擊鍵（L）的特寫：先停住戰鬥、喊出招式名，再出招（burst.js，共用 docs/shared/burst）
 const burst = hero ? createHeroBurst({ fight, hero, foes, boss, state, collider, heightAt: groundAt, canvas: renderer.domElement }) : null;
 // 翻滾的起步、背著地與起身：各一次腳步聲與少量塵土或水花。每次 [走到幾成、幾團]
@@ -391,6 +397,9 @@ function rollContacts(ph) {
 const story = new Story({ scene, quest, hud, collider, state, lowSpec, onTravel: (id) => travel(NODES.find((n) => n.id === id)), fight });
 await story.loadNpcs();
 for (const n of [...Object.values(story.npcs), ...story.folk]) lightPeople(n.g);
+// 街上走動的人（townsfolk.js，共用 town-life）；拍照時先離場
+const townsfolk = createTownsfolk({ scene, camera, glb, collider, ground: groundAt, low: lowSpec, shown: () => !photo?.busy });
+const standing = [...Object.values(story.npcs), ...story.folk].map((n) => ({ get x() { return n.g.position.x; }, get y() { return -n.g.position.z; } }));
 // 目前任務目標的暖色描邊（共用 outline，和第 24 層相同）；只有機關房的導板與拉桿是獨立模型
 const goalGlow = createTargetOutline(T, mergeVertices, { plate: [story.sl.plate], lever: [story.sl.armG] });
 const sfx = new Sfx(music);
@@ -860,6 +869,7 @@ function frame() {
   { const v = feel.step(dt, hud.open || story.open || !!burst?.cutting); camera.position.x += v.x; camera.position.y += v.y; camera.position.z += v.z; camera.rotateZ(v.roll); }
   photo?.update(dt); // 合照：鏡頭與三人姿勢，在本層鏡頭之後；下面的距離剔除用合照鏡頭
   if (photo?.busy) photoTrim.update();
+  townsfolk.update(player.position, gameHour(state.night), dt, standing);
   shud?.hp(fight.pc.hp, PLAYER.hp);
   skyset.follow(camera);
   sun.position.set(state.x + SUN_DIR.x * 150, ph + SUN_DIR.y * 150, -state.y + SUN_DIR.z * 150); sun.target.position.set(state.x, ph, -state.y);
@@ -879,7 +889,8 @@ function frame() {
   flowers.reflect.visible &&= flowers.reflect.material.opacity > 0;
   zones.foam.visible = Math.hypot(camera.position.x - NODES[5].x, -camera.position.z - NODES[5].y + 36) - 50 < scene.fog.far;
   farBuildings?.update(camera.position);
-  if (lowSpec) { farFolk ||= story.folk?.length && new FarFolk([...Object.values(story.npcs), ...story.folk].map((n) => n.g)); farFolk?.update?.(camera.position); }
+  if (lowSpec) { farFolk ||= story.folk?.length && new FarFolk([...Object.values(story.npcs), ...story.folk].map((n) => n.g)); farFolk?.update?.(camera.position);
+    farHero.update(viewH * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360) * camera.position.distanceTo(player.position)), !!photo?.busy || !!burst?.cutting); }
   // 霧團逐一繪製（每團一次呼叫）：只畫 180 公尺內，城鎮街景不再算到霧林道的 40 多團
   // 目標卡 shroud P0：近處霧團（22 公尺內）不擋樹人與玩家
   { // 目標卡 shroud P0：最近的樹人背後留一塊亮霧，把輪廓從背景分出來
@@ -974,7 +985,7 @@ live.hud = hud; if (store.problem()) hud.flash(store.problem());
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  hero, burst, switchHero, photo, photoEstimate: () => photoEstimate, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, store, life, LIFE_DATA, tools, potions, usePotion,
+  hero, burst, switchHero, photo, townsfolk, photoEstimate: () => photoEstimate, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, store, life, LIFE_DATA, tools, potions, usePotion,
   blocked: (x, y) => collider.blocked(x, y, 0.4), ground: groundAt, canClimb,
   get gameTime() { return gameTime; },
   get quality() { return { level, trim, scale: dynres.scale, ratio: renderer.getPixelRatio(), fixed: fixedLevel, ...look }; },
