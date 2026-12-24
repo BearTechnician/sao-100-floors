@@ -4,6 +4,8 @@ import * as T from '../floor-041/three.module.min.js';
 import { BOSS_COL } from './drops.js';
 import { EarlyTap, PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD, angDiff , FOE_BODY, foeExp, bossExp, rollShare } from './combat.js';
 import { rollWay } from '../floor-024/roll.js';
+import { createHitFlash } from '../../shared/feel/hit-flash.js';
+import { barView, createBossBar } from '../../shared/status-hud/boss-bar.js';
 import { HALL, groundAt, markAt } from './ground.js';
 import { createMark, foeArea } from './ground-mark.js';
 import { ELITE } from '../../shared/elite/elite.js';
@@ -33,7 +35,7 @@ export class Fight {
     Object.assign(this, { scene, camera, foes, boss, player, state, hud, music, quest, lowSpec, tryMove, heading, onRespawn, onBossDefeated });
     this.pc = new PlayerCombat(); this.early = new EarlyTap(this.pc);
     this.tri = new Trihead();
-    this.swing = null; this.dash = null; this.roll = null; this.deadT = 0;
+    this.swing = null; this.dash = null; this.roll = null; this.deadT = 0; this.entrance = null; // 進場特寫（entrance.js）
     this.kills = 0; this.parries = 0; this.exp = 0; this.expFrom = 0;
     this.pivot = player.userData.pivot; this.rig = player.userData.rig;
     this.edges = createOutline(T, { level: lowSpec ? 'phone' : 'desktop', maxMeshes: 1 }); // 菁英的描邊
@@ -66,8 +68,9 @@ export class Fight {
 
   // ── UI ──
   ui() {
+    this.bar = createBossBar({ ids: { bar: 'bossbar', count: 'bbars', parts: 'bheads', note: 'bseal' } }); // 位置由 hud-layout.js 決定
     this.el = {
-      hp: $('hpfill'), hpT: $('hptext'), sp: $('spfill'), st: $('pstatus'), boss: $('bossbar'), bHp: $('bhpfill'), bBars: $('bbars'), bHeads: $('bheads'), bSeal: $('bseal'),
+      hp: $('hpfill'), hpT: $('hptext'), sp: $('spfill'), st: $('pstatus'),
       foe: $('foebar'), dmg: $('dmg'), tags: $('headtags'), dead: $('deadview'), result: $('result'), cds: { arc: $('cd-arc'), leap: $('cd-leap') },
     };
     this.pops = [];
@@ -187,16 +190,11 @@ export class Fight {
     this.onCut?.({ x: fx + dx * k, y: this.ph + up, z: -(fy + dy * k) }, dx / L, -dy / L, heavy);
   }
   // 這一隻自己的一份材質：受擊白閃與菁英的顏色只改到牠。原本的夜間輪廓光照樣保留
-  ownMats(f) {
-    if (f.flashMats) return;
-    f.flashMats = []; f.g.traverse((o) => { if (o.isMesh && o.material && 'emissive' in o.material) { const was = o.material.onBeforeCompile, mt = o.material = o.material.clone(); mt.userData.flash = { value: 0 }; // 材質有 emissiveMap，改 emissive 色看不出來；在光照後直接加白
-      mt.onBeforeCompile = (sh, r) => { was(sh, r); sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
-      mt.customProgramCacheKey = () => 'foe-flash-r26'; f.flashMats.push(mt); } });
-  }
+  ownMats(f) { f.white ??= createHitFlash(f.g, { own: true }); }
   // 魔物出現時的體力、大小與顏色；elites（elites.js）決定這次是不是菁英
   dress(f) {
     f.elite = !!this.elites?.roll(f); f.size = f.elite ? ELITE.scale : 1; f.hp = f.max = statsOf(f).hp; f.g.scale.setScalar(f.size);
-    if (f.elite && !f.look) { this.ownMats(f); f.look = createEliteLook(); for (const mt of f.flashMats) f.look.add(mt, { glow: true }); this.edges.add(f, f.g, ELITE.line); }
+    if (f.elite && !f.look) { this.ownMats(f); f.look = createEliteLook(); for (const mt of f.white.materials) f.look.add(mt, { glow: true }); this.edges.add(f, f.g, ELITE.line); }
     if (f.look) { f.look.wear(...(f.elite ? [ELITE.hue, ELITE.shade] : [])); this.edges.show(f, f.elite); }
   }
   useElites(elites) { this.elites = elites; for (const f of this.foes.list) if (f.st === 'idle') this.dress(f); }
@@ -241,7 +239,7 @@ export class Fight {
     const wp = new T.Vector3();
     for (const f of this.foes.list) {
       const S = statsOf(f);
-      if (f.flash > 0 || f.flashOn) { f.flashOn = f.flash > 0; f.flash = Math.max(0, f.flash - dt); const e = (f.flash / 0.14) * 0.6; for (const mt of f.flashMats) mt.userData.flash.value = e; }
+      if (f.flash > 0 || f.flashOn) { f.flashOn = f.flash > 0; f.flash = Math.max(0, f.flash - dt); f.white.set((f.flash / 0.14) * 0.6); }
       if (f.hs > 0 && f.st !== 'dead') { f.hs -= dt; continue; } // hit-stop：這幾十毫秒不動也不計時
       const dp = Math.hypot(px - f.x, py - f.y), dh = Math.hypot(f.x - f.hx, f.y - f.hy);
       if (f.st === 'dead') {
@@ -341,9 +339,15 @@ export class Fight {
   get bossBusy() { return this.boss.dead ? this.deathT !== undefined && !this.defeatedShown : this.tri.engaged; }
   engage() {
     this.tri.reset(); this.tri.engaged = true; this.boss.quiet = true;
-    this.hud.flash('三頭漩渦　The Maelstrom Of Trihead');
     this.boss.play('Roar', 0.2); this.boss.roars++;
-    this.lines?.reset(); this.lines?.group('opening'); this.lines?.fire('combat_start');
+    this.music?.play('boss1'); this.lines?.reset();
+    if (!this.entrance?.begin()) return this.opening();
+    this.swing = this.dash = this.roll = null; this.pc.busy = 0; this.guard(false); this.early.drop();
+  }
+  // 戰鬥開始的名號與開場台詞；有進場特寫時等特寫結束
+  opening() {
+    this.hud.flash('三頭漩渦　The Maelstrom Of Trihead');
+    this.lines?.group('opening'); this.lines?.fire('combat_start');
   }
   disengage() {
     this.tri.reset(); this.boss.quiet = false;
@@ -465,15 +469,12 @@ export class Fight {
     this.updateFoes(dt); this.edges.update(dt, this.camera, innerWidth, innerHeight);
     // Boss 接戰
     const dh = Math.hypot(st.x - hall.x, st.y - hall.y);
-    if (!this.tri.engaged && !this.boss.dead && !this.defeated && !pc.dead && dh < 30) this.engage();
+    if (!this.tri.engaged && !this.boss.dead && !this.defeated && !pc.dead && dh < 30 && this.swing?.kind !== 'leap') { this.engage(); if (this.entrance?.entering) return; } // 大招先打完，兩個特寫不重疊
     if (this.tri.engaged && !this.tri.dead && dh > 62) this.disengage();
     if (this.tri.engaged && !this.tri.dead) for (const e of this.tri.update(dt, () => this.biteTarget())) this.bossEvent(e);
     if (this.bite && this.bite.act.paused && this.tri.exposed[this.bite.head] <= 0) { this.bite.act.paused = false; this.bite = null; }
     if (this.bossFlash > 0 || this.bossFlashOn) { this.bossFlashOn = this.bossFlash > 0; this.bossFlash = Math.max(0, this.bossFlash - dt);
-      if (!this.bossMats) { this.bossMats = []; this.boss.g.traverse((o) => { const mt = o.isMesh && o.material; if (mt && 'emissive' in mt && !this.bossMats.includes(mt)) { mt.userData.flash = { value: 0 }; const prev = mt.onBeforeCompile;
-        mt.onBeforeCompile = (sh, r) => { prev?.call(mt, sh, r); sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
-        const k0 = mt.customProgramCacheKey?.bind(mt); mt.customProgramCacheKey = () => (k0 ? k0() : '') + 'boss-flash-r26'; mt.needsUpdate = true; this.bossMats.push(mt); } }); }
-      for (const mt of this.bossMats) mt.userData.flash.value = (this.bossFlash / 0.12) * 0.35; }
+      this.bossWhite ??= createHitFlash(this.boss.g); this.bossWhite.set((this.bossFlash / 0.12) * 0.35); }
     for (const k in this.biteRings) { const r = this.biteRings[k]; if (r.active) r.progress((r.t += dt) / r.tele); r.update(dt); }
     for (const r of this.foeRings) r.update(dt);
     if (this.waveG.visible) {
@@ -498,7 +499,7 @@ export class Fight {
     for (const p of this.puffs) if (p.t < 1) { p.t += dt; p.m.scale.setScalar(0.5 + p.t * 3.5); p.m.material.opacity = 0.5 * (1 - p.t); if (p.t >= 1) p.m.visible = false; }
     // 玩家死亡與重生
     if (pc.dead) {
-      if (this.deadT === 0) { this.el.dead.classList.add('on'); this.swing = null; this.dash = null; pc.guard(false); if (this.tri.engaged && !this.tri.dead) this.disengage(); }
+      if (this.deadT === 0) { this.el.dead.classList.add('on'); this.swing = null; this.dash = null; pc.guard(false); if (this.tri.engaged && !this.tri.dead) { this.entrance?.lost(); this.disengage(); } }
       this.deadT += dt;
       if (this.deadT > 2.6) { this.deadT = 0; pc.reset(); this.early.drop(); this.el.dead.classList.remove('on'); this.onRespawn?.(); for (const f of this.foes.list) if (f.st !== 'dead' && f.st !== 'idle') { f.st = 'return'; this.ringFor(f, false); } }
     }
@@ -521,16 +522,12 @@ export class Fight {
     for (const k of ['arc', 'leap']) if (e.cds[k]) e.cds[k].textContent = pc.cd[k] > 0 ? pc.cd[k].toFixed(1) : '';
     // Boss 血條
     const tri = this.tri, on = tri.engaged && !tri.dead;
-    e.boss.classList.toggle('on', on || this.bossBusy);
-    if (on || this.boss.dead) {
-      const bars = tri.barsLeft(), cur = (tri.hp - (bars - 1) * tri.barSize) / tri.barSize;
-      e.bHp.style.width = `${Math.max(0, cur) * 100}%`;
-      e.bBars.textContent = `×${bars}`;
-      e.bHeads.innerHTML = ['R', 'M', 'L'].map((k) => {
-        const h = tri.heads[k];
-        return `<span style="border-color:${HEAD_COL[k]}" class="${h.broken ? 'broken' : ''}">${TRIHEAD.name[k]} ${h.broken ? `重生 ${Math.ceil(h.t)}s` : `${Math.ceil((h.hp / tri.headMax) * 100)}%`}</span>`;
-      }).join('');
-      e.bSeal.textContent = tri.sealed ? '右頭破壞中：全身攻擊封印' : tri.act?.type === 'wave' ? '蓄力中！破壞右頭可中斷' : '';
+    if (!on && !this.bossBusy) this.bar.render(null);
+    else {
+      const { share, left } = barView({ now: tri.hp, max: tri.cfg.hpMax, bars: tri.cfg.bars });
+      this.bar.render({ name: '三頭漩渦', share, count: `×${left}`,
+        parts: ['R', 'M', 'L'].map((k) => { const h = tri.heads[k]; return { id: k, color: HEAD_COL[k], off: h.broken, text: `${TRIHEAD.name[k]} ${h.broken ? `重生 ${Math.ceil(h.t)}s` : `${Math.ceil((h.hp / tri.headMax) * 100)}%`}` }; }),
+        note: tri.sealed ? '右頭破壞中：全身攻擊封印' : tri.act?.type === 'wave' ? '蓄力中！破壞右頭可中斷' : '' });
     }
     // 頭部標籤：破綻中顯示部位名；重生前三秒在頸根冒泡
     const wp = new T.Vector3(), s = {};

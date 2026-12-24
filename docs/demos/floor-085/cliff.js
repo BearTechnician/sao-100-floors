@@ -4,7 +4,7 @@ import * as T from '../floor-041/three.module.min.js';
 import { glb } from './glb.js';
 import { NODES, heightAt, rng } from './data.js';
 import { Kit } from './kit.js';
-import { thinProp } from './sight.js';
+import { thinHall } from './sight.js';
 import { Collider } from './collide.js';
 import { addShell, addSolid, layTreads } from './ground.js';
 import { mergeMeshes } from './static-batch.js';
@@ -242,6 +242,13 @@ export function buildHallCliffs(scene, kit, lowSpec, collider) {
   for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + 0.5, x = h9.x + Math.cos(a) * 34.5, y = h9.y + Math.sin(a) * 34.5; P.add('crystal_ground', x, y, hh + 0.3, r() * 6, 1.3); }
   P.solid(collider, /crystal_ground/);
   const meshes = P.build(scene, 'hall', { shadow: false });
+  // 水晶在首領戰會變透；材質和石窟、圓頂共用，所以這裡用自己的一份
+  const own = new Map();
+  for (const q of meshes.filter((o) => /crystal/.test(o.name))) {
+    const m = q.material;
+    if (!own.has(m)) own.set(m, thinHall(Object.assign(m.clone(), { onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey })));
+    q.material = own.get(m);
+  }
   // 金色底座：水晶柱下的冠狀台座（圓台＋一圈尖瓣＋綠寶石），合併成一次繪製
   const k = new Kit();
   for (const v of lights) {
@@ -251,7 +258,7 @@ export function buildHallCliffs(scene, kit, lowSpec, collider) {
     for (let j = 0; j < 8; j++) { const b = (j / 8) * Math.PI * 2; k.add(new T.ConeGeometry(0.42, 1.3, 4), '#e0bb5c', x + Math.cos(b) * 1.5, y + 2.9, z + Math.sin(b) * 1.5, Math.sin(b) * 0.25, 0, -Math.cos(b) * 0.25); }
     k.add(new T.OctahedronGeometry(0.35, 0), '#4fe0c0', x, y + 1.6, z + 1.65);
   }
-  const bases = k.mesh(thinProp(new T.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: '#ffe2a0' })));
+  const bases = k.mesh(thinHall(new T.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: '#ffe2a0' })));
   bases.name = 'hall-crystal-bases'; scene.add(bases); meshes.push(bases);
   // 天井：圓頂頂端的光柱（加色漸層圓錐，交叉數道）
   const top = hh + 2 + 21 * ds, tex = shaftTexture();
@@ -265,6 +272,11 @@ export function buildHallCliffs(scene, kit, lowSpec, collider) {
     g.translate(fx, top, -fy); gs.push(g);
   }
   const shafts = new T.Mesh(mergeGeometries(gs), new T.MeshBasicMaterial({ map: tex, color: new T.Color('#fff0c8').multiplyScalar(1.8), transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
+  // 側邊往外淡出，看不出圓錐的硬邊；只多幾個運算，沒有多一次繪製
+  shafts.material.onBeforeCompile = (s) => {
+    s.vertexShader = 'varying float vSide;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vSide = dot(normalize(normalMatrix * normal), normalize(mvPosition.xyz));');
+    s.fragmentShader = 'varying float vSide;\n' + s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  gl_FragColor.a *= smoothstep(0.25, 0.95, abs(vSide));');
+  };
   shafts.name = 'hall-shafts'; shafts.renderOrder = 3; scene.add(shafts); meshes.push(shafts);
   // 破損列柱：外圈 8 根低多邊形石柱（高度不一）與相鄰柱間的半圓拱（部分斷裂），合併一次繪製
   const ck = new Kit(), cr = rng(77), CR = 34.2, tops = [];
@@ -284,7 +296,7 @@ export function buildHallCliffs(scene, kit, lowSpec, collider) {
     const arc = i % 4 === 1 ? Math.PI * 0.55 : Math.PI; // 每四拱斷一拱
     ck.add(new T.TorusGeometry(span / 2, 0.55, 4, 10, arc), '#b3ad9e', mx, Math.min(p.top, q.top) - 0.2, -my, 0, yaw, 0); // TorusGeometry 在 XY 平面，繞 y 轉到柱間連線
   }
-  const cols = ck.mesh(thinProp(new T.MeshLambertMaterial({ vertexColors: true })));
+  const cols = ck.mesh(thinHall(new T.MeshLambertMaterial({ vertexColors: true })));
   cols.name = 'hall-colonnade'; scene.add(cols); meshes.push(cols);
   return { meshes, crystalPts: lights };
 }
@@ -293,7 +305,7 @@ function shaftTexture() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 128;
   const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128);
   // 上亮下淡：離地 40% 以下已幾乎透明，Boss 不被光柱蓋住
-  g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.35, 'rgba(255,255,255,0.4)'); g.addColorStop(0.6, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 128);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.08, 'rgba(255,255,255,0.8)'); g.addColorStop(0.35, 'rgba(255,255,255,0.4)'); g.addColorStop(0.6, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 128);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
   return t;
 }

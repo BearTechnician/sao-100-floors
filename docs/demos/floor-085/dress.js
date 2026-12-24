@@ -7,6 +7,7 @@ import { SPOTS } from './quest.js';
 import { blobField } from './kit.js';
 import { surfaceAt } from './nature.js';
 import { thinProp, thinWall } from './sight.js';
+import { cloneMaterial, patchMaterial } from '../../shared/anime/patch-material.js';
 import { createWaterMaterial } from '../../shared/water/water-material.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
@@ -217,7 +218,7 @@ diffuseColor.rgb *= mix(1.0, mix(0.5, 1.0, smoothstep(0.8, 0.997, normalize(vWN)
 export function worldMaterial(tex, scale = 5, color = '#ffffff', opts = {}) {
   const { phong, vary, ...rest } = opts;
   const m = phong ? new T.MeshPhongMaterial({ color, ...rest }) : new T.MeshLambertMaterial({ color, ...rest });
-  m.onBeforeCompile = (sh) => {
+  patchMaterial(m, `world ${scale.toFixed(1)}${vary ? ' vary' : ''}`, (sh) => { // 磚的大小寫在程式裡，所以也要寫進名稱，否則不同大小會共用同一支
     sh.uniforms.t_w = { value: tex };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2; varying vec3 vN2;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW2 = (modelMatrix * vec4(transformed, 1.0)).xyz; vN2 = normalize(mat3(modelMatrix) * normal);');
@@ -229,7 +230,7 @@ diffuseColor.rgb *= tw;${vary ? `
 // 低頻色差打散重複：大尺度取樣同一貼圖的亮度
 float lv = dot(texture2D(t_w, vW2.xz / 41.0 + 0.3).rgb, vec3(0.33)) + 0.5 * dot(texture2D(t_w, vW2.xz / 17.0 + 0.7).rgb, vec3(0.33));
 diffuseColor.rgb *= mix(vec3(0.9, 0.88, 0.84), vec3(1.06, 1.04, 1.0), smoothstep(0.55, 1.05, lv));` : ''}`);
-  };
+  });
   return m;
 }
 
@@ -600,7 +601,7 @@ export function buildProps(scene, env, collider, lowSpec) {
     I.add(i % 3 ? 'rock_cluster' : 'rock_spire', x, y, r2() * 6.28, 1.2 + r2() * 1.4);
   }
   // 燈柱、攤位、木桶等擋住主角時變透；材質另存一份，別處的地面與圍邊不受影響
-  const thin = Object.fromEntries(Object.entries(env.mats).map(([k, m]) => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; return [k, thinProp(c)]; }));
+  const thin = Object.fromEntries(Object.entries(env.mats).map(([k, m]) => [k, thinProp(cloneMaterial(m))]));
   const res = I.build(scene, collider, { mat: thin, solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: lowSpec ? false : ['street_lamp', 'stall', 'barrel', 'crate', 'rock_boulder', 'rock_spire', 'rock_cluster'], tag: 'prop', cell: lowSpec ? 24 : 160, whole: lowSpec ? [] : ['street_lamp', 'barrel', 'crate', 'bench', 'shrub_flower', 'shrub_round'] }); // 桌機：這幾種不分格，一次畫完
   return res;
 }

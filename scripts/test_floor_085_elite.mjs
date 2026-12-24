@@ -45,9 +45,9 @@ test('掉落：最常見的那樣必得，稀有的機率 2.5 倍；一般魔物
 });
 
 // ── 真正打一場 ──
-const node = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, dataset: {}, appendChild() {}, append() {}, firstElementChild: { style: {} } });
+const node = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, dataset: {}, setAttribute() {}, replaceChildren() {}, appendChild() {}, append() {}, firstElementChild: { style: {} } });
 async function arena() {
-  globalThis.document ??= { getElementById: node, createElement: node };
+  globalThis.document ??= { getElementById: node, createElement: node, body: node() };
   globalThis.matchMedia ??= () => ({ matches: false }); globalThis.innerWidth ??= 1280; globalThis.innerHeight ??= 720;
   return (await import('../docs/demos/floor-085/fight.js')).Fight;
 }

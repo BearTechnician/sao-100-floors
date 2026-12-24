@@ -57,11 +57,13 @@ SHOTS = [
 ]
 
 
-def wait_ready(page, url=None):
-    """等遊戲設 __f085.ready；冷啟動給 90 秒，逾時重新載入再等一次。"""
+def wait_ready(page, url=None, entrance=False):
+    """entrance：首領的進場特寫照常播；預設當作看過，不擋住其他檢查。等遊戲設 __f085.ready；冷啟動給 90 秒，逾時重新載入再等一次。"""
     for attempt in (0, 1):
         try:
             page.wait_for_function("window.__f085 && window.__f085.ready", timeout=90000)
+            if not entrance:
+                page.evaluate("__f085.entrance.known()")
             return
         except Exception:
             if attempt:
@@ -125,8 +127,8 @@ def phase3(page, out):
     assert ev("Math.hypot(__hm.x - __f085.state.x, __hm.y - __f085.state.y) < 3"), "target drifted out of range"
     ev("window.__fl = 0; (function w() { if (window.__hm.flash > 0) window.__fl = 1; if (!window.__fl) requestAnimationFrame(w); })()")
     page.keyboard.press("KeyJ")
-    wait_game(page, 1.5, "window.__fl === 1 && __hm.hp < __hm.max && !!(__hm.flashMats && __hm.flashMats.length)")
-    fb = ev("[!!(__hm.flashMats && __hm.flashMats.length), window.__fl === 1, __hm.hp < __hm.max]")
+    wait_game(page, 1.5, "window.__fl === 1 && __hm.hp < __hm.max && !!(__hm.white && __hm.white.materials.length)")
+    fb = ev("[!!(__hm.white && __hm.white.materials.length), window.__fl === 1, __hm.hp < __hm.max]")
     assert all(fb), f"no hit feedback {fb}"
     for _ in range(16):
         page.keyboard.press("KeyJ"); wait_game(page, 0.25, f"__f085.fight.kills > {k0}")

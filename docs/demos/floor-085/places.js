@@ -1,9 +1,10 @@
 // 尼德拉特城鎮、五個野外區地標、石窟入口與兩個佔位房間（簡化幾何，同材質合併）
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ROUTE, heightAt, rng, routeDist } from './data.js';
-import { Kit, G, LIFT, onFloor, roofGeo, arch } from './kit.js';
+import { Kit, G, LIFT, onFloor, poolLight, roofGeo, arch } from './kit.js';
 import { HALL } from './ground.js';
 import { worldMaterial, GRASS_HOLES } from './dress.js';
+import { patchMaterial } from '../../shared/anime/patch-material.js';
 import { thinWall } from './sight.js';
 import { SPOTS } from './quest.js';
 
@@ -188,8 +189,8 @@ export function buildCave(scene, col, ground) {
   k.add(new T.CylinderGeometry(14, 14, 0.4, 32), '#2c7c96', h9.x, hh + 0.45, -h9.y);
   const mat = ground ? thinWall(worldMaterial(ground.rockface, 6, '#ffffff', { vertexColors: true })) : new T.MeshLambertMaterial({ vertexColors: true });
   // 目標卡 sluice R6：圓形石室地面中心亮、往石欄壓暗；靠欄濕線與零星水窪；石欄頂面提亮成舞台邊
-  { const prev = mat.onBeforeCompile, cx = s8.x.toFixed(2), cz = (-s8.y).toFixed(2), top = (sh + 2.2).toFixed(2), fl = (sh + 0.35).toFixed(2);
-    mat.onBeforeCompile = (S, r) => { prev?.call(mat, S, r); if (!S.fragmentShader.includes('vW2')) return;
+  { const cx = s8.x.toFixed(2), cz = (-s8.y).toFixed(2), top = (sh + 2.2).toFixed(2), fl = (sh + 0.35).toFixed(2);
+    patchMaterial(mat, 'sluice-r30', (S) => { if (!S.fragmentShader.includes('vW2')) return;
       S.fragmentShader = S.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = outgoingLight * sluiceK + sluiceAdd;\n#include <opaque_fragment>').replace('#include <color_fragment>', `#include <color_fragment>
 vec3 sluiceK = vec3(1.0), sluiceAdd = vec3(0.0);
 { float d = distance(vW2.xz, vec2(${cx}, ${cz})); float sz = 1.0 - step(21.5, d); float ny = normalize(vN2).y;
@@ -227,9 +228,8 @@ vec3 sluiceK = vec3(1.0), sluiceAdd = vec3(0.0);
     float cap = step(0.6, ny) * step(${top} - 0.5, vW2.y);
     diffuseColor.rgb *= mix(mix(0.5, 1.0, step(0.6, ny)) * vec3(0.9, 0.95, 1.05), vec3(1.0), cap) * (1.0 - floorF) + floorF;
     sluiceK *= mix(1.0, 0.72, cap * (1.0 - floorF)); // 前景石欄頂壓暗（光照後才看得出）
-  } }`); };
-    const pk = mat.customProgramCacheKey?.bind(mat); mat.customProgramCacheKey = () => (pk ? pk() : '') + 'sluice-r30'; }
-  const cave = k.mesh(mat); cave.name = 'cave'; cave.receiveShadow = true;
+  } }`); }); }
+  const cave = k.mesh(poolLight(mat)); cave.name = 'cave'; cave.receiveShadow = true;
   const lamps = glow.mesh(new T.MeshBasicMaterial({ vertexColors: true }));
   const swirl = new T.Group();
   for (let i = 0; i < 4; i++) {

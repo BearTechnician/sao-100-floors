@@ -5,8 +5,10 @@ import { SPOTS } from './quest.js';
 import { NODES, ROUTE, heightAt, rng, routeDist, nearestNode, caveDist } from './data.js';
 import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
 import { Instancer, nearSpot, mergeGeos, worldMaterial } from './dress.js';
-import { Kit, G, LIFT, glowTexture, blobField, hallDisc, onFloor } from './kit.js';
+import { thinHall } from './sight.js';
+import { poolLight, Kit, G, LIFT, glowTexture, blobField, hallDisc, onFloor } from './kit.js';
 import { HALL } from './ground.js';
+import { patchMaterial } from '../../shared/anime/patch-material.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const yawTo = (fx, fy) => Math.atan2(fx, -fy);
@@ -60,7 +62,7 @@ export function buildPlazaDress(scene, env, lowSpec) {
   const band = carvedBand(), out = [];
   const side = new T.MeshLambertMaterial({ map: band, color: '#a89a86' }); // 目標卡 plaza P0：立面壓暗、石沿提亮
   const top = worldMaterial(env.ground.flagstone, 2.6, '#fff4e2', { vary: true }); // 目標卡 plaza P1
-  { const prev = top.onBeforeCompile; top.onBeforeCompile = (S, r) => { prev.call(top, S, r); S.fragmentShader = S.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { patchMaterial(top, 'plaza', (S) => { S.fragmentShader = S.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 // plaza P1 R8: dappled tree shade on the outer ring, kept off the gate-front channel
 { float rr = length(vW2.xz); float ring = smoothstep(12.0, 15.0, rr) * (1.0 - smoothstep(23.0, 23.6, rr));
   ring *= 1.0 - (1.0 - smoothstep(2.5, 5.0, abs(vW2.x))) * step(0.0, vW2.z);
@@ -68,7 +70,7 @@ export function buildPlazaDress(scene, env, lowSpec) {
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.55, 0.58, 0.68), ring * smoothstep(0.1, 0.4, ck));
   // R17 plaza P1：鋪石低頻色差（暖黃／灰白／淺赭三群），打散重複感
   float lv = sin(vW2.x * 0.21 + sin(vW2.z * 0.17) * 1.6) * sin(vW2.z * 0.19 - vW2.x * 0.07) + 0.35 * sin(vW2.x * 0.53 + vW2.z * 0.47);
-  diffuseColor.rgb *= mix(vec3(0.9, 0.9, 0.93), vec3(1.08, 1.0, 0.86), smoothstep(-0.5, 0.5, lv)) * (0.94 + 0.08 * sin(vW2.x * 1.37 - vW2.z * 1.11)); }`); }; }
+  diffuseColor.rgb *= mix(vec3(0.9, 0.9, 0.93), vec3(1.08, 1.0, 0.86), smoothstep(-0.5, 0.5, lv)) * (0.94 + 0.08 * sin(vW2.x * 1.37 - vW2.z * 1.11)); }`); }); }
   const tiers = new T.Group(); tiers.name = 'plaza';
   // 三層台階合成一個網格兩個材質群組（側面雕紋以 UV 拉長取代各自的貼圖 repeat；底蓋看不到，捨去）
   const tg = [];
@@ -246,22 +248,20 @@ export function buildHallDress(scene, env, lowSpec, collider) {
     worldMaterial(env.ground.flagstone, 2.2, '#6f7f86', { phong: true, shininess: 70, specular: '#6f8f98', vary: true })); // 目標卡 hall P1：打散濕石高光
   floor.position.set(h9.x, hh + 0.42, -h9.y); floor.receiveShadow = true; floor.name = 'hall-floor';
   // R17 hall P1：濕石高光斷開——灰階水漬遮罩，水漬處冷青反光＋細閃點，乾處略暗
-  { const fm = floor.material, prev = fm.onBeforeCompile;
-    fm.onBeforeCompile = (S, r) => { prev?.call(fm, S, r); if (!S.fragmentShader.includes('vW2')) return;
+  { patchMaterial(floor.material, 'hall-wet-r17', (S) => {
       S.fragmentShader = S.fragmentShader.replace('#include <opaque_fragment>', `{ vec2 p = vW2.xz;
   float wn = sin(p.x * 0.31 + sin(p.y * 0.23) * 2.1) * sin(p.y * 0.27 + sin(p.x * 0.19) * 1.9) + 0.4 * sin(p.x * 0.83 - p.y * 0.61);
   float wet = smoothstep(0.25, 0.7, wn);
   float gl = sin(p.x * 6.1 + sin(p.y * 4.3) * 2.0) * sin(p.y * 5.7 + sin(p.x * 3.9) * 2.0);
   outgoingLight = outgoingLight * mix(0.82, 1.05, wet) + wet * (vec3(0.012, 0.04, 0.05) + smoothstep(0.86, 0.97, gl) * vec3(0.1, 0.26, 0.28)); }
-#include <opaque_fragment>`); };
-    const pk = fm.customProgramCacheKey?.bind(fm); fm.customProgramCacheKey = () => (pk ? pk() : '') + 'hall-wet-r17'; }
-  // 發光環紋：同心圓、刻度、符文與放射線
+#include <opaque_fragment>`); }); }
+  poolLight(floor.material);
+  // 地上的水位刻度：一圈圈水位線與長短刻度，像石頭上的量水標；不畫像字或法陣的記號
   const glyph = canvasTex(1024, 1024, (x, w) => {
     const c = w / 2; x.translate(c, c); x.strokeStyle = '#ffffff'; x.fillStyle = '#ffffff';
     for (const [rad, lw] of [[500, 6], [470, 2], [380, 5], [350, 2], [250, 4], [228, 2], [150, 3]]) { x.lineWidth = lw; x.beginPath(); x.arc(0, 0, rad, 0, 6.29); x.stroke(); }
     for (let i = 0; i < 96; i++) { const a = (i / 96) * 6.283; x.lineWidth = i % 4 ? 2 : 4; x.beginPath(); x.moveTo(Math.cos(a) * 470, Math.sin(a) * 470); x.lineTo(Math.cos(a) * (i % 4 ? 452 : 430), Math.sin(a) * (i % 4 ? 452 : 430)); x.stroke(); }
-    for (let i = 0; i < 24; i++) { x.save(); x.rotate((i / 24) * 6.283); x.translate(0, -300); x.lineWidth = 3; x.beginPath(); x.moveTo(-12, 14); x.lineTo(0, -16); x.lineTo(12, 14); x.moveTo(-8, 2); x.lineTo(8, 2); x.stroke(); x.restore(); }
-    for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.283 - Math.PI / 2; x.lineWidth = 4; x.beginPath(); x.moveTo(Math.cos(a) * 150, Math.sin(a) * 150); x.lineTo(Math.cos(a) * 500, Math.sin(a) * 500); x.stroke(); }
+    for (let i = 0; i < 72; i++) { const a = (i / 72) * 6.283, r = i % 6 ? 302 : 284; x.lineWidth = i % 6 ? 2 : 4; x.beginPath(); x.moveTo(Math.cos(a) * 316, Math.sin(a) * 316); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); x.stroke(); }
   }, false);
   const ring = new T.Mesh(hallDisc(22), onFloor(new T.MeshBasicMaterial({ map: glyph, color: new T.Color('#3fe6ff').multiplyScalar(2.2), transparent: true, opacity: 0.75, blending: T.AdditiveBlending, toneMapped: false })));
   // 外圈兩階低台（向外下降）與金色嵌環
@@ -276,7 +276,7 @@ export function buildHallDress(scene, env, lowSpec, collider) {
   const inlay = gk.mesh(new T.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: '#c8b890', emissive: '#000000', polygonOffset: true, polygonOffsetFactor: -2 }));
   inlay.name = 'hall-inlay'; scene.add(tiers, inlay); out.push(tiers, inlay);
   ring.position.set(h9.x, hh, -h9.y); ring.name = 'hall-glyph'; ring.renderOrder = 2;
-  { const st = canvasTex(128, 128, (x, w, h) => { const g = x.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, '#1c1c1c'); g.addColorStop(0.55, '#3a3a3a'); g.addColorStop(0.8, '#9a9a9a'); g.addColorStop(1, '#ffffff'); x.fillStyle = g; x.fillRect(0, 0, w, h); }); // R19：盤身陰影改乘法混合（光照後壓暗），衰減收緊在身下
+  { const st = canvasTex(128, 128, (x, w, h) => { const g = x.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, '#1c1c1c'); g.addColorStop(0.5, '#3a3a3a'); g.addColorStop(0.68, '#8f8f8f'); g.addColorStop(0.86, '#ffffff'); x.fillStyle = g; x.fillRect(0, 0, w, h); }); // R19：盤身陰影改乘法混合（光照後壓暗），衰減收緊在身下，站到牠身邊的主角背後不再是全黑
     const sh = new T.Mesh(new T.CircleGeometry(12, 40).rotateX(-Math.PI / 2), onFloor(new T.MeshBasicMaterial({ map: st, transparent: true, blending: T.MultiplyBlending, premultipliedAlpha: true, fog: false }))); sh.position.set(h9.x + 1.5, hh + HALL.inner + LIFT, -(h9.y - 3)); sh.renderOrder = 3; sh.name = 'hall-coil-shadow'; scene.add(sh); out.push(sh); }
   // 旗幟：深藍底、金邊、水晶紋
   const bt = canvasTex(128, 320, (x, w, h) => {
@@ -286,7 +286,7 @@ export function buildHallDress(scene, env, lowSpec, collider) {
     x.fillStyle = '#5fe0d0'; x.beginPath(); x.moveTo(w / 2, 90); x.lineTo(w / 2 + 22, 150); x.lineTo(w / 2, 220); x.lineTo(w / 2 - 22, 150); x.closePath(); x.fill();
     x.strokeStyle = '#c9a14a'; x.lineWidth = 3; x.beginPath(); x.arc(w / 2, 155, 44, 0, 6.29); x.stroke();
   });
-  const bm = new T.MeshLambertMaterial({ map: bt, transparent: true, alphaTest: 0.5, side: T.DoubleSide, emissive: '#101820' });
+  const bm = new T.MeshLambertMaterial({ map: bt, transparent: true, alphaTest: 0.5, side: T.DoubleSide, emissive: '#101820' }); thinHall(bm);
   const banners = new T.InstancedMesh(new T.PlaneGeometry(2.6, 6.5), bm, 8), m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8, x = h9.x + Math.cos(a) * 33.2, y = h9.y + Math.sin(a) * 33.2;
@@ -315,7 +315,7 @@ export function buildHallDress(scene, env, lowSpec, collider) {
     // 斷垣碎塊
     if (top < 12) { const s = 1.2 + wr(); wk.add(G.dodec, '#7f7a6c', ...P(RW - 1.6, hh + 0.5), wr(), wr(), 0, s); collider.addCircle(h9.x + Math.cos(a) * (RW - 1.6), h9.y + Math.sin(a) * (RW - 1.6), s, 'rock'); }
   }
-  const ruins = wk.mesh(worldMaterial(env.ground.flagstone, 3.2, '#c8c2b4', { vertexColors: true }));
+  const ruins = wk.mesh(thinHall(worldMaterial(env.ground.flagstone, 3.2, '#c8c2b4', { vertexColors: true }))); // 主角貼牆時鏡頭退到牆後，近的這段牆變透
   ruins.name = 'hall-ruin-walls'; ruins.receiveShadow = true; scene.add(ruins); out.push(ruins);
   const lights = [];
   for (const a of [0.9, 0.9 + Math.PI]) {

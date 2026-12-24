@@ -18,7 +18,7 @@ import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, bu
 import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud } from './hud.js';
 import { Collider } from './collide.js';
-import { Kit, LIFT, blobShadow, hallDisc, onFloor } from './kit.js';
+import { Kit, LIFT, heroPool, blobShadow, hallDisc, onFloor } from './kit.js';
 import { loadModels, placeBuildings, Foes, Boss } from './models.js';
 import { sideGoals } from './goals.js';
 import { Quest, SLUICE, INN_PRICE, SPOTS as QSPOTS, minimapPois } from './quest.js';
@@ -42,10 +42,12 @@ import { attachFrame } from './hud-frame.js';
 import { openFloorSave, loadExp, saveExp, KEYS, FILE } from './save.js';
 import { SavePanel } from './save-panel.js';
 import { createHeroBurst } from './burst.js';
+import { createBossEntrance } from './entrance.js';
 import { createPace } from './pace.js';
 import { lookOf } from './look.js';
 import { updateSight } from './sight.js';
-import { lightPeople, lightBeast, setPeopleLight } from '../../shared/anime/people-light.js';
+import { createHallView } from './fight-view.js';
+import { lightPeople, lightLead, lightBeast, setPeopleLight, setLeadLight } from '../../shared/anime/people-light.js';
 import { createTargetOutline } from '../../shared/outline/target.js';
 import { createDynres, enabled as dynresOn } from '../../shared/dynres/dynres.js';
 import { initialQuality, sampleQuality } from '../../shared/dynres/quality.js';
@@ -181,7 +183,7 @@ const cliffKit = await loadCliffKit(lowSpec);
 const gateKit = await loadGateKit(lowSpec, cliffKit.cache);
 cliffKit.materials = [...cliffKit.cache.values()];
 const grottoSet = buildGrottoCliffs(scene, cliffKit, lowSpec, collider, gateKit);
-const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider);
+const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider), hallShafts = hallCliffs.meshes.find((m) => m.name === 'hall-shafts');
 // P2 近景道具：依區域整組顯示
 { const p2 = await buildP2Props(scene, lowSpec, trees, terrain, collider), N = (id) => NODES.find((n) => n.id === id);
   pieces.push({ at: [N('hall').x, N('hall').y], r: lowSpec ? 90 : 200, list: p2.hall }, { at: [N('lake').x, N('lake').y], r: lowSpec ? 120 : 200, list: p2.lake },
@@ -390,9 +392,21 @@ if (hero) for (const [k, run] of [['attack', () => hero.attack()], ['skill', (id
 for (const f of foes.list) f.g.traverse((o) => { if (o.isMesh) lightBeast(o.material); });
 fight.useElites(fieldElites({ store, want: params.get('elites') })); // 「名字 [菁英]」，每次出現時擲一次（elites.js）
 const farHero = lowSpec && new FarHero();
-if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => { lightPeople(h.holder); farHero && farHero.add(h.holder); }).catch(() => {});
+if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => { lightLead(h.holder); farHero && farHero.add(h.holder); }).catch(() => {});
 // 音速衝擊鍵（L）的特寫：先停住戰鬥、喊出招式名，再出招（burst.js，共用 docs/shared/burst）
-const burst = hero ? createHeroBurst({ fight, hero, foes, boss, state, collider, heightAt: groundAt, canvas: renderer.domElement }) : null;
+const burst = hero ? createHeroBurst({ chief: { view: () => entrance.view() }, fight, hero, foes, boss, state, collider, heightAt: groundAt, canvas: renderer.domElement }) : null;
+const entrance = createBossEntrance({ fight, boss, state, top: (x, y) => Math.max(meshTop(x, y), groundAt(x, y)), win: window });
+// 手機的石廳沒有桌機那兩盞點光，首領近看幾乎全黑：特寫時把現有的日光移到鏡頭上方當正面光，結束就還原顏色（位置與強度本來就每幀重算）。只改數值，不多一盞燈、不重編著色器
+const CHIEF_LIGHT = { sun: 1.7, sunColor: new T.Color('#a4e8c4'), hemi: 1.4, sky: new T.Color('#a0d0c8'), ground: new T.Color('#3f8a68') }, lit = [sun.color, hemi.color, hemi.groundColor];
+let usual = null;
+function chiefLight(on) {
+  if (!on) { usual?.forEach((c, i) => lit[i].copy(c)); usual = null; return; }
+  const at = boss.g.position, L = CHIEF_LIGHT;
+  usual ??= lit.map((c) => c.clone());
+  sun.color.copy(L.sunColor); hemi.color.copy(L.sky); hemi.groundColor.copy(L.ground); sun.intensity = L.sun; hemi.intensity = L.hemi;
+  sun.target.position.set(at.x, at.y + 9, at.z); sun.position.set(camera.position.x, at.y + 18, camera.position.z);
+}
+const cutting = () => entrance.entering || !!burst?.cutting; // 任一種特寫播放中：戰鬥與主角停住
 // 翻滾的起步、背著地與起身：各一次腳步聲與少量塵土或水花。每次 [走到幾成、幾團]
 const bladeLight = hero && createBladeLight({ scene, camera, low: lowSpec, calm: still.matches, onCut: (heavy, thrust) => sfx.strike.swing(hero.id, heavy, thrust) }); // 劍光與斬痕（blade-light.js，共用 sword-trail）
 if (hero) fight.onCut = (p, dx, dz, heavy) => bladeLight.hit(new T.Vector3(p.x, p.y, p.z), dx, dz, hero.id, heavy);
@@ -489,6 +503,7 @@ let returnSeen = store.getItem(KEYS.returnSeen) === '1';
 let stepPhase = 0;
 const TALL = new Set(['cliff', 'ruin', 'grotto']);
 let camRoom = 99;
+const hallView = createHallView({ camera, state, fight, boss, collider, ground: groundAt }); // 首領戰的鏡頭與介面
 const foot = { x: 1e9, y: 0, h: 0, off: 0 };
 
 // 倒下或重新整理之後從哪裡站起來：石廳退到前一站
@@ -511,8 +526,10 @@ const GRADES = [
   { id: 'lake', night: true, r: 160, tint: [0.86, 0.98, 1.12], sat: 0.86, con: 1.0, vig: 0.6, hemi: 1.0, sun: 1.5 },
   { id: 'sluice', r: 60, tint: [0.9, 0.96, 1.1], sat: 0.85, con: 1.05, vig: 0.5, hemi: 1.0, sun: 0.9 },
   { id: 'grotto', r: 60, tint: [0.93, 0.98, 1.05], sat: 0.86, con: 1.05, vig: 0.7, hemi: 0.9, sun: 0.95 },
-  { id: 'maze', sky: [0.62, 0.92, 1.45], r: 120, tint: [0.98, 1.0, 1.04], sat: 1.05, con: 1.1, vig: 0.7, hemi: 0.8, sun: 1.15 },
-  { id: 'bounty', r: 140, tint: [0.98, 1.0, 0.97], sat: 0.87, con: 1.06, vig: 0.7, hemi: 0.88, sun: 1.0 },
+  { id: 'maze', night: true, sky: [0.62, 0.92, 1.45], r: 120, tint: [0.98, 1.0, 1.04], sat: 1.05, con: 1, vig: 0.6, hemi: 1.9, sun: 1.7 }, // 樹下的夜晚：地面提亮，黑衣才襯得出來
+  { id: 'bounty', night: true, r: 140, tint: [0.98, 1.0, 1.02], sat: 0.87, con: 1, vig: 0.6, hemi: 1.5, sun: 1.5 },
+  { id: 'maze', night: false, sky: [0.62, 0.92, 1.45], r: 120, tint: [0.98, 1.0, 1.04], sat: 1.05, con: 1.1, vig: 0.7, hemi: 0.8, sun: 1.15 },
+  { id: 'bounty', night: false, r: 140, tint: [0.98, 1.0, 0.97], sat: 0.87, con: 1.06, vig: 0.7, hemi: 0.88, sun: 1.0 },
   { id: 'passage', r: 120, tint: [0.97, 1.0, 1.02], sat: 0.9, con: 1.05, vig: 0.65, hemi: 0.92, sun: 1.0 },
   { id: 'nidrat', night: false, r: 140, tint: [1, 1, 0.98], sat: 0.93, con: 1.04, vig: 0.6, hemi: 0.94, sun: 1.0 },
 ];
@@ -795,7 +812,7 @@ function frame() {
   fitView();
   // 移動（相對鏡頭方向）
   const [fx, fy] = inputVec();
-  const mm = burst?.cutting ? 0 : fight.moveMul();
+  const mm = cutting() ? 0 : fight.moveMul();
   const mag = Math.min(1, Math.hypot(fx, fy)) * (mm > 0 ? 1 : 0);
   if (mag > 0.08) {
     unstick();
@@ -812,11 +829,13 @@ function frame() {
   }
   const reading = story.open || hud.open || journal.open || shopUI.open || !!life.open;
   if (reading || photo?.busy) fight.early.drop(); // 開著對話、選單或合照時，先前早按的動作作廢
-  burst?.update(dt, reading);
-  if (!burst?.cutting && !(reading && !fight.tri.engaged)) fight.update(dt, t); // 大招特寫期間戰鬥暫停；野外看對話或選單時也停，不會邊看邊挨打
+  if (!reading) entrance.update(dt);
+  burst?.update(dt, reading || entrance.entering);
+  if (!cutting() && !(reading && !fight.tri.engaged)) fight.update(dt, t); // 特寫期間戰鬥暫停；野外看對話或選單時也停，不會邊看邊挨打
+  burst?.draw(reading);
   if (fight.exp !== savedExp) saveExp(store, savedExp = fight.exp);
   story.update(dt, t); sylvern.update(dt);
-  potions.update(dt);
+  if (!entrance.entering) potions.update(dt);
   { const k = potions.pick(), n = k ? bag.count(POTIONS[k].id) : 0, cd = Math.ceil(potions.cooldown); potionBtn.classList.toggle('off', !k); potionN.textContent = cd ? `${cd}s` : k ? `×${n}` : ''; }
   if (life.update() && !story.near && !story.open) { const p = document.getElementById('prompt'); p.classList.add('on'); p.textContent = `E　${life.label(life.near)}`; lifePrompt = true; } else if (lifePrompt && !story.near) { document.getElementById('prompt').classList.remove('on'); lifePrompt = false; }
   loot.update(dt, t, state.x, state.y);
@@ -834,7 +853,7 @@ function frame() {
   player.position.set(state.x, ph + (!hero && mag > 0.08 && !fight.roll ? Math.abs(Math.sin(t * 10)) * 0.06 : 0), -state.y);
   player.rotation.y = -state.yaw;
   rollContacts(ph);
-  hero?.update(dt, { time: t, fighting: fight.pc.guarding || !!fight.swing || !!burst?.cutting, roll: burst?.cutting ? null : fight.roll, tight, slope });
+  hero?.update(dt, { time: t, fighting: fight.pc.guarding || !!fight.swing || cutting(), roll: cutting() ? null : fight.roll, tight, slope });
   }
   // 鏡頭
   // 鏡頭被地形擋住時往角色拉近（谷道、岩壁）
@@ -878,19 +897,21 @@ function frame() {
   blds.dark.material.opacity = Math.max(0, Math.min(1, (Math.hypot(camera.position.x - blds.dark.position.x, camera.position.z - blds.dark.position.z) - 9) / 6)); blds.dark.visible = blds.dark.material.opacity > 0; // 走近石門：漆黑的門洞淡出，露出後面的路
   camera.position.set(cx, ch, -cy);
   camera.lookAt(state.x, ph + 1.5, -state.y);
-  if (burst?.cutting) burst.aim(camera, ph); // 特寫鏡頭
+  hallView.update(dt, { off: !!photo?.busy, cut: entrance.entering, holding: drags.size > 0 });
+  if (entrance.entering) entrance.aim(camera); else if (burst?.cutting) burst.aim(camera, ph); // 特寫鏡頭
   camera.updateMatrixWorld();
   rollDust.update(dt, camera);
-  bladeLight?.update(burst?.cutting ? 0 : dt, hero.id, photo?.busy ? () => null : hero.blade);
-  { const v = feel.step(dt, hud.open || story.open || !!burst?.cutting); camera.position.x += v.x; camera.position.y += v.y; camera.position.z += v.z; camera.rotateZ(v.roll); }
+  bladeLight?.update(cutting() ? 0 : dt, hero.id, photo?.busy ? () => null : hero.blade);
+  { const v = feel.step(dt, hud.open || story.open || cutting()); camera.position.x += v.x; camera.position.y += v.y; camera.position.z += v.z; camera.rotateZ(v.roll); }
   photo?.update(dt); // 合照：鏡頭與三人姿勢，在本層鏡頭之後；下面的距離剔除用合照鏡頭
   if (photo?.busy) photoTrim.update();
   townsfolk.update(player.position, gameHour(state.night), dt, standing);
+  hallView.tags();
   shud?.hp(fight.pc.hp, PLAYER.hp);
   skyset.follow(camera);
   sun.position.set(state.x + SUN_DIR.x * 150, ph + SUN_DIR.y * 150, -state.y + SUN_DIR.z * 150); sun.target.position.set(state.x, ph, -state.y);
   { const g = story.target(), id = g === QSPOTS.plate ? 'plate' : g === QSPOTS.lever || g === QSPOTS.spyLever ? 'lever' : null; goalGlow.update(id && Math.hypot(state.x - g.x, state.y - g.y) < 40 ? id : null, dt, story.open || hud.open || !!photo?.busy); }
-  updateSight(player.position, dt, { indoors: inTunnel || Math.hypot(state.x - NODES[8].x, state.y - NODES[8].y) < 40, on: !photo?.busy });
+  updateSight(player.position, dt, { indoors: inTunnel || Math.hypot(state.x - NODES[8].x, state.y - NODES[8].y) < 40, on: !photo?.busy, foe: hallView.foe });
   moon.position.set(camera.position.x + 240, camera.position.y + 320, camera.position.z - 420); moon.lookAt(camera.position);
   water.userData.uni.uMoon.value.set(240, 320, -420).normalize();
   moonStreak.visible = state.night && water.visible && Math.hypot(state.x - NODES[4].x, state.y - NODES[4].y) < 240;
@@ -906,7 +927,7 @@ function frame() {
   zones.foam.visible = Math.hypot(camera.position.x - NODES[5].x, -camera.position.z - NODES[5].y + 36) - 50 < scene.fog.far;
   farBuildings?.update(camera.position);
   if (lowSpec) { farFolk ||= story.folk?.length && new FarFolk([...Object.values(story.npcs), ...story.folk].map((n) => n.g)); farFolk?.update?.(camera.position);
-    farHero.update(viewH * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360) * camera.position.distanceTo(player.position)), !!photo?.busy || !!burst?.cutting); }
+    farHero.update(viewH * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360) * camera.position.distanceTo(player.position)), !!photo?.busy || cutting()); }
   // 霧團逐一繪製（每團一次呼叫）：只畫 180 公尺內，城鎮街景不再算到霧林道的 40 多團
   // 目標卡 shroud P0：近處霧團（22 公尺內）不擋樹人與玩家
   { // 目標卡 shroud P0：最近的樹人背後留一塊亮霧，把輪廓從背景分出來
@@ -926,6 +947,7 @@ function frame() {
     hallSet.ring.material.opacity = (0.6 + Math.sin(t * 1.6) * 0.15) * (1 - 0.94 * hallDim);
   }
   rays.visible = !state.night;
+  hallShafts.material.opacity = entrance.entering ? 0.12 : 0.6; if (entrance.entering) hallSet.ring.visible = false; if (life.mesh) life.mesh.visible = !entrance.entering; // 首領特寫：天井光柱調淡，不蓋住頭；地上的環紋與遠處的生活技能標記不入鏡
   lamps.update(player.position);
   for (const m of tunnel.meshes) m.visible = m.boundingSphere.center.distanceTo(camera.position) < look.tunnel;
   water.visible = Math.hypot(camera.position.x - 160, -camera.position.z - 780) < scene.fog.far + 260;
@@ -958,12 +980,12 @@ function frame() {
     const h9 = NODES[8], w = Math.max(0, Math.min(1, (70 - Math.hypot(state.x - h9.x, state.y - h9.y)) / 30));
     if (state.night) { hemi.intensity = 1.0; sun.intensity = 0.45; scene.fog.color.set('#122a44'); scene.fog.near = 22; scene.fog.far = FAR * 0.5; }
     if (w > 0) {
-      hemi.intensity *= 1 - 0.78 * w; sun.intensity *= 1 - 0.9 * w;
+      hemi.intensity *= 1 - (lowSpec ? 0.45 : 0.78) * w; sun.intensity *= 1 - 0.9 * w;
       scene.fog.color.lerp(hallFog, w); scene.fog.near = scene.fog.near * (1 - w) + 18 * w; scene.fog.far = scene.fog.far * (1 - w) + 140 * w;
     }
     for (const l of hallSet.lights) l.intensity = 40 + 110 * w;
     hallGlow.visible = w > 0;
-    setPeopleLight(state.night ? 1 : w);
+    setPeopleLight(state.night ? 1 : w); setLeadLight(state.night ? 1 : w); heroPool.value.set(state.x, -state.y, 0, w); // 主角在暗的石廳裡輪廓有光，黑衣仍是黑的
   }
   { // R29 分區打光與調色：依玩家離各節點距離混合（不加模型、不加燈，桌機走後製、手機只調光強）
     const u = post.comp.uniforms, acc = { sky: [0, 0, 0], tint: [0, 0, 0], sat: 0, vig: 0, con: 0, hemi: 0, sun: 0 }; let tw = 0;
@@ -976,7 +998,8 @@ function frame() {
     }
     const k = Math.min(1, tw), d = tw > 0 ? 1 / tw : 0, mx = (a, b) => b * (1 - k) + a * d * k;
     u.tint.value.set(mx(acc.tint[0], 1), mx(acc.tint[1], 1), mx(acc.tint[2], 1));
-    u.sat.value = mx(acc.sat, 1); u.vig.value = mx(acc.vig, 0.45); u.con.value = mx(acc.con, 1);
+    u.sat.value = mx(acc.sat, 1); u.vig.value = mx(acc.vig, 0.45);
+    u.con.value = state.night ? 1 : mx(acc.con, 1); // 加對比會把低於約 0.04 的亮度全切成黑：夜晚的地面與黑衣都在那以下，筆電因此看不見主角（手機沒有這道後製）
     hemi.intensity *= mx(acc.hemi, 1); sun.intensity *= mx(acc.sun, 1);
     skyset.sky.material.color.setRGB(mx(acc.sky[0], 1), mx(acc.sky[1], 1), mx(acc.sky[2], 1)); // R31：迷樹天空偏藍、提亮
     // 天氣（weather.js）：洞裡、圓廳與石窟谷道有岩頂，不下雨
@@ -990,6 +1013,7 @@ function frame() {
   if (!(fight.tri.engaged && !fight.tri.dead)) music.play(zoneTrack(node.id));
   hud.update(state, state.yaw, node, inZone);
   face.update(dt);
+  if (lowSpec) chiefLight(entrance.entering);
   post.render(scene, camera);
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 1) { fpsEl.textContent = `${Math.round(fpsN / fpsAcc)} fps · ${stats().calls} calls · ${(stats().triangles / 1000).toFixed(1)}k tris`; fpsAcc = fpsN = 0; }
@@ -1004,7 +1028,7 @@ live.hud = hud; if (store.problem()) hud.flash(store.problem());
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), nodes: NODES, setNight, hud,
-  hero, burst, switchHero, photo, townsfolk, weather, photoEstimate: () => photoEstimate, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, store, life, LIFE_DATA, tools, potions, usePotion,
+  hero, burst, entrance, hallView, switchHero, photo, townsfolk, weather, photoEstimate: () => photoEstimate, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, store, life, LIFE_DATA, tools, potions, usePotion,
   blocked: (x, y) => collider.blocked(x, y, 0.4), ground: groundAt, canClimb,
   get gameTime() { return gameTime; },
   get quality() { return { level, trim, scale: dynres.scale, ratio: renderer.getPixelRatio(), fixed: fixedLevel, ...look }; },

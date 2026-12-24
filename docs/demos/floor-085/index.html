@@ -46,14 +46,6 @@ body.night header,body.night .btns button{border-color:rgba(160,200,255,.45)}
 #spfill{background:#4fb6ff}
 #pbar .row{display:flex;justify-content:space-between;color:#d8e8ee}
 #pstatus{color:#ffb4a0;min-height:14px}
-#bossbar{position:fixed;left:0;top:12px;box-sizing:border-box;width:min(520px,60vw);padding:8px 12px;display:none;z-index:5}
-#bossbar.on{display:block}
-#bossbar h3{margin:0;font-size:14px;display:flex;justify-content:space-between}
-#bhpfill{background:#d8434a}
-#bheads{display:flex;gap:6px;font-size:12px;flex-wrap:wrap}
-#bheads span{border:2px solid;border-radius:6px;padding:1px 6px}
-#bheads span.broken{opacity:.55;text-decoration:line-through}
-#bseal{font-size:12px;color:#9dff9a;min-height:14px}
 #foebar{position:fixed;left:0;top:0;width:100px;height:6px;background:rgba(0,0,0,.5);border-radius:3px;display:none;pointer-events:none}
 #foebar i{display:block;height:100%;background:#e04a3a}
 #foebar::before{content:attr(data-name);position:absolute;top:-15px;left:0;font-size:11px;white-space:nowrap;text-shadow:0 1px 2px #000}
@@ -119,12 +111,10 @@ body.touch :is(.btns,#mapview,#life,#shop,#journal) kbd{display:none}
 /* 介面用第 24 層同一套共用外框（hud-frame.js）。本層原本的按鈕列、搖桿、動作鍵、標題框、HP 條與任務追蹤只留著給程式讀寫，不顯示 */
 :is(.btns,#help,#joy,#runbtn,#actpad,#prompt,header.panel,#pbar,#tracker,#foebar){display:none!important}
 #foes .elite span{color:#ffd45e;font-size:1.15em;margin:0 -20px}
-/* 手機打 Boss 時收起任務面板；血條改成三行以內，封印提示換到名稱那一行 */
+/* 手機打 Boss 時收起任務面板，訊息與字幕小一點 */
 @media (pointer:coarse),(max-width:640px){
   body:has(#bossbar.on) aside.hf{visibility:hidden}
-  #bossbar{padding:4px 8px}#bossbar h3{font-size:12px;white-space:nowrap}#bheads{gap:4px;font-size:11px;flex-wrap:nowrap;white-space:nowrap}#bheads span{padding:0 4px}
   #toast{padding:6px 12px;font-size:14px}#subtitle{padding:5px 10px;font-size:14px}
-  #bseal{position:absolute;left:8px;top:4px;min-height:0;line-height:1.4}#bossbar:has(#bseal:not(:empty)) h3 span:first-child{visibility:hidden}
 }
 /* 矮的直式手機開 ?hud=shared 時空位不夠，打 Boss 時連地名與等級也收起 */
 @media (max-width:640px) and (min-height:521px) and (max-height:700px){[data-hud=shared] body:has(#bossbar.on) header.hf{visibility:hidden}}
@@ -159,6 +149,8 @@ html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidde
 <!-- 共用介面外框（第 24 層同款）與 SAO 選單視窗，放在本層樣式之後 -->
 <link rel="stylesheet" href="../../shared/status-hud/frame.css">
 <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
+<link rel="stylesheet" href="../../shared/status-hud/boss-bar.css">
+<link rel="stylesheet" href="./fight-view.css">
 </head>
 <body>
 <div id="stage"></div>
@@ -187,7 +179,6 @@ html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidde
 <div id="fade"></div>
 <div id="subtitle" aria-live="polite"><b></b><span></span></div>
 <div id="tracker" class="panel" aria-live="polite"></div>
-<div id="bossbar" class="panel"><h3><span>三頭漩渦 The Maelstrom Of Trihead</span><span id="bbars"></span></h3><div class="bar"><i id="bhpfill"></i></div><div id="bheads"></div><div id="bseal"></div></div>
 <div id="foebar" data-name=""><i></i></div>
 <div id="dmg"></div><div id="headtags"></div>
 <button id="prompt"></button>
