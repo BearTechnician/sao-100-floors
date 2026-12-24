@@ -78,3 +78,28 @@ test('a turn sends only what the camera sees; the shadow goes out again with the
   sun.shadow.camera.position.x += 3; sun.shadow.camera.updateMatrixWorld();
   assert.equal(turn(.3).start,0);
 });
+
+test('without a shadow the list stays as it is until the camera has moved, and lacks nothing until then',() => {
+  const g = new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(position,3)).setIndex(index), step = .4, turn = .25;
+  const sun = new T.DirectionalLight(), camera = new T.PerspectiveCamera(48,844/390,.1,200), {group,again} = onlySeen(T,g,new T.MeshBasicMaterial(),[range],{sun,step,turn}), list = g.index;
+  const frustum = new T.Frustum(), point = new T.Vector3();
+  let seen = 0;
+  for (let k=0;k<60;k++) {
+    const yaw = k*2.4, x = 20*Math.sin(k*1.7), z = 20*Math.cos(k*2.3);
+    camera.position.set(x,2+k%3,z); camera.rotation.set(0,yaw,0); camera.updateMatrixWorld();
+    again(); group.update(camera);
+    const {version} = list, kept = new Set(triangles([...list.array.slice(g.drawRange.start,g.drawRange.start+g.drawRange.count)]));
+    sun.shadow.camera.position.x += 5; sun.shadow.camera.updateMatrixWorld();
+    camera.position.x += .27*Math.sin(k); camera.position.z += .27*Math.cos(k); camera.rotation.y = yaw+(k%2 ? .24 : -.24); camera.updateMatrixWorld();
+    group.update(camera);
+    assert.equal(list.version,version,'nothing is chosen anew within the margin');
+    frustum.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    for (const name of whole) {
+      const t = name.split(',').map(Number), m = normal(t), a = at(t[0]), e = camera.position.toArray();
+      if (m.reduce((sum,v,i) => sum+v*(e[i]-a[i]),0) <= 1e-6 || !t.some(i => frustum.containsPoint(point.fromArray(at(i))))) continue;
+      seen++;
+      assert.ok(kept.has(name),`${name} is missing in view ${k}`);
+    }
+  }
+  assert.ok(seen > 200,`${seen} looked at`);
+});

@@ -86,7 +86,7 @@ export function onlySeen(T, geometry, material, ranges, {sun = null, twoSided = 
   const lightMoved = m => m.elements.some((v,k) => Math.abs(v-light.elements[k]) > (k > 11 ? step : .005));
   function choose(camera) {
     camera.matrixWorld.decompose(at,spin,middle);
-    const other = sun && lightMoved(sun.shadow.camera.matrixWorldInverse);
+    const other = sun && mesh.castShadow && lightMoved(sun.shadow.camera.matrixWorldInverse);
     if (!fresh && !other && at.distanceTo(eye) < step && spin.angleTo(way) < turn && lens.equals(camera.projectionMatrix)) return;
     const stays = !fresh && !other && dark > 0 && mesh.castShadow;   // the shadow's part, which stands first
     fresh = false;
