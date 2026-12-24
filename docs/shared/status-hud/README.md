@@ -28,6 +28,7 @@
 | `frame.js` | `createHudFrame(config)`：第 24 層樣式的介面外框與觸控操作。`buildHudFrame(config)` 只建節點。 |
 | `frame.css` | 外框的外觀（第 24 層原樣）。 |
 | `menu-frame.js` | `createMenuFrame(dialog,config)`：SAO 選單視窗外框（左側圖示列、關閉鈕、借放樓層面板）。 |
+| `keys.js` | `promptWords(鍵,動作)`、`byDevice(鍵盤的字,觸控的字)`：觸控螢幕寫按鈕，有鍵盤才寫按鍵。 |
 | `boss-bar.js`、`boss-bar.css` | `createBossBar(config)`：固定在上方的首領血條；`createFightFold(config)`：戰鬥中收起介面。 |
 | `example.html` | 不載入任何樓層的示範頁。`?hud=shared` 改用 aincrad-hud，`?bare=1` 只用狀態顯示。 |
 | `tests/` | `node --test "docs/shared/status-hud/tests/*.test.mjs"` |
