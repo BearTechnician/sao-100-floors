@@ -5,6 +5,7 @@ import { BOSS_COL } from './drops.js';
 import { EarlyTap, PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD, angDiff , FOE_BODY, foeExp, bossExp, rollShare } from './combat.js';
 import { rollWay } from '../floor-024/roll.js';
 import { HALL, groundAt, markAt } from './ground.js';
+import { createMark, foeArea } from './ground-mark.js';
 import { LIFT, hallDisc, onFloor } from './kit.js';
 import { NODES, heightAt, walkable , WATER_LEVEL } from './data.js';
 
@@ -21,21 +22,6 @@ function ring(r0, r1, color) {
   m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 4;
   return m;
 }
-function disc(color) {
-  const m = new T.Mesh(new T.RingGeometry(0.001, 1, 32, 4), onFloor(new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.3 })));
-  m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 4;
-  return m;
-}
-// 預兆圈鋪在 (x, y)：每個頂點貼著該處地面，坡地與台階上也在鞋底下；內圈隨 k 由小長到滿
-function lay(r, x, y, reach) {
-  r.g.position.set(x, 0, -y); r.g.scale.set(reach, 1, reach); r.reach = reach; drape(r.a, x, y, reach); fill(r, 0);
-}
-function fill(r, k) { k = Math.min(1, Math.max(0.01, k)); r.b.scale.set(k, k, 1); drape(r.b, r.g.position.x, -r.g.position.z, r.reach * k); }
-function drape(m, x, y, s) {
-  const p = m.geometry.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setZ(i, markAt(x + p.getX(i) * s, y + p.getY(i) * s) + LIFT);
-  p.needsUpdate = true; m.frustumCulled = false; // 高度寫在頂點裡，外接球不準
-}
 
 export class Fight {
   constructor({ scene, camera, foes, boss, player, state, hud, music, quest, lowSpec, tryMove, heading, onRespawn, onBossDefeated }) {
@@ -51,11 +37,10 @@ export class Fight {
       Object.assign(f, { hp: s.hp, max: s.hp, st: 'idle', tt: 0, cd: 0, hitT: 0 });
       if (f.acts.Death) f.acts.Death.clampWhenFinished = true;
     }
-    // 預兆圈
+    // 預兆（ground-mark.js）：魔物的不夠用時再加一個，每一擊都看得到；三個頭各一個圓
+    this.mark = (color) => createMark({ scene, ground: markAt, color, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
     this.foeRings = [];
-    for (let i = 0; i < 6; i++) { const g = new T.Group(), a = ring(0.92, 1, '#ff4030'), b = disc('#ff4030'); g.add(a, b); a.visible = b.visible = true; g.visible = false; scene.add(g); this.foeRings.push({ g, a, b, used: null }); }
-    this.biteRings = {};
-    for (const k of ['L', 'M', 'R']) { const g = new T.Group(), a = ring(0.92, 1, HEAD_COL[k]), b = disc(HEAD_COL[k]); a.visible = b.visible = true; g.add(a, b); g.visible = false; scene.add(g); this.biteRings[k] = { g, a, b }; }
+    this.biteRings = Object.fromEntries(['L', 'M', 'R'].map((k) => [k, this.mark(HEAD_COL[k])]));
     const hh = heightAt(hall.x, hall.y);
     this.waveG = new T.Group();
     this.waveWater = new T.Mesh(hallDisc(27.5), onFloor(new T.MeshBasicMaterial({ color: '#3aa8d8', transparent: true, opacity: 0 })));
@@ -206,11 +191,12 @@ export class Fight {
     this.hud.flash(`擊倒 ${FOE_STATS[f.kind].name}　EXP +${gain.toLocaleString()}`);
     this.onDrop?.(f.kind, f.x, f.y); this.quest.unlock?.('monsters', f.kind);
   }
+  // 魔物蓄力時的預兆；on 為 false 時收掉（被打斷、倒下或放棄）
   ringFor(f, on) {
     let r = this.foeRings.find((q) => q.used === f);
-    if (!on) { if (r) { r.used = null; r.g.visible = false; } return; }
-    if (!r) r = this.foeRings.find((q) => !q.used); if (!r) return null;
-    r.used = f; r.g.visible = true;
+    if (!on) { if (r) { r.used = null; r.cancel(); } return null; }
+    if (!r) { r = this.foeRings.find((q) => !q.used && !q.area); if (!r) this.foeRings.push(r = this.mark()); }
+    r.used = f; r.show(foeArea(f.kind, f.x, f.y, f.yaw));
     return r;
   }
   hitPlayer(o, srcX, srcY, label) {
@@ -253,7 +239,7 @@ export class Fight {
           f.st = 'windup'; f.tt = S.tele; face();
           const a = f.acts.Attack, dur = a.getClip().duration;
           this.foes.play(f, 'Attack', 0.1); a.timeScale = (dur * IMPACT) / S.tele;
-          const r = this.ringFor(f, true); if (r) { lay(r, f.x, f.y, S.reach); }
+          this.ringFor(f, true);
         } else {
           face();
           let vx = px - f.x, vy = py - f.y; const L = Math.hypot(vx, vy) || 1; vx /= L; vy /= L;
@@ -262,12 +248,12 @@ export class Fight {
         }
       } else if (f.st === 'windup') {
         f.tt -= dt;
-        const r = this.foeRings.find((q) => q.used === f);
-        if (r) fill(r, 1 - f.tt / S.tele);
+        const r = this.foeRings.find((q) => q.used === f) || this.ringFor(f, true);
+        r.follow(foeArea(f.kind, f.x, f.y, f.yaw)); r.progress(1 - f.tt / S.tele);
         if (f.tt <= 0) {
-          this.ringFor(f, false);
+          r.used = null; r.land();
           f.acts.Attack.timeScale = 1;
-          const hit = S.aoe ? dp < S.reach : dp < S.reach + 0.4 && angDiff(Math.PI - f.yaw, dirTo(f.x, f.y, px, py)) < 1.1;
+          const hit = r.covers(px, py); // 判定就是地上畫的範圍
           if (S.aoe) this.puff(f);
           if (hit && !dead) {
             const res = this.hitPlayer({ dmg: S.atk, status: S.status ? S.status[0] : null, parryable: !S.aoe }, f.x, f.y, S.name);
@@ -337,7 +323,7 @@ export class Fight {
     this.tri.reset(); this.boss.quiet = false;
     for (const k of ['L', 'M', 'R']) if (this.boss.hidden[k]) this.boss.setHead(k, true);
     this.bite = null; this.waveG.visible = false;
-    for (const k in this.biteRings) this.biteRings[k].g.visible = false;
+    for (const k in this.biteRings) this.biteRings[k].cancel();
     this.boss.play('Idle', 0.3);
   }
   bossResult(r) {
@@ -351,7 +337,7 @@ export class Fight {
     if (r.death) L?.fire('body_zero');
     if (r.broke) {
       this.boss.setHead(r.broke, false);
-      if (this.bite?.head === r.broke) { this.biteRings[r.broke].g.visible = false; this.bite = null; this.boss.play('Idle', 0.2); }
+      if (this.bite?.head === r.broke) { this.biteRings[r.broke].cancel(); this.bite = null; this.boss.play('Idle', 0.2); }
       this.hud.flash(r.broke === 'R' ? '右頭破壞！環廳捲浪封印中' : `${TRIHEAD.name[r.broke]}破壞！`);
     }
     if (r.waveCancelled) { this.waveG.visible = false; this.boss.play('Idle', 0.2); this.hud.flash('右頭破壞，捲浪中斷，水沿槽退去'); }
@@ -365,11 +351,11 @@ export class Fight {
       this.boss.play(BITE_CLIP[e.head], 0.15, (a.getClip().duration * IMPACT) / e.tele);
       this.bite = { head: e.head, act: a };
       this.lines?.fire('first_windup'); if (e.head === 'L') this.lines?.fire('left_hiss');
-      const rg = this.biteRings[e.head]; rg.g.visible = true; lay(rg, e.target.x, e.target.y, 3.5); rg.t = 0; rg.tele = e.tele;
+      const rg = this.biteRings[e.head]; rg.show({ x: e.target.x, z: -e.target.y, radius: 3.5 }); rg.t = 0; rg.tele = e.tele;
     } else if (e.type === 'impact') {
-      this.biteRings[e.head].g.visible = false;
+      const rg = this.biteRings[e.head]; rg.land();
       if (this.bite?.head === e.head) this.bite.act.paused = true;
-      if (!this.pc.dead && Math.hypot(this.state.x - e.target.x, this.state.y - e.target.y) < 3.5) {
+      if (!this.pc.dead && rg.covers(this.state.x, this.state.y)) {
         const r = this.hitPlayer({ dmg: TRIHEAD.dmg[e.head], status: TRIHEAD.status[e.head] }, hall.x, hall.y, TRIHEAD.name[e.head]);
         if (r.parried) { this.lines?.fire('parry'); this.tri.parry(e.head); this.hud.flash(`彈開${TRIHEAD.name[e.head]}！趁低垂攻擊`); }
       }
@@ -391,7 +377,7 @@ export class Fight {
   }
   bossDeath() {
     this.bite = null; this.waveG.visible = false;
-    for (const k in this.biteRings) this.biteRings[k].g.visible = false;
+    for (const k in this.biteRings) this.biteRings[k].cancel();
     this.boss.dead = true;
     this.boss.play('Death', 0.2);
     this.deathT = 0;
@@ -461,7 +447,8 @@ export class Fight {
         mt.onBeforeCompile = (sh, r) => { prev?.call(mt, sh, r); sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
         const k0 = mt.customProgramCacheKey?.bind(mt); mt.customProgramCacheKey = () => (k0 ? k0() : '') + 'boss-flash-r26'; mt.needsUpdate = true; this.bossMats.push(mt); } }); }
       for (const mt of this.bossMats) mt.userData.flash.value = (this.bossFlash / 0.12) * 0.35; }
-    for (const k in this.biteRings) { const r = this.biteRings[k]; if (r.g.visible) { r.t += dt; fill(r, r.t / r.tele); } }
+    for (const k in this.biteRings) { const r = this.biteRings[k]; if (r.active) r.progress((r.t += dt) / r.tele); r.update(dt); }
+    for (const r of this.foeRings) r.update(dt);
     if (this.waveG.visible) {
       this.waveT += dt; const k = Math.min(1, this.waveT / TRIHEAD.waveCharge);
       this.waveWater.material.opacity = 0.15 + k * 0.35;
