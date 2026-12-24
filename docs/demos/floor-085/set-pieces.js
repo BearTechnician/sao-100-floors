@@ -7,6 +7,7 @@ import { Instancer, nearSpot, mergeGeos, worldMaterial } from './dress.js';
 import { thinHall } from './sight.js';
 import { poolLight, Kit, G, LIFT, glowTexture, blobField, hallDisc, onFloor } from './kit.js';
 import { HALL } from './ground.js';
+import { patchMaterial } from '../../shared/anime/patch-material.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const yawTo = (fx, fy) => Math.atan2(fx, -fy);
@@ -60,7 +61,7 @@ export function buildPlazaDress(scene, env, lowSpec) {
   const band = carvedBand(), out = [];
   const side = new T.MeshLambertMaterial({ map: band, color: '#a89a86' }); // 目標卡 plaza P0：立面壓暗、石沿提亮
   const top = worldMaterial(env.ground.flagstone, 2.6, '#fff4e2', { vary: true }); // 目標卡 plaza P1
-  { const prev = top.onBeforeCompile; top.onBeforeCompile = (S, r) => { prev.call(top, S, r); S.fragmentShader = S.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { patchMaterial(top, 'plaza', (S) => { S.fragmentShader = S.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 // plaza P1 R8: dappled tree shade on the outer ring, kept off the gate-front channel
 { float rr = length(vW2.xz); float ring = smoothstep(12.0, 15.0, rr) * (1.0 - smoothstep(23.0, 23.6, rr));
   ring *= 1.0 - (1.0 - smoothstep(2.5, 5.0, abs(vW2.x))) * step(0.0, vW2.z);
@@ -68,7 +69,7 @@ export function buildPlazaDress(scene, env, lowSpec) {
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.55, 0.58, 0.68), ring * smoothstep(0.1, 0.4, ck));
   // R17 plaza P1：鋪石低頻色差（暖黃／灰白／淺赭三群），打散重複感
   float lv = sin(vW2.x * 0.21 + sin(vW2.z * 0.17) * 1.6) * sin(vW2.z * 0.19 - vW2.x * 0.07) + 0.35 * sin(vW2.x * 0.53 + vW2.z * 0.47);
-  diffuseColor.rgb *= mix(vec3(0.9, 0.9, 0.93), vec3(1.08, 1.0, 0.86), smoothstep(-0.5, 0.5, lv)) * (0.94 + 0.08 * sin(vW2.x * 1.37 - vW2.z * 1.11)); }`); }; }
+  diffuseColor.rgb *= mix(vec3(0.9, 0.9, 0.93), vec3(1.08, 1.0, 0.86), smoothstep(-0.5, 0.5, lv)) * (0.94 + 0.08 * sin(vW2.x * 1.37 - vW2.z * 1.11)); }`); }); }
   const tiers = new T.Group(); tiers.name = 'plaza';
   // 三層台階合成一個網格兩個材質群組（側面雕紋以 UV 拉長取代各自的貼圖 repeat；底蓋看不到，捨去）
   const tg = [];
@@ -245,15 +246,13 @@ export function buildHallDress(scene, env, lowSpec, collider) {
     worldMaterial(env.ground.flagstone, 2.2, '#6f7f86', { phong: true, shininess: 70, specular: '#6f8f98', vary: true })); // 目標卡 hall P1：打散濕石高光
   floor.position.set(h9.x, hh + 0.42, -h9.y); floor.receiveShadow = true; floor.name = 'hall-floor';
   // R17 hall P1：濕石高光斷開——灰階水漬遮罩，水漬處冷青反光＋細閃點，乾處略暗
-  { const fm = floor.material, prev = fm.onBeforeCompile;
-    fm.onBeforeCompile = (S, r) => { prev?.call(fm, S, r); if (!S.fragmentShader.includes('vW2')) return;
+  { patchMaterial(floor.material, 'hall-wet-r17', (S) => {
       S.fragmentShader = S.fragmentShader.replace('#include <opaque_fragment>', `{ vec2 p = vW2.xz;
   float wn = sin(p.x * 0.31 + sin(p.y * 0.23) * 2.1) * sin(p.y * 0.27 + sin(p.x * 0.19) * 1.9) + 0.4 * sin(p.x * 0.83 - p.y * 0.61);
   float wet = smoothstep(0.25, 0.7, wn);
   float gl = sin(p.x * 6.1 + sin(p.y * 4.3) * 2.0) * sin(p.y * 5.7 + sin(p.x * 3.9) * 2.0);
   outgoingLight = outgoingLight * mix(0.82, 1.05, wet) + wet * (vec3(0.012, 0.04, 0.05) + smoothstep(0.86, 0.97, gl) * vec3(0.1, 0.26, 0.28)); }
-#include <opaque_fragment>`); };
-    const pk = fm.customProgramCacheKey?.bind(fm); fm.customProgramCacheKey = () => (pk ? pk() : '') + 'hall-wet-r17'; }
+#include <opaque_fragment>`); }); }
   poolLight(floor.material);
   // 地上的水位刻度：一圈圈水位線與長短刻度，像石頭上的量水標；不畫像字或法陣的記號
   const glyph = canvasTex(1024, 1024, (x, w) => {

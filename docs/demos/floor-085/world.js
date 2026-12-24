@@ -503,8 +503,10 @@ const GRADES = [
   { id: 'lake', night: true, r: 160, tint: [0.86, 0.98, 1.12], sat: 0.86, con: 1.0, vig: 0.6, hemi: 1.0, sun: 1.5 },
   { id: 'sluice', r: 60, tint: [0.9, 0.96, 1.1], sat: 0.85, con: 1.05, vig: 0.5, hemi: 1.0, sun: 0.9 },
   { id: 'grotto', r: 60, tint: [0.93, 0.98, 1.05], sat: 0.86, con: 1.05, vig: 0.7, hemi: 0.9, sun: 0.95 },
-  { id: 'maze', sky: [0.62, 0.92, 1.45], r: 120, tint: [0.98, 1.0, 1.04], sat: 1.05, con: 1.1, vig: 0.7, hemi: 0.8, sun: 1.15 },
-  { id: 'bounty', r: 140, tint: [0.98, 1.0, 0.97], sat: 0.87, con: 1.06, vig: 0.7, hemi: 0.88, sun: 1.0 },
+  { id: 'maze', night: true, sky: [0.62, 0.92, 1.45], r: 120, tint: [0.98, 1.0, 1.04], sat: 1.05, con: 1, vig: 0.6, hemi: 1.9, sun: 1.7 }, // 樹下的夜晚：地面提亮，黑衣才襯得出來
+  { id: 'bounty', night: true, r: 140, tint: [0.98, 1.0, 1.02], sat: 0.87, con: 1, vig: 0.6, hemi: 1.5, sun: 1.5 },
+  { id: 'maze', night: false, sky: [0.62, 0.92, 1.45], r: 120, tint: [0.98, 1.0, 1.04], sat: 1.05, con: 1.1, vig: 0.7, hemi: 0.8, sun: 1.15 },
+  { id: 'bounty', night: false, r: 140, tint: [0.98, 1.0, 0.97], sat: 0.87, con: 1.06, vig: 0.7, hemi: 0.88, sun: 1.0 },
   { id: 'passage', r: 120, tint: [0.97, 1.0, 1.02], sat: 0.9, con: 1.05, vig: 0.65, hemi: 0.92, sun: 1.0 },
   { id: 'nidrat', night: false, r: 140, tint: [1, 1, 0.98], sat: 0.93, con: 1.04, vig: 0.6, hemi: 0.94, sun: 1.0 },
 ];
@@ -956,7 +958,7 @@ function frame() {
     }
     for (const l of hallSet.lights) l.intensity = 40 + 110 * w;
     hallGlow.visible = w > 0;
-    setPeopleLight(state.night ? 1 : w); setLeadLight(w); heroPool.value.set(state.x, -state.y, 0, w); // 主角在暗的石廳裡輪廓有光，黑衣仍是黑的
+    setPeopleLight(state.night ? 1 : w); setLeadLight(state.night ? 1 : w); heroPool.value.set(state.x, -state.y, 0, w); // 主角在暗的石廳裡輪廓有光，黑衣仍是黑的
   }
   { // R29 分區打光與調色：依玩家離各節點距離混合（不加模型、不加燈，桌機走後製、手機只調光強）
     const u = post.comp.uniforms, acc = { sky: [0, 0, 0], tint: [0, 0, 0], sat: 0, vig: 0, con: 0, hemi: 0, sun: 0 }; let tw = 0;
@@ -969,7 +971,8 @@ function frame() {
     }
     const k = Math.min(1, tw), d = tw > 0 ? 1 / tw : 0, mx = (a, b) => b * (1 - k) + a * d * k;
     u.tint.value.set(mx(acc.tint[0], 1), mx(acc.tint[1], 1), mx(acc.tint[2], 1));
-    u.sat.value = mx(acc.sat, 1); u.vig.value = mx(acc.vig, 0.45); u.con.value = mx(acc.con, 1);
+    u.sat.value = mx(acc.sat, 1); u.vig.value = mx(acc.vig, 0.45);
+    u.con.value = state.night ? 1 : mx(acc.con, 1); // 加對比會把低於約 0.04 的亮度全切成黑：夜晚的地面與黑衣都在那以下，筆電因此看不見主角（手機沒有這道後製）
     hemi.intensity *= mx(acc.hemi, 1); sun.intensity *= mx(acc.sun, 1);
     skyset.sky.material.color.setRGB(mx(acc.sky[0], 1), mx(acc.sky[1], 1), mx(acc.sky[2], 1)); // R31：迷樹天空偏藍、提亮
   }

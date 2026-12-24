@@ -59,7 +59,7 @@ export function createHallView({ camera, state, fight, boss, collider, ground, l
   // 介面留下的範圍（-1 到 1）：上緣量血條，其餘依畫面形狀
   function measure() {
     const W = innerWidth, H = innerHeight, bar = document.getElementById('bossbar').getBoundingClientRect(), touch = matchMedia('(pointer:coarse),(max-width:640px)').matches, tall = H > W;
-    const y = (px) => 1 - 2 * px / H, under = bar.height ? bar.bottom : 40;
+    const y = (px) => 1 - 2 * px / H, under = bar.height ? Math.ceil(bar.bottom) + 1 : 40;
     const top = y(tall && touch ? Math.max(under + 24, 118) : under + (touch ? 22 : 34));
     free = tall && touch ? { heads: { left: -0.94, right: 0.94, top, bottom: -0.2 }, hero: { left: -0.3, right: 0.3, top, bottom: y(H - 270) } }
       : touch ? { heads: { left: -0.62, right: 0.62, top, bottom: -0.5 }, hero: { left: -0.35, right: 0.3, top, bottom: y(H - 48) } }

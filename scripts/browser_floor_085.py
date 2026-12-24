@@ -125,8 +125,8 @@ def phase3(page, out):
     assert ev("Math.hypot(__hm.x - __f085.state.x, __hm.y - __f085.state.y) < 3"), "target drifted out of range"
     ev("window.__fl = 0; (function w() { if (window.__hm.flash > 0) window.__fl = 1; if (!window.__fl) requestAnimationFrame(w); })()")
     page.keyboard.press("KeyJ")
-    wait_game(page, 1.5, "window.__fl === 1 && __hm.hp < __hm.max && !!(__hm.flashMats && __hm.flashMats.length)")
-    fb = ev("[!!(__hm.flashMats && __hm.flashMats.length), window.__fl === 1, __hm.hp < __hm.max]")
+    wait_game(page, 1.5, "window.__fl === 1 && __hm.hp < __hm.max && !!(__hm.white && __hm.white.materials.length)")
+    fb = ev("[!!(__hm.white && __hm.white.materials.length), window.__fl === 1, __hm.hp < __hm.max]")
     assert all(fb), f"no hit feedback {fb}"
     for _ in range(16):
         page.keyboard.press("KeyJ"); wait_game(page, 0.25, f"__f085.fight.kills > {k0}")

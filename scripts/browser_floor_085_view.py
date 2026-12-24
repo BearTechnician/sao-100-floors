@@ -4,6 +4,7 @@
   出手的頭：沒出框、沒被介面與景物擋住的比例，以及頭上的提示字有沒有完整露出來。
 另外檢查鏡頭不穿牆、每幀不跳、拖曳後鏡頭聽玩家的、整幀繪製量在上限內。
 量測用的簡化：血量調到打不死，咬擊直接指定下一顆頭（預備時間照舊）。真的打一場見 --fight。
+--night 改量夜晚的林道與迷樹：三位主角各看四個方向，另外檢查小怪被打過之後夜晚的亮邊還在。
 python scripts/browser_floor_085_view.py [--screen laptop|landscape|portrait] [--shots 資料夾] [--report] [--fight]
 --report 只印數字、不檢查，用來和舊版比。"""
 import argparse
@@ -258,6 +259,37 @@ def fight(page, name, win, shots, unit, limit):
     assert not back["chief"] and back["fov"] == 60 and back["weight"] == 0 and not back["dead"], back
 
 
+NIGHT = """([id, turn]) => { const f = __f085; f.travel(id); advance(90); f.state.camYaw += turn; f.state.yaw += turn; advance(40); const m = meter('L'); return { hero: m.hero, calls: m.calls, triangles: m.triangles }; }"""
+# 同一幀：打中前、白閃時、白閃退掉後
+HIT = """(kind) => { const f = __f085, F = f.fight, foe = F.foes.list.find((q) => q.kind === kind), cv = f.renderer.domElement, gl = f.renderer.getContext();
+  f.place(foe.x, foe.y - 7, 0); advance(30);
+  const grab = () => { show(); const p = new Uint8Array(cv.width * cv.height * 4); gl.readPixels(0, 0, cv.width, cv.height, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
+  const off = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 2) n++; return n; };
+  const was = grab(); F.feedback(foe, f.state.x, f.state.y, 0); foe.white.set(.6); const lit = off(was, grab()); foe.white.set(0); foe.flash = 0; return { lit, left: off(was, grab()) }; }"""
+
+
+def night(page, name, unit, limit):
+    ev = page.evaluate
+    ev("() => { if (!__f085.state.night) document.getElementById('nightbtn').click(); }")
+    for slot, hero in enumerate(("kirito", "asuna", "yuuki"), 1):
+        ev("(n) => { __f085.switchHero(n); }", slot)
+        for _ in range(100):
+            ev("advance(2)")
+            if ev("__f085.hero.id") == hero:
+                break
+            page.wait_for_timeout(100)
+        assert ev("__f085.hero.id") == hero, hero
+        for place in ("bounty", "maze"):
+            rows = [ev(NIGHT, [place, k * math.pi / 2]) for k in range(4)]
+            print(f"  {name} 夜晚 {place} {hero}：主角看得清 {' '.join(format(r['hero'], '.0%') for r in rows)}，最多 {max(r[unit] for r in rows)} {unit}", flush=True)
+            assert min(r["hero"] for r in rows) >= .8, (name, place, hero)
+            assert max(r[unit] for r in rows) <= limit, (name, place, hero)
+    for kind in ("mushroom", "crab", "treefolk"):
+        r = ev(HIT, kind)
+        print(f"  {name} 夜晚打 {kind}：白閃 {r['lit']} 個像素，退掉後剩 {r['left']} 個不同", flush=True)
+        assert r["lit"] > 40 and not r["left"], (name, kind, r)
+
+
 def summary(name, cells):
     out = {}
     for how in ("still", "moving"):
@@ -290,6 +322,7 @@ def main():
     ap.add_argument("--report", action="store_true")
     ap.add_argument("--root", type=Path, default=ROOT, help="量另一份原始碼（和舊版比）")
     ap.add_argument("--fight", action="store_true", help="改成真的打：每種畫面輸一場、贏一場")
+    ap.add_argument("--night", action="store_true", help="改量夜晚的林道與迷樹")
     ap.add_argument("--hero", default="kirito", choices=["kirito", "asuna", "yuuki"])
     args = ap.parse_args()
     if args.shots:
@@ -311,6 +344,11 @@ def main():
             if args.fight:
                 fight(page, name, False, args.shots, unit, limit)
                 fight(page, name, True, args.shots, unit, limit)
+                assert not errors, errors
+                page.context.close()
+                continue
+            if args.night:
+                night(page, name, unit, limit)
                 assert not errors, errors
                 page.context.close()
                 continue
