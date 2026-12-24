@@ -25,6 +25,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     const walker = createWalker(route,{speed:d.speed,start:d.start,lane:d.lane,stops,rank:(i+1)/(walkerData.length+1)});
     return {file:d.file,walker,here:true,blink:2+i};
   });
+  let close = 0;
   const routes = crowdRoutes.map(spec => routeFrom(data,spec));
   for (const r of routes) fit(r,free);
   const town = createTownCrowd({
@@ -33,7 +34,8 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     load: url => getSmartGltfLoader().loadAsync(url),
     ground: (x,z,last) => ground(x,z) ?? last ?? .8,
     detail: level => level === 'laptop' ? talking : talkingPhone+1.5,
-    fine: level => level === 'laptop' ? Infinity : 2,
+    // On a phone one person at a time wears the full body, and none of the crowd while a walker is beside the player.
+    fine: level => level === 'laptop' ? Infinity : 1-close,
     caps: crowdCap, pool: crowdPool, outfits: crowdOutfits, hair: crowdHair, shader: peopleShader
   });
   let time = 0, loading = false, level = null;
@@ -96,6 +98,8 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
         if (time > p.blink+.16) p.blink = time+2+3*Math.random();
         if (p.body.morphTargetInfluences) p.body.morphTargetInfluences[0] = Math.sin(Math.PI*T.MathUtils.clamp((time-p.blink)/.16,0,1));
       });
+      const reach = talkingPhone+(close ? 3 : 1.5);
+      close = +people.some(p => p.model?.visible && Math.hypot(p.walker.x-here[0],p.walker.y-here[1]) < reach);
       chat(walkersOnly,Math.random);
       town.update(player,hours,dt,level,walkersOnly);
     }

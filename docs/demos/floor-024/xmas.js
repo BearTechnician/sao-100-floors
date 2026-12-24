@@ -14,8 +14,8 @@ const tints = {wave:0x6fb7ff,fish:0xff9a4a,oars:0x7fe08a};
 const foot = {snowman:.6,gifts:.75};
 // Metres from the player within which a laptop draws the full fir, and the one with the same tiers in fewer faces.
 const firNear = 15, firMid = 60;
-// Metres from which a phone draws the fir by points `cell` metres apart (less than three pixels there).
-const firFar = 42, cell = .14;
+// Metres from which a phone draws the fir by points `phoneCell` metres apart (about three pixels there); the laptop's points from `firMid` on are `cell` apart.
+const firFar = 42, cell = .14, phoneCell = .2;
 // Metres from which it is drawn by points farther apart.
 const firTiny = 120, wideCell = .35;
 // From here on it is under thirty lines high on a phone.
@@ -175,7 +175,7 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern, wal
     // From 15 m on its baubles are round enough with their points 4 cm apart.
     models.xmas_fir_mid?.traverse(o => { if (o.isMesh && /Glass/.test(o.material.name)) o.geometry = smallCoarse(T,o.geometry,{cell:.045/o.matrixWorld.getMaxScaleOnAxis(),size:1,least:8}) ?? o.geometry; });
     for (const n of ['xmas_fir','xmas_fir_mid','xmas_fir_low']) if (models[n]) { remember(models[n]); fuse(models[n]); body.add(models[n]); }
-    const [far,tiny,speck] = [cell,wideCell,dotCell].map(room => {
+    const [far,less,tiny,speck] = [cell,phoneCell,wideCell,dotCell].map(room => {
       const model = models.xmas_fir_low.clone(true);
       model.traverse(o => { if (o.isMesh) o.geometry = distant(T,o.geometry,(/Glow/.test(o.material.name) ? room*.7 : room)/o.matrixWorld.getMaxScaleOnAxis()); });
       body.add(model);
@@ -186,9 +186,9 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern, wal
     // From 17 m on the lights and the star of the phone's fir have their points 5 cm apart.
     const little = [];
     models.xmas_fir_low.traverse(o => { if (o.isMesh && /Glow/.test(o.material.name)) little.push([o,o.geometry,distant(T,o.geometry,.05/o.matrixWorld.getMaxScaleOnAxis())]); });
-    Object.assign(tree.userData,{far,tiny,speck,little});
+    Object.assign(tree.userData,{far,less,tiny,speck,little});
     // Nobody sees the back of the tiers. The barrel and the gifts under them stay whole, and so does the open star on top (the glowing parts).
-    for (const model of [models.xmas_fir,models.xmas_fir_mid,models.xmas_fir_low,far,tiny,speck]) if (model) {
+    for (const model of [models.xmas_fir,models.xmas_fir_mid,models.xmas_fir_low,far,less,tiny,speck]) if (model) {
       const cut = [];
       model.traverse(o => { if (o.isMesh && !/Glow/.test(o.material.name) && o.geometry.index?.count > 900) cut.push(o); });
       for (const o of cut) {
@@ -213,7 +213,9 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern, wal
     pool = new T.Mesh(new T.CircleGeometry(4.6,40).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:dot,color:0xffa850,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));
     pool.position.y = .06;
     pool.renderOrder = 2;
-    body.add(pool);
+    // Not in the body: so wide a ring would keep the whole fir in the picture where only the ground beside it is in sight.
+    pool.visible = false;
+    tree.add(pool);
     glints.frustumCulled = false;
     // The pieces are placed from the camera that draws them, about ten times a second.
     glints.onBeforeRender = (renderer, from, cam) => {
@@ -294,16 +296,19 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern, wal
     halo += ((night ? .9*pulse : 0)-halo)*k;
     glints.material.opacity = halo*fade;
     pool.material.opacity += ((night ? .45 : 0)-pool.material.opacity)*k;
+    pool.visible = pool.material.opacity > .004;
     light.intensity = night && !phone ? 10 : 0;
-    const {near,mid,low,far,tiny,speck,little} = tree.userData, away = Math.hypot(tree.position.x-player.x,tree.position.z-player.z);
+    const {near,mid,low,far,less,tiny,speck,little} = tree.userData, away = Math.hypot(tree.position.x-player.x,tree.position.z-player.z);
     const fine = Boolean(near) && !phone && away < (mid ? firNear+(near.visible ? 1.5 : 0) : firMid), middle = Boolean(mid) && !phone && !fine && away < firMid;
     if (near) near.visible = fine;
     if (mid) mid.visible = middle;
     speck.visible = away > firDot-(speck.visible ? 5 : 0);
     tiny.visible = !speck.visible && away > firTiny-(tiny.visible ? 2 : 0);
-    far.visible = !speck.visible && !tiny.visible && !fine && !middle && away > (phone ? firFar : firMid)-(far.visible ? 2 : 0);
-    low.visible = !speck.visible && !tiny.visible && !fine && !middle && !far.visible;
-    for (const [mesh,all,less] of little) mesh.geometry = away > 17 ? less : all;
+    const apart = !speck.visible && !tiny.visible && !fine && !middle && away > (phone ? firFar : firMid)-(far.visible || less.visible ? 2 : 0);
+    far.visible = apart && !phone;
+    less.visible = apart && phone;
+    low.visible = !speck.visible && !tiny.visible && !fine && !middle && !apart;
+    for (const [mesh,all,few] of little) mesh.geometry = away > 17 ? few : all;
     if (hooked) {
       const mark = hung(), tint = tints[mark];
       hooked.visible = Boolean(tint);
