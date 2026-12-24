@@ -277,6 +277,8 @@ const large = new Set(['Ring','Hall','Ceiling','Bed','PlatformEW','PlatformNS','
 // From how many metres on a piece has its plain form: a railing without its curb, and the pieces of chamber_far.glb without worn edges.
 // A phone's picture is half as high, so there it is half as far.
 const railFrom = 15, plainFrom = 18;
+// The bays with windows keep their form: with sharp edges their pilasters show dark dashes across the room.
+const keeps = new Set(['Bay','PlainBay']);
 function stones(kit, far, list, material, simple) {
   const made = new Map(), items = [];
   // Each piece once: its blocks, and what shows from outside only (the last triangles of its list).
@@ -292,7 +294,7 @@ function stones(kit, far, list, material, simple) {
     return rows;
   }
   for (const {piece,matrix} of list) {
-    const low = piece === 'Rail' ? geometries('RailLow') : far[piece] ? geometries(piece,far) : null, from = piece === 'Rail' ? railFrom : simple ? plainFrom/2 : plainFrom;
+    const low = piece === 'Rail' ? geometries('RailLow') : far[piece] && !keeps.has(piece) ? geometries(piece,far) : null, from = piece === 'Rail' ? railFrom : simple ? plainFrom/2 : plainFrom;
     const whole = new T.Box3();
     for (const {geometry:g} of geometries(piece)) whole.union(g.boundingBox);
     whole.applyMatrix4(matrix);
@@ -352,12 +354,13 @@ export function createChamber(scene) {
     group.add(stone);
     // Sky behind the high windows.
     const glow = new T.Mesh(kit.Glow.geometry,paneMaterial(uniforms));
-    // It stands .9 m behind the wall and is larger than the opening, so that nobody sees past its edge at a slant. Only a bay with low
-    // openings ends it above their crowns, or they would show sky.
-    const pane = new T.Box3().setFromBufferAttribute(kit.Glow.geometry.attributes.position).applyMatrix4(kit.Glow.matrixWorld), middle = pane.getCenter(new T.Vector3()), tall = pane.max.y-pane.min.y, crown = 10;
-    const larger = low => { const top = middle.y+tall*.625, foot = low ? crown : middle.y-tall*.625, k = (top-foot)/tall;
-      return new T.Matrix4().makeTranslation(middle.x,foot-pane.min.y*k,middle.z).scale(new T.Vector3(1.6,k,1)).multiply(new T.Matrix4().makeTranslation(-middle.x,0,-middle.z)).multiply(kit.Glow.matrixWorld); };
-    const glows = layout(simple).filter(p => /^(Bay|PlainBay|WallLow)$/.test(p.piece)).map(p => p.matrix.clone().multiply(larger(p.piece === 'Bay')));
+    // It stands .9 m behind the wall. A round arch has a dark sheet behind it that stands for its inside, so there the pane is of the
+    // size of the opening. The plain square openings have none: there it is larger, so that nobody sees past its edge at a slant.
+    const middle = new T.Box3().setFromBufferAttribute(kit.Glow.geometry.attributes.position).applyMatrix4(kit.Glow.matrixWorld).getCenter(new T.Vector3()), {x,y,z} = middle;
+    const pane = new T.Matrix4();
+    if (simple) pane.makeTranslation(x,y,z).scale(new T.Vector3(1.6,1.25,1)).multiply(new T.Matrix4().makeTranslation(-x,-y,-z));
+    pane.multiply(kit.Glow.matrixWorld);
+    const glows = layout(simple).filter(p => /^(Bay|PlainBay|WallLow)$/.test(p.piece)).map(p => p.matrix.clone().multiply(pane));
     const windows = new T.InstancedMesh(glow.geometry,glow.material,glows.length);
     glows.forEach((m,i) => windows.setMatrixAt(i,m));
     group.add(windows);
