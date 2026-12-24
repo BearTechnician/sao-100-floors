@@ -79,7 +79,7 @@ for (const place of places) {
 }
 // The player always ahead of the snail or always behind it, and one blow of the combo every 22 steps.
 function snailBlows(spec, front, seed) {
-  const foes = createFoes([{kind:'snail',at:[0,0],spec}],{stand:() => 0,random:rng(seed)}), [foe] = foes.all, edge = stats(spec.level).damage;
+  const foes = createFoes([{kind:'snail',at:[0,0]}],{stand:() => 0,random:rng(seed)}), [foe] = foes.all, edge = stats(spec.level).damage;
   foes.player.radius = .3;
   let hits = 0;
   for (let i = 0; i < 6000 && foe.alive; i++) {
@@ -94,7 +94,7 @@ function snailBlows(spec, front, seed) {
   return hits;
 }
 test('the snail falls to 13 to 16 blows from the front and to 8 to 11 from behind', () => {
-  const spec = {...kinds.snail,level:38};
+  const spec = kinds.snail;
   for (const seed of [3,7,11]) {
     const front = snailBlows(spec,true,seed), behind = snailBlows(spec,false,seed), told = `Lv.${spec.level} ${spec.health} HP: ${front} from the front, ${behind} from behind`;
     assert.ok(front >= 13 && front <= 16 && behind >= 8 && behind <= 11 && front-behind >= 4,told);
