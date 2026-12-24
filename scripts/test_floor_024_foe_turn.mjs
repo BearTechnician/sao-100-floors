@@ -63,6 +63,17 @@ test('the drag of the player always wins, also under a finger at rest, and for a
   assert.ok(yaw > held);
 });
 
+test('his way is never bent: nothing turns while he walks, and at once again when he stops', () => {
+  const turn = createFoeTurn(), foes = [foe(Math.PI/2)];
+  let {yaw} = play(foes,.5,{},turn);
+  assert.notEqual(yaw,0);
+  const before = yaw;
+  ({yaw} = play(foes,3,{yaw,walking:true},turn));
+  assert.equal(yaw,before);
+  ({yaw} = play(foes,.5,{yaw},turn));
+  assert.notEqual(yaw,before);
+});
+
 test('a turn that has begun ends when he is well inside, or gone', () => {
   const one = foe(Math.PI/2), turn = createFoeTurn();
   let {yaw} = play([one],.5,{},turn);

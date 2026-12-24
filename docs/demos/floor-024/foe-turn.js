@@ -1,5 +1,6 @@
 // Brings an enemy that attacks from outside the picture back into it. Careful on purpose: it turns only while no attacker is in sight,
-// slowly, and never against the player: a drag or the arrow keys stop it, and it waits until a while after he has let go.
+// slowly, and never against the player: a drag or the arrow keys stop it, and it waits until a while after he has let go. While he
+// walks nothing turns either: his way follows the camera, so a turn would bend it, and he who runs from a foe would run back to it.
 // Angles in radians, time in seconds. No DOM and no three.js here.
 export const turning = {speed:1.2, gain:2.6, start:.35, edge:.94, inside:.55, wait:2.5};
 const wrap = a => Math.atan2(Math.sin(a),Math.cos(a));
@@ -19,14 +20,15 @@ export function createFoeTurn() {
     /**
      * Each step. yaw: the camera angle now. eye: where the camera stands, hero: whom it follows, both {x, z}. half: halfWidth().
      * foes: all that may attack. on: the setting, false also in a close-up. holding: a finger or button is still down on the picture.
+     * walking: he pushes the stick or a key to walk.
      * Returns how far to turn; the caller adds it to the angle.
      */
-    step(dt, {yaw, eye, hero, foes = [], half, on = true, holding = false}) {
+    step(dt, {yaw, eye, hero, foes = [], half, on = true, holding = false, walking = false}) {
       if (last !== null && Math.abs(wrap(yaw-last)) > 1e-9) { grabbed = true; wait = turning.wait; }
       else if (grabbed && holding) wait = turning.wait;
       else { grabbed = false; wait = Math.max(0,wait-dt); }
       last = yaw;
-      if (!on || wait) { foe = null; speed = 0; return 0; }
+      if (!on || wait || walking) { foe = null; speed = 0; return 0; }
       const off = f => Math.abs(wrap(yawTo(eye,f)-yaw)), threats = foes.filter(attacking);
       if (foe && (!foe.fighting || off(foe) < half*turning.inside)) foe = null;
       if (!foe && threats.length && threats.every(f => off(f) > half*turning.edge)) {

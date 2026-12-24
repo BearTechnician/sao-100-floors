@@ -795,7 +795,7 @@ const nearLayer = createNearLayer({scene,camera});
     if (dt) {
       fight.step(actions);
       const on = settings.get('foeTurn') && !fight.cinema && fight.fold !== null && !wilds?.duelling;
-      actions.turn(foeTurn.step(dt,{yaw:actions.yaw,eye:camera.position,hero:p,foes:foes.foes?.all,half:halfWidth(camera.fov,camera.aspect),on,holding:actions.holding}));
+      actions.turn(foeTurn.step(dt,{yaw:actions.yaw,eye:camera.position,hero:p,foes:foes.foes?.all,half:halfWidth(camera.fov,camera.aspect),on,holding:actions.holding,walking:Boolean(actions.forward || actions.right)}));
     }
     const {yaw} = actions;
     // Just under three metres above the ground, looking down 6 degrees, so buildings fill the view.
