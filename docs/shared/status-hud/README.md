@@ -99,7 +99,7 @@ import { createStatusHud } from '../../shared/status-hud/status-hud.js';
 const ui = createHudFrame({
   name: '85F', hero: '桐人', place: '尼德拉特', title: '85F　／　清流石窟', loading: '載入中…',
   keys: { main: 'K', burst: 'L', guard: 'Q' },          // 技能鍵上的按鍵字
-  interactKey: 'E',                                      // 互動鍵前的字
+  interactKey: 'E',                                      // 互動鍵前的字；觸控螢幕只寫動作，不寫按鍵
   buttons: [                                             // 右上圖示鈕，依序排列
     { id: 'sound', label: '音效', icon: 'M3 9h4…', toggle: ['音效開', '音效關'], event: { id: 'sound.toggle' } },
     { id: 'openMap', label: '地圖', icon: 'M3 6l6…', event: { id: 'ui.map' }, solo: true },

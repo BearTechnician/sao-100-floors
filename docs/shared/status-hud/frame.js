@@ -14,6 +14,9 @@ export const DEFAULT_KEYS = {dash:'Q',main:'E',guard:'R',burst:'T'};
 export const DEFAULT_FRAME_LABELS = {attack:'攻擊',dodge:'閃避',combo:'連擊',hp:'HP',effects:'狀態效果',hero:'切換主角',minimap:'開啟全層地圖',locked:'未學'};
 // What each round thumb button sends. guard is held; the others fire once.
 export const THUMB_EVENTS = {attack:'combat.attack',dodge:'move.sprint',dash:'combat.dash',main:'combat.skill',burst:'combat.burst'};
+// A finger has no F key: on a touch screen the button says only what it does.
+export const onTouch = () => Boolean(globalThis.matchMedia?.('(pointer:coarse)').matches);
+export const promptWords = (key, label, touch = onTouch()) => touch ? label : key+' · '+label;
 const SKILL_SLOTS = ['dash','main','guard','burst'];
 
 // The drawing of an icon: a path, or the shapes of an SVG text such as '<circle cx="10" cy="8" r="3"/><path d="…"/>'.
@@ -219,7 +222,7 @@ export function guardZoom(doc = globalThis.document) {
  * @param {object} [config.keys]    key letters over the skill buttons (DEFAULT_KEYS)
  * @param {object} [config.events]  what each thumb button sends (THUMB_EVENTS)
  * @param {object} [config.colors]  colours of frame.css (box, panel, line, accent …), set as --hf-* on <html>
- * @param {string} [config.interactKey]  letter before the interact label (default F)
+ * @param {string} [config.interactKey]  letter before the interact label (default F), not shown on touch screens
  * @param {(id:string)=>Node|null} [config.icon]  picture of an item shown on the interact button
  */
 export function createHudFrame(config = {}) {
@@ -269,7 +272,7 @@ export function createHudFrame(config = {}) {
     /** `state` as floor 24 renders it: {party,prompt:{label,item},combat:{ready,skills},minimap}. */
     render(state) {
       if (state.party) { party = state.party; text(nodes.hero,party.find(p => p.active)?.name); }
-      const inspect = nodes.inspect, words = state.prompt ? key+' · '+state.prompt.label : '', mark = words+'|'+(state.prompt?.item ?? '');
+      const inspect = nodes.inspect, words = state.prompt ? promptWords(key,state.prompt.label) : '', mark = words+'|'+(state.prompt?.item ?? '');
       if (inspect.dataset.shown !== mark) {
         inspect.dataset.shown = mark;
         inspect.textContent = words;

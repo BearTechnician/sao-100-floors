@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { barView, createBossBar, createFightFold } from '../boss-bar.js';
+import { promptWords } from '../frame.js';
 
 class El {
   constructor(tag) { this.tagName = tag; this.children = []; this.dataset = {}; this.attrs = {}; this.className = ''; this.text = '';
@@ -73,4 +74,10 @@ test('the sheet folds on touch and narrow screens only, never over the shared to
   assert.ok(!wide.includes('data-fight-fold'));
   assert.match(css,/\.field-fight:not\(\[data-hud=shared\]\) \[data-fight-fold=field\]/);
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,''),/#[a-z][\w-]*[ ,{.:]/i);
+});
+
+test('the interact button names its key only where there are keys', () => {
+  assert.equal(promptWords('F','打開木箱',false),'F · 打開木箱');
+  assert.equal(promptWords('F','打開木箱',true),'打開木箱');
+  assert.equal(promptWords('E','說話'),'E · 說話');
 });
