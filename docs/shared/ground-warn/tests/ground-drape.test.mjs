@@ -37,7 +37,7 @@ test('follow drapes again only when something changed, keeps the progress, and t
   let asked = 0; const { scene, warn } = make(T170, (x) => { asked++; return x * .1; });
   warn.show(AREAS[1]); warn.progress(.5);
   const once = asked; warn.follow({ x: AREAS[1].x, z: AREAS[1].z, facing: 2 }); assert.equal(asked, once);
-  warn.follow({ x: 9 }); assert.ok(asked > once); assert.equal(warn.area.x, 9); assert.equal(warn.mesh.material.uniforms.uProgress.value, .5);
+  warn.follow({ x: 9 }); assert.ok(asked > once); assert.equal(warn.area.x, 9); assert.ok(Math.abs(warn.area.y - .9) < 1e-9); assert.equal(warn.mesh.material.uniforms.uProgress.value, .5);
   assert.ok(Math.abs(Math.max(...points(T170, warn.mesh).map((v) => v.y - v.x * .1)) - .05) < 1e-5);
   assert.ok(warn.active); warn.land(); assert.ok(!warn.active); const done = asked; warn.follow({ x: 1 }); assert.equal(asked, done);
   for (let i = 0; i < 20; i++) warn.update(1 / 60); assert.equal(warn.area, null); assert.equal(warn.mesh.visible, false);

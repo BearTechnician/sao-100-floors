@@ -43,7 +43,7 @@ export function drapeGroundWarn({ THREE, warn, height, lift = .05, cells = 16 })
     follow(next) {
       const { area } = warn;
       if (!warn.active || !MOVES.some((k) => next[k] !== undefined && next[k] !== area[k])) return; // 沒動就不重算
-      warn.follow(next);
+      warn.follow({ ...next, y: height(next.x ?? area.x, next.z ?? area.z) });
       drape();
     },
     dispose() { warn.dispose(); geometry.dispose(); },
