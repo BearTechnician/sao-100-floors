@@ -45,6 +45,20 @@ cam.removeBody(boss);
 
 打大型 Boss 時還要讓出看牠的視線：`createSeeThrough({second:true})`，每幀第四個參數傳要看見的點，`sight.update(player.position, dt, on, foe)`；傳 `null` 時淡出。這段期間，鏡頭與英雄之間的東西整件消失，通往那一點的視線管越遠越寬（`secondGrow`）。沒開 `second` 的樓層著色器不變。
 
+## 背靠牆的鏡頭（wall-view）
+
+`wall-view.js`：背後沒有空間時，主角會掉出畫面下緣，或鏡頭升到頭頂只看得到地板。這個規則讓視線最多往下 50 度，不夠的用較寬的視角補足，主角和面前的敵人都留在畫面裡；角度平均地變，不會跳。做法來自第 24 層下水道與鐘室，實例見第 85 層 `world.js`。
+
+```js
+import { createWallView } from '../../shared/camera/wall-view.js';
+const wall = createWallView();
+// 鏡頭位置定案後每幀呼叫；back、high：鏡頭在主角後方與腳底上方幾公尺
+const v = wall.step(dt, { back, high, down, own: pitch, half: fov / 2, rolling });   // 弧度
+if (v) { camera.rotation.set(-v.down, yaw, 0, 'YXZ'); camera.fov = v.half * 360 / Math.PI; }   // null：照原本的鏡頭
+```
+
+玩家自己壓低視線（`own`）時照他的。過場或別的鏡頭接手時呼叫 `reset()`。
+
 ## 大型 Boss 戰的鏡頭（fight-view）
 
 `fight-view.js`：英雄和 Boss（或正在出手的部位）都留在介面沒蓋到的地方。挑角度的方法來自第 1 層 Boss 房：試一組固定的角度與距離，選缺點最少的；退不開時才放寬視角。玩家自己轉的方向優先，放開 `hold` 秒後才接手。實例見第 85 層 `docs/demos/floor-085/fight-view.js`。
