@@ -61,7 +61,7 @@ import { systems } from './systems.js';
 import { createActions } from './actions.js';
 import { createMapState, mapData } from './map-state.js';
 import { createMapView } from './map-view.js';
-import { stairsMark, serviceMarks } from './map-marks.js';
+import { legend, stairsMark, serviceMarks } from './map-marks.js';
 import { createTravel } from './travel.js';
 import { stops as travelStops, allOpen } from './travel-stops.js';
 import { createStatus } from './status.js';
@@ -517,17 +517,22 @@ const nearLayer = createNearLayer({scene,camera});
     shownSkill = key;
     fight.rehearse(demo?.skill,demo?.asked);
   }
-  let coldLevel = 0, mapOpen = false, mapNote = '', mapDue = 0, placeLabel = '', crossing = '', ready = false, notes = '', chosen = null;
+  let coldLevel = 0, mapOpen = false, mapNote = '', framed = '', mapDue = 0, placeLabel = '', crossing = '', ready = false, notes = '', chosen = null;
   const menuReady = () => menu.opened || !(quest.paused() || mapOpen || book.open || travel.moving || sail.active);
   const paused = () => menu.opened || book.open || mapOpen || quest.paused() || travel.moving || sail.active || Boolean(groupPhoto?.busy);
-  function drawMap(full) {
-    const point = [player.position.x,-player.position.z];
-    const heading = Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y));
+  const onMap = () => [player.position.x,-player.position.z];
+  // Where the player is sent now: the place chosen on the map, else the step of the quest. {at, name, place} or null.
+  function goalNow() {
     const goal = quest.goal();
-    const target = map.nav ? map.nav.arrive : zones.pointer(point,goal && [goal.x,-goal.z],zone?.id);
-    if (full) charts.full(point,heading,target,chosen);
-    else charts.mini(point,heading,target);
+    const at = map.nav ? map.nav.arrive : zones.pointer(onMap(),goal && [goal.x,-goal.z],zone?.id);
+    return at && {at,name:map.nav ? map.level(map.nav.id) === 'seen' ? '未知地點' : map.nav.name : goal.name ?? '目標',place:map.nav?.id ?? zones.at(at).id};
   }
+  function drawMap(full) {
+    const heading = Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y)), goal = goalNow();
+    if (full) charts.full(onMap(),heading,goal,chosen);
+    else charts.mini(onMap(),heading,goal?.at);
+  }
+  function showMap(to) { charts.show(to,onMap(),goalNow()?.at); drawMap(true); }
   // The small panel of a 320 px wide phone has no room for a tutorial line above the stick.
   const roomy = () => innerWidth >= 360;
   let talking = false;
@@ -537,14 +542,14 @@ const nearLayer = createNearLayer({scene,camera});
     talking = Boolean(view.dialog);
     hud.render({...view,prompt:sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : view.prompt ?? (fight.fold ? null : progress.prompt(player.position) ?? travel.near()),fold:fight.fold,party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && !fight.fold && quest.hint(),...progress.lines.filter(line => line !== guideHint || !fight.fold)].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
       place:placeLabel,crossing,cold:coldLevel,combat:book.open ? null : fight.view(camera),hp:arena || foes.engaged || vitals.now < vitals.max ? {now:vitals.now,max:vitals.max} : null,book:book.view(active()),sound:sound.on,mapOpen,mapNote,ready,status:notes,
-      travel:{points,chosen,blocked}});
+      mapGoal:mapOpen ? goalNow() : null,mapLegend:legend,travel:{points,chosen,blocked}});
   }
   function toggleMap() {
     if (quest.paused() || travel.moving || sail.active || book.open || menu.opened) return false;
     mapOpen = !mapOpen;
     chosen = null;
     mapNote = review ? '審查模式：點地點可直接跳過去' : '點地點可設為導航目標　虛線為尚未開放';
-    if (mapOpen) drawMap(true);
+    if (mapOpen) showMap(framed = 'open');
   }
   // The only place that moves the player without walking.
   function arrive({arrive:[x,y],level:ground = .8,yaw = actions.yaw}) {
@@ -609,8 +614,11 @@ const nearLayer = createNearLayer({scene,camera});
       if (!mapOpen) return quest.close();
       mapOpen = false;
     },
-    'map.pan'(e) { if (!mapOpen) return false; charts.pan(e.dx,e.dy); drawMap(true); },
-    'map.zoom'(e) { if (!mapOpen) return false; charts.zoom(e.factor,e.x,e.y); drawMap(true); },
+    'map.pan'(e) { if (!mapOpen) return false; framed = ''; charts.pan(e.dx,e.dy); drawMap(true); },
+    'map.zoom'(e) { if (!mapOpen) return false; framed = ''; charts.zoom(e.factor,e.x,e.y); drawMap(true); },
+    'map.show'(e) { if (!mapOpen) return false; showMap(framed = e.to); },
+    // The picture got its box, or the phone was turned: the same view again, for the new shape.
+    'map.size'() { if (!mapOpen) return false; if (framed) showMap(framed); else drawMap(true); },
     'map.pick'(e) {
       const id = mapOpen && charts.pick(e.x,e.y);
       if (!id) return false;

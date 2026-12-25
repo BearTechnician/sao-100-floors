@@ -9,11 +9,14 @@ const begin = () => { const held = new Map(); return investigation(player,world,
 
 test('the first goal says what to do and where, and shrinks with what is done', () => {
   const quest = begin();
-  assert.equal(quest.view().objective,'到晨曦漁港翻看條紋棚下的航簿，再拉近南岸的紅色浮標');
+  assert.equal(quest.view().objective,'到晨曦漁港翻看條紋棚下的航簿');
+  assert.equal(quest.goal().name,'條紋棚');
   Object.assign(player,{x:-430,z:-.5});
   quest.update();
   quest.inspect();
   assert.equal(quest.view().objective,'在晨曦漁港拉近南岸的紅色浮標');
+  assert.equal(quest.goal().name,'紅色浮標');
+  for (const line of ['到晨曦漁港翻看條紋棚下的航簿',quest.view().objective]) assert.ok(line.length <= 15,line);
 });
 
 test('a phone gets one short line of weather', () => {

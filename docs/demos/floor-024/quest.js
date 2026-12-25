@@ -115,13 +115,13 @@ export function investigation(player, world, {name,spots}, clock, visible, chime
     const [x,y] = spots.recorder.center;
     if (state.done) return state2.obtained ? '舊水閘 → 蘆葦淺灘北端 → 水閘石階'
       : Math.hypot(player.x-x,player.z+y) < 40 ? '附近查看禾恩或裁判桌取得路線圖' : '出北橋門 → 東北步橋 → '+name+' · 找禾恩';
-    const book = !state.has('logbook') && '翻看條紋棚下的航簿', buoy = !state.has('buoy') && '拉近南岸的紅色浮標';
-    return book && buoy ? '到晨曦漁港'+book+'，再'+buoy : '在晨曦漁港'+(book || buoy);
+    // One thing at a time, the one `goal` points at.
+    return state.has('logbook') ? '在晨曦漁港拉近南岸的紅色浮標' : '到晨曦漁港翻看條紋棚下的航簿';
   }
-  // Where the current objective is, for the minimap arrow.
+  // Where the current objective is and what stands there, for the maps and the marker in the picture.
   function goal() {
-    if (state.done) return state2.obtained ? null : {x:spots.recorder.center[0],z:-spots.recorder.center[1]};
-    return state.has('logbook') ? {x:-434,z:7.5} : {x:-430,z:-2.5};
+    if (state.done) return state2.obtained ? null : {x:spots.recorder.center[0],z:-spots.recorder.center[1],name:'禾恩'};
+    return state.has('logbook') ? {x:-434,z:7.5,name:'紅色浮標'} : {x:-430,z:-2.5,name:'條紋棚'};
   }
   function update() {
     target = focus();

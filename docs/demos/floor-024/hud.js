@@ -230,7 +230,7 @@ function mapGestures(canvas, send) {
       const other = [...points.values()].find(p => p.pointerId !== e.pointerId);
       const gap = p => Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY);
       if (gap(last) > 8) send({id:'map.zoom',factor:gap(e)/gap(last),...local(e)});
-    } else send({id:'map.pan',dx:dx/width,dy:dy/width});
+    } else send({id:'map.pan',dx:dx/width,dy:dy/width}); // both in shares of the width, like the span of the view
     points.set(e.pointerId,e);
   };
   const end = e => points.delete(e.pointerId);
@@ -704,6 +704,26 @@ export function createPages(canvas, drop) {
     }));
     if (picked) trips.querySelector('[aria-pressed=true]')?.focus();
   }
+  // The five buttons of the map: what each one shows is decided by the scene.
+  find('#mapTools').replaceChildren(...[['＋','放大',{id:'map.zoom',factor:1.6}],['－','縮小',{id:'map.zoom',factor:1/1.6}],['我的位置','',{id:'map.show',to:'me'}],['目標','看目標位置',{id:'map.show',to:'goal'}],['全層','看整個樓層',{id:'map.show',to:'all'}]].map(([label,title,event]) => {
+    const button = Object.assign(document.createElement('button'),{type:'button',textContent:label,onclick:() => send(event)});
+    if (title) button.setAttribute('aria-label',title);
+    if (event.to) button.dataset.to = event.to;
+    return button;
+  }));
+  let explained = null;
+  function chartNotes(goal, legend) {
+    text('#mapGoal',goal ? '目標：'+goal.name : '');
+    find('#mapTools [data-to=goal]').disabled = !goal;
+    if (!legend || legend === explained) return;
+    explained = legend;
+    find('#mapLegend').replaceChildren(...legend.map(({label,color,text}) => {
+      const row = document.createElement('li'), mark = Object.assign(document.createElement('i'),{textContent:label});
+      mark.style.background = color;
+      row.append(mark,text);
+      return row;
+    }));
+  }
   function panel(node, open) {
     if (open && !node.open) { drop(); letGo(); node.showModal(); }
     else if (!open && node.open) node.close();
@@ -845,7 +865,12 @@ export function createPages(canvas, drop) {
       fold();
     },
     connect(next) { bridge = next; },
-    setMap(node) { find('#mapCanvas').replaceChildren(node); mapGestures(node,send); },
+    setMap(node) {
+      find('#mapCanvas').replaceChildren(node);
+      mapGestures(node,send);
+      // The map is drawn for its box, which exists only once the page is up and changes when a phone is turned.
+      if (globalThis.ResizeObserver) new ResizeObserver(() => { if (node.clientWidth) send({id:'map.size'}); }).observe(node);
+    },
     render(next) {
       state = {...state,...next};
       text('h1',state.place);
@@ -881,6 +906,7 @@ export function createPages(canvas, drop) {
         story(state.dialog);
       }
       text('#mapNote',state.mapNote);
+      if (state.mapOpen) chartNotes(state.mapGoal,state.mapLegend);
       if (state.travel) travel(state.travel);
       panel(clue,Boolean(state.dialog));
       menuUi.render(state);
