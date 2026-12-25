@@ -6,6 +6,7 @@ import { shareTextures } from '../../shared/models/texture-budget.js';
 import { blobShadow } from './kit.js';
 import { addShell, groundAt, layDeck, layTreads } from './ground.js';
 import { NODES, landing, heightAt, rng, routeDist, signedDist, LAKE, walkable , WATER_LEVEL } from './data.js';
+import { thinArch } from './sight.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 // 平面朝向 (fx,fy) → glb 正面（局部 +z）的 rotation.y
@@ -136,7 +137,7 @@ export function placeBuildings(scene, gl, collider) {
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL; varying vec3 vLN;').replace('#include <map_fragment>', water
           ? '#include <map_fragment>\n{ float ax = abs(vL.x); diffuseColor.rgb *= (1.0 - 0.55 * (smoothstep(4.6, 5.6, ax) + 1.0 - smoothstep(2.9, 3.5, ax))) * (0.8 + 0.35 * smoothstep(0.55, 0.95, sin(vL.z * 2.3 + sin(vL.x * 3.1) * 1.5) * sin(vL.z * 0.9 - vL.x * 1.7))); }'
           : '#include <map_fragment>\n{ float top = smoothstep(0.85, 0.97, vLN.y) * (1.0 - smoothstep(2.3, 2.8, abs(vL.x))); float z = vL.z; float arch = smoothstep(0.15, 0.55, cos(z * 0.785398 + 0.6 * sin(vL.x * 1.2)));\n  diffuseColor.rgb *= 1.0 - 0.38 * top * arch; }'); };
-      c.customProgramCacheKey = () => 'bridge-r11' + (water ? 'w' : 'm'); cache.set(m, c); return c; };
+      c.customProgramCacheKey = () => 'bridge-r11' + (water ? 'w' : 'm'); if (!water) thinArch(c); cache.set(m, c); return c; };
     for (const b of placed) if (b.kind === 'bridge') b.g.traverse((o) => { if (o.isMesh && /bld85_(main|water)/.test(o.material?.name)) o.material = lp(o.material, o.material.name === 'bld85_water'); }); }
   { const done = new Set(); for (const b of placed) if (b.kind === 'bridge') b.g.traverse((o) => { if (o.isMesh && o.material?.name === 'bld85_water' && !done.has(o.material)) { done.add(o.material); o.material.color.multiplyScalar(0.55); o.material.color.offsetHSL(0, -0.25, 0); } }); }
   let portal = null;

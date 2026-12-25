@@ -5,7 +5,7 @@ import { SPOTS } from './quest.js';
 import { NODES, ROUTE, heightAt, rng, routeDist, nearestNode, caveDist } from './data.js';
 import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
 import { Instancer, nearSpot, mergeGeos, worldMaterial } from './dress.js';
-import { thinHall } from './sight.js';
+import { thinArch, thinHall } from './sight.js';
 import { poolLight, Kit, G, LIFT, glowTexture, blobField, hallDisc, onFloor } from './kit.js';
 import { HALL } from './ground.js';
 import { patchMaterial } from '../../shared/anime/patch-material.js';
@@ -411,8 +411,8 @@ export function buildPassageDress(scene, bridges) {
     ck.add(G.box, '#d8d0bc', cx, h + 0.88, -cy, 0, yaw, 0, 8, 0.14, 0.34);
     ck.add(G.box, '#cfc6b0', cx, h + 0.05, -cy, 0, yaw, 0, 8, 0.12, 0.3);
   }
-  const panels = new T.Mesh(mergeGeos(pg), new T.MeshLambertMaterial({ map: band, side: T.DoubleSide })); panels.name = 'bridge-rail-panels';
-  const cap = ck.mesh(new T.MeshLambertMaterial({ vertexColors: true })); cap.name = 'bridge-rail-caps';
+  const panels = new T.Mesh(mergeGeos(pg), thinArch(new T.MeshLambertMaterial({ map: band, side: T.DoubleSide }))); panels.name = 'bridge-rail-panels';
+  const cap = ck.mesh(thinArch(new T.MeshLambertMaterial({ vertexColors: true }))); cap.name = 'bridge-rail-caps';
   scene.add(deck, appr, panels, cap);
   return [deck, appr, panels, cap];
 }

@@ -35,6 +35,7 @@ import { Story } from './story.js';
 import { Music, zoneTrack } from './audio.js';
 import { buildSky } from './sky.js';
 import { clearDistance } from '../../shared/camera/follow-camera.js';
+import { createWallView } from '../../shared/camera/wall-view.js';
 import { Post } from './post.js';
 import { createHero } from './hero.js';
 import { createSharedHud } from './hud-shared.js';
@@ -502,7 +503,8 @@ let lifePrompt = false;
 let returnSeen = store.getItem(KEYS.returnSeen) === '1';
 let stepPhase = 0;
 const TALL = new Set(['cliff', 'ruin', 'grotto']);
-let camRoom = 99;
+let camRoom = 99, camNear = 99;
+const wallView = createWallView(), LENS = camera.fov;
 const hallView = createHallView({ camera, state, fight, boss, collider, ground: groundAt }); // 首領戰的鏡頭與介面
 const foot = { x: 1e9, y: 0, h: 0, off: 0 };
 
@@ -864,15 +866,16 @@ function frame() {
   const bx = -Math.sin(state.camYaw), by = -Math.cos(state.camYaw); let room = state.dist * Math.cos(state.pitch);
   for (let s = 0.2; s < room; s += 0.3) if (collider.hit(state.x + bx * s, state.y + by * s, 0.25, TALL) || collider.over?.hit(state.x + bx * s, state.y + by * s, 0.25)) { room = Math.max(0.3, s - 0.3); break; }
   camRoom = Math.min(room, camRoom + dt * 8);
-  const reach = Math.min(state.dist, camRoom / Math.cos(state.pitch)), lift = (state.dist - reach) * 0.35;
-  let cx, cy, ch;
-  for (let d = reach; ; d -= 0.75) {
+  const reach = Math.min(state.dist, camRoom / Math.cos(state.pitch)), lift = Math.min(1.3, (state.dist - reach) * 0.35);
+  let cx, cy, ch, d = Math.min(reach, camNear + dt * 8);
+  for (; ; d -= 0.2) {
     const cd = d * Math.cos(state.pitch);
     cx = state.x - Math.sin(state.camYaw) * cd; cy = state.y - Math.cos(state.camYaw) * cd;
     ch = ph + 1.6 + lift + d * Math.sin(state.pitch);
-    if (d <= 2.5 || meshTop(cx, cy) + 0.8 < ch) break;
+    if (d <= 0.6 || (d > 2.5 ? meshTop(cx, cy) + 0.8 < ch : groundAt(cx, cy) + 0.5 < ph + 3.4)) break;
   }
-  ch = Math.max(ch, meshTop(cx, cy) + 0.8);
+  camNear = d; // 岩坡就在背後時鏡頭靠近主角，不升到岩頂上；離開後慢慢退回
+  ch = Math.max(ch, d > 2.5 ? meshTop(cx, cy) + 0.8 : Math.min(ph + 3.4, groundAt(cx, cy) + 0.5));
   { const o = collider.over?.hit(cx, cy, 0.3) || collider.over?.hit(state.x, state.y, 0.3); if (o && lift > 0) ch = Math.min(ch, Math.max(ph + 2.2, o.low - 0.35)); } // 頭上有外挑的岩面
   // 岩洞內：鏡頭壓在洞頂下並拉近
   const inTunnel = tunnel.inside(state.x, state.y);
@@ -901,6 +904,13 @@ function frame() {
   camera.position.set(cx, ch, -cy);
   camera.lookAt(state.x, ph + 1.5, -state.y);
   hallView.update(dt, { off: !!photo?.busy, cut: entrance.entering, holding: drags.size > 0 });
+  { // 背後沒有空間：往前看並放寬視角，主角與面前的敵人都在畫面裡。圓廳首領戰與特寫有自己的鏡頭
+    const free = !photo?.busy && !cutting() && !entrance.entering && !hallView.weight, back = Math.hypot(camera.position.x - state.x, camera.position.z + state.y), high = camera.position.y - ph;
+    const v = free ? wallView.step(dt, { back, high, down: Math.atan2(high - 1.5, back), own: state.pitch, half: LENS * Math.PI / 360, rolling: !!fight.roll }) : wallView.reset();
+    if (v) camera.rotation.set(-v.down, -state.camYaw, 0, 'YXZ');
+    const fov = v ? v.half * 360 / Math.PI : LENS;
+    if (!hallView.weight && Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  }
   if (entrance.entering) entrance.aim(camera); else if (burst?.cutting) burst.aim(camera, ph); // 特寫鏡頭
   camera.updateMatrixWorld();
   rollDust.update(dt, camera);
@@ -914,7 +924,7 @@ function frame() {
   skyset.follow(camera);
   sun.position.set(state.x + SUN_DIR.x * 150, ph + SUN_DIR.y * 150, -state.y + SUN_DIR.z * 150); sun.target.position.set(state.x, ph, -state.y);
   { const g = story.target(), id = g === QSPOTS.plate ? 'plate' : g === QSPOTS.lever || g === QSPOTS.spyLever ? 'lever' : null; goalGlow.update(id && Math.hypot(state.x - g.x, state.y - g.y) < 40 ? id : null, dt, story.open || hud.open || !!photo?.busy); }
-  updateSight(player.position, dt, { indoors: inTunnel || Math.hypot(state.x - NODES[8].x, state.y - NODES[8].y) < 40, on: !photo?.busy, foe: hallView.foe });
+  updateSight(player.position, dt, { indoors: inTunnel || [NODES[7], NODES[8]].some((n) => Math.hypot(state.x - n.x, state.y - n.y) < 40), on: !photo?.busy, foe: hallView.foe });
   moon.position.set(camera.position.x + 240, camera.position.y + 320, camera.position.z - 420); moon.lookAt(camera.position);
   water.userData.uni.uMoon.value.set(240, 320, -420).normalize();
   moonStreak.visible = state.night && water.visible && Math.hypot(state.x - NODES[4].x, state.y - NODES[4].y) < 240;
