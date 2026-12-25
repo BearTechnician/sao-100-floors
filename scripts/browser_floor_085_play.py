@@ -2,6 +2,7 @@
 python scripts/browser_floor_085_play.py [--part arrive,town,...] [--view laptop,portrait,landscape] [--shots DIR]"""
 import argparse
 import json
+import math
 from functools import partial
 from pathlib import Path
 from threading import Thread
@@ -344,8 +345,11 @@ def battle(r):
     """打贏一隻狂熱蕈菇"""
     me = r.at_step(1, "bounty")
     p = r.p
-    t = p.evaluate("(() => { const f = __f085, q = f.foes.list.filter((o) => o.kind === 'mushroom' && !o.elite).sort((a, b) => Math.hypot(a.x - f.state.x, a.y - f.state.y) - Math.hypot(b.x - f.state.x, b.y - f.state.y))[0]; return [q.x, q.y]; })()")
-    me.walk(*t, near=7, fight=False)
+    for _ in range(5):  # 牠會散步：走到以後離太遠，就再往牠現在的位置走
+        t = p.evaluate("(() => { const f = __f085, q = f.foes.list.filter((o) => o.kind === 'mushroom' && !o.elite && o.st !== 'dead').sort((a, b) => Math.hypot(a.x - f.state.x, a.y - f.state.y) - Math.hypot(b.x - f.state.x, b.y - f.state.y))[0]; return [q.x, q.y]; })()")
+        me.walk(*t, near=7, fight=False)
+        if any(math.hypot(f[0] - s["x"], f[1] - s["y"]) < 10 for s in [me.see()] for f in s["foes"] if f[3] == "mushroom"):
+            break
     r.shot("foe-ahead")
     me.fight(near=11, dodge=True)
     r.shot("won")

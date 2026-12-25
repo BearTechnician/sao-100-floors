@@ -42,15 +42,15 @@ class Player:
         return self.p.evaluate(LOOK)
 
     # ── 手指與鍵盤 ──
-    def _touch(self, kind):
-        self.cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"id": i, "x": x, "y": y} for i, (x, y) in self.fingers.items()]})
+    def _touch(self, kind, only=None):
+        """touchStart、touchMove 送出按著的每一根手指；touchEnd 相反，只送要抬起的那一根（送了還按著的，抬起的就是那一根）"""
+        self.cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"id": i, "x": x, "y": y} for i, (x, y) in (only or self.fingers).items()]})
 
     def finger(self, i, at):
         new = i not in self.fingers
         if at is None:
             if not new:
-                del self.fingers[i]
-                self._touch("touchEnd")
+                self._touch("touchEnd", {i: self.fingers.pop(i)})
             return
         self.fingers[i] = at
         self._touch("touchStart" if new else "touchMove")
@@ -117,7 +117,7 @@ class Player:
     def walk(self, x, y, near=1.5, limit=240, until=None, fight=True, tick=None):
         """用跑的到 (x, y)。until(look) 成立就停。回傳花了幾秒（遊戲時間）"""
         t0 = self.see()["time"]
-        end, path, i, stuck, last = time.time() + limit, None, 0, 0, None
+        end, path, i, stuck, last, jam = time.time() + limit, None, 0, 0, None, (0, 0, 0)
         shown = t0
         while time.time() < end:
             s = self.see()
@@ -138,6 +138,11 @@ class Player:
             else:
                 stuck = 0
             last = (s["x"], s["y"])
+            if stuck > 6:
+                jam = (s["x"], s["y"], jam[2] + 1 if math.hypot(s["x"] - jam[0], s["y"] - jam[1]) < 3 else 0)
+                if jam[2]:  # 重新找路還是卡在同一處：先往旁邊讓開
+                    self.aside(rel, jam[2])
+                    s, path = self.see(), None
             if path is None or stuck > 6:
                 r = self.p.evaluate(PATH, [x, y, near])
                 assert len(r["path"]) > 1 or r["left"] <= near + 1, f"走不到 {x:.0f},{y:.0f}：人在 {s['x']:.0f},{s['y']:.0f}，最近只能到 {r['left']:.1f} 公尺"
@@ -155,6 +160,11 @@ class Player:
             self.p.wait_for_timeout(60)
         self.steer(None)
         return self.see()["time"] - t0
+
+    def aside(self, rel, n):
+        """前面（鏡頭的 rel 方向）走不過去：往旁邊或後面走半秒，每次換一邊"""
+        self.steer(rel + (1.6, -1.6, 2.4, -2.4, math.pi)[(n - 1) % 5])
+        self.p.wait_for_timeout(500)
 
     def go(self, spot, **kw):
         """走到互動點，直到畫面出現它的提示"""
@@ -201,7 +211,7 @@ class Player:
     # ── 戰鬥 ──
     def fight(self, near=16, limit=60, dodge=True):
         """打到附近沒有魔物；看到腳下的預警就翻滾"""
-        end, side = time.time() + limit, 0
+        end, side, last, jam = time.time() + limit, 0, None, 0
         while time.time() < end:
             s = self.see()
             foes = sorted((math.hypot(f[0] - s["x"], f[1] - s["y"]), f) for f in s["foes"] if f[2] != "return")
@@ -210,11 +220,15 @@ class Player:
             d, f = foes[0]
             rel = math.atan2(f[0] - s["x"], f[1] - s["y"]) - s["cam"]
             rel = math.atan2(math.sin(rel), math.cos(rel))
-            if d > 2.6:
+            stuck, last = last is not None and math.hypot(s["x"] - last[0], s["y"] - last[1]) < 0.05, (s["x"], s["y"])
+            if d > 2.6 and not (stuck and d < 3.9):  # 中間隔著石頭走不過去時，劍還是砍得到（劍長 3.2 公尺加上魔物的身體）
                 if abs(rel) > 0.35:
                     self.turn(rel)
                 self.steer(0 if not self.touch else rel)
                 self.p.wait_for_timeout(60)
+                jam += stuck
+                if jam and jam % 7 == 0 and stuck:
+                    self.aside(rel, jam // 7)
                 continue
             # 蟹會用鉗擋正面：繞到側面再砍，舉鉗時正面也打得到，還會打斷牠
             a = math.pi - f[5] - math.atan2(s["x"] - f[0], s["y"] - f[1])
@@ -224,15 +238,35 @@ class Player:
                 self.steer(rel + side * 1.45)
                 self.p.wait_for_timeout(50)
                 continue
-            side = 0
+            side, last = 0, None
             self.steer(None)
+            if self.over():
+                continue
             if dodge and not f[3].endswith("crab") and self.p.evaluate("__f085.fight.foeRings.some((r) => r.g.visible)"):
-                self.act("dodge")
-                self.p.wait_for_timeout(250)
+                self.strike("dodge", 250)
             else:
-                self.act("attack")
-                self.p.wait_for_timeout(120)
+                self.strike("attack", 120)
         self.steer(None)
+
+    def strike(self, what, wait):
+        try:
+            self.act(what)
+        except AssertionError:  # 正要點的時候牠倒下，鈕剛好收起；不是這樣的話 over() 會報錯
+            self.over()
+        self.p.wait_for_timeout(wait)
+
+    def over(self):
+        """手機的戰鬥鈕在最後一隻倒下後收起：那是打完了。附近還有醒著的魔物，2 秒都沒有鈕才算錯"""
+        if not self.touch:
+            return False
+        for _ in range(10):
+            if self.p.locator('#combat [data-act="attack"]').first.bounding_box():
+                return False
+            s = self.see()
+            if s["dead"] or not any(f[2] != "idle" or math.hypot(f[0] - s["x"], f[1] - s["y"]) < 9 for f in s["foes"]):
+                return True
+            self.p.wait_for_timeout(200)
+        raise AssertionError(f"附近有醒著的魔物，卻沒有攻擊鈕：{self.see()}")
 
     def act(self, what):
         if self.touch:
@@ -325,10 +359,7 @@ class Player:
                 lo, hi = g["band"]
                 self.hold_on(g["pressure"] < (lo + (hi - lo) * (0.6 if self._on else 0.25)))
             elif ph == "survey":
-                for a in range(0, 360, 45):
-                    self.canvas(0.5 + 0.17 * math.sin(math.radians(a)), 0.54 - 0.3 * math.cos(math.radians(a)))
-                    if self.game()["phase"] != "survey":
-                        break
+                self.canvas(0.5, 0.24)  # 只敲頂端：裂縫轉到這裡才會響，馬上就能下手。響過以後再點石頭就是下鑿，不能接著找第二條
             elif ph == "strike":
                 lo, hi = g["powerBand"]
                 off = min((abs((c["angle"] + 180) % 360 - 180) for c in g["cracks"] if c["found"]), default=99)
