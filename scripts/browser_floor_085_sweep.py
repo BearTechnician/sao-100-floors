@@ -190,6 +190,7 @@ def main():
         else:
             sweep(b, url, args.view, shots, half(AREAS, args.part))
         b.close()
+    srv.shutdown()
     print(f"browser_floor_085_sweep {args.view} {args.hero}: OK")
 
 
