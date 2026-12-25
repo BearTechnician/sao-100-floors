@@ -190,8 +190,9 @@ def paste(r):
     assert got["status"] == "success" and got["item"] == "f085_alchemy_01", got
     r.p.wait_for_timeout(700)
     me.go("heqing")
-    me.talk(shot=lambda n: r.shot(f"give-{n}"))
-    assert r.p.evaluate("[__f085.quest.side('one-white-stroke'), __f085.bag.count('f085_vendor_shears')]") == ["done", 1]
+    said = me.talk(shot=lambda n: r.shot(f"give-{n}"))
+    got = r.p.evaluate("[__f085.quest.side('one-white-stroke'), __f085.bag.count('f085_vendor_shears')]")
+    assert got == ["done", 1], (got, r.p.evaluate("__f085.quest.sideNext('one-white-stroke')?.id"), said)
     r.shot("after")
 
 
