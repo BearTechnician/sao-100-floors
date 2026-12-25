@@ -31,20 +31,26 @@ WINTER = {
     "market, busy": ((-97, -36, .8), 3.93, "ahead"),
     "north street, busy": ((0, -40, .8), 1.57, "ahead"),
 }
-# The highest frame of several runs, by day.
+# The highest of several runs, by day, with the people in the heavier of their two states and the houses in the heaviest found: which of them
+# are left out depends on where the camera first came into its square, up to 3,000 triangles at one place.
 MEASURED = {
-    "laptop": {"plaza": 101_997, "market": 78_776, "north canal": 89_121, "sunken town": 64_897, "harbor": 81_525, "isle": 104_047,
-               "by the fir": 100_935, "canal street": 87_557, "north street": 87_222, "west gate": 90_106, "harbor corner": 105_195, "causeway": 72_949, "reed shore": 75_644, "reed mud": 111_306,
-               "gate, busy": 114_929, "by the mast, busy": 112_022, "by the fir, busy": 109_884, "canal street, busy": 94_323, "market, busy": 115_153, "north street, busy": 100_639},
-    "phone": {"plaza": 41_389, "market": 33_853, "north canal": 36_715, "sunken town": 30_360, "harbor": 30_045, "isle": 38_680,
-              "by the fir": 44_893, "canal street": 45_562, "north street": 43_557, "west gate": 46_574, "harbor corner": 48_385, "causeway": 41_278, "reed shore": 36_678, "reed mud": 46_660,
-              "gate, busy": 49_691, "by the mast, busy": 49_377, "by the fir, busy": 48_745, "canal street, busy": 49_370, "market, busy": 47_283, "north street, busy": 43_807},
+    "laptop": {"plaza": 94_383, "market": 75_465, "north canal": 93_561, "sunken town": 62_964, "harbor": 80_125, "isle": 104_047,
+              "by the fir": 101_889, "canal street": 91_454, "north street": 86_790, "west gate": 94_030, "harbor corner": 105_197, "causeway": 72_366,
+              "reed shore": 74_647, "reed mud": 106_206, "gate, busy": 111_484, "by the mast, busy": 113_801, "by the fir, busy": 109_020, "canal street, busy": 99_181,
+              "market, busy": 115_153, "north street, busy": 97_672},
+    "phone": {"plaza": 37_197, "market": 33_554, "north canal": 37_607, "sunken town": 29_786, "harbor": 30_047, "isle": 38_682,
+             "by the fir": 43_862, "canal street": 45_527, "north street": 41_276, "west gate": 46_622, "harbor corner": 43_629, "causeway": 40_967,
+             "reed shore": 35_623, "reed mud": 46_181, "gate, busy": 48_172, "by the mast, busy": 49_765, "by the fir, busy": 47_396, "canal street, busy": 45_120,
+             "market, busy": 45_910, "north street, busy": 41_616},
 }
 SCREENS = {"laptop": dict(viewport=dict(width=1600, height=900)),
            "phone": dict(viewport=dict(width=844, height=390), device_scale_factor=2, has_touch=True, is_mobile=True)}
 # The hour stands still. Passers-by walk where chance takes them, which alone moves a view by a tenth, so here they stand on fixed spots
 # round the player: the same number is drawn as in the game, always in the same places.
-SEED = "window.slot = 0;"
+# Chance also picks the bodies of the crowd, so it starts from the same number in every run.
+SEED = """window.slot = 0;
+let chance = 24;
+Math.random = () => { chance = chance+0x6d2b79f5|0; let t = Math.imul(chance^chance>>>15,1|chance); t = t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };"""
 PEOPLE = """about => {
   const {camera} = test24, way = Math.atan2(camera.position.z-test24.player.z,test24.player.x-camera.position.x);
   const {townLife:town, player} = test24, {crowd, people} = town;
@@ -55,6 +61,8 @@ PEOPLE = """about => {
   else crowd.members.forEach((m,i) => { put(m,about ? 5+43*Math.sqrt(i/crowd.members.length) : 900,i*2.4); m.fade = 1; });
   people.forEach((p,i) => { p.walker.update = () => {}; put(p.walker,about ? 6+7*i : 900,1+i*1.9); });
 }"""
+# Whoever walks away keeps his better body a metre or two longer than one who arrives. The heavier of the two is measured: all come from the player.
+CLOSE = "() => { const {townLife:{crowd,people},player} = test24; for (const w of [...crowd.members,...people.map(p => p.walker)]) { w.x = player.x+1; w.y = -player.z; } }"
 # Monsters wander and come after the player, and the nearest one wears its full body: here each stands where it lives.
 FOES = "() => { const {foes} = test24.foes; foes?.reset(); for (const foe of foes?.all ?? []) foe.step = () => {}; }"
 # A person who has just arrived throws the shadow of the full body until the light one is loaded: that is loading, not the view.
@@ -94,6 +102,9 @@ def measure(session, level, winter, views):
         for name, ((x, z, y), camera, town) in views.items():
             page.evaluate("([x,y,z,camera]) => { test24.player.set(x,y,z); const own = typeof camera === 'number'; window.shotCamera = own ? null : camera; if (own) test24.face(camera); }",
                           [x, y, z, camera])
+            if town:
+                page.evaluate(CLOSE)
+                page.wait_for_timeout(500)
             page.evaluate(PEOPLE, town)
             page.wait_for_timeout(6000)  # people and the place's own scenery arrive
             # A busy machine needs longer: the isle was once measured before its tree and stones were there, 31,914 for 42,530.
