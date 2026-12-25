@@ -6,6 +6,7 @@ import { lighten, lodFile } from './npcs.js';
 import { talking, talkingPhone } from './far-view.js';
 import { chat, createTownCrowd, createWalker, crowdShare, fit, routeFrom, stopsFor } from '../../shared/town-life/index.js';
 import { fir } from './xmas-data.js';
+import { shadowIndex } from './fewer.js';
 import { crowdCap, crowdEntry, crowdHair, crowdModels, crowdOutfits, crowdPool, crowdRoutes, walkers as walkerData } from './town-life-data.js';
 
 // The crowd itself is the shared S28 town-life module; this floor passes its bodies, clothes, lighting and limits,
@@ -37,6 +38,9 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     detail: level => level === 'laptop' ? talking : talkingPhone+1.5,
     // On a laptop the nearest four of the crowd wear the full body. On a phone it is one, and none while a walker or a guard is beside the player.
     fine: level => level === 'laptop' ? 4 : 1-close,
+    // Ten metres off a person is 50 lines high on a phone: a coarse copy of the light body, whose points lie 6 cm apart, looks the same.
+    // Where people crowd together, in front of the fir, only the nearest (four and ten) keep the light body itself.
+    afar: {from:level => level === 'laptop' ? 20 : 10,most:level => level === 'laptop' ? 10 : 4,index:geometry => shadowIndex(T,geometry,.06)},
     caps: crowdCap, pool: crowdPool, outfits: crowdOutfits, hair: crowdHair, shader: peopleShader
   });
   let time = 0, loading = false, level = null;
