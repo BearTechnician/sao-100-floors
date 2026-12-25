@@ -18,7 +18,7 @@ const PARTS = ['cliff_straight', 'cliff_mossy', 'falls_veil', 'falls_thin', 'fal
 // 岩層彩度過高：貼圖取樣後往灰階拉回，並略偏冷
 function desaturate(m, keep) {
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include map_fragment', `#include map_fragment
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, ${keep.toFixed(2)}) * vec3(0.96, 0.98, 1.0);`);
   };
   m.customProgramCacheKey = () => `desat${keep}`;
