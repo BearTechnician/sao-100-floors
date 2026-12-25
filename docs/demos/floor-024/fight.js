@@ -375,7 +375,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
   // The arm of the drill dummy, the weapon of a monster or something it threw has reached the hero.
   function meet(target, point) {
     if (dash && dash.age >= dodge.safe[0] && dash.age <= dodge.safe[1]) { blow = 'dodge'; return; }
-    if (strike.play?.raw.fixed) { blow = 'through'; spared = target.drill ? 0 : shielded; sound.hurt(); suffer(target.damage,point); feel.hurt(); return; }
+    if (strike.play?.raw.fixed) { blow = 'through'; spared = target.drill ? 0 : shielded; sound.hurt(); suffer(target.damage,point); feel.emit('hurt'); return; }
     let {kind,factor} = skills.meet(near(bearing(target),player.rotation.y)*180/Math.PI), {pushed} = skillRules;
     // Logs, waves and the guardian's body cannot be turned aside, only held off.
     if (kind === 'parry' && target.parry === false) [kind,factor] = ['guard',target.guard];
@@ -398,12 +398,12 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       if (counter) pending = counter;
       else strike.follow(spec.parried,own(idle()));
       fx.slash(new T.Vector3(...point),up,out,spec.id,true);
-      feel.guarded();
+      feel.emit('guard');
       stop = 6;
       note('彈刀',point);
     } else if (kind === 'guard') {
       shoved(target,pushed.guard,6);
-      feel.guarded();
+      feel.emit('guard');
       note('擋下 '+Math.round((1-factor)*100)+'%',point);
       suffer(target.damage*factor,point.map((v,i) => v-(i === 1 ? .35 : 0)));
     } else {
@@ -417,7 +417,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       dash = null;
       combo.reset();
       sound.hurt();
-      feel.hurt();
+      feel.emit('hurt');
       suffer(target.damage,point);
       if (vitals.now) status?.afflict(target.kind);
     }
