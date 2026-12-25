@@ -912,7 +912,7 @@ const nearLayer = createNearLayer({scene,camera});
       farView.add(afar[0],{stand:plain,swap:75});
       farView.add(light,{stand,swap});
       stand = middle;
-      swap = level === 'laptop' ? 30 : 16; // its carving shows longer on the larger picture
+      swap = level === 'laptop' ? 18.5 : 16; // as many points a metre on both screens
     }
     if (name === 'guard') {
       // Three bodies: the full one near, the one for afar beyond talking distance, and the plain shape across the plaza.

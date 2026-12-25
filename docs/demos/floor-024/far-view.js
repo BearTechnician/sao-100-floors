@@ -13,6 +13,8 @@ export const farFile = file => /\/(folk|npc|crowd)_/.test(file) ? file.replace(/
 export const smallest = 3;
 /** Metres to the player within which a person wears his full body, those beyond which he wears the one for afar (nearer on a phone), and to which people cast a shadow (the sun's shadows reach about 13 m). */
 export const close = 5, talking = 15, talkingPhone = 5.5, casting = 16;
+/** So many people wear the full body on a phone at a time, the nearest: at the stalls of the market four or five stood within reach. */
+export const fullPhone = 2;
 
 /** Metres at which `size` metres fill `pixels` of a picture `height` pixels high, seen with a field of view of `fov` degrees. */
 export const reachOf = (size, height, fov, pixels = smallest) => size*height/(2*Math.tan(fov*Math.PI/360)*pixels);
@@ -86,6 +88,8 @@ export function createFarView(T) {
 /** Metres within which the points of a shadow body are joined: the shadow map shows nothing finer. */
 const shadowCell = .045, shadowCellPhone = .08;
 
+const shown = o => !o || o.visible && shown(o.parent);
+
 /** Bodies with a light twin. `load(file)` gives a glTF; `joined(scene)` its one skinned mesh. */
 export function createLightBodies(T, load, joined) {
   const people = new Set(), spot = new T.Vector3();
@@ -136,6 +140,9 @@ export function createLightBodies(T, load, joined) {
     /** `phone` brings the change nearer. While `hold`, a conversation, whoever is near keeps the body he wears. */
     update(player, {phone = false, hold = false} = {}) {
       const far = phone ? talkingPhone : talking, slack = phone ? 1.5 : 2;
+      // A metre of slack, so that two at the same distance do not change bodies back and forth; in a conversation nobody loses his.
+      const away = p => p.body.getWorldPosition(spot).distanceTo(player), rank = new Map([...people].filter(p => p.light && shown(p.body)).map(p => [p,away(p)-(p.near ? hold ? 1e3 : 1 : 0)]).sort((a,b) => a[1]-b[1]).map(([p],i) => [p,i]));
+      const first = p => !phone || (rank.get(p) ?? Infinity) < fullPhone;
       for (const p of people) {
         // Not before the first frame, so that nothing which goes through a figure while the page is built (the glow of a quest) counts it.
         if (!p.caster.parent) p.body.parent.add(p.caster);
@@ -144,7 +151,7 @@ export function createLightBodies(T, load, joined) {
         if (p.light) p.caster.userData.phone(phone); // a hero keeps his
         p.caster.castShadow = within(d,casting,p.caster.castShadow,2);
         if (!p.light) continue;
-        if (!(hold && p.near)) p.near = within(d,far,p.near,slack);
+        if (!(hold && p.near)) p.near = within(d,far,p.near,slack) && first(p);
         if (!(hold && p.close)) p.close = within(d,close,p.close,1.5);
         const wear = !p.near ? p.light : p.close || !p.mid ? p.full : p.mid;
         if (wear[0] !== p.body.geometry) [p.body.geometry,p.body.material] = wear;
