@@ -501,12 +501,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 532,
+        "line": 535,
         "anchor": "function buildGulls("
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 559,
+        "line": 562,
         "anchor": "update(t, raining)"
       }
     ],
@@ -523,12 +523,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 837,
+        "line": 840,
         "anchor": "const crab = new THREE.Group()"
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 914,
+        "line": 917,
         "anchor": "update(t, state, anomaly)"
       }
     ],
@@ -545,12 +545,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 875,
+        "line": 878,
         "anchor": "const hound = new THREE.Group()"
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 914,
+        "line": 917,
         "anchor": "update(t, state, anomaly)"
       }
     ],
@@ -589,12 +589,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3663,
+        "line": 3906,
         "anchor": "if (typeId === 'brine_hermit')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 3164,
+        "line": 4481,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -611,12 +611,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3717,
+        "line": 3958,
         "anchor": "if (typeId === 'reef_monitor')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 3164,
+        "line": 4481,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -633,12 +633,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3739,
+        "line": 3980,
         "anchor": "if (typeId === 'cable_osprey')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 3164,
+        "line": 4481,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -655,12 +655,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3760,
+        "line": 4001,
         "anchor": "if (typeId === 'hollow_lobster')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 3164,
+        "line": 4481,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -677,12 +677,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3640,
+        "line": 3873,
         "anchor": "function buildMonsterRig("
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 3164,
+        "line": 4481,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -699,12 +699,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-ecology.js",
-        "line": 430,
+        "line": 304,
         "anchor": "function buildSeabirdGeo()"
       },
       {
         "path": "demos/floor-015/world-ecology.js",
-        "line": 1024,
+        "line": 833,
         "anchor": "const a = elapsed * birdSpd[i]"
       }
     ],
@@ -721,12 +721,12 @@
     "sources": [
       {
         "path": "demos/floor-015/game.js",
-        "line": 499,
+        "line": 507,
         "anchor": "function buildCrassusBossRig("
       },
       {
         "path": "demos/floor-015/game.js",
-        "line": 2852,
+        "line": 3029,
         "anchor": "_updateBoss(dt) {"
       }
     ],
@@ -765,12 +765,12 @@
     "sources": [
       {
         "path": "demos/floor-027/index.html",
-        "line": 1052,
+        "line": 2186,
         "anchor": "const bossGeo=new T.DodecahedronGeometry"
       },
       {
         "path": "demos/floor-027/index.html",
-        "line": 1195,
+        "line": 2457,
         "anchor": "bossEye.material.emissiveIntensity="
       }
     ],
@@ -792,7 +792,7 @@
       },
       {
         "path": "demos/floor-028/wolves.js",
-        "line": 90,
+        "line": 105,
         "anchor": "function update(ctx)"
       }
     ],
@@ -990,7 +990,7 @@
       },
       {
         "path": "demos/floor-047/js/systems/boss.js",
-        "line": 1200,
+        "line": 1488,
         "anchor": "function updateBoss("
       }
     ],
@@ -1078,7 +1078,7 @@
       },
       {
         "path": "demos/floor-055/js/systems/boss.js",
-        "line": 885,
+        "line": 994,
         "anchor": "function updateBossAI("
       }
     ],
@@ -1100,7 +1100,7 @@
       },
       {
         "path": "demos/floor-055/js/systems/boss.js",
-        "line": 1117,
+        "line": 1240,
         "anchor": "function updateMinions("
       }
     ],
@@ -1232,7 +1232,7 @@
       },
       {
         "path": "demos/floor-056/js/systems/boss.js",
-        "line": 718,
+        "line": 926,
         "anchor": "function updateBoss("
       }
     ],
@@ -1249,12 +1249,12 @@
     "sources": [
       {
         "path": "demos/floor-056/js/characters/boss-colossus.js",
-        "line": 286,
+        "line": 337,
         "anchor": "function buildMinion("
       },
       {
         "path": "demos/floor-056/js/systems/boss.js",
-        "line": 861,
+        "line": 1094,
         "anchor": "function updateMinions("
       }
     ],
@@ -1315,12 +1315,12 @@
     "sources": [
       {
         "path": "demos/floor-084/runtime/kitbash-zones.js",
-        "line": 391,
+        "line": 409,
         "anchor": "if (kind === 'beast')"
       },
       {
         "path": "demos/floor-084/runtime/combat-ai.js",
-        "line": 187,
+        "line": 199,
         "anchor": "function ai(mob,"
       }
     ],
@@ -1337,12 +1337,12 @@
     "sources": [
       {
         "path": "demos/floor-084/runtime/kitbash-zones.js",
-        "line": 343,
+        "line": 361,
         "anchor": "function createRig("
       },
       {
         "path": "demos/floor-084/runtime/combat-ai.js",
-        "line": 187,
+        "line": 199,
         "anchor": "function ai(mob,"
       }
     ],
@@ -1359,12 +1359,12 @@
     "sources": [
       {
         "path": "demos/floor-084/runtime/kitbash-zones.js",
-        "line": 359,
+        "line": 377,
         "anchor": "if (kind === 'boss')"
       },
       {
         "path": "demos/floor-084/runtime/combat-ai.js",
-        "line": 187,
+        "line": 199,
         "anchor": "function ai(mob,"
       }
     ],
@@ -1381,12 +1381,12 @@
     "sources": [
       {
         "path": "demos/floor-001/town-world.js",
-        "line": 1983,
+        "line": 1916,
         "anchor": "const doveMat ="
       },
       {
         "path": "demos/floor-001/town-world.js",
-        "line": 2676,
+        "line": 2684,
         "anchor": "for (const d of this._doves)"
       }
     ],
@@ -1425,12 +1425,12 @@
     "sources": [
       {
         "path": "demos/floor-020/3d.html",
-        "line": 1369,
+        "line": 1438,
         "anchor": "bossGroup=new THREE.Group()"
       },
       {
         "path": "demos/floor-020/3d.html",
-        "line": 2913,
+        "line": 2988,
         "anchor": "function updateBoss(dt)"
       }
     ],
@@ -1452,7 +1452,7 @@
       },
       {
         "path": "demos/floor-041/cats.js",
-        "line": 1024,
+        "line": 1055,
         "anchor": "function animateCats("
       }
     ],
@@ -1469,12 +1469,12 @@
     "sources": [
       {
         "path": "demos/floor-041/air.js",
-        "line": 60,
+        "line": 61,
         "anchor": "const gullBody ="
       },
       {
         "path": "demos/floor-041/air.js",
-        "line": 266,
+        "line": 278,
         "anchor": "const g = gulls[i]"
       }
     ],
@@ -1491,12 +1491,12 @@
     "sources": [
       {
         "path": "demos/floor-041/air.js",
-        "line": 122,
+        "line": 123,
         "anchor": "const swiftShape ="
       },
       {
         "path": "demos/floor-041/air.js",
-        "line": 307,
+        "line": 319,
         "anchor": "const s = swifts[i]"
       }
     ],
