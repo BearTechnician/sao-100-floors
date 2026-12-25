@@ -4,8 +4,9 @@
   出手的頭：沒出框、沒被介面與景物擋住的比例，以及頭上的提示字有沒有完整露出來。
 另外檢查鏡頭不穿牆、每幀不跳、拖曳後鏡頭聽玩家的、整幀繪製量在上限內。
 量測用的簡化：血量調到打不死，咬擊直接指定下一顆頭（預備時間照舊）。真的打一場見 --fight。
---night 改量夜晚的林道、迷樹、迴廊與石窟：三位主角各看四個方向，另外檢查小怪被打過之後夜晚的亮邊還在。
-python scripts/browser_floor_085_view.py [--screen laptop|landscape|portrait] [--shots 資料夾] [--report] [--fight]
+--night 改量夜晚的林道、迷樹、迴廊與石窟：三位主角各看四個方向，雨天與霧天再量一次露天的地方，另外檢查小怪被打過之後夜晚的亮邊還在。
+--walls 改量背靠牆：流水迴廊、石窟入口、機關房與圓廳，從中間往八個方向走到底，在那裡各轉八個方向；主角的頭與面前 2.5 公尺的敵人都要入鏡，人不可太小或被柱子擋住。
+python scripts/browser_floor_085_view.py [--screen laptop|landscape|portrait] [--shots 資料夾] [--report] [--fight | --night | --walls]
 --report 只印數字、不檢查，用來和舊版比。"""
 import argparse
 import json
@@ -268,14 +269,15 @@ HIT = """(kind) => { const f = __f085, F = f.fight, foe = F.foes.list.find((q) =
   const was = grab(); F.feedback(foe, f.state.x, f.state.y, 0); foe.white.set(.6); const lit = off(was, grab()); foe.white.set(0); foe.flash = 0; return { lit, left: off(was, grab()) }; }"""
 
 
-def night(page, name, unit, limit):
-    ev = page.evaluate
+def night(page, name, unit, limit, weather):
+    """天氣照真正的時鐘換，測試裡固定：晴天量全部，雨與霧只量露天的地方與最暗的桐人。"""
+    ev, dry = page.evaluate, weather == "clear"
     ev("() => { if (!__f085.state.night) document.getElementById('nightbtn').click(); }")
     for kind in ("mushroom", "crab", "treefolk"):
         r = ev(HIT, kind)
         print(f"  {name} 夜晚打 {kind}：白閃 {r['lit']} 個像素，退掉後剩 {r['left']} 個不同", flush=True)
         assert r["lit"] > 40 and not r["left"], (name, kind, r)
-    for slot, hero in enumerate(("kirito", "asuna", "yuuki"), 1):
+    for slot, hero in enumerate(("kirito", "asuna", "yuuki") if dry else ("kirito",), 1):
         ev("(n) => { __f085.switchHero(n); }", slot)
         for _ in range(100):
             ev("advance(2)")
@@ -283,11 +285,38 @@ def night(page, name, unit, limit):
                 break
             page.wait_for_timeout(100)
         assert ev("__f085.hero.id") == hero, hero
-        for place in ("passage", "grotto", "sluice", "bounty", "maze"):
+        for place in ("passage", "grotto", "sluice", "bounty", "maze") if dry else ("passage", "bounty", "maze"):
             rows = [ev(NIGHT, [place, k * math.pi / 2]) for k in range(4)]
-            print(f"  {name} 夜晚 {place} {hero}：主角看得清 {' '.join(format(r['hero'], '.0%') for r in rows)}，最多 {max(r[unit] for r in rows)} {unit}", flush=True)
+            print(f"  {name} 夜晚 {weather} {place} {hero}：主角看得清 {' '.join(format(r['hero'], '.0%') for r in rows)}，最多 {max(r[unit] for r in rows)} {unit}", flush=True)
             assert min(r["hero"] for r in rows) >= .8, (name, place, hero)
             assert max(r[unit] for r in rows) <= limit, (name, place, hero)
+
+
+
+# 從區域中間往一個方向按著 W 走，走不動或走滿 7 秒為止
+WALK = """([id, k]) => { const f = __f085, s = f.state, w = k * Math.PI / 4, key = (type) => dispatchEvent(new KeyboardEvent(type, { code: 'KeyW', bubbles: true }));
+  f.travel(id); advance(60); f.place(s.x, s.y, w); advance(2); key('keydown'); let x = s.x, y = s.y, still = 0;
+  for (let i = 0; i < 420 && still < 20; i++) { s.camYaw = w; f.fight.pc.hp = 1e6; f.fight.pc.status = {}; advance(1); still = Math.hypot(s.x - x, s.y - y) < .02 ? still + 1 : 0; x = s.x; y = s.y; }
+  key('keyup'); advance(5); return [s.x, s.y, w + Math.PI]; }"""
+BACK = """([x, y, yaw]) => { const f = __f085, s = f.state; f.fight.pc.hp = 1e6; f.place(x, y, yaw); s.pitch = .32; advance(60); f.scene.updateMatrixWorld(true);
+  const see = (dx, dy, h) => { const v = f.camera.position.clone().set(s.x + dx, f.ground(s.x, s.y) + h, -(s.y + dy)).project(f.camera); return Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1; }, m = meter('L');
+  return { head: see(0, 0, 1.75) && see(0, 0, 1.5), front: see(Math.sin(s.camYaw) * 2.5, Math.cos(s.camYaw) * 2.5, 1.2), hero: m.hero, tall: m.tall, calls: m.calls, triangles: m.triangles }; }"""
+
+
+def walls(page, name, unit, limit, report):
+    ev = page.evaluate
+    least = ev("innerHeight") * .08
+    for place in ("passage", "grotto", "sluice", "hall"):
+        rows = []
+        for k in range(8):
+            x, y, yaw = ev(WALK, [place, k])
+            rows += [ev(BACK, [x, y, yaw + j * math.pi / 4]) for j in range(8)]
+        n, small, clear = len(rows), sum(r["tall"] < least for r in rows), sum(r["hero"] >= .6 for r in rows)
+        print(f"  {name} 背靠牆 {place}：頭入鏡 {sum(r['head'] for r in rows)}/{n}，面前的敵人入鏡 {sum(r['front'] for r in rows)}/{n}，主角看得清 {clear}/{n}（最低 {min(r['hero'] for r in rows):.0%}），"
+              f"太小 {small}，最矮 {min(r['tall'] for r in rows):.0f} px，最多 {max(r[unit] for r in rows)} {unit}", flush=True)
+        if not report:
+            assert all(r["head"] and r["front"] for r in rows) and not small and clear >= n * (.8 if place == "hall" else .95), (name, place)  # 圓廳邊的地方暗，靠輪廓光看得見，另見站位量測
+            assert max(r[unit] for r in rows) <= limit, (name, place)
 
 
 def summary(name, cells):
@@ -323,6 +352,7 @@ def main():
     ap.add_argument("--root", type=Path, default=ROOT, help="量另一份原始碼（和舊版比）")
     ap.add_argument("--fight", action="store_true", help="改成真的打：每種畫面輸一場、贏一場")
     ap.add_argument("--night", action="store_true", help="改量夜晚的林道、迷樹、迴廊與石窟")
+    ap.add_argument("--walls", action="store_true", help="改量背靠牆時主角與面前的敵人有沒有入鏡")
     ap.add_argument("--hero", default="kirito", choices=["kirito", "asuna", "yuuki"])
     args = ap.parse_args()
     if args.shots:
@@ -330,14 +360,15 @@ def main():
     with Server(("127.0.0.1", 0), partial(Handler, directory=str(args.root / "docs"))) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(channel="msedge", args=["--use-angle=d3d11", "--enable-gpu"])
-        for name, (width, height, unit, limit) in VIEWS.items():
+        for name, weather in [(n, w) for n in VIEWS for w in (("clear", "rain", "fog") if args.night else ("",))]:
             if args.screen and name != args.screen:
                 continue
+            width, height, unit, limit = VIEWS[name]
             phone = name != "laptop"
             page = browser.new_context(viewport=dict(width=width, height=height), has_touch=phone, is_mobile=phone).new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.goto(f"http://127.0.0.1:{server.server_port}/demos/floor-085/?nologin&all=1&dynres=0&quality={'phone' if phone else 'laptop'}&hero={args.hero}")
+            page.goto(f"http://127.0.0.1:{server.server_port}/demos/floor-085/?nologin&all=1&dynres=0&quality={'phone' if phone else 'laptop'}&hero={args.hero}{'&weather=' + weather if weather else ''}")
             wait_ready(page, entrance=args.fight)
             page.evaluate(SETUP)
             page.evaluate(METER)
@@ -347,8 +378,13 @@ def main():
                 assert not errors, errors
                 page.context.close()
                 continue
+            if args.walls:
+                walls(page, name, unit, limit, args.report)
+                assert not errors, errors
+                page.context.close()
+                continue
             if args.night:
-                night(page, name, unit, limit)
+                night(page, name, unit, limit, weather)
                 assert not errors, errors
                 page.context.close()
                 continue

@@ -114,6 +114,15 @@ test('晴天不動原本的光與霧，也不建立雨層；頭上有岩頂時�
   }
 });
 
+test('雨與霧：白天光變弱，夜晚不再減弱，黑衣才看得見', () => {
+  const camera = new T.PerspectiveCamera();
+  for (const want of ['rain', 'fog']) for (const [hour, same] of [[12, false], [22, true]]) {
+    const w = createWeather({ scene: new T.Scene(), camera, low: true, want }), l = { fog: { near: 10, far: 100 }, sun: { intensity: 2 }, hemi: { intensity: 1.5 }, sky: { r: 1, g: 1, b: 1 }, ridges: [] };
+    camera.position.x += 20; w.update(0.016, { hour, covered: false, mist: 0, light: l });
+    assert.ok(l.fog.far < 100, '天氣有作用'); assert.equal(l.sun.intensity === 2 && l.hemi.intensity === 1.5, same, `${want} ${hour}`);
+  }
+});
+
 test('合併小道具：三角形數、位置與每個實例的顏色都不變', () => {
   const scene = new T.Scene(), mat = new T.MeshStandardMaterial(), box = new T.BoxGeometry(), a = new T.InstancedMesh(box, mat, 2), b = new T.Mesh(box, mat), nodes = [{ id: 'l', x: -50, y: 0 }, { id: 'r', x: 50, y: 0 }];
   a.name = 'p:a'; b.name = 'p:b'; b.position.set(40, 0, 3); a.setMatrixAt(0, new T.Matrix4().makeTranslation(-40, 0, 0)); a.setMatrixAt(1, new T.Matrix4().makeTranslation(45, 0, 0)); a.setColorAt(0, new T.Color(1, 0, 0)); a.setColorAt(1, new T.Color(0, 1, 0));

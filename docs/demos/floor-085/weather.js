@@ -23,7 +23,9 @@ export function createWeather({ scene, camera, low, want = null }) {
       const k = state.k * (1 - dry), rain = state.type === 'rain' ? k : 0, fog = state.type === 'fog' ? k : 0; this.rain = rain;
       // 雨天與霧天：霧近一些、日光弱一些、天空壓灰，遠山淡進霧裡；晴天完全是原本的畫面
       light.fog.far *= 1 - 0.38 * fog - 0.15 * rain; light.fog.near *= 1 - 0.8 * fog - 0.4 * rain;
-      light.sun.intensity *= 1 - 0.55 * rain - 0.4 * fog; light.hemi.intensity *= 1 - 0.1 * rain;
+      // 夜晚的光本來就只夠把黑衣襯出來，不再減弱
+      const day = hour >= 5 && hour < 19 ? 1 : 0;
+      light.sun.intensity *= 1 - (0.55 * rain + 0.4 * fog) * day; light.hemi.intensity *= 1 - 0.1 * rain * day;
       light.sky.r *= 1 - 0.36 * rain - 0.04 * fog; light.sky.g *= 1 - 0.3 * rain - 0.03 * fog; light.sky.b *= 1 - 0.22 * rain - 0.02 * fog;
       for (const m of light.ridges) m.material.opacity = 1 - 0.7 * fog - 0.35 * rain;
       // 手機只畫雨：大片半透明的近霧太吃填色
