@@ -525,7 +525,7 @@ const nearLayer = createNearLayer({scene,camera});
   // Where the player is sent now: the place chosen on the map, else the step of the quest. {at, name, place} or null.
   function goalNow() {
     const goal = quest.goal();
-    const at = map.nav ? map.nav.arrive : zones.pointer(onMap(),goal && [goal.x,-goal.z],zone?.id);
+    const at = map.nav ? map.nav.arrive : goal?.far ? [goal.x,-goal.z] : zones.pointer(onMap(),goal && [goal.x,-goal.z],zone?.id);
     return at && {at,name:map.nav ? map.level(map.nav.id) === 'seen' ? '未知地點' : map.nav.name : goal.name ?? '目標',place:map.nav?.id ?? zones.at(at).id};
   }
   // The goal in the picture: a mark over it, or at the edge on the side to turn to. The goal is looked up four times a second.
