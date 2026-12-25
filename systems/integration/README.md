@@ -63,6 +63,7 @@ status: integration_guide
 |S42|樓層頁面放進 The Seed 的網站時跟 NPC 對話（登入與對話內容都在樓層外面）|原型|docs/shared/seed-port/README.md docs/shared/seed-port/example.html docs/shared/seed-port/scene-port.js#connectShell|
 |S43|怪物出手前的地面攻擊預警（圓形、扇形、直線），範圍與傷害判定一致|可用|docs/shared/ground-warn/README.md docs/shared/ground-warn/example.html docs/shared/ground-warn/LICENSE.txt docs/shared/ground-warn/ground-warn.js#createGroundWarn,covers,DEFAULT_COLOR,LAND_TIME,CANCEL_TIME docs/shared/ground-warn/ground-warn-core.js#resolveArea,covers|
 |S44|玩家閃避用的翻滾：距離、無敵時間、方向、全身姿勢（骨頭用名稱指定）與塵土|可用|docs/shared/roll/README.md docs/shared/roll/example.html docs/shared/roll/roll.js#createRoll,ROLL,rollShare,rollStep,rollWay,rollAt,foldSword,rollPose docs/shared/roll/roll-body.js#createRollBody,SKELETONS docs/shared/roll/roll-dust.js#createRollDust docs/shared/roll/skin-hull.js#measureSkin,lowest|
+|S46|3D 畫面上的目標標記：名稱、距離，畫面外停在邊緣指方向，會避開主角與按鈕|可用|docs/shared/goal-marker/README.md docs/shared/goal-marker/goal-marker.js#createGoalMark,placeMark,markStrength,wayText,RULE|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -340,6 +341,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S44　翻滾
 
 適用：樓層要讓玩家翻滾閃避。來源：第 24 層與第 85 層。先讀 `docs/shared/roll/README.md`。`createRoll()` 管時間、距離、無敵與冷卻：`start(方向,面向)`、每幀 `step(dt)`、受擊時看 `safe`。`createRollBody(T,{root,bones,sword,after})` 在樓層動畫之後把姿勢疊到人形骨架，`T` 為樓層的 three.js；每幀先 `release()`、更新動畫，再 `apply()`。已有自己姿勢程式的樓層可只用 `rollAt`、`foldSword`、`rollPose`。塵土選用 `createRollDust(T,scene)`，離場 `dispose()`。裙襬、長髮、傷害、碰撞與鏡頭由樓層負責。替代路徑：樓層自己的閃避動作。驗每個方向都走完全程、身體貼地、劍尖不入地、起身後原動畫恢復，執行 `node --test docs/shared/roll/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S46　目標標記
+
+適用：玩家要走一段路才到目標。來源：第 24 層。先讀 `docs/shared/goal-marker/README.md`。`createGoalMark({avoid})` 建立標記，每幀在鏡頭更新後呼叫 `update(目標,dt,{quiet,keep})`，離場 `dispose()`。樓層負責投影、選出目標、列出要避開的矩形，並在戰鬥、對話與面板開啟時傳 `quiet`。替代路徑：只用小地圖與任務列。驗目標在前方、側面與背後時的位置，靠近後消失，標記不蓋主角、提示與按鈕，執行 `node --test docs/shared/goal-marker/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 

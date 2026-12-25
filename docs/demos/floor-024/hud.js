@@ -1,5 +1,6 @@
 // Only hud.js and hud-shared.js touch interface elements or listen for input.
 // systems.js chooses the interface: create(canvas) returns connect, render, tick, setMinimap/setMap and stage.
+import { createGoalMark } from '../../shared/goal-marker/goal-marker.js';
 import { createIntent } from './pointer-intent.js';
 import { iconFile, rarityOf, rarities } from './icon-data.js';
 import { portraitOf } from './portraits.js';
@@ -561,6 +562,10 @@ function menuPage(dialog, send, hosts, hold) {
 // Keys typed into a text box (the bag filter, the save import) are text, not moves or shortcuts.
 const typingIn = e => Boolean(e.target?.closest?.('input,textarea,[contenteditable="true"]'));
 
+// What the mark over the goal steps aside for: every line, button and bar on the picture.
+const busy = '#hero,h1,#lv,#hp,#fx,nav,aside,output,#minimap,#stick,#quick,#combo,#combat button,#inspect,.gp-phone,.ruins-compare,.th-root button,.th-root canvas,.th-root .th-stick';
+const boxes = () => [...document.querySelectorAll(busy)].map(n => n.getBoundingClientRect()).filter(r => r.width && r.height).map(r => ({x:r.x,y:r.y,w:r.width,h:r.height}));
+
 export function createPages(canvas, drop) {
   let bridge, state = {};
   const send = event => bridge?.dispatch(event);
@@ -855,8 +860,11 @@ export function createPages(canvas, drop) {
       Object.assign(floats.get(id).style,{left:x*100+'%',top:y*100+'%',opacity:(heavy || miss ? 1 : .88)*Math.min(1,3*(1-age))});
     }
   }
+  let goalMark = null;
   return {
     send, text,
+    // The mark over the goal in the picture (docs/shared/goal-marker), each frame.
+    mark(goal,dt,how) { (goalMark ??= createGoalMark({avoid:boxes})).update(goal,dt,how); },
     tick(dt) {
       tick(dt);
       const now = Boolean(state.fold || state.combat?.foes?.length);

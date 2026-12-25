@@ -528,6 +528,25 @@ const nearLayer = createNearLayer({scene,camera});
     const at = map.nav ? map.nav.arrive : zones.pointer(onMap(),goal && [goal.x,-goal.z],zone?.id);
     return at && {at,name:map.nav ? map.level(map.nav.id) === 'seen' ? '未知地點' : map.nav.name : goal.name ?? '目標',place:map.nav?.id ?? zones.at(at).id};
   }
+  // The goal in the picture: a mark over it, or at the edge on the side to turn to. The goal is looked up four times a second.
+  const goalAt = new T.Vector3(), heroAt = new T.Vector3();
+  let sought = null, soughtAge = 1;
+  function markGoal(dt) {
+    soughtAge += dt;
+    if (soughtAge > .25) {
+      soughtAge = 0;
+      sought = goalNow();
+      if (sought) sought.y = (footing({city,land})(sought.at[0],-sought.at[1]) ?? .8)+2.3;
+    }
+    const p = player.position, half = innerHeight/2, quiet = !ready || paused() || Boolean(shoot || arena || fight.fold || fight.engaged || foes.engaged || fight.focus);
+    if (!sought || quiet) { hud.mark?.(null,dt,{quiet:true}); return; }
+    goalAt.set(sought.at[0],sought.y,-sought.at[1]).applyMatrix4(camera.matrixWorldInverse);
+    const behind = goalAt.z > -camera.near;
+    goalAt.applyMatrix4(camera.projectionMatrix);
+    // The hero from the ground to the tips of his hair.
+    const foot = heroAt.set(p.x,p.y,p.z).project(camera), low = (1-foot.y)*half, mid = (foot.x+1)/2*innerWidth, high = (1-heroAt.set(p.x,p.y+1.95,p.z).project(camera).y)*half, wide = (low-high)*.42;
+    hud.mark?.({x:goalAt.x,y:goalAt.y,behind,distance:Math.hypot(sought.at[0]-p.x,sought.at[1]+p.z),name:sought.name},dt,{keep:[{x:mid-wide/2,y:high,w:wide,h:low-high}]});
+  }
   function drawMap(full) {
     const heading = Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y)), goal = goalNow();
     if (full) charts.full(onMap(),heading,goal,chosen);
@@ -1190,6 +1209,7 @@ const nearLayer = createNearLayer({scene,camera});
     harbor.cull(camera,behindHouses);
     causeway.userData.update(player.position,level,photo || groupPhoto?.busy ? null : camera);
     town.hide(camera);
+    markGoal(dt);
     const back = fight.entering && foes.entrance ? closedSet(foes.entrance) : null;
     pipeline.render(scene, camera);
     back?.();

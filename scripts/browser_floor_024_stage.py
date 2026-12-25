@@ -68,6 +68,29 @@ def run(opened):
         page.wait_for_timeout(6000)
         assert not page.evaluate("test24.menu.opened"), "the tutorial opened over a player who had set off"
 
+    # The goal in the picture: named, with the way left, clear of the hero and the buttons; gone in a panel and beside the goal.
+    mark = "document.querySelector('.goal-mark')"
+    for look in (PHONE, dict(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True), dict(viewport={"width": 1280, "height": 720})):
+        with opened(**look) as page:
+            load(page, "", 3)
+            sides = set()
+            for yaw in (0, 1.57, 3.14, 4.71):
+                page.evaluate(f"test24.face({yaw})")
+                page.wait_for_function(f"{mark} && !{mark}.hidden && +{mark}.style.opacity > .9", timeout=8000)
+                page.wait_for_timeout(700)
+                assert "條紋棚" in page.evaluate(f"{mark}.textContent")
+                sides.add(page.evaluate(f"{mark}.dataset.side"))
+                hit = page.evaluate(f"""() => {{ const a = {mark}.getBoundingClientRect();
+                  return [...document.querySelectorAll('header button,nav button,aside,#minimap,#stick,#inspect,#combat button')].filter(n => {{ const b = n.getBoundingClientRect();
+                    return b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top; }}).map(n => n.id || n.tagName); }}""")
+                assert not hit, f"the goal mark covers {hit}"
+            assert sides == {"", "left", "right"}, sides
+            page.evaluate("test24.menu.open('log')")
+            page.wait_for_function(f"{mark}.hidden", timeout=3000)
+            page.evaluate("test24.menu.close(); test24.teleport(-429,-3)")
+            page.wait_for_timeout(1500)
+            assert page.evaluate(f"{mark}.hidden"), "the mark stays beside the goal"
+
     # A slow machine loses snow and the sun shadow before it loses a whole level.
     with opened(**PHONE) as page:
         load(page, "?winter=preview&quality=laptop", 22)
