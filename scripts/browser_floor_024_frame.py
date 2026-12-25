@@ -1,6 +1,6 @@
-"""Triangles of the whole frame, every pass counted, in fourteen views on a phone and a laptop.
-This is a ratchet, NOT the budget. The budget is 50,000 triangles on a phone and 120,000 on a laptop for each view, and it has not
-been raised: these views are under it, and the module prints by how much. It fails only when a view costs more than MEASURED plus 5%,
+"""Triangles of the whole frame, every pass counted, in twenty views on a laptop and a phone held sideways, the camera standing still.
+This is a ratchet besides the budget. The budget is 50,000 triangles on a phone and 120,000 on a laptop for each view, and it has not
+been raised: these views are under it, and the module prints by how much. It fails when a view is over it, or costs more than MEASURED plus 5%,
 so that nothing gets worse. After a reduction, lower MEASURED to the printed numbers; never raise it."""
 BUDGET = {"laptop": 120_000, "phone": 50_000}
 SLACK = 1.05
@@ -23,13 +23,22 @@ WINTER = {
     "causeway": ((0, -1547, .8), 1.57, False),
     "reed shore": ((-5, -1460, .8), 5.24, False),
     "reed mud": ((-34, -1470, .2), 2.36, False),
+    # Chance can put every passer-by in front of the player. Scattered round him they hid that these places were over on a phone.
+    "gate, busy": ((0, 0, .8), 3.93, "ahead"),
+    "by the mast, busy": ((-13, -14, .8), 3.53, "ahead"),
+    "by the fir, busy": ((10, -16, .8), .39, "ahead"),
+    "canal street, busy": ((-44, 0, .8), 2.75, "ahead"),
+    "market, busy": ((-97, -36, .8), 3.93, "ahead"),
+    "north street, busy": ((0, -40, .8), 1.57, "ahead"),
 }
 # The highest frame of several runs, by day.
 MEASURED = {
     "laptop": {"plaza": 101_997, "market": 78_776, "north canal": 89_121, "sunken town": 64_897, "harbor": 81_525, "isle": 104_047,
-               "by the fir": 112_363, "canal street": 87_557, "north street": 87_222, "west gate": 90_106, "harbor corner": 105_195, "causeway": 72_949, "reed shore": 75_644, "reed mud": 111_306},
+               "by the fir": 100_935, "canal street": 87_557, "north street": 87_222, "west gate": 90_106, "harbor corner": 105_195, "causeway": 72_949, "reed shore": 75_644, "reed mud": 111_306,
+               "gate, busy": 114_929, "by the mast, busy": 112_022, "by the fir, busy": 109_884, "canal street, busy": 94_323, "market, busy": 115_153, "north street, busy": 100_639},
     "phone": {"plaza": 41_389, "market": 33_853, "north canal": 36_715, "sunken town": 30_360, "harbor": 30_045, "isle": 38_680,
-              "by the fir": 44_893, "canal street": 45_562, "north street": 43_557, "west gate": 46_574, "harbor corner": 48_385, "causeway": 41_278, "reed shore": 36_678, "reed mud": 46_660},
+              "by the fir": 44_893, "canal street": 45_562, "north street": 43_557, "west gate": 46_574, "harbor corner": 48_385, "causeway": 41_278, "reed shore": 36_678, "reed mud": 46_660,
+              "gate, busy": 49_691, "by the mast, busy": 49_377, "by the fir, busy": 48_745, "canal street, busy": 49_370, "market, busy": 47_283, "north street, busy": 43_807},
 }
 SCREENS = {"laptop": dict(viewport=dict(width=1600, height=900)),
            "phone": dict(viewport=dict(width=844, height=390), device_scale_factor=2, has_touch=True, is_mobile=True)}
@@ -37,11 +46,13 @@ SCREENS = {"laptop": dict(viewport=dict(width=1600, height=900)),
 # round the player: the same number is drawn as in the game, always in the same places.
 SEED = "window.slot = 0;"
 PEOPLE = """about => {
+  const {camera} = test24, way = Math.atan2(camera.position.z-test24.player.z,test24.player.x-camera.position.x);
   const {townLife:town, player} = test24, {crowd, people} = town;
   crowd.update = () => {};
   crowd.recycle = () => false;
   const put = (w, r, a) => Object.assign(w,{x:player.x+r*Math.cos(a),y:-player.z+r*Math.sin(a),yaw:a});
-  crowd.members.forEach((m,i) => { put(m,about ? 5+43*Math.sqrt(i/crowd.members.length) : 900,i*2.4); m.fade = 1; });
+  if (about === 'ahead') crowd.members.forEach((m,i) => { put(m,i < 18 ? 7+1.4*(i%8) : 900,way+(i%2 ? .4 : -.4)*(.2+(i%8)/10)); m.fade = 1; });
+  else crowd.members.forEach((m,i) => { put(m,about ? 5+43*Math.sqrt(i/crowd.members.length) : 900,i*2.4); m.fade = 1; });
   people.forEach((p,i) => { p.walker.update = () => {}; put(p.walker,about ? 6+7*i : 900,1+i*1.9); });
 }"""
 # Monsters wander and come after the player, and the nearest one wears its full body: here each stands where it lives.
@@ -105,6 +116,6 @@ def run(session):
         for name, triangles in got.items():
             known = MEASURED[level].get(name)
             print(f"FRAME {level} {name}: {triangles:,} triangles, {triangles - budget:+,} against the budget of {budget:,}", flush=True)
-            if known is None or triangles > known * SLACK:
+            if known is None or triangles > min(budget,known * SLACK):
                 worse.append(f"{level} {name}: {triangles:,}, was {known}")
-    assert not worse, f"whole frames got heavier than measured plus 5% (a ratchet, not the budget): {worse}"
+    assert not worse, f"whole frames got heavier than measured plus 5%, or than the budget: {worse}"
