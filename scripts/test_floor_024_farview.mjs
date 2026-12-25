@@ -54,6 +54,10 @@ test('on a phone only the nearest two of those in sight wear the full body, and 
   bodies[1].parent.visible = false;
   assert.equal(full(2.8),'0011');
   bodies[1].parent.visible = true;
+  assert.equal(full(2.8,{phone:true,most:0}),'0000');
+  assert.equal(full(2.8,{most:0}),'1111'); // a laptop has no such limit
+  full(2.8);
+  full(3.4);
   assert.equal(full(0,{phone:true,hold:true}),'0011'); // who is being talked to keeps his
 });
 

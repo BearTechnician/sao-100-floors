@@ -27,7 +27,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     const walker = createWalker(route,{speed:d.speed,start:d.start,lane:d.lane,stops,rank:(i+1)/(walkerData.length+1)});
     return {file:d.file,walker,here:true,blink:2+i};
   });
-  let close = 0;
+  let close = 0, guarded = false;
   const routes = crowdRoutes.map(spec => routeFrom(data,spec));
   for (const r of routes) fit(r,free);
   const town = createTownCrowd({
@@ -39,8 +39,8 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     // On a laptop the nearest four of the crowd wear the full body. On a phone it is one, and none while a walker or a guard is beside the player.
     fine: level => level === 'laptop' ? 4 : 1-close,
     // Ten metres off a person is 50 lines high on a phone: a coarse copy of the light body, whose points lie 6 cm apart, looks the same.
-    // Where people crowd together, in front of the fir, only the nearest (four and ten) keep the light body itself.
-    afar: {from:level => level === 'laptop' ? 20 : 10,most:level => level === 'laptop' ? 10 : 4,index:geometry => shadowIndex(T,geometry,.06)},
+    // Where people crowd together, in front of the fir, only the nearest (three and ten) keep the light body itself.
+    afar: {from:level => level === 'laptop' ? 20 : 10,most:level => level === 'laptop' ? 10 : 3,index:geometry => shadowIndex(T,geometry,.06)},
     caps: crowdCap, pool: crowdPool, outfits: crowdOutfits, hair: crowdHair, shader: peopleShader
   });
   let time = 0, loading = false, level = null;
@@ -78,6 +78,8 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     people,crowd:town.crowd,meshes:town.meshes,
     looks: town.looks, around: town.around,
     dispose: town.dispose,
+    // Whether the player stands by the guard, who then wears the full body.
+    get guarded() { return guarded; },
     update(player, hours, dt, current = quality()) {
       time += dt;
       level = current;
@@ -104,7 +106,8 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
         if (p.body.morphTargetInfluences) p.body.morphTargetInfluences[0] = Math.sin(Math.PI*T.MathUtils.clamp((time-p.blink)/.16,0,1));
       });
       const reach = talkingPhone+(close ? 3 : 1.5);
-      close = +(people.some(p => p.model?.visible && Math.hypot(p.walker.x-here[0],p.walker.y-here[1]) < reach) || guards.some(([x,y]) => Math.hypot(x-here[0],y-here[1]) < reach+4));
+      guarded = guards.some(([x,y]) => Math.hypot(x-here[0],y-here[1]) < reach+4);
+      close = +(guarded || people.some(p => p.model?.visible && Math.hypot(p.walker.x-here[0],p.walker.y-here[1]) < reach));
       chat(walkersOnly,Math.random);
       town.update(player,hours,dt,level,walkersOnly);
     }

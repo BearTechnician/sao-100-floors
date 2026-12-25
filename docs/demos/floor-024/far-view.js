@@ -13,7 +13,7 @@ export const farFile = file => /\/(folk|npc|crowd)_/.test(file) ? file.replace(/
 export const smallest = 3;
 /** Metres to the player within which a person wears his full body, those beyond which he wears the one for afar (nearer on a phone), and to which people cast a shadow (the sun's shadows reach about 13 m). */
 export const close = 5, talking = 15, talkingPhone = 5.5, casting = 16;
-/** So many people wear the full body on a phone at a time, the nearest: at the stalls of the market four or five stood within reach. */
+/** So many people wear the full body on a phone at a time, the nearest (`most`, none beside the guard at the gate, who wears his): at the stalls of the market four or five stood within reach. */
 export const fullPhone = 2;
 
 /** Metres at which `size` metres fill `pixels` of a picture `height` pixels high, seen with a field of view of `fov` degrees. */
@@ -138,11 +138,11 @@ export function createLightBodies(T, load, joined) {
       person.mid = [between.geometry,body.material];
     },
     /** `phone` brings the change nearer. While `hold`, a conversation, whoever is near keeps the body he wears. */
-    update(player, {phone = false, hold = false} = {}) {
+    update(player, {phone = false, hold = false, most = fullPhone} = {}) {
       const far = phone ? talkingPhone : talking, slack = phone ? 1.5 : 2;
       // A metre of slack, so that two at the same distance do not change bodies back and forth; in a conversation nobody loses his.
       const away = p => p.body.getWorldPosition(spot).distanceTo(player), rank = new Map([...people].filter(p => p.light && shown(p.body)).map(p => [p,away(p)-(p.near ? hold ? 1e3 : 1 : 0)]).sort((a,b) => a[1]-b[1]).map(([p],i) => [p,i]));
-      const first = p => !phone || (rank.get(p) ?? Infinity) < fullPhone;
+      const first = p => !phone || (rank.get(p) ?? Infinity) < most;
       for (const p of people) {
         // Not before the first frame, so that nothing which goes through a figure while the page is built (the glow of a quest) counts it.
         if (!p.caster.parent) p.body.parent.add(p.caster);
