@@ -108,6 +108,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     if (!targets.includes(aim) || gap(best) < gap(aim)-.4) aim = best;
   }
   function tell(text) { message = text; told = clock; }
+  const peace = '這裡不能戰鬥，遇到怪物或在訓練場木人前才能出招';
   const body = () => ({x:player.position.x,y:player.position.y,z:player.position.z,yaw:player.rotation.y});
 
   // The pose on the screen without the part that comes from the gait, and back.
@@ -570,7 +571,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
   }
   function ask(i) {
     if (cinema.deaf) { cinema.skip(); return; }
-    const refusal = combat ? skills.ask(i) : '這裡不能戰鬥';
+    const refusal = combat ? skills.ask(i) : peace;
     if (refusal) tell(refusal);
   }
 
@@ -595,7 +596,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       'combat.attack'({phase}) {
         if (cinema.deaf) { if (phase === 'start' || phase === 'fire') cinema.skip(); return true; }
         if (!combat && phase !== 'cancel') {
-          if (phase !== 'start') tell('這裡不能戰鬥');
+          if (phase !== 'start') tell(peace);
           if (phase === 'fire') return true;
         }
         if (phase === 'start' && !combat) return true;

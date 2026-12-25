@@ -284,8 +284,8 @@ function bookPage(page, send) {
       fill('#bookSlots',[...book.slots.map(({slot,kind,name}) => keyed(choice(name,keys[slot]+' '+kind,slot === book.slot,{id:'book.slot',slot}),'slot-'+slot)),
         ...book.reserve.list.map((r, i) => r ? keyed(choice(r.name,'備選 '+(i+1),r.chosen,{id:'book.pick',skill:r.id}),'reserve-'+r.id)
           : Object.assign(make('button','（空）',{type:'button',disabled:true}),{className:'empty'}))]);
-      fill('#bookList',book.list.map(({id,name,original,worn,chosen,locked}) => {
-        const button = keyed(choice((locked ? '🔒 ' : '')+name,original,chosen,{id:'book.pick',skill:id}),'skill-'+id);
+      fill('#bookList',book.list.map(({id,name,original,worn,chosen,locked,unlock}) => {
+        const button = keyed(choice((locked ? '🔒 ' : '')+name,locked && unlock || original,chosen,{id:'book.pick',skill:id}),'skill-'+id);
         button.classList.toggle('worn',worn);
         button.classList.toggle('locked',Boolean(locked));
         return button;
@@ -890,7 +890,8 @@ export function createPages(canvas, drop) {
       text('#summary',[state.objective,state.warning].filter(Boolean).join('\n'));
       text('#heroMessage',state.message);
       text('output',[state.ready && 'WASD、↑ ↓ 或搖桿行走 · 按住左 Shift 或搖桿推到底跑步 · 拖曳或 ← → 轉向 · 1、2 切換主角 · M 地圖 · C 技能書 · H 說明',
-        state.combat?.ready && '左鍵攻擊 · Q 突進 · E 劍技 · 按住 R 格擋 · T 大招 · 左 Shift 或右鍵短按翻滾',state.status].filter(Boolean).join('\n'));
+        // Also in the safe town, where the keys only say so: the player knows them before the first monster. Touch has buttons instead.
+        state.ready && !narrow() && '戰鬥：左鍵攻擊 · Q 突進 · E 劍技 · 按住 R 格擋 · T 大招 · 左 Shift 或右鍵短按翻滾',state.status].filter(Boolean).join('\n'));
       if (state.ready && !state.status) find('output').dataset.ready = 'true';
       strikes(state.combat);
       foes(state.combat?.foes);
