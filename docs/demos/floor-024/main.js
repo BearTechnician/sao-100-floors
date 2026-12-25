@@ -102,7 +102,7 @@ import { mergeFlat } from './flat-merge.js';
 import { landmarks } from './landmarks.js';
 import { shadowProxy, farShape } from './shadow-proxies.js';
 import { distant, lightShadow } from './fewer.js';
-import { close, createFarView, talking as apart, talkingPhone } from './far-view.js';
+import { close, createFarView, fullPhone, talking as apart, talkingPhone } from './far-view.js';
 import { lookAtHero } from './see-through.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { createHeroes } from './heroes.js';
@@ -950,7 +950,7 @@ const nearLayer = createNearLayer({scene,camera});
       farView.add(afar[0],{stand:plain,swap:75});
       farView.add(light,{stand,swap});
       stand = middle;
-      swap = level === 'laptop' ? 30 : 16; // its carving shows longer on the larger picture
+      swap = level === 'laptop' ? 18.5 : 16; // as many points a metre on both screens
     }
     if (name === 'guard') {
       // Three bodies: the full one near, the one for afar beyond talking distance, and the plain shape across the plaza.
@@ -1204,7 +1204,7 @@ const nearLayer = createNearLayer({scene,camera});
     present();
     shoot?.aim();
     groupPhoto?.update(dt);
-    lightBodies.update(player.position,{phone:level !== 'laptop',hold:talking});
+    lightBodies.update(player.position,{phone:level !== 'laptop',hold:talking,most:townLife?.guarded ? 0 : fullPhone});
     farView.update(camera,renderer.domElement.height);
     harbor.cull(camera,behindHouses);
     causeway.userData.update(player.position,level,photo || groupPhoto?.busy ? null : camera);

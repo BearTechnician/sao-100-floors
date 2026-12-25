@@ -104,14 +104,15 @@ export function makeCauseway(T, scene, land) {
   scene.add(group);
   // Called each frame: a road drawn for a route that is still closed stays hidden.
   const roads = new Map(land.grades.map(g => ['causeway:'+g.id,g]));
-  let kit = null;
-  group.userData.refresh = () => group.children.forEach(m => { if (m.userData.gray) m.visible = !kit && Boolean(roads.get(m.name)?.open); });
+  let kit = null, away = false;
+  group.userData.refresh = () => group.children.forEach(m => { if (m.userData.gray) m.visible = (!kit || away) && Boolean(roads.get(m.name)?.open); });
   group.userData.refresh();
   // The kit is fetched when the player comes within 400 m of a road and stays; it is half a megabyte.
+  // From 450 m on the gray box stands in for it again: from the market, across the lake, the kit still cost 5,900 triangles.
   let asked = false, last = null, level = null, signature = '', placedBefore = '';
   const sight = new T.Frustum(), view = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(),9);
   const rails = land.grades.map(g => modules(g));
-  const near = (x,y) => land.grades.some(g => g.points.some((p,i) => Math.hypot(p[0]-x,p[1]-y) < 400 || (i > 0 && Math.hypot((p[0]+g.points[i-1][0])/2-x,(p[1]+g.points[i-1][1])/2-y) < 400)));
+  const near = (x,y,room = 400) => land.grades.some(g => g.points.some((p,i) => Math.hypot(p[0]-x,p[1]-y) < room || (i > 0 && Math.hypot((p[0]+g.points[i-1][0])/2-x,(p[1]+g.points[i-1][1])/2-y) < room)));
   // With `camera` only the modules in its picture are drawn; without one all of them.
   group.userData.update = (player, quality, camera = null) => {
     const x = player.x, y = -player.z;
@@ -120,6 +121,8 @@ export function makeCauseway(T, scene, land) {
       buildKit(T,scene,rails).then(made => { kit = made; group.userData.refresh(); }).catch(error => console.error('堤道模組載入失敗',error));
     }
     if (!kit) return;
+    if (away === near(x,y,away ? 400 : 450)) { away = !away; kit.group.visible = !away; group.userData.refresh(); }
+    if (away) return;
     const phone = quality !== 'laptop', now = land.grades.map(g => g.open ? 1 : 0).join('');
     if (camera) { camera.updateMatrixWorld(); sight.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)); }
     const seen = rails.flat().map(m => {
