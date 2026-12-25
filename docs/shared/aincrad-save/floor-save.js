@@ -3,6 +3,7 @@
 // Written for floor 24 (docs/demos/floor-024/save.js), whose stored format is the one below.
 
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const ANY = '?'; // in place of a mark: the key was there, but what it held could not be read
 const fail = (code, text) => Object.assign(new Error(text),{code});
 // A short mark of a text: enough to tell whether an old key still holds what was taken in.
 const mark = text => { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h^text.charCodeAt(i),16777619); return text.length+'-'+(h>>>0).toString(36); };
@@ -16,6 +17,7 @@ const browser = () => { try { return globalThis.localStorage ?? {getItem:blocked
  * oneTab: a tab stops writing once another tab has saved. Without it the last tab to write wins.
  * adoptOnce: bare keys are taken in only while there is no save yet. Without it they replace what the save holds, unless the save
  * notes (`taken`) that this very text was taken in before: then it is a leftover that could not be removed, and only its removal is tried again.
+ * Bare keys next to a damaged save stay untouched until the player imports or resets; then they count as taken in, and go.
  */
 export function createFloorSave({floor, prefix, except = [], keep:kept = [], oneTab = false, adoptOnce = false}) {
   const id = String(floor).padStart(3,'0'), saveKey = `floor-${id}:save`, format = `floor-${id}-save`, version = 1;
@@ -44,6 +46,8 @@ export function createFloorSave({floor, prefix, except = [], keep:kept = [], one
     // `lost`: stored progress could not be read, so nothing is written until the page is loaded again.
     // 'blocked': the save itself, or the whole storage; every read and write says so, as the bare storage did. 'unread': an old key.
     const missed = new Set();
+    const list = into => { for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k.startsWith(prefix) && k !== saveKey && k !== saveKey+'.damaged' && !except.includes(k)) into.push(k); } return into; };
+    const peek = key => { try { return storage.getItem(key); } catch { return null; } };
     const raw = (() => { try { return storage.getItem(saveKey); } catch { lost = 'blocked'; return null; } })();
     let seen = raw; // the text this tab last read or wrote
     if (raw !== null) {
@@ -68,7 +72,7 @@ export function createFloorSave({floor, prefix, except = [], keep:kept = [], one
       if (other) throw fail('unsure','暫時無法確認有沒有較新的進度');
       const before = savedAt;
       savedAt = now().toISOString();
-      const text = JSON.stringify(loose.length ? {...snapshot(),taken:Object.fromEntries(loose.map(([key, was]) => [key,mark(was)]))} : snapshot());
+      const text = JSON.stringify(loose.length ? {...snapshot(),taken:Object.fromEntries(loose.map(([key, was]) => [key,was === null ? ANY : mark(was)]))} : snapshot());
       try { storage.setItem(saveKey,text); } catch (error) { savedAt = before; throw error; }
       seen = text;
       if (loose.length) letGo();
@@ -80,7 +84,7 @@ export function createFloorSave({floor, prefix, except = [], keep:kept = [], one
       try { stored = JSON.parse(storage.getItem(saveKey)).data; } catch { return; }
       loose = loose.filter(([key, was]) => {
         if (stored[key] !== data[key]) return true;
-        try { if (storage.getItem(key) === was) { storage.removeItem(key); moved++; } return false; } catch { return true; }
+        try { const text = storage.getItem(key); if (text !== null && (was === null || text === was)) { storage.removeItem(key); moved++; } return false; } catch { return true; }
       });
     }
     const refuse = () => { if (lost === 'blocked') blocked(); throw fail('unread','暫時讀不到舊進度，請重新整理頁面再試'); };
@@ -91,17 +95,31 @@ export function createFloorSave({floor, prefix, except = [], keep:kept = [], one
       data = next;
       try { write(force); } catch (error) { data = before; throw error; }
     }
+    // A damaged save hides whether the bare keys next to it were taken in before. They stay as they are until the player replaces that
+    // save; from then on those that were there at opening count as taken in. `old`: [key, text], or null when they could not be listed.
+    let old = [];
+    if (damaged) try { old = list([]).map(key => [key,peek(key)]); } catch { old = null; }
+    function leftovers() {
+      if (!old) try { old = list([]).map(key => [key,null]); } catch { if (adoptOnce) return []; throw fail('unread','暫時讀不到舊進度，請重新整理頁面再試'); }
+      return old.map(([key, was]) => [key,was ?? peek(key)]);
+    }
+    // The player chose to put `next` in the place of everything, a damaged save included.
+    function replace(next) {
+      const was = damaged, left = loose;
+      if (damaged) loose = leftovers();
+      damaged = '';
+      try { change(next,true); } catch (error) { damaged = was; loose = left; throw error; }
+    }
     // The keys of the days before the save: moved in once, and let go only when the new text has been read back.
     // All of them are read first. One that fails, or is gone by now, stops the move: a save without it would hide it for good.
     if (!damaged && !lost && !(adoptOnce && raw !== null)) {
       const found = [], texts = {};
-      try { for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k.startsWith(prefix) && k !== saveKey && k !== saveKey+'.damaged' && !except.includes(k)) found.push(k); } } catch { lost = 'unread'; }
+      try { list(found); } catch { lost = 'unread'; }
       for (const key of found) {
-        let text = null;
-        try { text = storage.getItem(key); } catch {}
+        const text = peek(key);
         if (text === null) { lost = 'unread'; missed.add(key); } else texts[key] = text;
       }
-      const fresh = Object.keys(texts).filter(key => !Object.hasOwn(taken,key) || taken[key] !== mark(texts[key]));
+      const fresh = Object.keys(texts).filter(key => !Object.hasOwn(taken,key) || (taken[key] !== ANY && taken[key] !== mark(texts[key])));
       for (const key of fresh) data[key] = texts[key];
       if (found.length && !lost) {
         loose = Object.entries(texts);
@@ -128,19 +146,14 @@ export function createFloorSave({floor, prefix, except = [], keep:kept = [], one
       importText(text) {
         let parsed;
         try { parsed = JSON.parse(text); } catch { return {ok:false,reason:'文字不是有效的 JSON'}; }
-        const why = problem(parsed), was = damaged;
+        const why = problem(parsed);
         if (why) return {ok:false,reason:why};
         if (lost === 'unread') return {ok:false,reason:'暫時讀不到舊進度，請重新整理頁面再試'};
-        damaged = '';
-        try { change({...parsed.data},true); } catch { damaged = was; return {ok:false,reason:'瀏覽器拒絕保存'}; }
+        try { replace({...parsed.data}); } catch (error) { return {ok:false,reason:error?.code === 'unread' ? error.message : '瀏覽器拒絕保存'}; }
         return {ok:true};
       },
       // The progress of the floor starts again; the settings stay, they belong to the player and not to the run.
-      reset(keep = kept) {
-        const was = damaged;
-        damaged = '';
-        try { change(Object.fromEntries(keep.filter(k => k in data).map(k => [k,data[k]])),true); } catch (error) { damaged = was; throw error; }
-      }
+      reset(keep = kept) { replace(Object.fromEntries(keep.filter(k => k in data).map(k => [k,data[k]]))); }
     };
   }
   return {saveKey,format,version,problem,openSave};
