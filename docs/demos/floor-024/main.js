@@ -107,7 +107,7 @@ import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { createHeroes } from './heroes.js';
 import { meetXi } from './xi-place.js';
 import { talkToFolk } from './folk-talk.js';
-import { lightPeople, setPeopleLight } from './people-light.js';
+import { lightTownsfolk, setPeopleLight } from './people-light.js';
 import { heroes as fighters } from './combat-data.js';
 import { createFight } from './fight.js';
 import { createBurstOverlay } from './burst-overlay.js';
@@ -400,7 +400,7 @@ const nearLayer = createNearLayer({scene,camera});
     place(scene, '../../demos/floor-024/npc_gate_guard_far.glb', 1.78, 3.7, -3.1),
     ...level === 'laptop' ? [place(scene, '../../demos/floor-024/npc_gate_guard_low.glb', 1.78, 3.7, -3.1)] : []
   ]);
-  for (const guard of [results[1].value,results[3].value]) if (guard) lightPeople(guard);
+  for (const guard of [results[1].value,results[3].value]) if (guard) lightTownsfolk(guard);
   // The body between lies on the same pictures as the full one, so it wears the same material.
   if (results[4]?.value) results[1].value?.traverse(o => { if (o.isMesh) results[4].value.traverse(l => { if (l.isMesh) l.material = o.material; }); });
   // Gate and board from 16 m on: no picture, the colours of the full model at the corners.
@@ -987,7 +987,7 @@ const nearLayer = createNearLayer({scene,camera});
   const timer = new T.Timer();
   timer.connect(document);
   const step = 1/60;
-  let carried = 0, toldGuide = false;
+  let carried = 0, toldGuide = false, shownBook = false;
   const boardFrom = new T.Vector3(), deckAt = new T.Vector3();
   let face = false;
   // The crossing: the player steps from the dock to the deck, stands on it while it sails, and is put ashore at the far dock.
@@ -1054,7 +1054,9 @@ const nearLayer = createNearLayer({scene,camera});
     // The sword is drawn where the last rules step left it, so the pose comes after the steps.
     rehearse();
     if (paused()) fight.settle(dt);
-    if (book.open || sail.active) follow(0);
+    // Once more as the book closes: with another page open the camera would stay where it showed the skill, at the height of the passers-by.
+    if (book.open || shownBook || sail.active) follow(0);
+    shownBook = book.open;
     hero.updatePose({speed:0,time:elapsed,walkPhase:0,turnBank:0});
     skills.mastery?.check();
     if (!groupPhoto?.busy) fight.update(paused() && !book.open ? 0 : dt,carried/step,camera);

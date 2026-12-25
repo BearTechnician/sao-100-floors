@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { keptAt, easeStrength, createSeeThrough, markThin, DEFAULTS } from '../see-through.js';
+import { keptAt, easeStrength, createSeeThrough, figureKept, markThin, DEFAULTS } from '../see-through.js';
 
 const cam = { x: 0, y: 1, z: 0 }, hero = { x: 0, y: 1, z: -6 };
 
@@ -93,4 +93,27 @@ test('materials with different hooks keep different programs under three.js\'s d
   a.onBeforeCompile = () => 'a'; b.onBeforeCompile = () => 'b';
   st.patch(a); st.patch(b);
   assert.notEqual(a.customProgramCacheKey(), b.customProgramCacheKey());
+});
+
+test('a passer-by is gone beside the camera at any height of his body, whole from two metres on', () => {
+  const eye = { x: 0, y: 1.4, z: 0 };
+  assert.equal(figureKept(eye, { x: 0.5, y: 0, z: 0.4 }), 0);
+  assert.equal(figureKept(eye, { x: 2, y: 0, z: 0 }), 1);
+  const half = figureKept(eye, { x: 1.4, y: 0, z: 0 });
+  assert.ok(half > 0.3 && half < 0.7);
+  // Far above his head he does not stand in the way.
+  assert.equal(figureKept({ x: 0, y: 5, z: 0 }, { x: 0.2, y: 0, z: 0 }), 1);
+  assert.equal(figureKept(eye, { x: 0, y: 0, z: 0 }, undefined, 0), 1);
+});
+
+test('the patch of a figure keeps the hook and the key of the material', () => {
+  let ran = 0;
+  const mat = { onBeforeCompile() { ran++; }, customProgramCacheKey: () => 'mine' };
+  createSeeThrough().patchFigure(mat);
+  const shader = { uniforms: {}, vertexShader: 'a\n#include <fog_vertex>\nb', fragmentShader: 'a\n#include <clipping_planes_fragment>\nb' };
+  mat.onBeforeCompile(shader, null);
+  assert.equal(ran, 1);
+  assert.match(mat.customProgramCacheKey(), /mine/);
+  assert.match(shader.vertexShader, /vFigure = /);
+  assert.match(shader.fragmentShader, /vFigure < .*discard/);
 });

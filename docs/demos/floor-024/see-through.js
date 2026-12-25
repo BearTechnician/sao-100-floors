@@ -11,5 +11,8 @@ export const lookAtHero = hero => sight.update(hero, 0, true);
 // With `marked`, only the parts whose attribute `thin` is set dissolve.
 export const seeThrough = (material, marked = false) => sight.patch(material, marked);
 
+// For people who walk past the camera: the whole figure thins out within two metres of it.
+export const seeThroughFigure = material => sight.patchFigure(material);
+
 // For batches, where every part needs the same attributes.
 export const markThin = (geometry, thin) => sharedMarkThin(geometry, thin, T.BufferAttribute);
