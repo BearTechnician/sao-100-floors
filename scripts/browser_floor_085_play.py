@@ -44,7 +44,7 @@ class Run:
           for (const k of flags) q.set('flag_f085_' + k); q.s.step = step; q.save();
           if (studs) { q.s.studs.L = q.s.studs.R = true; q.save(); }
           for (const id of side || []) await q.log.accept(85, id);
-          for (const [id, step] of did) q.sideStep(id, step);
+          for (const [id, step] of did) await q.log.advance(85, id, step); // 等它寫進存檔，否則關頁時會漏掉
           for (const [id, n] of Object.entries(items || {})) f.bag.add(id, n);
           f.store.flush(); }""", [step, FLAGS[:STEP_FLAGS[step]], side, items, list(did), studs])
         self.p.close()
