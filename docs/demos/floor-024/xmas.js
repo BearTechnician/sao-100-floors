@@ -7,6 +7,7 @@ import { fir, caps, placements } from './xmas-data.js';
 import { lit } from './winter-data.js';
 import { distant, smallCoarse } from './fewer.js';
 import { onlyFacing } from './in-view.js';
+import { seeThroughAll } from './see-through.js';
 
 const pieces = {wreath:'xmas_wreath',ribbon:'xmas_rail_ribbon',candle:'xmas_window_candle',icicle:'xmas_icicles',snowman:'xmas_snowman',gifts:'xmas_gifts'};
 const range = {laptop:{near:14,drop:55},phone:{near:0,drop:55}};
@@ -238,6 +239,7 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern, wal
       hooked.visible = false;
       body.add(hooked);
     }
+    seeThroughAll(body);
     root.add(tree);
     placed(body);
     const jobs = new Map();
