@@ -92,8 +92,13 @@ class Pad:
         self.page, self.touch, self.down, self.keys = page, touch, {}, set()
         self.cdp = page.context.new_cdp_session(page) if touch else None
 
-    def _send(self, kind):
-        self.cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": i} for i, (x, y) in self.down.items()]})
+    def _send(self, kind, only=None):
+        self.cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": i} for i, (x, y) in (only or self.down).items()]})
+
+    def _lift(self, i):
+        """touchEnd 送的是要抬起的那一根手指，不是還按著的"""
+        if i in self.down:
+            self._send("touchEnd", {i: self.down.pop(i)})
 
     def _spot(self, pick):
         return self.page.evaluate("(q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2, r.width / 2] : null; }", pick)
@@ -103,8 +108,7 @@ class Pad:
         if self.touch:
             at = self._spot("#stick")
             if rel is None or not at:
-                if self.down.pop(0, None):
-                    self._send("touchEnd")
+                self._lift(0)
                 return
             x, y, r = at
             if 0 not in self.down:
@@ -134,8 +138,7 @@ class Pad:
     def release(self, act):
         if not self.touch:
             return self.page.keyboard.up(self.KEYS[act])
-        if self.down.pop(1, None):
-            self._send("touchEnd")
+        self._lift(1)
 
     def drag(self, dx, dy, steps=8):
         """在畫面中間拖一段"""
@@ -157,8 +160,7 @@ class Pad:
 
     def drop(self):
         if self.touch:
-            self.down.pop(2, None)
-            self._send("touchEnd")
+            self._lift(2)
         else:
             self.page.mouse.up()
 
