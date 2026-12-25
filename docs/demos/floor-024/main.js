@@ -1180,7 +1180,7 @@ const nearLayer = createNearLayer({scene,camera});
     wilds?.update(player.position,level !== 'laptop');
     sunken.update(player.position,level,{time:elapsed,wind,wet:groundWetness,day:1-sky.lighting.night});
     chamber.update(player.position,level,{time:elapsed,camera,night:sky.lighting.night});
-    glow.intensity = Math.max(clock.time.hours < 10 ? 7*lampLight(clock.time.hours,sky.lighting.sunDir.y) : clock.time.hours >= 18 ? 7 : 0,9*fight.focus);
+    glow.intensity = Math.max(clock.time.hours >= 18 ? 7 : 7*lampLight(clock.time.hours,sky.lighting.sunDir.y),9*fight.focus);
     lightPath(clock.time.hours, trip.weather === 'lake_fog');
     const {hours} = clock.time;
     updateFolk(player.position,hours,dt);
