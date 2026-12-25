@@ -4,16 +4,27 @@ import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { mast, lit, coldZones } from './winter-data.js';
 import { terrain } from './reed-ground.js';
+import { distant, lightShadow, smallCoarse } from './fewer.js';
 
-const nearRange = {laptop:62,phone:30};
+// Metres from which the lanterns of the tree are drawn coarser (the small parts of the mast too), coarser still, and only in outline.
+const coarser = {laptop:20,phone:11}, plainer = {laptop:45,phone:20}, outline = {laptop:80,phone:22};
+const nearRange = {laptop:24,phone:18};
 
 // `height(x, z)` is the ground under a point of the scene; `open` tells whether the event is on.
 export async function placeWinter(scene, {height, open}) {
   const loader = getSmartGltfLoader();
   const [near,far,lamp] = await Promise.all(['winter_mast','winter_mast_low','winter_lantern'].map(n => loader.loadAsync(`./${n}.glb`)));
-  const group = new T.Group(), [cx,cy] = mast.center, x = cx, z = -cy;
+  const group = new T.Group(), body = new T.Group(), [cx,cy] = mast.center, x = cx, z = -cy;
   group.position.set(x,height(x,z) ?? 0,z);
-  group.add(near.scene,far.scene);
+  group.add(body);
+  // Metres from which the mast is drawn by points `cell` metres apart, about two lines on a phone. From 220 m it is under thirty lines high.
+  const [tiny,speck] = [.22,.35].map(cell => {
+    const model = far.scene.clone(true);
+    model.updateMatrixWorld(true);
+    model.traverse(o => { if (o.isMesh && o.geometry.index) o.geometry = distant(T,o.geometry,cell/o.matrixWorld.getMaxScaleOnAxis()); });
+    return model;
+  }), tinyFrom = 95, dot = {laptop:220,phone:105};
+  body.add(near.scene,far.scene,tiny,speck);
   let points = [], bulb = null;
   near.scene.traverse(o => { if (o.userData.winter_mast?.lanterns) points = o.userData.winter_mast.lanterns; });
   lamp.scene.traverse(o => { if (o.isMesh && !bulb) bulb = o; });
@@ -26,18 +37,28 @@ export async function placeWinter(scene, {height, open}) {
     const mesh = new T.InstancedMesh(bulb.geometry,material,list.length), m = new T.Matrix4();
     list.forEach((p,i) => mesh.setMatrixAt(i,m.makeTranslation(...p)));
     mesh.instanceMatrix.needsUpdate = true;
-    mesh.frustumCulled = false;
     return mesh;
   }
   // glTF axes are scene axes here, so the points of the file are used as they are.
-  const tree = lanterns(points);
-  group.add(tree);
+  const tree = lanterns(points), whole = bulb.geometry.clone(), plain = smallCoarse(T,bulb.geometry,{cell:.06,size:1}) ?? whole, plainest = distant(T,bulb.geometry,.09), simple = distant(T,bulb.geometry,.13), point = distant(T,bulb.geometry,.22);
+  tree.geometry = whole;
+  lightShadow(T,tree,.06);
+  body.add(tree);
+  // Its knots, rings and hooks, whole and coarse.
+  const small = [];
+  near.scene.traverse(o => {
+    if (!o.isMesh || !o.geometry.index) return;
+    const less = smallCoarse(T,o.geometry,{cell:.07,size:2.5,least:6}) ?? o.geometry, least = distant(T,o.geometry,.08);
+    small.push([o,o.geometry,less,least.index.count < less.index.count*.8 ? least : less]);
+  });
+  near.scene.traverse(o => { if (o.isMesh && o.geometry.index?.count > 900) lightShadow(T,o,.08); });
   const glow = new T.PointLight(0xffb060,0,16,1.6);
   glow.position.set(0,2.6,0);
   group.add(glow);
   scene.add(group);
 
   let boatLamps = null;
+  const boatAt = new T.Vector3();
   // The four points of a boat's gunwale, taken from its own mesh: the highest vertex of the outer rail near the quarter points of each side.
   function gunwale(boat) {
     boat.updateMatrixWorld(true);
@@ -111,8 +132,13 @@ export async function placeWinter(scene, {height, open}) {
   function update({player, camera, hours, zone, level, dt, quality = level, time, fine = false, keep = null, scale = 1}) {
     const on = open();
     group.visible = on;
-    tree.visible = on;
-    if (boatLamps) boatLamps.visible = on;
+    // A lantern is half a metre high: from half a kilometre off it is less than a point, and the glow on the tree is its own.
+    tree.visible = on && Math.hypot(group.position.x-player.x,group.position.z-player.z) < 500;
+    if (boatLamps) {
+      boatLamps.visible = on;
+      const off = boatLamps.parent.getWorldPosition(boatAt).distanceTo(player), kind = level === 'laptop' ? 'laptop' : 'phone';
+      boatLamps.geometry = off > plainer[kind] ? plainest : off > coarser[kind] ? plain : whole;
+    }
     const showing = on && keep !== null;
     if (showing && !held.parent) { if (!camera.parent) scene.add(camera); camera.add(held); held.position.set(.58,-.12,-.85); }
     held.visible = showing;
@@ -127,7 +153,12 @@ export async function placeWinter(scene, {height, open}) {
     if (!on) { want = 0; return; }
     const close = Math.hypot(group.position.x-player.x,group.position.z-player.z) < nearRange[level === 'laptop' ? 'laptop' : 'phone'];
     near.scene.visible = close;
-    far.scene.visible = !close;
+    const by = level === 'laptop' ? 'laptop' : 'phone', away = Math.hypot(group.position.x-player.x,group.position.z-player.z);
+    for (const [mesh,all,less,least] of small) mesh.geometry = away > plainer[by] ? least : away > coarser[by] ? less : all;
+    speck.visible = away > dot[by]-(speck.visible ? 5 : 0);
+    tiny.visible = !speck.visible && away > tinyFrom-(tiny.visible ? 3 : 0);
+    far.scene.visible = !close && !tiny.visible && !speck.visible;
+    tree.geometry = speck.visible ? point : away > outline[by] ? simple : away > plainer[by] ? plainest : away > coarser[by] ? plain : whole;
     const night = lit(hours), pulse = night ? 3.2+.35*Math.sin(time*2.1) : .25;
     material.emissiveIntensity = pulse;
     glow.intensity = night ? 9 : 0;
@@ -136,5 +167,5 @@ export async function placeWinter(scene, {height, open}) {
     // How much snow the shared near-weather layer is asked for: a cold snap and its night, or fine snow in light rain.
     want = cold ? Math.min(1,(fine ? 1 : night ? 1 : .6)*scale)*(quality === 'low' ? .5 : 1) : 0;
   }
-  return {group,tree,sheets,held,get snow() { return want; },hang,update,lantern:{geometry:bulb.geometry,material},get lit() { return material.emissiveIntensity; },dispose() { scene.remove(group,sheets); }};
+  return {group,body,tree,sheets,held,get snow() { return want; },hang,update,lantern:{geometry:bulb.geometry,material},get lit() { return material.emissiveIntensity; },dispose() { scene.remove(group,sheets); }};
 }

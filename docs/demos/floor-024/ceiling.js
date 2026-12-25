@@ -2,6 +2,7 @@
 // The shared sky is projected on this underside, so everything is laid over the sky half transparent
 // and fades into it. Nothing here writes depth.
 import * as T from 'three';
+import { onlyInView } from './in-view.js';
 
 // The true 380 m would put the rim 5.6 degrees up and show almost none of the underside. The height is
 // stretched instead of pulling the rim in, so walking shifts it exactly as a rim 3850 m away should.
@@ -150,7 +151,7 @@ export function makeCeiling(scene) {
     geometry.setIndex(index);
     const mesh = new T.Mesh(geometry,material);
     mesh.name = i ? 'Pillars' : 'Ceiling';
-    mesh.frustumCulled = i > 0;
+    onlyInView(T,mesh,i ? {parts:PILLARS/6} : {ring:true}); // a group is four pillars, one after another
     mesh.renderOrder = i ? -49.9 : -50; // after the sky and its stars, before the lake
     scene.add(mesh);
   });

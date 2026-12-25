@@ -2,6 +2,7 @@
 // A scene is {steps, then, effects}. A step is {who, text, note, choices}; a choice is {label, to, ok}.
 // `ok` marks the choice that skipping takes. Effects: {beat}, {item}, {flag}, {route}, {ride:{to,then}}.
 import { flags } from './flags.js';
+import { byDevice } from '../../shared/status-hud/keys.js';
 
 export const items = {
   ticket:{title:'渡船票根',text:'印著首次搭乘的出發地、目的地與開船時刻，靠岸時由渡船工撕下交給玩家。'},
@@ -17,7 +18,7 @@ export const scenes = {
     {choices:[{label:'接受決鬥',to:'duel-begin',ok:true},{label:'婉拒',to:'duel-decline'}]})]},
   'duel-decline':{steps:[say('岳','岳「那就站禾恩旁邊吧。幫我瞧瞧，我出槍前是不是又聳肩了？」')]},
   // The fight itself happens between this scene and the result; skipping goes straight to the result of the first one.
-  'duel-begin':{steps:[say('岳','岳收槍貼肋，踏步直刺。「看準了，這一步！點到為止，誰先收槍誰就輸半招。」',{note:'傷到一半就停手　按 Esc 可略過'})],
+  'duel-begin':{steps:[say('岳','岳收槍貼肋，踏步直刺。「看準了，這一步！點到為止，誰先收槍誰就輸半招。」',{note:'傷到一半就停手　'+byDevice('按 Esc 可略過','點「跳過」可略過')})],
     effects:[{fight:'first'}],skipTo:'duel-fight'},
   'duel-fight':{steps:[
     say('岳','遠鐘一響，禾恩舉旗。岳急收槍，槍尖在土裡犁出半圈。「慢著！我倆都還站著呢！」'),
@@ -92,8 +93,8 @@ export const texts = {
 
 // Tutorial hints by step, shown once each. `who` and `line` are the speaker's words, `tip` the picture prompt.
 export const hints = {
-  plaza:{short:'WASD 或搖桿移動',who:'西門守衛',line:'往西聞得到魚腥味，往東北看得見大樹。先去哪頭都成。',tip:'用 W A S D 或左下搖桿移動。拖曳畫面轉動視角。'},
-  stone:{short:'按 M 開地圖傳送',who:'西門守衛',line:'走過一回，下次就認得路了。',tip:'按 M 或點右上角地圖，選擇已到訪的傳送點。對話中請先結束交談。'},
+  plaza:{short:byDevice('WASD 移動，拖曳畫面轉視角','左下搖桿移動，拖曳畫面轉視角'),who:'西門守衛',line:'往西聞得到魚腥味，往東北看得見大樹。先去哪頭都成。',tip:byDevice('用 W A S D 移動。拖曳畫面轉動視角。','用左下搖桿移動。拖曳畫面轉動視角。')},
+  stone:{short:byDevice('按 M 開地圖傳送','點右上地圖鈕傳送'),who:'西門守衛',line:'走過一回，下次就認得路了。',tip:byDevice('按 M','點右上角地圖鈕')+'，選擇已到訪的傳送點。對話中請先結束交談。'},
   desk:{short:'查看航簿與浮標',who:'澄',line:'船夫說整晚都泊在南岸。你看，纜繩裡卻夾了北邊的白穗。',tip:'查看條紋棚下的航簿和南岸紅色浮標，順序不限。霧大時可在繫船柱旁拉近查看。'},
   logbook:{short:'再看南岸浮標',tip:'昨日拓印指向南方。去看今天浮標的尾帶。'},
   buoy:{short:'再看報班桌航簿',tip:'尾帶朝北。去報班桌翻看昨天的拓印。'},

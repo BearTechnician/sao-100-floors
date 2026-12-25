@@ -3,7 +3,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import { BOSS_COL } from './drops.js';
 import { EarlyTap, PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD, angDiff , FOE_BODY, foeExp, bossExp, rollShare } from './combat.js';
-import { rollWay } from '../floor-024/roll.js';
+import { rollWay } from '../../shared/roll/roll.js';
 import { createHitFlash } from '../../shared/feel/hit-flash.js';
 import { barView, createBossBar } from '../../shared/status-hud/boss-bar.js';
 import { HALL, groundAt, markAt } from './ground.js';

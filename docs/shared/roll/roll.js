@@ -1,5 +1,6 @@
 // The roll: a pose for every share of the way, 0 to 1, so whoever plays it decides how long it takes. No DOM and no Three.js here.
-// Character space as in gait.js. `flip` tumbles the whole body forward about its middle (see poses.js), so everything else is
+// Character space is [forward, up, right] in metres from the body's spot on the ground, angles are degrees; a hand and a blade
+// are [forward, right, up]. `flip` tumbles the whole body forward about its middle (see roll-body.js), so everything else is
 // told as if the body stood upright: the feet are pulled up to the hips, they do not go over the head.
 
 const rad = Math.PI/180;
@@ -7,7 +8,14 @@ const clamp = (v,low,high) => Math.min(high,Math.max(low,v));
 const mix = (a,b,k) => Array.isArray(a) ? a.map((v,i) => mix(v,b[i],k)) : a+(b-a)*k;
 const smooth = (v,from,to) => { const k = clamp((v-from)/(to-from),0,1); return k*k*(3-2*k); };
 
-// at: thirtieths of the way. hips: forward and up from standing. right, left: the feet as in gait.js, but as far aside as they stand.
+// How far, how long, how soon again. Steps are sixtieths of a second. safe: the first and the last step in which nothing hurts.
+export const ROLL = Object.freeze({length:3.6,steps:30,cooldown:51,safe:Object.freeze([0,29])});
+// How much of the way is behind at a share of the time: it starts fast and runs out, and always covers the same ground.
+export const rollShare = k => k*(1.7-.7*k);
+// Metres in one step of a sixtieth of a second, for a loop with fixed steps.
+export const rollStep = (age, {length,steps} = ROLL) => length*(rollShare((age+1)/steps)-rollShare(age/steps));
+
+// at: thirtieths of the way. hips: forward and up from standing. right, left: the feet as [forward, up, pitch], as far aside as they stand.
 // hand, blade: the sword in the right hand, which stays level out to the side while the body goes over. free: the left hand.
 // palm: how far ahead of the body the left hand is on the ground, and how firmly.
 const keys = [
@@ -47,7 +55,36 @@ export function rollWay(angle) {
   const a = Math.atan2(Math.sin(angle),Math.cos(angle)), back = Math.abs(a) > 100*rad;
   return {back,turn:back ? a-Math.sign(a)*Math.PI : a};
 }
-// The pose at a share of the way. spec: the hero's gait numbers. from: the pose of the gait as the roll began. stance: the feet it ends on.
+// One roll after another, for a loop that has none yet. dt in seconds; any frame rate covers the same ground in the same time.
+export function createRoll(rule = ROLL) {
+  const {length,steps,cooldown,safe} = rule, dur = steps/60;
+  let now = null, clock = 0, rested = 0;
+  return {
+    get rolling() { return Boolean(now); },
+    // Nothing hurts now.
+    get safe() { return Boolean(now && now.t*60 >= safe[0]-1e-6 && now.t*60 < safe[1]+1-1e-6); },
+    // way: the direction in the world, any angle that grows to the left. facing: where the body looks, in the same terms.
+    start(way, facing) {
+      if (now || clock < rested-1e-9) return false;
+      now = {t:0,way,...rollWay(way-facing)};
+      rested = clock+cooldown/60;
+      return true;
+    },
+    // null, or the share after this frame, the way, and how many metres to go along it in this frame.
+    step(dt) {
+      clock += dt;
+      if (!now) return null;
+      const was = now.t/dur;
+      now.t = now.t+dt > dur-1e-6 ? dur : now.t+dt;
+      const share = now.t/dur, {way,back,turn} = now;
+      if (share === 1) now = null;
+      return {share,way,back,turn,move:length*(rollShare(share)-rollShare(was))};
+    },
+    stop() { now = null; }
+  };
+}
+// The pose at a share of the way. spec.leg: the lengths of the leg, and how far aside a foot stands. from: the feet and hips as the
+// roll began. stance: the feet it ends on. A foot is [forward, up, right, pitch, toe out, bend of the toes].
 // own: how much of the hips the roll has, hold: of the torso and the arms; the rest is the gait's. over: head over heels, 0 to 1.
 // The feet are turned with the body, as all of it.
 export function rollAt(share, {spec:{leg}, back, turn}, from, stance) {

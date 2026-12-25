@@ -24,7 +24,7 @@ import { sideGoals } from './goals.js';
 import { Quest, SLUICE, INN_PRICE, SPOTS as QSPOTS, minimapPois } from './quest.js';
 import { Sfx, stepAt } from './sfx.js';
 import { startSound } from './phone.js';
-import { createRollDust } from '../floor-024/roll-dust.js';
+import { createRollDust } from '../../shared/roll/roll-dust.js';
 import { Journal } from './journal.js';
 import { createBag, rollDrops, BOSS_COL, ITEMS, itemInfo } from './drops.js';
 import { LIFE_DATA } from './life-data.js';
@@ -411,7 +411,7 @@ const cutting = () => entrance.entering || !!burst?.cutting; // 任一種特寫�
 // 翻滾的起步、背著地與起身：各一次腳步聲與少量塵土或水花。每次 [走到幾成、幾團]
 const bladeLight = hero && createBladeLight({ scene, camera, low: lowSpec, calm: still.matches, onCut: (heavy, thrust) => sfx.strike.swing(hero.id, heavy, thrust) }); // 劍光與斬痕（blade-light.js，共用 sword-trail）
 if (hero) fight.onCut = (p, dx, dz, heavy) => bladeLight.hit(new T.Vector3(p.x, p.y, p.z), dx, dz, hero.id, heavy);
-const rollDust = createRollDust(scene, { calm: still.matches }), CONTACTS = [[0, 3], [0.3, 4], [0.77, 3]];
+const rollDust = createRollDust(T, scene, { calm: still.matches }), CONTACTS = [[0, 3], [0.3, 4], [0.77, 3]];
 let rolledTo = 0;
 function rollContacts(ph) {
   const now = fight.roll?.share ?? 0;

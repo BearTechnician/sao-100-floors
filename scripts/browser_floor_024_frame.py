@@ -1,23 +1,35 @@
-"""Triangles of the whole frame, every pass counted, in six views on a phone and a laptop.
+"""Triangles of the whole frame, every pass counted, in fourteen views on a phone and a laptop.
 This is a ratchet, NOT the budget. The budget is 50,000 triangles on a phone and 120,000 on a laptop for each view, and it has not
-been raised: most views are over it, and the module prints by how much. It fails only when a view costs more than MEASURED plus 5%,
-so that nothing gets worse while the views come down. After a reduction, lower MEASURED to the printed numbers; never raise it."""
+been raised: these views are under it, and the module prints by how much. It fails only when a view costs more than MEASURED plus 5%,
+so that nothing gets worse. After a reduction, lower MEASURED to the printed numbers; never raise it."""
 BUDGET = {"laptop": 120_000, "phone": 50_000}
 SLACK = 1.05
-# Player x, z and height, camera and its target, in scene metres, and whether the town's people are about.
+# Player x, z and height, camera and its target in scene metres (or a heading for the player's own camera), and whether the town's people are about.
 VIEWS = {
     "plaza": ((3, 0, .8), ((9, 3.6, 6.5), (0, 2.4, -3)), True),
     "market": ((-97, -36, .8), ((-109, 3.4, -30), (-91, 2.6, -19)), True),
     "north canal": ((0, -40, .8), ((12, 2.2, -50), (0, 1.4, -50)), True),
-    "sunken town": ((1033, -1856.6, 1.4), None, False),
+    "sunken town": ((1033, -1856.6, 1.4), .45, False),
     "harbor": ((-426, 1, .8), ((-421, 3.4, 3.6), (-430, 1.9, -3)), False),
     "isle": ((394, -699, .8), ((388, 3.4, -694), (400, 3, -700)), False),
 }
-SUNKEN_YAW = .45
-# The highest frame of three runs, by day and without the year-end decorations.
+# The heaviest places of the walk between the travel points, with the year-end decorations on and in the heaviest of their headings.
+WINTER = {
+    "by the fir": ((10, -16, .8), .39, True),
+    "canal street": ((-44, 0, .8), 2.75, True),
+    "north street": ((0, -40, .8), 1.57, True),
+    "west gate": ((-131.9, 0, .8), 3.14, True),
+    "harbor corner": ((-430, -10, .8), 2.75, False),
+    "causeway": ((0, -1547, .8), 1.57, False),
+    "reed shore": ((-5, -1460, .8), 5.24, False),
+    "reed mud": ((-34, -1470, .2), 2.36, False),
+}
+# The highest frame of several runs, by day.
 MEASURED = {
-    "laptop": {"plaza": 244_661, "market": 157_895, "north canal": 215_586, "sunken town": 133_523, "harbor": 192_726, "isle": 183_701},
-    "phone": {"plaza": 122_495, "market": 87_988, "north canal": 86_808, "sunken town": 65_201, "harbor": 66_165, "isle": 60_508},
+    "laptop": {"plaza": 101_997, "market": 78_776, "north canal": 89_121, "sunken town": 64_897, "harbor": 81_525, "isle": 104_047,
+               "by the fir": 112_363, "canal street": 87_557, "north street": 87_222, "west gate": 90_106, "harbor corner": 105_195, "causeway": 72_949, "reed shore": 75_644, "reed mud": 111_306},
+    "phone": {"plaza": 41_389, "market": 33_853, "north canal": 36_715, "sunken town": 30_360, "harbor": 30_045, "isle": 38_680,
+              "by the fir": 44_893, "canal street": 45_562, "north street": 43_557, "west gate": 46_574, "harbor corner": 48_385, "causeway": 41_278, "reed shore": 36_678, "reed mud": 46_660},
 }
 SCREENS = {"laptop": dict(viewport=dict(width=1600, height=900)),
            "phone": dict(viewport=dict(width=844, height=390), device_scale_factor=2, has_touch=True, is_mobile=True)}
@@ -32,19 +44,20 @@ PEOPLE = """about => {
   crowd.members.forEach((m,i) => { put(m,about ? 5+43*Math.sqrt(i/crowd.members.length) : 900,i*2.4); m.fade = 1; });
   people.forEach((p,i) => { p.walker.update = () => {}; put(p.walker,about ? 6+7*i : 900,1+i*1.9); });
 }"""
+# Monsters wander and come after the player, and the nearest one wears its full body: here each stands where it lives.
+FOES = "() => { const {foes} = test24.foes; foes?.reset(); for (const foe of foes?.all ?? []) foe.step = () => {}; }"
 # A person who has just arrived throws the shadow of the full body until the light one is loaded: that is loading, not the view.
 # A fixed wait was too short on a busy machine (laptop market 165,000 to 179,000 on the way to 157,599).
 LOADING = """() => {
-  let n = 0;
-  review24.scene.traverseVisible(o => { if (o.isSkinnedMesh && o.castShadow && !Object.hasOwn(o,'onBeforeShadow')) n++; });
-  return n;
+  const heavy = [];
+  review24.scene.traverseVisible(o => { if (o.isSkinnedMesh && o.castShadow && o.name !== 'Light shadow' && !o.userData.ownShadow)
+    heavy.push(`${o.parent?.name}/${o.name} ${(o.geometry.index?.count ?? 0)/3}`); });
+  return heavy;
 }"""
-# Who they are, for the message only.
-WAITING = """() => { const names = []; review24.scene.traverseVisible(o => { if (o.isSkinnedMesh && o.castShadow && !Object.hasOwn(o,'onBeforeShadow')) names.push([o.material].flat()[0].name+' '+o.name); }); return names; }"""
 FRAMES = "() => new Promise(done => { window.samples = []; setTimeout(() => done(Math.max(...samples.map(s => s[2]))),2500); })"
 
 
-def settled(page):
+def settled(page, name):
     """The heaviest frame of 5 s in which nobody was loading and the two halves agree to a twentieth."""
     spells = []
     for _ in range(40):
@@ -54,28 +67,42 @@ def settled(page):
             spells.clear()
         elif len(spells) > 1 and max(spells[-2:]) <= min(spells[-2:])*SLACK:
             return max(spells[-2:])
-    raise AssertionError(f"the picture never settled, last {spells[-5:]}, still without a light shadow: {page.evaluate(WAITING)}")
+    raise AssertionError(f"{name} never settled, last {spells[-5:]}, still with a full shadow: {page.evaluate(LOADING)}")
 
 
-def measure(session, level):
+def measure(session, level, winter, views):
     got = {}
     with session(**SCREENS[level]) as page:
         page.add_init_script(SEED)
-        page.goto(page.url.split("?")[0] + f"?winter=off&travel=all&flag=flag_f024_channel_open&quality={level}")
+        asked = set()
+        page.on("request", lambda q: asked.add(q))
+        for done in ("requestfinished", "requestfailed"):
+            page.on(done, lambda q: asked.discard(q))
+        page.goto(page.url.split("?")[0] + f"?winter={winter}&travel=all&flag=flag_f024_channel_open&quality={level}")
         page.wait_for_function("window.test24 && document.querySelector('output').textContent.includes('WASD')", timeout=90000)
-        for name, ((x, z, y), camera, town) in VIEWS.items():
-            page.evaluate("([x,y,z,camera,yaw]) => { test24.player.set(x,y,z); window.shotCamera = camera; if (!camera) test24.face(yaw); }",
-                          [x, y, z, camera, SUNKEN_YAW])
+        for name, ((x, z, y), camera, town) in views.items():
+            page.evaluate("([x,y,z,camera]) => { test24.player.set(x,y,z); const own = typeof camera === 'number'; window.shotCamera = own ? null : camera; if (own) test24.face(camera); }",
+                          [x, y, z, camera])
             page.evaluate(PEOPLE, town)
             page.wait_for_timeout(6000)  # people and the place's own scenery arrive
-            got[name] = settled(page)
+            # A busy machine needs longer: the isle was once measured before its tree and stones were there, 31,914 for 42,530.
+            for _ in range(120):
+                if not asked:
+                    break
+                page.wait_for_timeout(500)
+            else:
+                raise AssertionError(f"{name}: still loading {[q.url for q in asked]}")
+            page.evaluate(FOES)
+            page.wait_for_timeout(2000)
+            got[name] = settled(page, name)
     return got
 
 
 def run(session):
     worse = []
     for level, budget in BUDGET.items():
-        for name, triangles in measure(session, level).items():
+        got = measure(session, level, "off", VIEWS) | measure(session, level, "preview", WINTER)
+        for name, triangles in got.items():
             known = MEASURED[level].get(name)
             print(f"FRAME {level} {name}: {triangles:,} triangles, {triangles - budget:+,} against the budget of {budget:,}", flush=True)
             if known is None or triangles > known * SLACK:

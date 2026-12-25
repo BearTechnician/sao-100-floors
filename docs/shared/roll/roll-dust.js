@@ -1,9 +1,8 @@
 // Soft puffs from the ground under a roll: dust, snow or spray. One mesh, drawn only while a puff lives.
-import * as T from 'three';
-
 const tones = {stone:'#aaa59b',wood:'#a39378',mud:'#8f7d62',snow:'#f3f7fb',water:'#d9ecf3',grate:'#9aa0a0'};
 
-export function createRollDust(scene, {calm = false} = {}) {
+// T: the three.js of the floor. calm: for reduced motion.
+export function createRollDust(T, scene, {calm = false} = {}) {
   const puffs = Array.from({length:14},() => ({p:new T.Vector3(),v:new T.Vector3(),age:9,life:.4,size:.3,color:new T.Color()}));
   const plane = new T.PlaneGeometry(), fade = new T.InstancedBufferAttribute(new Float32Array(puffs.length),1);
   plane.setAttribute('fade',fade);
@@ -28,6 +27,7 @@ export function createRollDust(scene, {calm = false} = {}) {
         m.color.set(tones[ground] ?? tones.stone);
       }
     },
+    dispose() { mesh.removeFromParent(); plane.dispose(); mesh.material.dispose(); mesh.dispose(); },
     update(dt, camera) {
       mesh.count = 0;
       for (const m of puffs) {

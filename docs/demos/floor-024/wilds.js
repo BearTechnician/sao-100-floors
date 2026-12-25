@@ -44,6 +44,8 @@ export function createWilds({scene, ground, chamber, store, line, won, down, due
     get engaged() { return Boolean(live()?.engaged); },
     get safe() { return Boolean(live()?.safe); },
     get foes() { return live()?.foes; },
+    // A chief at the moment he wakes, see entrance.js: {foe, tick()}, else null.
+    get entrance() { return live()?.entrance ?? null; },
     get notice() { return failed ? '怪物載入失敗，這裡暫時沒有怪物' : live()?.notice ?? ''; },
     // Why quick travel is refused while it lasts, see travel.js.
     get busy() { return live()?.busy ?? ''; },
