@@ -18,3 +18,6 @@ export function stepAt(index) {
 
 // Whether the tutorial opens by itself: once on a first play (settings `guided` is false), never in the review or under browser automation, unless `?tutorial` asks for it.
 export const autoOpen = ({guided, review = false, automated = false, forced = false}) => forced || (!guided && !review && !automated);
+
+// Whether an action means that the player is off: a step or a blow. Looking round, sound and menus do not count.
+export const setsOff = ({id, phase = 'fire'}) => /^(move|combat)\./.test(id) && (phase === 'start' || phase === 'fire');

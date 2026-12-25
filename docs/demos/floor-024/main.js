@@ -85,7 +85,7 @@ import { crab as crabSpec, coldZones, mast as winterMast, middleOf, snowfall } f
 import { investigation } from './quest.js';
 import { height, pose, ferryAt, sailPose } from './lake.js';
 import { createSail } from './sail.js';
-import { hint as guideHint, autoOpen } from './guide-data.js';
+import { hint as guideHint, autoOpen, setsOff } from './guide-data.js';
 import { createWater } from './water.js';
 import { harborSound } from './audio.js';
 import { createMusic, loadScores } from './music.js';
@@ -639,7 +639,17 @@ const nearLayer = createNearLayer({scene,camera});
     if (result === 'accepted' && !event.id.startsWith('move.') && event.id !== 'camera.look') present();
   },1.31,() => settings.get('sensitivity')); // Arrivals face the canal and the fish market.
   player.rotation.y = actions.yaw;
-  hud.connect(actions);
+  // The tutorial offers itself before the first input. Whoever walks or strikes instead plays on, and the page closes.
+  let offered = false, played = false;
+  hud.connect({reset:actions.reset,dispatch(event) {
+    if (offered && event.id !== 'camera.look') {
+      if (setsOff(event) && menu.opened) menu.close();
+      offered = event.id === 'audio.unlock';
+    }
+    const result = actions.dispatch(event);
+    played ||= setsOff(event) && result === 'accepted';
+    return result;
+  }});
   // The group photo (S37): P or the camera button, never in a fight. The fir is put behind the party when it stands.
   // A spot is free when it has ground at about the same height and nothing solid stands between it and the hero, at the knee or the chest.
   const sight = new T.Raycaster(), from = new T.Vector3(), way = new T.Vector3();
@@ -1006,6 +1016,9 @@ const nearLayer = createNearLayer({scene,camera});
     if (travel.board(id)) arrive(travel.place(id));
   }
   let animation;
+  // Rays meet the gate and the walls only where their matrices put them, and nothing has been drawn yet: without this the camera
+  // starts inside a pillar of the gate, and a panel opened at once keeps it there.
+  scene.updateMatrixWorld(true);
   follow(0);
   let elapsed = 0;
   let wind;
@@ -1041,7 +1054,13 @@ const nearLayer = createNearLayer({scene,camera});
     hemi.intensity *= 1-.45*fight.focus;
     const x = -430 + .65 * Math.sin(elapsed * .23);
     hud.tick(dt);
-    if (!toldGuide && elapsed > 5 && !paused() && !fight.chief) { toldGuide = true; if (autoOpen({guided:settings.get('guided'),review,automated:navigator.webdriver === true,forced:params.has('tutorial')})) { if (menuReady()) menu.open('guide'); } else if (!settings.get('guided') && !review) progress.say(guideHint); }
+    // Shown with the first picture, never on top of a player who has already set off: he gets the line instead.
+    if (!toldGuide && !paused() && !fight.chief) {
+      const open = !played && menuReady() && autoOpen({guided:settings.get('guided'),review,automated:navigator.webdriver === true,forced:params.has('tutorial')});
+      if (open) offered = menu.open('guide') !== false;
+      else if (elapsed > 5 && !settings.get('guided') && !review) progress.say(guideHint);
+      toldGuide = open || elapsed > 5;
+    }
     travel.step(dt);
     sail.step(dt);
     ride(dt);

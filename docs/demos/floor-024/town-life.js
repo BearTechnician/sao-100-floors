@@ -1,7 +1,6 @@
 import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
-import { compile, lightTownsfolk } from './people-light.js';
-import { seeThroughFigure } from './see-through.js';
+import { compile, lightTownsfolk, seeThroughFigure } from './people-light.js';
 import { joined } from './joined.js';
 import { lighten, lodFile } from './npcs.js';
 import { talking, talkingPhone } from './far-view.js';

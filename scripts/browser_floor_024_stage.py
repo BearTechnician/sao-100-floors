@@ -55,6 +55,19 @@ def run(opened):
         page.wait_for_function("!test24.sail.active", timeout=30000)
         assert not errors, errors
 
+    # The first visit: the tutorial is there with the first picture, the camera behind the hero and not in a pillar of the gate.
+    # The first step closes it and is walked, not lost; nothing opens on top of the player afterwards.
+    with opened(viewport={"width": 1280, "height": 720}) as page:
+        load(page, "?tutorial", 3)
+        assert "1 / 5" in page.locator("#guideTitle").inner_text(), "the tutorial is not there from the start"
+        away = page.evaluate("Math.hypot(test24.camera.position.x-test24.player.x,test24.camera.position.z-test24.player.z)")
+        assert 2 < away < 4.6, f"the camera starts {away:.2f} m from the hero, the gate stands at 4.5"
+        page.keyboard.down("w")
+        page.wait_for_function("!test24.menu.opened && Math.hypot(test24.player.x,test24.player.z) > .5", timeout=10000)
+        page.keyboard.up("w")
+        page.wait_for_timeout(6000)
+        assert not page.evaluate("test24.menu.opened"), "the tutorial opened over a player who had set off"
+
     # A slow machine loses snow and the sun shadow before it loses a whole level.
     with opened(**PHONE) as page:
         load(page, "?winter=preview&quality=laptop", 22)
