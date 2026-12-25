@@ -38,6 +38,7 @@ import { Post } from './post.js';
 import { createHero } from './hero.js';
 import { createSharedHud } from './hud-shared.js';
 import { attachFrame } from './hud-frame.js';
+import { byDevice } from '../../shared/status-hud/keys.js';
 import { openFloorSave, loadExp, saveExp, KEYS, FILE } from './save.js';
 import { SavePanel } from './save-panel.js';
 import { createHeroBurst } from './burst.js';
@@ -718,7 +719,7 @@ function countView(cam) {
 // 同伴模型的面數（含武器），載入後記下，給 budget 用
 const photoTris = {};
 if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => { photoTris[p.id] = triOf(h.holder); }).catch(() => {});
-if (photo) document.querySelector('nav.hf')?.insertBefore(photo.button({ className: 'round gp-desk', title: '合照（P）' }), document.getElementById('switch'));
+if (photo) document.querySelector('nav.hf')?.insertBefore(photo.button({ className: 'round gp-desk', title: byDevice('合照（P）', '合照') }), document.getElementById('switch'));
 
 // 拖曳轉視角、滾輪／雙指縮放
 const drags = new Map();

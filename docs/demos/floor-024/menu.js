@@ -3,6 +3,7 @@
 import { describe } from './item-info.js';
 import { sorts, rows, quickSlots } from './settings.js';
 import { stepAt, steps } from './guide-data.js';
+import { byDevice } from '../../shared/status-hud/keys.js';
 import { consumables } from './shop-data.js';
 import { keepIds } from './winter-data.js';
 
@@ -44,7 +45,7 @@ export function createMenu(ctx) {
       selected:item ? {id:item.id,name:info.name,count:item.count,text:info.text,facts:info.facts,
         use:tab === 'consumable',drop:tab !== keyTab,slotable:tab === 'consumable',
         confirm:confirm?.id === item.id ? (confirm.all ? '全部丟棄' : '丟棄 1 個') : null} : null,
-      slots:quick.map((id,i) => ({n:i+1,key:keyNames[i],id,name:consumables[id]?.name ?? id,count:bag.count(id)})),
+      slots:quick.map((id,i) => ({n:i+1,key:byDevice(keyNames[i],''),id,name:consumables[id]?.name ?? id,count:bag.count(id)})),
       empty:query ? '沒有名稱含「'+query+'」的物品' : '這一類目前沒有物品'
     };
   }
@@ -143,7 +144,7 @@ export function createMenu(ctx) {
       if (from >= 0) quick[from] = quick[slot-1];
       quick[slot-1] = id;
       settings.set('quick',quick);
-      note = consumables[id].name+'已放到快捷 '+slot+'（'+keyNames[slot-1]+'）';
+      note = consumables[id].name+'已放到快捷 '+slot+byDevice('（'+keyNames[slot-1]+'）','');
       return true;
     },
     // The save page. Export shows the text to copy; import takes a text and reloads the page when it was a save; reset asks twice.

@@ -415,7 +415,7 @@ function menuPage(dialog, send, hosts, hold) {
     const quick = group('快捷欄（拖曳或點選後設定）',...slots.map(s => {
       const chip = button('',() => selected?.slotable && slot(s.n,selected.id),{className:'mslot'});
       chip.dataset.slot = s.n;
-      chip.append(make('b',s.n+' · '+s.key),make('span',s.name+' ×'+s.count));
+      chip.append(make('b',[s.n,s.key].filter(Boolean).join(' · ')),make('span',s.name+' ×'+s.count));
       stamp(chip,s.id);
       return chip;
     }));
@@ -493,12 +493,12 @@ function menuPage(dialog, send, hosts, hold) {
     box.append(list,make('p',hint,{className:'dim'}));
     return box;
   }
-  // The tutorial page: its five steps as tabs, the keyboard and touch lines of one, and the way back and forth.
-  function guide({at,count,title,keys,touch,tip,titles}) {
+  // The tutorial page: its five steps as tabs, what one says for this device, and the way back and forth.
+  function guide({at,count,title,how,tip,titles}) {
     const box = make('div','',{className:'mguide'});
     box.append(group('教學步驟',...titles.map((name,i) => button((i+1)+' '+name,() => send({id:'menu.guide',step:i}),{id:'guide'+i}))));
     titles.forEach((_,i) => box.querySelector('#guide'+i).setAttribute('aria-pressed',String(i === at)));
-    box.append(make('h3',(at+1)+' / '+count+'　'+title,{id:'guideTitle'}),make('p','鍵盤：'+keys,{className:'gkeys'}),make('p','觸控：'+touch,{className:'gtouch'}),make('p',tip,{className:'dim'}));
+    box.append(make('h3',(at+1)+' / '+count+'　'+title,{id:'guideTitle'}),make('p',how,{id:'guideHow'}),make('p',tip,{className:'dim'}));
     box.append(group('翻頁',button('上一步',() => send({id:'menu.guide',step:at-1}),{id:'guidePrev',disabled:at === 0}),button(at === count-1 ? '完成' : '下一步',() => send(at === count-1 ? {id:'ui.menu',close:true} : {id:'menu.guide',step:at+1}),{id:'guideNext'})));
     return box;
   }
