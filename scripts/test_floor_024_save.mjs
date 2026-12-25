@@ -61,6 +61,29 @@ test('save: a reset clears the run and keeps the settings', async () => {
   assert.equal(save.getItem('floor-024:hero'),null);
   assert.equal(save.getItem('floor-024:settings'),'{"music":0}');
 });
+test('menu: progress that could not be read is told on the save page, and nothing is written or asked', async () => {
+  for (const [stuck, told] of [['floor-024:wallet',/舊存檔.*沒有建立新存檔.*重新整理/],[saveKey,/無法保存進度.*重新整理/]]) {
+    const old = {[stuck]:stuck === saveKey ? JSON.stringify({format:'floor-024-save',version:1,data:{'floor-024:wallet':'900'}}) : '900'};
+    const s = storage(old), read = s.getItem;
+    s.getItem = k => { if (k === stuck) throw new Error('denied'); return read(k); };
+    const save = await openSave({storage:s}), store = {getItem:() => null,setItem:(k,v) => save.setItem(k,v)};
+    let reloads = 0;
+    const menu = createMenu({save,reload:() => reloads++,bag:createLocalBag({store}),items:{},settings:createSettings(store),sfx:{play() {}},story:{journal:() => []},board:null,objective:() => '',go() {}});
+    menu.open('save');
+    assert.ok(save.info().lost);
+    assert.match(menu.view().save.warning,told);
+    assert.match(menu.view().save.warning,/不會保存|會消失/);
+    menu.export();
+    assert.match(menu.view().note,/可能不完整.*重新整理/);
+    assert.equal(menu.reset(),false);
+    assert.equal(menu.view().save.confirm,false,'there is nothing to confirm');
+    assert.match(menu.view().note,/沒有重置.*重新整理/);
+    assert.equal(menu.import(JSON.stringify({format:'floor-024-save',version:1,data:{'floor-024:wallet':'1'}})),false);
+    assert.match(menu.view().note,/匯入失敗.*重新整理/);
+    assert.equal(reloads,0);
+    assert.deepEqual(Object.fromEntries(s.map),old,'the old progress is still there, untouched');
+  }
+});
 test('menu: the save page shows the time, asks twice before a reset, and reloads after an import', async () => {
   const save = await openSave({storage:storage(),now:at});
   save.setItem('floor-024:hero','asuna');

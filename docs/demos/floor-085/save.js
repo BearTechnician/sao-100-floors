@@ -1,6 +1,6 @@
 // 本層進度的唯一入口：任務、背包、Col、經驗值、主角與設定都存在同一份有版本的存檔（鍵 floor-085:save）。
 // 做法在共用模組 docs/shared/aincrad-save/floor-save.js（和第 24 層同一份），這裡只有本層的名稱與舊鍵處理。
-import { STORAGE_NOTICE } from '../../shared/aincrad-save/notices.js';
+import { LOST_NOTICE } from '../../shared/aincrad-save/notices.js';
 import { createFloorSave, bufferSave } from '../../shared/aincrad-save/floor-save.js';
 
 // 存檔裡的名稱。前十個是改版前直接放在 localStorage 的鍵，名稱與內容格式都不變，第一次開啟時搬進存檔。
@@ -31,8 +31,7 @@ export const NOTICE = {
 
 // 「存檔」分頁裡的完整說明；上面的是畫面中央一閃而過的短句
 const DETAIL = {
-  ...NOTICE, blocked: STORAGE_NOTICE.zh + '如果原本有進度，請重新整理頁面再試。',
-  unread: '暫時讀不到舊存檔。為了保留原進度，目前沒有建立新存檔。請重新整理頁面再試，讀到後就能接續。這次的進度不會保存，關閉或重新整理分頁後就會消失。',
+  ...NOTICE, blocked: LOST_NOTICE.zh.blocked, unread: LOST_NOTICE.zh.unread,
   damaged: '存檔內容毀損，讀不出來，原檔已保留。這次的進度不會保存，關閉或重新整理分頁後就會消失，請用匯出備份保存。要恢復保存，請匯入備份或重新開始。',
   newer: '存檔來自較新的版本，這個頁面讀不懂，原檔已保留。請重新整理頁面，取得最新版本後就能接續。這次的進度不會保存，請用匯出備份保存。',
 };
