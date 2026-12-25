@@ -31,9 +31,8 @@ export const NOTICE = {
 
 // 「存檔」分頁裡的完整說明；上面的是畫面中央一閃而過的短句
 const DETAIL = {
-  ...NOTICE, blocked: LOST_NOTICE.zh.blocked, unread: LOST_NOTICE.zh.unread,
+  ...NOTICE, blocked: LOST_NOTICE.zh.blocked, unread: LOST_NOTICE.zh.unread, newer: LOST_NOTICE.zh.newer,
   damaged: '存檔內容毀損，讀不出來，原檔已保留。這次的進度不會保存，關閉或重新整理分頁後就會消失，請用匯出備份保存。要恢復保存，請匯入備份或重新開始。',
-  newer: '存檔來自較新的版本，這個頁面讀不懂，原檔已保留。請重新整理頁面，取得最新版本後就能接續。這次的進度不會保存，請用匯出備份保存。',
 };
 
 /** hold()：Boss 戰進行中回 true，期間的變動等戰鬥結束才一起寫入；notify(文字) 顯示提示 */

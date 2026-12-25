@@ -73,7 +73,7 @@ export function createMenu(ctx) {
   function saveView() {
     const info = ctx.save?.info() ?? {savedAt:null,damaged:'',keys:0,version:1};
     return {saved:stamp(info.savedAt),version:info.version,keys:info.keys,moved:info.moved ?? 0,
-      warning:info.damaged ? '存檔毀損（'+info.damaged+'）：已保留原文不覆寫，本次進度不會保存。可匯入備份或重置。' : LOST_NOTICE.zh[info.lost] ?? '',
+      warning:info.newer ? LOST_NOTICE.zh.newer : info.damaged ? '存檔毀損（'+info.damaged+'）：已保留原文不覆寫，本次進度不會保存。可匯入備份或重置。' : LOST_NOTICE.zh[info.lost] ?? '',
       exported,confirm:sure};
   }
   function gearView() {
@@ -168,7 +168,7 @@ export function createMenu(ctx) {
       if (cancel) { sure = false; note = ''; return true; }
       // Nothing is written while the earlier progress cannot be read, so there is nothing to confirm either.
       if (ctx.save.info().lost) { note = '沒有重置：'+unreadable; return false; }
-      if (!sure) { sure = true; note = '再按一次「確定重置」會清除本層全部進度（設定保留）'; return true; }
+      if (!sure) { sure = true; note = (ctx.save.info().newer ? '存檔來自較新的版本，重新整理頁面就能接續；重置會蓋掉它。' : '')+'再按一次「確定重置」會清除本層全部進度（設定保留）'; return true; }
       try { ctx.save.reset(ctx.keep); } catch { note = '重置失敗'; sure = false; return false; }
       sure = false;
       note = '本層進度已重置，正在重新載入';

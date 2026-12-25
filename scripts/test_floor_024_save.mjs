@@ -84,6 +84,24 @@ test('menu: progress that could not be read is told on the save page, and nothin
     assert.deepEqual(Object.fromEntries(s.map),old,'the old progress is still there, untouched');
   }
 });
+test('menu: a save from a newer version asks for a reload, never for an import or a new start; a broken one still offers both', async () => {
+  const page = async text => {
+    const s = storage({[saveKey]:text}), save = await openSave({storage:s}), store = {getItem:() => null,setItem:(k,v) => save.setItem(k,v)};
+    const menu = createMenu({save,reload() {},bag:createLocalBag({store}),items:{},settings:createSettings(store),sfx:{play() {}},story:{journal:() => []},board:null,objective:() => '',go() {}});
+    menu.open('save');
+    const {warning} = menu.view().save;
+    menu.reset();
+    return {warning,asked:menu.view().note,kept:s.getItem(saveKey) === text};
+  };
+  const newer = await page(JSON.stringify({format:'floor-024-save',version:9,savedAt:null,data:{}}));
+  assert.match(newer.warning,/較新的版本.*重新整理.*不會保存/);
+  assert.doesNotMatch(newer.warning,/匯入|重置|重新開始|毀損/);
+  assert.match(newer.asked,/較新的版本.*重新整理/,'the question before a reset says what it would throw away');
+  assert.ok(newer.kept);
+  const broken = await page('{not json');
+  assert.match(broken.warning,/毀損.*匯入備份或重置/);
+  assert.doesNotMatch(broken.asked,/較新/);
+});
 test('menu: the save page shows the time, asks twice before a reset, and reloads after an import', async () => {
   const save = await openSave({storage:storage(),now:at});
   save.setItem('floor-024:hero','asuna');
