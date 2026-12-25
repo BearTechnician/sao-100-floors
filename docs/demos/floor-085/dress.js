@@ -8,6 +8,7 @@ import { blobField } from './kit.js';
 import { surfaceAt } from './nature.js';
 import { thinProp, thinWall } from './sight.js';
 import { createWaterMaterial } from '../../shared/water/water-material.js';
+import { patchMaterial } from '../../shared/anime/patch-material.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const yawTo = (fx, fy) => Math.atan2(fx, -fy);
@@ -217,7 +218,8 @@ diffuseColor.rgb *= mix(1.0, mix(0.5, 1.0, smoothstep(0.8, 0.997, normalize(vWN)
 export function worldMaterial(tex, scale = 5, color = '#ffffff', opts = {}) {
   const { phong, vary, ...rest } = opts;
   const m = phong ? new T.MeshPhongMaterial({ color, ...rest }) : new T.MeshLambertMaterial({ color, ...rest });
-  m.onBeforeCompile = (sh) => {
+  // 磚的大小寫進標籤：大小不同的材質不能共用同一支程式，否則都照先畫到的那一個
+  return patchMaterial(m, `world ${scale}${vary ? ' vary' : ''}`, (sh) => {
     sh.uniforms.t_w = { value: tex };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2; varying vec3 vN2;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW2 = (modelMatrix * vec4(transformed, 1.0)).xyz; vN2 = normalize(mat3(modelMatrix) * normal);');
@@ -229,8 +231,7 @@ diffuseColor.rgb *= tw;${vary ? `
 // 低頻色差打散重複：大尺度取樣同一貼圖的亮度
 float lv = dot(texture2D(t_w, vW2.xz / 41.0 + 0.3).rgb, vec3(0.33)) + 0.5 * dot(texture2D(t_w, vW2.xz / 17.0 + 0.7).rgb, vec3(0.33));
 diffuseColor.rgb *= mix(vec3(0.9, 0.88, 0.84), vec3(1.06, 1.04, 1.0), smoothstep(0.55, 1.05, lv));` : ''}`);
-  };
-  return m;
+  });
 }
 
 // ── 分材質的實例集合 ──
