@@ -367,8 +367,8 @@ def main(out, keep):
     o.modifiers.new("Rig", "ARMATURE").object = body
     out.mkdir(parents=True, exist_ok=True)
     keep.mkdir(parents=True, exist_ok=True)
-    bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=str(keep / "rig.blend"), compress=True)
+    # only the scene: a normal save also stores the window layout, with folder names of this computer
+    bpy.data.libraries.write(str(keep / "rig.blend"), {bpy.context.scene}, path_remap="NONE", compress=True)
     bpy.ops.export_scene.gltf(filepath=str(out / "rig.glb"), export_format="GLB", export_yup=True, export_animations=False, export_morph=False, export_skins=True,
                               export_influence_nb=4, export_all_influences=False, export_def_bones=False, export_armature_object_remove=True,
                               export_hierarchy_flatten_bones=False, export_rest_position_armature=True, export_image_format="AUTO", export_extras=False,
