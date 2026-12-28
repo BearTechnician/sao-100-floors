@@ -1,7 +1,7 @@
 """Builds the minimal sample of the "Standard 65" humanoid rig (issue #668): 65 joints straight from standard.json and one plain test skin.
 
 blender -b --factory-startup --python-exit-code 1 -P scripts/avatar/rig/build.py -- OUT_DIR [BLEND_DIR]
-Writes OUT_DIR/rig.glb, OUT_DIR/bones.json and BLEND_DIR/rig.blend (default: OUT_DIR). Needs only the files next to this script.
+Writes OUT_DIR/rig.glb, rig.glb.avatar.json, bones.json and BLEND_DIR/rig.blend (default: OUT_DIR). Needs only the files next to this script.
 """
 import hashlib
 import json
@@ -18,7 +18,7 @@ sys.dont_write_bytecode = True
 import fit  # noqa: E402
 
 STANDARD = "e592126fb3e1e317bc1ed8257e99edaf7d663cc5293d8def878c808d564a01dd"
-KEEP = .62  # share of triangles left after thinning
+KEEP = .75  # share of triangles left after thinning
 SKIN, TOP, SHORTS, TRIM = (.80, .74, .68), (.42, .49, .56), (.20, .24, .30), (.90, .88, .84)
 WHITE, IRIS, RIM, PUPIL, HAIR = (.95, .95, .94), (.36, .46, .52), (.17, .22, .27), (.06, .07, .09), (.30, .27, .25)
 
@@ -86,7 +86,7 @@ def weld(p, f, w):
 
 
 def thin(p, f, w, order):
-    """Fewer triangles where nothing bends; hands, eyes and lips keep theirs."""
+    """Fewer triangles where nothing bends; the head and the hands keep theirs."""
     m = bpy.data.meshes.new("thin")
     m.from_pydata(blender(p).tolist(), [], f.tolist())
     o = bpy.data.objects.new("thin", m)
@@ -96,8 +96,7 @@ def thin(p, f, w, order):
         for v in np.flatnonzero(w[:, i] > 0):
             g.add([int(v)], float(w[v, i]), "REPLACE")
     hands = sum(w[:, i] for i, n in enumerate(order) if any(k in n for k in ("Hand", "Thumb", "Index", "Middle", "Ring", "Little")))
-    front = (p[:, 2] > .05) & (p[:, 1] > 1.5) & (p[:, 1] < 1.64)
-    free = np.where(front, 0, 1 - np.clip(hands * 1.0, 0, 1))
+    free = np.where((p[:, 1] > 1.5) | (np.abs(p[:, 0]) > .56), 0, 1 - np.clip(hands, 0, 1))
     g = o.vertex_groups.new(name="free")
     for v, x in enumerate(free):
         g.add([v], float(x), "REPLACE")
@@ -169,15 +168,41 @@ def lashes(p, f):
 
 
 def garment(p, arm, T):
-    """Distance in metres to the edge of the painted underlayer, above 0 inside it: a T-shirt and shorts."""
-    neck = 1.428 - .30 * p[:, 2] - p[:, 1]
-    hem = p[:, 1] - .665
+    """Distance in metres to the edge of the painted underlayer, above 0 inside it: a T-shirt with a round neck, and shorts."""
+    neck = np.minimum(np.linalg.norm((p - (0, 1.478, .014)) / (1.1, 1, 1), axis=1) - .088, 1.49 - p[:, 1])
     sleeve = np.full(len(p), .2)
     for s in "LR":
         way = T["Forearm" + s] - T["Arm" + s]
-        along = (p - T["Arm" + s]) @ fit.unit(way)
-        sleeve = np.where((p[:, 0] * way[0] > 0) & (arm > .3), .12 - along, sleeve)
-    return np.where(arm > .3, sleeve, np.minimum(neck, hem))
+        sleeve = np.where(p[:, 0] * way[0] > 0, .12 - (p - T["Arm" + s]) @ fit.unit(way), sleeve)
+    return np.minimum(neck, np.where(arm > .3, sleeve, p[:, 1] - .665))
+
+
+def cut(p, f, w, d):
+    """Splits the triangles along d = 0, so that the edge of the underlayer is a clean line. Gives the points, triangles and weights, and d at the new points."""
+    d = np.where(np.abs(d) < .0008, 0, d)
+    p, w, d, new, out = list(p), list(w), list(d), {}, []
+
+    def between(a, b):
+        key = min(a, b), max(a, b)
+        if key not in new:
+            a, b = key
+            t = d[a] / (d[a] - d[b])
+            new[key] = len(p)
+            p.append(p[a] + (p[b] - p[a]) * t), w.append(w[a] + (w[b] - w[a]) * t), d.append(0.0)
+        return new[key]
+    for tri in f.tolist():
+        side = [np.sign(d[v]) for v in tri]
+        if -1 not in side or 1 not in side:
+            out.append(tri)
+        elif 0 in side:
+            a, b, c = np.roll(tri, -side.index(0)).tolist()
+            m = between(b, c)
+            out += [[a, b, m], [a, m, c]]
+        else:
+            a, b, c = np.roll(tri, -next(k for k in range(3) if side[k] != side[k - 1] and side[k] != side[(k + 1) % 3])).tolist()
+            m, n = between(a, b), between(a, c)
+            out += [[a, m, n], [m, b, c], [m, c, n]]
+    return np.array(p), np.array(out), np.array(w), np.array(d)
 
 
 def skin(T, names):
@@ -203,10 +228,21 @@ def skin(T, names):
     p = fit.relax(p, f, near, 16)
     seat = (1 - fit.ease(.05, .10, np.abs(p[:, 0]))) * fit.ease(.76, .81, p[:, 1]) * (1 - fit.ease(.98, 1.04, p[:, 1]))
     p = fit.relax(p, f, seat, 40, None)
-    arm = sum(w[:, i] for i, n in enumerate(order) if any(k in n for k in ("Arm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little")))
-    cloth = garment(p, arm, T)
-    p += fit.normals(p, f) * (.003 * fit.ease(-.002, .008, cloth))[:, None]
+    collar = (1 - fit.ease(.07, .13, np.linalg.norm(p - (0, 1.39, .06), axis=1))) * (p[:, 1] < 1.47)
+    p = fit.relax(p, f, collar, 16, None)
+    for s, side in (("L", "left"), ("R", "right")):  # the skin between thumb and palm, and the seam at the wrist
+        palm = 1 - fit.ease(.35, .9, sum(w[:, order.index(side + n + k)] for n in fit.FINGERS for k in fit.PHALANX if n + k != "ThumbProximal"))
+        web = palm * (1 - fit.ease(.022, .042, np.linalg.norm(p - T["Thumb1" + s] - (0, .008, 0), axis=1)))
+        wrist = palm * (1 - fit.ease(.038, .062, np.linalg.norm(p - T["Hand" + s] - (0, .002, .008), axis=1)))
+        p = fit.relax(fit.relax(p, f, web, 9, None), f, wrist, 60)
+    limb = [i for i, n in enumerate(order) if any(k in n for k in ("Arm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little"))]
+    for step in (0, .0025):  # the edge itself, and just outside it where the cloth begins to lift
+        p, f, w, _ = cut(p, f, w, garment(p, w[:, limb].sum(1), T) + step)
+    cloth = garment(p, w[:, limb].sum(1), T)
+    p += fit.normals(p, f) * (.003 * fit.ease(-.0025, 0, cloth))[:, None]
     W = fit.weigh(p, w, order, T, names)
+    crotch = (1 - fit.ease(.03, .08, np.abs(p[:, 0]))) * fit.ease(.74, .79, p[:, 1]) * (1 - fit.ease(.86, .93, p[:, 1]))
+    W = fit.relax(W, f, crotch, 60, None)
     chin, mouth = p[(p[:, 2] > .08) & (p[:, 1] > 1.4)][:, 1].min(), fit.head(np.array([[0, 1.536, 0]]), S["head"])[0, 1]
     follow = jaw(p, f, chin, mouth) * W[:, names.index("Head")]
     W[:, names.index("Head")] -= follow
@@ -231,7 +267,7 @@ def skin(T, names):
                 x, y = q[at, 0] * sign, q[at, 1]
                 t = (x - x.min()) / np.ptp(x)
                 rows = np.polyval(np.polyfit(x, y, 2), x)
-                q[at, 1] = rows + (y - rows) * .20 * np.sin(np.pi * (.18 + .72 * t)) - (t - .5) * .012 + .004
+                q[at, 1] = y.mean() + .002 + .003 * t + .003 * np.sin(np.pi * t) + (y - rows) * .22 * np.interp(t, [0, .15, .55, 1], [.7, 1, .8, .1])
                 q[at, 2] += .0006
                 uv[at] = .5, .9
             else:
@@ -259,7 +295,7 @@ def picture():
     rgb[:] = SKIN
     lay(TOP, far * 1200 + .5)
     lay(SHORTS, np.minimum(far * 1200 + .5, (.965 - high) * 300 + .5))
-    lay(TRIM, np.minimum.reduce([far * 1200 + .5, 5.5 - far * 1200, (high - .97) * 300]))
+    lay(TRIM, np.minimum.reduce([far * 1200 + .5, 6 - far * 1200, (high - .97) * 300]))
     lay(TRIM, np.minimum.reduce([far * 1200 + .5, 1.8 - np.abs(high - .965) * 300]))
     iris = v > .5
     r = u / .9
@@ -336,12 +372,16 @@ def main(out, keep):
     bpy.ops.export_scene.gltf(filepath=str(out / "rig.glb"), export_format="GLB", export_yup=True, export_animations=False, export_morph=False, export_skins=True,
                               export_influence_nb=4, export_all_influences=False, export_def_bones=False, export_armature_object_remove=True,
                               export_hierarchy_flatten_bones=False, export_rest_position_armature=True, export_image_format="AUTO", export_extras=False,
-                              export_cameras=False, export_lights=False, export_copyright="Joints: standard-65-rc1. Test skin: from VRoid Project Base_Male (CC0 1.0).")
+                              export_cameras=False, export_lights=False, export_copyright="Joints: standard-65-rc1. Test skin: made from VRoid Project Base_Male (CC0).")
     used = dict(zip(names, (w > 0).sum(0).tolist()))
     (out / "bones.json").write_text(json.dumps(dict(
         profile="standard-65-rc1", standard_sha256=STANDARD, units="metre", up="+Y", forward="+Z", left="+X", rotation="0 0 0 1 (xyzw) for every joint at rest",
         bones=[dict(name=b["name"], parent=b["parent"], role=b["role"], world=b["point"], local=[round(a - c, 6) + 0.0 for a, c in zip(b["point"], T[b["parent"]] if b["parent"] else (0, 0, 0))],
                     points=used[b["name"]]) for b in bones]), indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    (out / "rig.glb.avatar.json").write_text(json.dumps(dict(
+        id="standard_sample_a", profile="standard-65-rc1", sha256=hashlib.sha256((out / "rig.glb").read_bytes()).hexdigest(), owner="YiShan8787",
+        source="65 joints: standard.json of standard-65-rc1. Test skin: Base_Male.vrm, exported by VRoidStudio-0.14.0, SHA-256 ab9af434a229283c192546486f9e6eb9cd855bf7d8d45b5037ac211938cb903c. Steps: docs/shared/avatar/submissions/README.md",
+        credit="Rig sample: YiShan8787 with AI help. Base body: VRoid Project", license="CC0-1.0"), indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     print("total", len(p), "points", len(f), "triangles,", (out / "rig.glb").stat().st_size, "bytes")
 
 
