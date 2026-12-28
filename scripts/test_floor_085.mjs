@@ -245,7 +245,7 @@ await test('魔物：毒蟹正面格擋、側背弱點；樹人慢而重、蕈�
   assert.equal(foeDamageMul('crab', Math.PI / 2), 1.5);
   assert.equal(foeDamageMul('crab', Math.PI), 1.5);
   assert.equal(foeDamageMul('crab', 0.2, true), 1, '出招中正面不擋');
-  assert.equal(foeDamageMul('treefolk', 0), 1);
+  assert.equal(foeDamageMul('treefolk', 0), 1); assert.equal(FOE_STATS.treefolk.exp, FOE_STATS.crab.exp, '樹人的經驗和蟹一樣多');
   const { treefolk: t, mushroom: m, crab: c } = FOE_STATS;
   assert.ok(t.atk > c.atk && t.atk > m.atk && t.tele > c.tele && t.chase < c.chase && !t.stagger);
   assert.ok(m.aoe && m.status.includes('poison') && m.status.includes('spore'));
