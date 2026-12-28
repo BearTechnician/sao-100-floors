@@ -241,12 +241,12 @@ const EAVE_KINDS = /shrub|flower|bush|hedge|barrel|crate/, EAVE_C = new T.Color(
 function eaveW(x, y) { const dx = -200 / 297, dy = 220 / 297, t = x * dx + y * dy, o = Math.abs(x * dy - y * dx);
   const sm = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
   return sm(7, 9, o) * (1 - sm(17, 20, o)) * sm(14, 24, t) * (1 - sm(110, 125, t)); }
-// 順著坡擺：先照坡傾斜，再往下沉到一圈露土都不懸空（最多 0.13 倍，石頭在地面下留了 0.15）。石窟是石地，露土整圈埋掉
+// 順著坡擺：先照坡傾斜，再往下沉到一圈露土都不懸空（最多 0.13 倍，石頭在地面下留了 0.15）。石窟是石地，露土整圈埋掉，可以沉深一點
 function sit(it) {
   const { x, y, s } = it, e = 0.8 * s, gx = (terrainAt(x + e, y) - terrainAt(x - e, y)) / (2 * e), gy = (terrainAt(x, y + e) - terrainAt(x, y - e)) / (2 * e), h = terrainAt(x, y);
-  let low = caveDist(x, y) < 60 ? 0.045 * s : 0;
-  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, u = Math.cos(a) * 1.1 * s, v = Math.sin(a) * 1.1 * s; low = Math.max(low, h + gx * u + gy * v - terrainAt(x + u, y + v)); }
-  it.h = h - Math.min(low, 0.13 * s); it.up = new T.Vector3(-gx, 1, gy).normalize();
+  const cave = caveDist(x, y) < 60; let low = cave ? 0.045 * s : 0;
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, u = Math.cos(a) * 1.1 * s, v = Math.sin(a) * 1.1 * s; low = Math.max(low, h + gx * u + gy * v - terrainAt(x + u, y + v) + (cave ? 0.045 * s : 0)); }
+  it.h = h - Math.min(low, (cave ? 0.25 : 0.13) * s); it.up = new T.Vector3(-gx, 1, gy).normalize();
 }
 export class Instancer {
   constructor(env) { this.env = env; this.items = new Map(); }
@@ -610,7 +610,7 @@ export function buildProps(scene, env, collider, lowSpec) {
   for (let i = 0; i < 18; i++) {
     const a = r2() * 6.28, dd = 10 + r2() * 22, x = g7.x + Math.cos(a) * dd, y = g7.y - 20 + Math.sin(a) * dd;
     if (routeDist(x, y) < 5 || !ok(x, y, 1)) continue;
-    I.add(i % 3 ? 'rock_cluster' : 'rock_spire', x, y, r2() * 6.28, 1.2 + r2() * 1.4);
+    I.add(i % 3 ? 'rock_cluster' : 'rock_spire', x, y, r2() * 6.28, (1.2 + r2() * 1.4) * (i % 3 ? 2 : 1)); // 峽谷大，小石群放大才撐得住
   }
   // 燈柱、攤位、木桶等擋住主角時變透；材質另存一份，別處的地面與圍邊不受影響
   const thin = Object.fromEntries(Object.entries(env.mats).map(([k, m]) => [k, thinProp(cloneMaterial(m))]));

@@ -84,7 +84,7 @@ export class LanternFlowers {
     const m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3(), n = [0, 0];
     for (const p of this.spots) {
       const d = Math.hypot(p.x - camera.position.x, -p.y - camera.position.z);
-      if (d > limit + 5) continue;
+      if (d > Math.min(limit, this.lowSpec ? 55 : 140)) continue; // 手機上更遠的花不到四個像素
       this.ball.center.set(p.x, p.h + 0.6, -p.y); this.ball.radius = 1.5 + d * 0.15; // 轉向 8 度以內不重排，邊緣多留一點
       if (!this.frustum.intersectsSphere(this.ball)) continue;
       m4.compose(v.set(p.x, p.h, -p.y), q.setFromAxisAngle(up, p.ry), s.setScalar(p.s));
