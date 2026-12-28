@@ -451,16 +451,6 @@ export function buildShroudDress(scene, trees, env, lowSpec) {
     const pud = new T.Mesh(mergeGeos(gs), new T.MeshPhongMaterial({ color: '#2c3a48', shininess: 140, specular: '#c8d8e8', transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -4 }));
     pud.name = 'puddles'; scene.add(pud); out.push(pud);
   }
-  // 藍色風鈴草叢：林地與路旁成簇
-  const pts = [];
-  for (let c = 0; c < (lowSpec ? 30 : 70); c++) {
-    const a = r() * 6.28, d = 10 + r() * 130, cx = sh.x + Math.cos(a) * d, cy = sh.y + Math.sin(a) * d;
-    if (routeDist(cx, cy) < 3) continue;
-    for (let i = 0; i < 6; i++) pts.push([cx + (r() - 0.5) * 3, cy + (r() - 0.5) * 3, 'card_bellflower', 2.9 + r() * 1.1]);
-  }
-  const blue = new T.Mesh(cardPatch(env, pts, env.mats.card).geometry, env.mats.card.clone());
-  blue.material.color.set('#8fa8d8'); blue.material.emissive = new T.Color('#2c5cff'); blue.material.emissiveIntensity = 0.3; // R17：風鈴花降飽和、少發光，融入霧林
-  blue.name = 'shroud-bluebells'; scene.add(blue); out.push(blue);
   // 界樁：木樁＋白環＋尖頂，沿路兩側（合併一次繪製）
   const pk = new Kit();
   for (let i = 6; i < 22; i += 2) {
@@ -484,20 +474,6 @@ export function buildShroudDress(scene, trees, env, lowSpec) {
 
 // ── 豐饒林道：落葉（地面小卡片，一次繪製） ──
 // 粗網格地形的實際表面高度（與 nature.js 三角化相同：a-b-d、b-e-d），落葉等貼地小片需貼這個而非 heightAt
-/** 湖畔任務要看的藍花：草坡上直立的三株，和坡頂斜向水面的一株（和霧林道同一種風鈴花） */
-export function buildLakeBells(scene, env) {
-  const { flowers: a, slope: b } = SPOTS, gs = [];
-  const put = (x, y, sc, lean) => {
-    const g = cardPatch(env, [[0, 0, 'card_bellflower', sc]], env.mats.card, 0).geometry;
-    gs.push(g.applyMatrix4(new T.Matrix4().makeTranslation(x, heightAt(x, y), -y).multiply(new T.Matrix4().makeRotationZ(-lean))));
-  };
-  for (const [dx, dy] of [[-1.5, 1.2], [0.2, 2.2], [1.7, 1]]) for (let i = 0; i < 2; i++) put(a.x + dx + i * 0.15, a.y + dy, 3 + i * 0.3, 0);
-  for (let i = 0; i < 3; i++) put(b.x + 0.5 + i * 0.2, b.y + 1 + i * 0.15, 4.2, 0.6 + i * 0.12);
-  const m = new T.Mesh(mergeGeos(gs), env.mats.card.clone()); m.name = 'lake-bells'; m.receiveShadow = true;
-  m.material.color.set('#8fa8d8'); m.material.emissive = new T.Color('#2c5cff'); m.material.emissiveIntensity = 0.3; // 顏色同霧林道的風鈴花
-  scene.add(m); return [m];
-}
-
 export function meshH(terrain, x, y) {
   const st = terrain.userData.step, [ox, oy] = terrain.userData.origin;
   const i = Math.floor((x - ox) / st), j = Math.floor((y - oy) / st), u = (x - ox) / st - i, v = (y - oy) / st - j;

@@ -119,8 +119,8 @@ export function addShell(collider, geometry, matrix, tag, lo = LOW, hi = HIGH) {
 
 // 整個場景掃一遍：踩得上去的鋪面登記高度，擋路的低矮物件（岩塊、樹籬、灌木、樹根、欄杆、房舍外牆）依畫出來的形狀加碰撞。
 // 花草與布料不擋路；名單外的物件在各自的建造程式登記
-const PAVED = /^(door-paving|bridge-approach|curb:)/, LOWLY = /^(zones|roots|plaza-soil|p2-((fg-)?branch|root|leaves)|prop:(rock_\w+|shore_stones|flower_box|stall):main)/; // 矮到跨得過去的：踩上去
-const SOLID = /^(zones|town$|roots|shroud-posts|street-bushes|plaza-(box-hedges|soil|rock:)|hedge:|bridge-rail-caps|p2-(root|branch|maze-log|bounty-sign|corridor-lamp)|prop:(shrub_(round|flower)|flower_box|laundry_line|stall|rock_(cluster|mossy|slab)|shore_stones):main)/;
+const PAVED = /^(door-paving|bridge-approach|curb:)/, LOWLY = /^(zones|roots|plaza-soil|p2-((fg-)?branch|root|leaves)|prop:(rock_\w+|shore_stones|flower_box|stall):main|(prop|plaza-rock):rock_\w+:rock)/; // 矮到跨得過去的：踩上去
+const SOLID = /^(zones|town$|roots|shroud-posts|street-bushes|plaza-(box-hedges|soil|rock:)|hedge:|bridge-rail-caps|p2-(root|branch|maze-log|bounty-sign|corridor-lamp)|prop:(shrub_(round|flower)|flower_box|laundry_line|stall|shore_stones):main|prop:rock_\w+:rock)/, ROCK = /:rock$/;
 export function solidify(scene, collider, buildings, make) {
   const each = (o, run) => { const mat = [].concat(o.material)[0]; if (mat.alphaTest > 0 || (mat.transparent && mat.opacity < 0.95)) return; if (!o.isInstancedMesh) return run(o.geometry, o.matrixWorld); const m = make(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); run(o.geometry, m.premultiply(o.matrixWorld)); } };
   scene.updateMatrixWorld(true);
@@ -131,5 +131,5 @@ export function solidify(scene, collider, buildings, make) {
   for (const [o, kind] of homes) each(o, (g, m) => (kind === 'bridge' ? layTreads(g, m, 1.15, terrainAt) : layTreads(g, m, 0.85)));
   for (const o of low) each(o, (g, m) => layTreads(g, m, LOW, groundAt));
   for (const [o] of homes) each(o, (g, m) => addShell(collider, g, m, 'house'));
-  for (const o of solid) each(o, (g, m) => addShell(collider, g, m, 'prop'));
+  for (const o of solid) each(o, (g, m) => addShell(collider, g, m, 'prop', LOW, ROCK.test(o.name) ? 99 : HIGH)); // 石頭比人高時，中間也填滿
 }
