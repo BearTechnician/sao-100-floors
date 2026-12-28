@@ -382,6 +382,9 @@ def load_both_heroes(page):
         expect(page.locator("#hero")).to_have_text(name,timeout=60000)
 
 
+GAPS = "()=>samples.slice(1).map((s,i)=>s[0]-samples[i][0])"
+
+
 def review(browser, url, folder):
     """Day and night stills from fixed cameras, then the frame budget at each place."""
     folder.mkdir(parents=True,exist_ok=True)
@@ -410,19 +413,19 @@ def review(browser, url, folder):
         for name, x, z, _ in SHOTS[:-1]:
             page.evaluate("([x,z])=>test24.teleport(x,z)",[x,z])
             page.wait_for_timeout(4000)  # the place's own scenery arrives
-            worst, turned = None, 0
+            worst, turned, gaps = None, 0, []
             for yaw in HEADINGS:  # look every way: the view decides how much is drawn
                 page.evaluate("yaw=>{window.samples=[];test24.face(yaw)}",yaw)
                 page.wait_for_timeout(2000)
                 # Just after a turn, what the houses hide is still drawn for a moment. The budget is for the camera that stands still.
+                gaps += page.evaluate(GAPS)
                 turned = max(turned,page.evaluate("()=>{const most=Math.max(...samples.map(s=>s[2]));window.samples=[];return most}"))
                 page.wait_for_timeout(1000)
-                got = page.evaluate("""() => {
-                  const gaps = samples.slice(1).map((s,i)=>s[0]-samples[i][0]).sort((a,b)=>a-b);
-                  return {p95:gaps[Math.floor(gaps.length*.95)], calls:Math.max(...samples.map(s=>s[1])),
-                    triangles:Math.max(...samples.map(s=>s[2]))};
-                }""")
+                gaps += page.evaluate(GAPS)
+                got = page.evaluate("()=>({calls:Math.max(...samples.map(s=>s[1])),triangles:Math.max(...samples.map(s=>s[2]))})")
                 worst = {key:max(got[key],worst[key]) for key in got} if worst else got
+            # Of all headings together, turns included: in one second of one heading three slow frames decide, and any program can cause those.
+            worst["p95"] = sorted(gaps)[int(len(gaps)*.95)]
             worst["textures"] = page.evaluate(TEXTURES)
             limits = LIMITS[level]
             over += [f"{level} {name} {key} {worst[key]:.0f} > {limits[key]}" for key in limits if worst[key] > limits[key]]
