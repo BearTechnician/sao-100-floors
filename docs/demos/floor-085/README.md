@@ -34,6 +34,7 @@ python -m http.server 3000 --bind localhost --directory docs
 - 卡頓時自動降低解析度，仍不夠再減少陰影與細節（共用 dynres，本層數字在 `look.js`）。網址參數：`?dynres=0` 不降解析度，`?quality=laptop|phone|low` 固定畫質，`?fps=1` 顯示幀率。
 - 「音樂」按鈕同時開關配樂與音效（記住設定），第一次點擊或按鍵後才開始播放。iPhone 靜音鍵打開時仍有聲音，切到背景會暫停。
 - 走近節點約 40 公尺即記為已發現，可從全層地圖傳送。
+- 全層地圖：滾輪、雙指或 ＋／－ 縮放，拖動移動；點節點會在清單裡標出來，按清單上的名字才傳送。畫面操作是共用的 `docs/shared/floor-map`（S50），本層的標記在 `floor-map.js`。底圖由 `map-sheet.js` 依 `data.js` 的座標與地勢即時畫出，房屋、橋、石室與樹木由 `map-world.js` 讀取實際擺好的位置，所以改了場景不用另外改地圖；小地圖用同一張底圖。
 - 鏡頭碰到建築、魔物或 Boss 會拉近，不會穿進去。
 - HP 歸零後 2.6 秒在最後到過的節點重生，Boss 重置，任務進度不變。
 
@@ -147,6 +148,8 @@ python scripts/browser_floor_085_play.py --part arrive      # 用真的按鍵、
 python scripts/browser_floor_085_sweep.py --view desktop   # 九區各轉八個方向的整幀上限；另有 portrait、landscape、message（提示訊息）、boss（Boss 戰介面不重疊），--hero 換主角，--part 1/2 分半跑
 node scripts/test_floor_085_phone.mjs    # 走跑步態、聲音啟用與背景暫停
 python scripts/browser_floor_085_phone.py --part turn      # 手機轉向；另有 panels（橫式各面板點得到）、walk（實際速度），--browser webkit|chromium
+node --test scripts/test_floor_085_map.mjs    # 全層地圖的標記與地物
+python scripts/browser_floor_085_map.py       # 全層地圖：四種畫面大小的縮放、拖動、雙指、地名不重疊、關閉鈕與傳送
 python scripts/bake_floor_085_far.py     # 改過 bld_*_low.glb 後重算遠處建築的可見三角形
 python scripts/validate_demos.py
 python scripts/validate_floors.py
