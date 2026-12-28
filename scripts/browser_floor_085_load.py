@@ -76,7 +76,21 @@ def required(context, url, out, tag):
     again = {k: n - before[k] for k, n in net.asked.items() if k in before and n != before[k]}
     assert set(again) == set(blocked) and set(again.values()) == {1}, again
     assert page.evaluate("__f085.wallet.col()") == col and page.evaluate("!document.querySelector('#loading')")
-    assert not net.errors, net.errors[:3]
+    page.close()
+    # 主角在搭建場景時才下載，也一樣會問玩家
+    page = context.new_page()
+    stop = Net(page)
+    stop.stop = ["hero_kirito"]
+    page.goto(url)
+    page.wait_for_function(SHOWN, timeout=90000)
+    page.wait_for_timeout(1500)
+    box = page.evaluate(BOX)
+    assert box["title"].startswith("搭建場景") and "個檔案沒有下載完" in box["note"] and max(stop.asked[k] for k in stop.asked if "hero_kirito" in k) == 2, (box, stop.of("hero_"))
+    stop.stop = []
+    page.locator("#loading button").click()
+    wait_ready(page)
+    assert page.evaluate("__f085.hero.id === 'kirito' && __f085.wallet.col()") == col
+    assert not net.errors and not stop.errors, (net.errors + stop.errors)[:3]
     page.close()
 
 

@@ -40,7 +40,7 @@ export async function bytes(url) { const [box, path] = from(url); active++; repo
 /** 下載一張圖；失敗就丟出錯誤 */
 export async function image(url) {
   const type = /\.png$/.test(url) ? 'image/png' : /\.webp$/.test(url) ? 'image/webp' : 'image/jpeg', at = URL.createObjectURL(new Blob([await bytes(url)], { type }));
-  try { const img = new Image(); img.src = at; await img.decode(); return img; } finally { URL.revokeObjectURL(at); }
+  try { return await new Promise((ok, no) => { const img = new Image(); img.onload = () => ok(img); img.onerror = () => no(new Error('圖片打不開')); img.src = at; }); } finally { URL.revokeObjectURL(at); }
 }
 export const json = async (url) => JSON.parse(new TextDecoder().decode(await bytes(url)));
 
