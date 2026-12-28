@@ -66,6 +66,7 @@ status: integration_guide
 |S45|全塔天氣排程和節日日曆（草案）：天氣、季節、節日的純函式，只算資料不畫畫面|原型|docs/shared/almanac/README.md docs/shared/almanac/weather.js#weatherAt,weatherSpells,lightningBetween,climateAt,seasonAt,seedFor docs/shared/almanac/calendar.js#holidaysAt,holidaysBetween,checkHolidays,towerDay docs/shared/almanac/lunar-table.js#lunarDateOf docs/shared/almanac/compose.js#composeSnapshot,forecast,checkConfig docs/shared/almanac/cycle.js#WEATHER_KINDS,hashU32,floorSeedOf,slotOf,slotStartMs,shuffleSlotOf,seasonMixAt,effectiveWeights,pickIndex,cycleWeatherAt,cycleSpells,shuffleIndex docs/shared/almanac/floor-weather.js#FLOOR_WEATHER docs/shared/almanac/tests/parity-cases.mjs#runCases|
 |S46|玩家閃避用的翻滾：距離、無敵時間、方向、全身姿勢（骨頭用名稱指定）與塵土|可用|docs/shared/roll/README.md docs/shared/roll/example.html docs/shared/roll/roll.js#createRoll,ROLL,rollShare,rollStep,rollWay,rollAt,foldSword,rollPose docs/shared/roll/roll-body.js#createRollBody,SKELETONS docs/shared/roll/roll-dust.js#createRollDust docs/shared/roll/skin-hull.js#measureSkin,lowest|
 |S47|3D 畫面上的目標標記：名稱、距離，畫面外停在邊緣指方向，會避開主角與按鈕|可用|docs/shared/goal-marker/README.md docs/shared/goal-marker/goal-marker.js#createGoalMark,placeMark,markStrength,wayText,RULE|
+|S51|下載失敗、停住或很慢時的處理：必要的檔案再試一次後問玩家，可以沒有的檔案不擋遊戲|可用|docs/shared/steady-load/README.md docs/shared/steady-load/steady-load.js#createRetry,createDownloads,WORDS,AGAIN|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -358,6 +359,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S47　目標標記
 
 適用：玩家要走一段路才到目標。來源：第 24 層。先讀 `docs/shared/goal-marker/README.md`。`createGoalMark({avoid})` 建立標記，每幀在鏡頭更新後呼叫 `update(目標,dt,{quiet,keep})`，離場 `dispose()`。樓層負責投影、選出目標、列出要避開的矩形，並在戰鬥、對話與面板開啟時傳 `quiet`。替代路徑：只用小地圖與任務列。驗目標在前方、側面與背後時的位置，靠近後消失，標記不蓋主角、提示與按鈕，執行 `node --test docs/shared/goal-marker/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S51　穩定載入
+
+適用：樓層要下載模型、貼圖或資料檔。來源：第 85 層與第 24 層。先讀 `docs/shared/steady-load/README.md`。`createDownloads({root,onState})` 下載並放棄停住的檔案；`createRetry()` 的 `need` 等到必要的檔案為止，`onStuck` 指定怎麼問玩家，`retry()` 只重抓失敗的；`patient` 在背景每 30 秒試一次；`twice` 給遊戲開始之後用。樓層負責分出哪些檔案必要、面板、替代品與暫停。替代路徑：只用 S26 的 `createAssets`，自己處理失敗。驗擋掉一個必要的檔案時出現訊息、只重抓那一個、存檔不變，擋掉裝飾時照常開始且不會連續重抓，執行 `node --test docs/shared/steady-load/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 
