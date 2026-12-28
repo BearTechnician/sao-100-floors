@@ -285,8 +285,9 @@ def main():
         if out:
             page.screenshot(path=str(out / "25-journal.png"))
         page.locator('#journal .jtabs button[data-tab="codex"]').click(); page.wait_for_timeout(150)
-        cx = page.evaluate("[document.querySelectorAll('#journal ul.codex li').length, document.querySelectorAll('#journal ul.codex li:not(.locked)').length]")
-        assert cx[1] >= 3 and cx[0] - cx[1] == 8, f"codex entries {cx}"
+        assert page.locator("#journal ul.codex li").first.get_attribute("data-codex"), "codex must open on a discovered entry"
+        cx = page.evaluate("""[...document.querySelectorAll('#journal .cxchips button')].map((b) => b.dataset.jump).map((k) => { document.querySelector(`#journal [data-jump=${k}]`).click(); return [document.querySelectorAll('#journal ul.codex li').length, document.querySelectorAll('#journal ul.codex li:not(.locked)').length]; })""")
+        assert len(cx) == 8 and sum(c[1] for c in cx) >= 3 and all(c[0] - c[1] <= 1 for c in cx), f"codex entries {cx}"
         jump = page.evaluate("(() => { const b = document.querySelector('#journal .cxchips button[data-jump=\"goods\"]'); b.click(); const h = document.getElementById('cx-goods').getBoundingClientRect(), l = document.getElementById('journal').getBoundingClientRect(); return [h.top - l.top, l.bottom - h.bottom]; })()")
         assert jump[0] >= 0 and jump[1] >= 0, f"codex chip did not bring heading into view {jump}"
         if out:

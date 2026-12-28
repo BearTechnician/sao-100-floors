@@ -498,8 +498,13 @@ await test('圖鑑：4 魔物、9 區域、12 物品對應遊戲資料；首次�
   const q = new Quest(store); assert.ok(!q.unlocked('monsters', 'crab'));
   assert.ok(q.unlock('monsters', 'crab')); assert.ok(!q.unlock('monsters', 'crab'), '只解鎖一次'); q.unlock('zones', 'lake'); q.unlock('drops', 'wet_leaf');
   const q2 = new Quest(store); assert.ok(q2.unlocked('monsters', 'crab') && q2.unlocked('zones', 'lake') && q2.unlocked('drops', 'wet_leaf'), '讀檔保留');
-  const html = codexHTML((k, id) => q2.unlocked(k, id));
-  assert.ok(html.includes('毒蟹') && !html.includes('霧樹人</b>')); assert.equal((html.match(/class="locked"/g) || []).length, 8, '每類一列尚未發現'); assert.ok(html.includes('尚未發現 5 項') && html.includes('尚未發現 8 項') && !html.includes('???'));
+  const page = (want, has = (k, id) => q2.unlocked(k, id)) => codexHTML(has, undefined, want), html = page(), shown = (h) => /id="cx-(\w+)"/.exec(h)[1];
+  assert.ok(html.includes('毒蟹') && !html.includes('霧樹人</b>')); assert.ok(html.includes('尚未發現 5 項') && page('zones').includes('尚未發現 8 項') && !html.includes('???'));
+  for (const k of Object.keys(CODEX)) assert.equal((page(k).match(/class="locked"/g) || []).length, 1, '每類一列尚未發現');
+  // 打開時就看得到第一個發現的東西，不是一片空白；選過的那一類優先
+  const only = (kind, id) => (k, e) => k === kind && e === id;
+  assert.equal(shown(html), 'monsters'); assert.equal(shown(page(undefined, only('zones', 'nidrat'))), 'zones'); assert.equal(shown(page('fish')), 'fish'); assert.equal(shown(page('nope')), 'monsters'); assert.equal(shown(page(undefined, () => false)), 'monsters');
+  assert.equal((page('fish').match(/aria-pressed="true"/g) || []).length, 1); assert.match(page('fish'), /data-jump="fish" aria-pressed="true"/);
   assert.equal((html.match(/data-jump=/g) || []).length, 8);
   assert.ok(html.includes('1 / 6'));
   const bad = parseSave(JSON.stringify({ v: SAVE_VERSION, codex: { monsters: { crab: true, 'x<y': true, mushroom: 1 }, zones: [1] } }));
@@ -570,12 +575,12 @@ await test('生活與商品圖鑑：41 項涵蓋全部生活物品與商品；�
   const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
   const q = new Quest(store);
   assert.equal(q.unlocked('fish', 'f085_fish_01'), false);
-  assert.ok(!cxHTML((k, id) => q.unlocked(k, id)).includes('fish:f085_fish_01'));
+  assert.ok(!cxHTML((k, id) => q.unlocked(k, id), undefined, 'fish').includes('fish:f085_fish_01'));
   assert.equal(q.unlock('fish', 'f085_fish_01'), true); assert.equal(q.unlock('fish', 'f085_fish_01'), false);
   q.unlock('goods', 'f085_vendor_dew');
   const q2 = new Quest(store); assert.ok(q2.unlocked('fish', 'f085_fish_01') && q2.unlocked('goods', 'f085_vendor_dew'));
-  const html = cxHTML((k, id) => q2.unlocked(k, id), (id) => `src="./icons/${id}.webp"`);
-  assert.match(html, /<h3 id="cx-fish">魚<small>1 \/ 9<\/small>/); assert.match(html, /<h3 id="cx-goods">商品<small>1 \/ 10<\/small>/); assert.match(html, /src="\.\/icons\/f085_fish_01\.webp"/);
+  const page = (kind) => cxHTML((k, id) => q2.unlocked(k, id), (id) => `src="./icons/${id}.webp"`, kind), html = page('fish');
+  assert.match(html, /<h3 id="cx-fish">魚<small>1 \/ 9<\/small>/); assert.match(page('goods'), /<h3 id="cx-goods">商品<small>1 \/ 10<\/small>/); assert.match(html, /src="\.\/icons\/f085_fish_01\.webp"/);
 });
 const memStore = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 await test('藥水：1,000→1,300（12 秒）、共用 30 秒冷卻、用不了時不扣不進冷卻、倒下停止回復、手機鍵先晨露', () => {
