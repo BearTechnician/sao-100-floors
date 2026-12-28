@@ -17,7 +17,7 @@ import { mergeGeometries, mergeVertices } from '../floor-010/vendor/utils/Buffer
 import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, buildBountyDress, buildGrottoFerns, buildPassageDress, buildGodRays, buildPass12Dress, buildLakeBells } from './set-pieces.js';
 import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud } from './hud.js';
-import { Collider } from './collide.js';
+import { Collider, nearestFree } from './collide.js';
 import { Kit, LIFT, heroPool, blobShadow, hallDisc, onFloor } from './kit.js';
 import { loadModels, placeBuildings, Foes, Boss } from './models.js';
 import { sideGoals } from './goals.js';
@@ -360,10 +360,10 @@ const quest = new Quest(store);
 const music = new Music(document.getElementById('mutebtn'), store);
 const ok = (x, y) => walkable(x, y) && !collider.blocked(x, y, 0.4);
 const step = (nx, ny) => ok(nx, ny) && canClimb(state.x, state.y, nx, ny);
-// 站的地方突然有東西（導板轉過來、街坊換位置）：退到最近能站的地方，不會卡住
-function unstick(dt) { // 慢慢滑出來，不是一格跳開，鏡頭才不會跟著跳
-  if (ok(state.x, state.y)) return;
-  for (let d = 0.2; d <= 3; d += 0.2) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, x = state.x + Math.sin(a) * d, y = state.y + Math.cos(a) * d; if (ok(x, y)) { const k = Math.min(1, 6 * dt / d); state.x += (x - state.x) * k; state.y += (y - state.y) * k; return; } }
+// 保險：不管什麼原因站在東西裡（街坊換位置、讀檔），一移動就慢慢滑到最近能站的地方，鏡頭才不會跟著跳。機關轉動時當下就讓開（story.onShift）
+function unstick(dt) {
+  const to = nearestFree(state.x, state.y, ok); if (!to) return;
+  const k = Math.min(1, 6 * dt / Math.hypot(to.x - state.x, to.y - state.y)); state.x += (to.x - state.x) * k; state.y += (to.y - state.y) * k;
 }
 function tryMove(nx, ny) {
   if (step(nx, ny)) { state.x = nx; state.y = ny; }
@@ -424,6 +424,7 @@ function rollContacts(ph) {
   rolledTo = now;
 }
 const story = new Story({ scene, quest, hud, collider, state, lowSpec, onTravel: (id) => travel(NODES.find((n) => n.id === id)), fight });
+story.onShift = () => { const to = nearestFree(state.x, state.y, ok); if (to) Object.assign(state, to); };
 await story.loadNpcs();
 for (const n of [...Object.values(story.npcs), ...story.folk]) lightPeople(n.g);
 // 街上走動的人（townsfolk.js，共用 town-life）；拍照時先離場
@@ -841,7 +842,7 @@ function frame() {
   burst?.draw(reading);
   if (fight.exp !== savedExp) saveExp(store, savedExp = fight.exp);
   story.update(dt, t); sylvern.update(dt);
-  if (!entrance.entering) potions.update(dt);
+  if (!cutting()) potions.update(dt); // 任一種特寫期間戰鬥暫停，藥水也暫停
   { const k = potions.pick(), n = k ? bag.count(POTIONS[k].id) : 0, cd = Math.ceil(potions.cooldown); potionBtn.classList.toggle('off', !k); potionN.textContent = cd ? `${cd}s` : k ? `×${n}` : ''; }
   if (life.update() && !story.near && !story.open) { const p = document.getElementById('prompt'); p.classList.add('on'); p.textContent = `E　${life.label(life.near)}`; lifePrompt = true; } else if (lifePrompt && !story.near) { document.getElementById('prompt').classList.remove('on'); lifePrompt = false; }
   loot.update(dt, t, state.x, state.y);
