@@ -46,6 +46,13 @@ test('it never covers what it was told to avoid, wherever the goal is', () => {
   }
 });
 
+test('a goal behind a panel has the mark right under the panel, pointing up, unless that is far from it', () => {
+  const tall = {w:390,h:844}, panel = {x:10,y:140,w:208,h:226}, hero = {x:160,y:470,w:70,h:300};
+  const at = placeMark({x:0,y:.2,behind:false},tall,box,[panel,hero]);
+  assert.deepEqual(at,{x:tall.w/2-box.w/2,y:panel.y+panel.h+RULE.gap,side:'up'});
+  assert.equal(placeMark({x:0,y:.2,behind:false},tall,box,[{x:0,y:0,w:390,h:700}]),null);
+});
+
 test('with no free place there is no mark', () => {
   assert.equal(placeMark({x:3,y:0,behind:false},size,box,[{x:0,y:0,w:844,h:390}]),null);
 });

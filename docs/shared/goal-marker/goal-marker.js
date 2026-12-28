@@ -9,6 +9,7 @@ export const RULE = {
   gap: 6,         // free space between the mark and what it steps aside for
   level: .36,     // height of the mark at the side, as a share of the picture
   above: 10,      // free space between the goal and the mark over it
+  below: .3,      // how far under the goal the mark may wait when a panel covers it, as a share of the picture
   fade: 5         // opacity per second
 };
 
@@ -35,7 +36,7 @@ function freeHeight(box, size, avoid, rule) {
 /**
  * Where the mark stands. `goal` is the projected point: {x, y} from -1 to 1 (y up) and `behind` when it lies behind the camera.
  * `size` is the picture and `box` the mark, both {w, h}; `avoid` is a list of {x, y, w, h}. Returns {x, y, side}: the upper left
- * corner of the mark and '' over the goal, 'left' or 'right' at an edge. Null when there is no room.
+ * corner of the mark and '' over the goal, 'up' under a panel that covers the goal, 'left' or 'right' at an edge. Null when there is no room.
  */
 export function placeMark(goal, size, box, avoid = [], rule = RULE) {
   const half = box.w/2, px = (goal.x+1)/2*size.w, py = (1-goal.y)/2*size.h;
@@ -43,7 +44,8 @@ export function placeMark(goal, size, box, avoid = [], rule = RULE) {
   if (inside) {
     const x = px-half, y = freeHeight({x,y:py-box.h-rule.above,...box},size,avoid,rule);
     // Pushed far below the goal it would point at the wrong thing.
-    return y === null || y > py+rule.above ? null : {x,y,side:''};
+    if (y === null || y > py+rule.below*size.h) return null;
+    return {x,y,side:y > py+rule.above ? 'up' : ''};
   }
   // Behind the camera the projection is mirrored.
   const left = goal.behind ? goal.x > 0 : px < size.w/2;
@@ -57,6 +59,7 @@ white-space:nowrap;font:700 13px/1.25 sans-serif;color:#fff;background:#132933cc
 .goal-mark b{color:#ffda92;font-variant-numeric:tabular-nums}
 .goal-mark[data-side=left] i,.goal-mark[data-side=right] i{width:0;height:0;background:none;border:6px solid transparent;transform:none}
 .goal-mark[data-side=left] i{border-right:9px solid #ffda92;border-left:0}.goal-mark[data-side=right] i{border-left:9px solid #ffda92;border-right:0}
+.goal-mark[data-side=up] i{width:0;height:0;background:none;border:6px solid transparent;border-bottom:9px solid #ffda92;border-top:0;transform:none}
 .goal-mark[data-side=right]{flex-direction:row-reverse;padding:3px 7px 3px 9px}`;
 
 /**
