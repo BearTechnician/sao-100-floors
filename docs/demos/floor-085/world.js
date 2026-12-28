@@ -11,7 +11,7 @@ import { NODES, landing, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEV
 import { CAVE_BOX, HALL, canClimb, groundAt, solidify } from './ground.js';
 import { buildTerrain, buildRoute, buildMist } from './nature.js';
 import { StaticShadows, FarBuildings, FarFolk, FarHero, FogCull, chunk, mergeByNode } from './static-batch.js';
-import { loadEnv, terrainMaterial, worldMaterial, Trees, Grass, buildProps, buildTunnel, buildWater, LampLights, mergeGeos, GRASS_HOLES } from './dress.js';
+import { loadEnv, ENV_FILES, terrainMaterial, worldMaterial, Trees, Grass, buildProps, buildTunnel, buildWater, LampLights, mergeGeos, GRASS_HOLES } from './dress.js';
 import { LanternFlowers, fieldFile, loadField } from './lantern-flowers.js';
 import { glowTexture } from './kit.js';
 import { mergeGeometries, mergeVertices } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
@@ -64,6 +64,7 @@ import { createWeather } from './weather.js';
 import { fieldElites } from './elites.js';
 import { createBladeLight } from './blade-light.js';
 import { glb, loadEarly } from './glb.js';
+import { json, need, onBytes, picture, retry } from './files.js';
 import { createLoading, sendTextures, warmShaders } from './loading.js';
 import { loadCliffKit, cliffFiles, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
 
@@ -143,9 +144,10 @@ scene.add(moon);
 const t0 = performance.now();
 // 載入畫面（loading.js）：全部模型一開始就同時下載，之後每蓋好一區更新一次
 const loading = createLoading(document.getElementById('loading'));
-const files = [...modelFiles(lowSpec), ...cliffFiles(lowSpec), ...propFiles(lowSpec), ...npcFiles(lowSpec), fieldFile, gearFile];
-loading.begin('files', files.length + 1);
-const [env] = await Promise.all([loadEnv(lowSpec).then((e) => { loading.one(); return e; }), loadEarly(files, () => loading.one())]);
+const needed = [...modelFiles(lowSpec), ...cliffFiles(lowSpec), ...propFiles(lowSpec), fieldFile, gearFile], spare = npcFiles(lowSpec); // 街坊的模型沒有也能玩
+retry.onStuck = (n) => loading.stuck(n); onBytes((sum, active) => loading.bytes(sum, active)); document.querySelector('#loading button').onclick = () => retry.retry();
+loading.begin('files', needed.length + spare.length + ENV_FILES);
+const [env] = await Promise.all([loadEnv(lowSpec, () => loading.one()), loadEarly({ needed, spare }, () => loading.one(), () => loading.less())]);
 const field = await loadField(env);
 await loading.begin('build', 6); await loading.next('地形與湖');
 const terrain = buildTerrain(lowSpec, terrainMaterial(env.ground));
@@ -184,8 +186,7 @@ const pieces = [
 const hallSet = buildHallDress(scene, env, lowSpec, collider);
 // 濕石地坪：桌機以天空全景作反射貼圖（手機維持高光假反射）
 if (!lowSpec) {
-  const fl = hallSet.meshes.find((m) => m.name === 'hall-floor'), env = new T.TextureLoader().load('./textures/sky-night-1024.webp');
-  env.colorSpace = T.SRGBColorSpace;
+  const fl = hallSet.meshes.find((m) => m.name === 'hall-floor'), env = picture(T, './textures/sky-night-1024.webp', ['#0a1330', '#1c2c55', '#33466e']);
   env.mapping = T.EquirectangularReflectionMapping;
   Object.assign(fl.material, { envMap: env, reflectivity: 0.35, combine: T.MixOperation, shininess: 140 });
   fl.material.color.set('#5d6c74'); fl.material.needsUpdate = true;
@@ -318,7 +319,7 @@ if (!lowSpec) {
 }
 const smallCull = new FogCull(small), streetCull = new FogCull(street);
 const fogCull = new FogCull([routes, flowers.reflect, ...zones.meshes]);
-const farBuildings = lowSpec && !params.has('nofar') ? new FarBuildings(blds.placed.map((b) => b.g), await (await fetch('./models/far-tris.json')).json()) : null;
+const farBuildings = lowSpec && !params.has('nofar') ? new FarBuildings(blds.placed.map((b) => b.g), await need('./models/far-tris.json', json)) : null;
 let farFolk = null;
 const foes = new Foes(scene, gl, collider, lowSpec);
 for (const f of foes.list) if (f.kind === 'mushroom' || f.kind === 'treefolk') GRASS_HOLES.push([f.hx, f.hy, f.kind === 'treefolk' ? 4 : 3.2]); // maze/shroud：樹人腳下也壓草
@@ -443,6 +444,7 @@ story.onShift = () => { const to = nearestFree(state.x, state.y, ok); if (to) Ob
 await loading.next('街坊');
 await story.loadNpcs();
 for (const n of [...Object.values(story.npcs), ...story.folk]) lightPeople(n.g);
+story.onArrive = (n) => lightPeople(n.g);
 // 街上走動的人（townsfolk.js，共用 town-life）；拍照時先離場
 const townsfolk = createTownsfolk({ scene, camera, glb, collider, ground: groundAt, low: lowSpec, shown: () => !photo?.busy });
 const standing = [...Object.values(story.npcs), ...story.folk].map((n) => ({ get x() { return n.g.position.x; }, get y() { return -n.g.position.z; } }));
