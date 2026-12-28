@@ -121,7 +121,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          filter: blob:none
       - name: Check for floor 24 changes
         id: changes
         env:
@@ -191,6 +190,7 @@ jobs:
             /scripts/
             /systems/cardinal/
             /floors/floor-001/
+            /floors/floor-002/
             /floors/floor-*/README.md
             /world-pack.yaml
       - uses: actions/setup-python@v5
