@@ -13,9 +13,12 @@ python3 floors/floor-031/tools/validate_floor_031_blockout.py      # contract, s
 node floors/floor-031/tools/blockout-loader.test.mjs
 node floors/floor-031/tools/shared-systems.test.mjs                # sky presets, sword skills and quick bar fit the shared modules
 node floors/floor-031/tools/walk-ground.test.mjs                   # where a player on foot can and cannot go
+node floors/floor-031/tools/play.browser.test.mjs                 # plays the start in a real browser: gate, Lin Mo, trial, inn
 python3 floors/floor-031/tools/test_validator.py
 ```
 
+- `play.browser.test.mjs` 真的打開遊戲玩一段（約半分鐘，第一次較久），不需安裝套件，但要有 Edge 或 Chrome、Node 22 以上和網路。找不到瀏覽器時會寫明「已略過」。按鍵與點擊是真的；路線由步行地圖算出，鏡頭由腳本轉動。不檢查平衡、畫面美醜、手機或效能。  
+  It opens the game and plays for about half a minute (longer the first time). Nothing to install; needs Edge or Chrome, Node 22+ and the internet, and says so when it skips. Keys and clicks are real; the way comes from the walking map and a script turns the camera. It does not judge balance, looks, phones or speed.
 - Edit `scene2.py` / `export_blockout.py`, not the JSON: the export overwrites it.
 - Keep `-kn -km`. Tools that merge materials (such as `gltf-transform optimize`) rename `smoke`, and weather opacity stops working.
 - `gltfpack` comes from https://github.com/zeux/meshoptimizer.
