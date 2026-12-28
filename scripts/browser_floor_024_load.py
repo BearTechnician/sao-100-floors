@@ -106,6 +106,8 @@ def spare(context, url, tag):
     page.goto(url)
     page.wait_for_function(READY, timeout=90000)
     assert not page.evaluate("document.querySelector('#loadAsk').open")
+    page.wait_for_function("document.querySelector('#summary').parentElement.textContent.includes('有些佈置沒有下載完')", timeout=5000)
+    assert page.evaluate("document.querySelector('output').dataset.ready"), "a phone keeps the lines for the keyboard on the screen"
     page.wait_for_timeout(1500)
     shot(page, "load-spare", tag)
     before = dict(net.asked)
@@ -174,15 +176,15 @@ def places(context, url, tag):
 
 
 def crawl(context, url, tag):
-    """A slow line is no fault: the size only grows and nobody is asked."""
+    """A line of 200 kB/s is slow and no fault: the size only grows, nobody is asked and nothing is given up."""
     net = Net(context)
     page = net.page
     cdp = context.new_cdp_session(page)
     cdp.send("Network.enable")
-    cdp.send("Network.emulateNetworkConditions", {"offline": False, "latency": 150, "downloadThroughput": 2_000_000, "uploadThroughput": 200_000})
+    cdp.send("Network.emulateNetworkConditions", {"offline": False, "latency": 150, "downloadThroughput": 200_000, "uploadThroughput": 200_000})
     page.goto(url, wait_until="commit")
     seen = [0]
-    for _ in range(1200):
+    for _ in range(2400):
         text = page.evaluate("document.querySelector('output')?.textContent ?? ''")
         if "WASD" in text:
             break
@@ -194,7 +196,8 @@ def crawl(context, url, tag):
             if len(seen) == 8:
                 shot(page, "load-slow", tag)
         page.wait_for_timeout(150)
-    assert "WASD" in text and len(seen) > 8, (text, seen)
+    again = {name: n for name, n in net.asked.items() if n > 1 and name.endswith((".glb", ".json", ".bin"))}
+    assert "WASD" in text and len(seen) > 8 and not again and "佈置" not in text, (text, seen, again)
     assert not net.errors, net.errors[:3]
     page.close()
     return f"{seen[-1]} MB"

@@ -520,7 +520,7 @@ const nearLayer = createNearLayer({scene,camera});
     shownSkill = key;
     fight.rehearse(demo?.skill,demo?.asked);
   }
-  let coldLevel = 0, mapOpen = false, mapNote = '', framed = '', mapDue = 0, placeLabel = '', crossing = '', ready = false, notes = '', chosen = null;
+  let coldLevel = 0, mapOpen = false, mapNote = '', framed = '', mapDue = 0, placeLabel = '', crossing = '', ready = false, chosen = null;
   // The way back leads to the plaza; the town is always there.
   const mistDecks = [land.islands.find(i => i.id === 'mist-isles').outline,...land.decks.filter(d => d.surface === 'mist').map(d => d.polygon)];
   const guard = createPlaceGuard({panel:loadPanel,home:() => travel.home(),places:[[sunkenTown,sunken,() => sunken.loaded],[reedShore,reed,() => reed.loaded],[lockChamber,chamber,() => chamber.loaded],
@@ -568,7 +568,7 @@ const nearLayer = createNearLayer({scene,camera});
     if (Boolean(view.dialog) && !talking) sfx.play('dialogue-start');
     talking = Boolean(view.dialog);
     hud.render({...view,prompt:sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : view.prompt ?? (fight.fold ? null : progress.prompt(player.position) ?? travel.near()),fold:fight.fold,party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && !fight.fold && quest.hint(),...progress.lines.filter(line => line !== guideHint || !fight.fold)].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
-      place:placeLabel,crossing,cold:coldLevel,combat:book.open ? null : fight.view(camera),hp:arena || foes.engaged || vitals.now < vitals.max ? {now:vitals.now,max:vitals.max} : null,book:book.view(active()),sound:sound.on,mapOpen,mapNote,ready,status:notes,
+      place:placeLabel,crossing,cold:coldLevel,combat:book.open ? null : fight.view(camera),hp:arena || foes.engaged || vitals.now < vitals.max ? {now:vitals.now,max:vitals.max} : null,book:book.view(active()),sound:sound.on,mapOpen,mapNote,ready,status:'',
       mapGoal:mapOpen ? goalNow() : null,mapLegend:legend,travel:{points,chosen,blocked}});
   }
   function toggleMap() {
@@ -1275,7 +1275,7 @@ const nearLayer = createNearLayer({scene,camera});
   // Something added straight to the scene later (a shop keeper streamed in as the quay comes near) starts its build at once,
   // not up to twenty pictures later, so the picture that first shows it does not build it.
   scene.addEventListener('childadded',({child}) => { watchPrograms(child); });
-  notes = failures.length || winterScene.missing ? '有些佈置沒有下載完，重新整理頁面可以再試一次' : '';
+  if (failures.length || winterScene.missing) progress.say('有些佈置沒有下載完，重新整理頁面可以再試一次');
   fight.warm(camera);
   frame(performance.now());
   fight.clear();
