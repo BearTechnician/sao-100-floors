@@ -44,8 +44,15 @@ import { openSave, getFlag } from '../../shared/aincrad-save/save.js';
 
 // showNotice 由樓層 UI 提供。收到的 notice 是 { zh, en } 物件，不是字串，要自己挑語言顯示。
 // 載入時和玩家按「重試」時，都呼叫同一個 startFloor()。
-const save = openSave({ floor: 80, onStorageIssue: ({ notice }) => showNotice(notice) });
-const off = save.onChange(() => { /* 別的分頁寫入了，重新 load() 並更新畫面 */ });
+const save = openSave({
+  floor: 80,
+  onStorageIssue: ({ notice }) => showNotice(notice),
+  onReplaced: () => location.reload(), // 別的分頁重新開始或匯入了存檔：這一頁的進度已經過期，重新載入
+});
+const off = save.onChange(({ replaced }) => {
+  if (replaced) return; // 交給 onReplaced 統一處理，避免重複讀檔。
+  // 一般通知可標記畫面待更新。要 load 時先停寫，讀完後同步更新整個遊戲狀態。
+});
 addEventListener('pagehide', () => { off(); save.close(); }, { once: true }); // 卸載時先取消訂閱，再關掉 BroadcastChannel
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); // 按上一頁回來時頁面可能是從快取恢復的，頻道已經關了：重新載入
 
@@ -100,6 +107,7 @@ await startFloor();
 
 - **`save` 的方法除了 `onChange()` 和 `close()`，都回傳 Promise，要 `await`。** 例如 `if (!(await save.isUnlocked(80)))`；少了 `await`，條件永遠不成立。`patch` 回呼裡的 `w` 則全部是同步的。
 - **有進度就存，不要等玩家離開頁面。** 寫入是非同步的，在 `pagehide`、`visibilitychange` 裡才 `patch`，多半來不及寫完。換頁前先 `await save.patch(…)`，看過 `ok` 再換頁。
+- **建議加上 `onReplaced` 並在提示時重新載入頁面。** 未啟用的舊分頁仍可能把舊旗標、樓層狀態和通關紀錄寫進新存檔。範圍及限制見「[其他](#其他)」。
 - **每次 `patch` 都要看 `ok`。** 有一個欄位不合格（例如 HP 是小數、寫了別層的旗標），整筆都不會寫入，也不會丟錯；原因在 `reason`。
 - 網址帶 `?dev=1` 或用 `readOnly: true` 時，`patch` 一律回 `{ ok: false, status: 'readonly', reason: 'session' }`，畫面不會有進度。要在這種模式試玩，樓層要自己留一份畫面用的狀態。
 - 在 Node 裡用完要 `close()`，否則頻道開著，程式不會結束。Node 沒有 IndexedDB，測試時用 `openSave({ floor, adapter: memoryAdapter(), legacy: null })`（`memoryAdapter` 也從 `save.js` 匯入）；兩個 session 共用同一個 `memoryAdapter()`，就等於兩個分頁。`exportFile()` 要下載檔案，只能在瀏覽器裡用。
@@ -110,7 +118,7 @@ await startFloor();
 |---|---|
 | `setFlag(name, v)`、`clearFlag(name)` | 只接受本層的 `flag_fNNN_*`；值只能是 boolean、string 或有限數字。每個旗標只由所屬樓層寫入，其他樓層只能讀，和 the-seed [RFC-0002](https://github.com/waterdolphinkiller/the-seed/issues/8) 的共用旗標規則相同（`fNNN` 對應那邊的 owner 區域） |
 | `world()`、`setWorld(obj)` | 本層的私有狀態 `floorNNN_world`。`world()` 回傳副本，還沒有資料時是 `undefined`。`setWorld` 是**整份替換**，只改一欄要寫 `w.setWorld({ ...w.world(), quest_step: 3 })` |
-| `addItem(id, qty, {category, name_zh, name_en, durability, indestructible, …})`、`removeItem(id, qty)`、`count(id)` | 一般物品（裝備、消耗品、素材）。`id`、`qty` 只能用參數給，`qty` 要是正整數。新建的那一筆寫入 `key_item: false`（呼叫端不能自己傳 `key_item`）。可以堆疊時併進同 ID 的一般物品並補缺的欄位，但不併進沒有 `key_item` 也沒有 `category` 的舊資料（可能是舊劇情物品），而是另開一筆；所以同一 ID 可能分成兩筆，要數量請用 `count()`。同一 ID 給了不同的 `category` 也分成兩筆。`removeItem` 扣掉回 `true`；數量不夠時回 `false`，一個都不扣（要不要取消整筆，見下方「失敗和交易結果」）。`removeItem` 先扣一般物品，最後才扣這種舊資料；只剩它時仍然扣得掉，劇情物品要先標記才受保護。同 ID 有受保護的劇情物品（在 `key_items[]` 裡，或標了 `key_item: true`）時，`addItem`、`removeItem` 丟例外；`indestructible: true` 只表示沒有耐久、不會毀損，照樣可以用掉、賣掉（和 `systems/stats/stats.schema.json` 的定義一致） |
+| `addItem(id, qty, {category, name_zh, name_en, durability, indestructible, …})`、`removeItem(id, qty)`、`count(id)` | 一般物品（裝備、消耗品、素材）。`id`、`qty` 只能用參數給，`qty` 要是正整數。新建的那一筆寫入 `key_item: false`（呼叫端不能自己傳 `key_item`）。可以堆疊時併進同 ID 的一般物品並補缺的欄位，但不併進沒有 `key_item` 也沒有 `category` 的舊資料（可能是舊劇情物品），而是另開一筆；所以同一 ID 可能分成兩筆，要數量請用 `count()`。同一 ID 給了不同的 `category` 或不同的 `crafted_by`（製作者）也分成兩筆。`removeItem` 扣掉回 `true`；數量不夠時回 `false`，一個都不扣（要不要取消整筆，見下方「失敗和交易結果」）。`removeItem` 先扣一般物品，最後才扣這種舊資料；只剩它時仍然扣得掉，劇情物品要先標記才受保護。同名裝備先扣強化等級低的，等級相同就從後面扣；要指定哪一把，用 `removeItemAt`。同 ID 有受保護的劇情物品（在 `key_items[]` 裡，或標了 `key_item: true`）時，`addItem`、`removeItem` 丟例外；`indestructible: true` 只表示沒有耐久、不會毀損，照樣可以用掉、賣掉（和 `systems/stats/stats.schema.json` 的定義一致） |
 | `removeItemAt(index, {item_id, qty = 1})` | 刪 `inventory.items` 指定位置的那一格（同名但耐久、強化不同的裝備要指定哪一把時用）。`index` 要在同一個 `patch` 回呼裡用 `w.get()` 取得。`index` 超過陣列長度或 `item_id` 不符回 `false`（防止拿舊畫面的索引刪錯）；`qty` 大於那一格的數量回 `false`，不跨格扣；歸 0 時刪掉那一格。`index` 是負數或非整數、其他參數型別錯時丟 `TypeError`。那一格是 `key_item: true`，或是沒標記也沒分類的舊資料而同 ID 有受保護的劇情物品時丟例外；明確是一般物品的那一格（`key_item: false`，或有分類但沒標記）照樣可以刪 |
 | `addKeyItem({item_id, name_zh, name_en, category, …})`、`hasKeyItem(id)` | 關鍵（劇情）物品，`item_id` 必填。`hasKeyItem` 認三種：`key_items[]` 裡的、`inventory.items` 標了 `key_item: true` 的、沒有 `key_item` 也沒有 `category` 的舊資料；一般物品不算。`addKeyItem` 沒給 `category`：放在最上層的 `key_items[]`，並把過渡期的舊資料（標了 `true`，或沒標記也沒分類）搬一件過來，保留原本的名稱、備註、耐久等欄位（樓層、時間和這次給的名稱用新的）；同 ID 的一般物品留在原處。有給 `category`（`equipment`／`consumable`／`material`）：放進 `inventory.items`，帶 `key_item: true`、`qty: 1`、`from_floor`、`obtained_at_iso`，不進 `key_items[]`；有沒標記也沒分類的舊資料時，取一件升級並保留原欄位，否則另外新增一筆，同 ID 的一般物品不動。`name_zh`、`name_en` 以外的擴充欄位只接受 `indestructible`、`durability`、`enhance_level`、`crafted_by`，其他（含 `qty`、`key_item`）丟錯。已經有受保護的劇情物品就回 `false` |
 | `removeKeyItem(id, {reason})` | 只給劇情腳本用，必須寫原因，會記在 `save_meta.key_item_log`；也會移除過渡期留在 `inventory.items` 的關鍵物品（標了 `key_item: true`，或沒有 `key_item` 也沒有 `category` 的舊資料；一般物品不算） |
@@ -123,6 +131,7 @@ await startFloor();
 | `save.startTemp()`（session 方法，不是 Writer） | 舊鍵讀不到時，玩家同意後開暫存存檔；見上方「暫存模式」 |
 | `enterFloor({ scene, safePoint })`、`clearBoss()` | 只作用在本層。`enterFloor()` 記錄目前所在樓層，不會解鎖；只有 `clearBoss()` 會解鎖下一層。帶 `scene`、`safePoint`（字串或 null）任一個時，把 `progression.resume` 整個換成本層的位置，沒給的那個是 null；都不帶時，本層的 `resume` 保留，別層的刪掉。型別不對會丟 `TypeError`，這次 `patch` 不寫入 |
 | `once(name, fn, { afterRestart })` | 把本層的舊存檔搬進來，只做一次。沒搬過就執行 `fn(w)`（同步函式）、在同一次寫入記下來，回 `'ran'`；搬過回 `'already'`；玩家全部重新開始過、本層還沒搬時回 `'restarted'`，不執行，問過玩家後帶 `afterRestart` 再呼叫，值是詢問當時的 `save_meta.restarted_at`。每次詢問都要記下當時的進度，回答時在同一筆 `patch` 內核對。同意和拒絕都要核對。該名稱已經處理過就回 `'already'`。若進度已被換掉且尚未處理，不執行回呼、不留搬移紀錄，回 `'restarted'` 重新確認。兩份從未重新開始過的備份都可能沒有 `restarted_at`，不能只比這一欄。`fn` 丟錯時整筆不寫、不留紀錄；在 `fn` 裡再呼叫 `once` 也一樣，錯誤被接住也不寫。每層的名稱各自分開。寫法見 [MIGRATION.md](MIGRATION.md)「把本層的舊存檔搬進來」 |
+| `claimReward(id, fn)` | 只能領一次的獎勵（任務、寶箱、首次擊敗）。沒領過就執行 `fn()`（同步函式）發獎，在同一次寫入記進 `reward_claims`，回 `true`；領過回 `false`，不執行。`id` 長 1 到 64 字，首字為小寫英文字母或數字，後續也可用底線、句點和連字號，每層各自分開。`fn` 丟錯、或在 `fn` 裡又領另一份時，整筆不寫、不留紀錄，錯誤被接住也一樣。`addCol` 這類回 `false` 不算丟錯，要自己檢查。紀錄屬於這一份進度：匯出匯入會跟著走，`setWorld` 洗不掉，玩家全部重新開始後清掉、可以再領。每日任務、打怪這類可以重複拿的不要用。畫面要顯示領過了沒，用匯出的 `isRewardClaimed(doc, 樓層, id)`。範例見 [MIGRATION.md](MIGRATION.md)「同一份獎勵不要給兩次」 |
 | `addLastAttackBonus(id)` | 記錄拿到的最後一擊獎勵（LA）ID，只增不減、自動去重；獎勵物品本身仍用 `addItem` 放進背包 |
 
 ### 角色欄位怎麼寫
@@ -246,6 +255,12 @@ await save.patch((w) => {
 - 網址帶 `?dev=1`：略過解鎖檢查，整個 session 只讀不寫（開發用），`patch` 一律失敗。
 - `await save.isUnlocked(n)`、`isUnlocked(doc, n)`（匯入的函式，同步）：第 n 層是否已解鎖。第 1 層永遠開放；在 `unlocked_floors` 裡，或第 n−1 層的 Boss 已經打倒，也算解鎖。要不要擋玩家進入，由各層自己決定。
 - `save.onChange(cb)`：別的分頁寫入時會通知（BroadcastChannel `aincrad-save`），回傳取消函式。換層或卸載時先呼叫取消函式，再呼叫 `save.close()` 關掉模組自己開的 channel；樓層自己用 `openSave({ channel })` 傳進來的 channel，模組不會替它關。只存在記憶體的寫入不廣播。
+- `openSave({ floor, onReplaced })` 適用於共用同一份正式 IndexedDB 主檔的新版分頁。首次成功 `load()` 或寫入後開始比對。別的分頁成功 `replace()` 或 `importFile()` 時，尚未讀取新進度的分頁會收到 `onReplaced({ notice })`。`notice` 是中英文提示 `REPLACED_NOTICE`。過期的 `patch()` 整筆拒絕並回傳 `{ ok: false, status: 'rejected', reason: 'replaced', notice }`。
+  - 訊息能提前通知，沒有收到時也會在寫入交易或下一次正常讀取發現。重新讀取前多次換檔可合併提示。自己確認換檔成功會採用新進度。
+  - 收到提示就停止操作與自動存檔，建議 `location.reload()`。若要留在頁面，取消排定的舊寫入，等 `load()` 回傳 `ok` 或 `empty`，用該結果重建遊戲狀態與畫面。期間若再次換檔，重新讀取後才恢復操作。
+  - `load()` 讀到新進度時也可能觸發通知，且成功後會立即採用新的比較基準。選單查詢與 `onChange` 裡的讀取也要注意。請勿在提示內存舊資料。單純呼叫 `isUnlocked()` 不會重設基準。
+  - 未提供回呼的寫入仍按原流程進行。使用舊模組或未支援本機序號的後端，本機序號遺失、損壞或整庫重建後剛好重號，或讀取成功卻繼續傳入舊遊戲資料，都可能失去保護。`localStorageAdapter` 僅適合單一分頁。
+  - 本機序號存在同一個資料庫的 `main-swap`，每次換檔在同一筆交易裡更新，不進存檔和匯出檔。自己寫的後端要支援時，`read`、`update` 的寫法見 `save.js` 的「儲存後端」。
 - `openSave({ floor, adapter: localStorageAdapter() })`：改存 `localStorage['aincrad-save.main']`（例如沒有 IndexedDB 的測試環境），API 不變。不能拿舊鍵 `sao_save_state` 當主鍵。**只給單一分頁或測試用，不要用在正式樓層**：兩個分頁共用同一份主檔時，存檔可能少一筆，而且兩邊都回報成功（預設的 IndexedDB 沒有這個問題）。另外，localStorage 的多個鍵**不是** IndexedDB 那樣的原子交易。模組先寫隔離副本，主檔最後寫；隔離副本寫不進去（例如空間不足）時主檔不變、回報失敗，但可能留下一份多餘的隔離副本。
 
 ## 防止存檔遺失
@@ -270,8 +285,9 @@ const store = bufferSave(await file.openSave(), { hold: () => bossFight, onProbl
 - `openSave()` 不會失敗。存檔毀損或來自較新版本時，原文不動並另留一份 `floor-NNN:save.damaged`，遊戲在記憶體裡繼續，直到玩家匯入或重新開始。
 - 帶有 `prefix` 的散落舊鍵會搬進存檔，**讀回確認後就把舊鍵刪除**；第一次寫不進去，或舊鍵一時讀不到、刪不掉時，之後每次存成功都再試。`adoptOnce` 表示只在還沒有存檔時搬。
 - 沒有開 `adoptOnce` 時（第 24 層），散落的舊鍵會取代存檔裡的同名項目。還沒刪掉的舊鍵，存檔會在 `taken` 記下搬過的是哪一份內容（長度加短摘要）：內容相同就只是殘留，不會蓋回來，只再試著刪除；內容不同才當成新的收進來。
+- 存檔毀損或來自較新版本時，散落的舊鍵先不動；玩家匯入或重新開始以後，開啟當時就在的舊鍵都算搬過，會清掉，不會蓋回新進度。開啟以後才改過的不算。
 - 別層也在讀的鍵要用 `except` 排除，否則會被搬走。例如 `prefix: 'f001.'` 會帶走第 32 層也在讀的 `f001.palette.v1`，要寫 `except: ['f001.palette.v1']`。排除的鍵不搬、不刪，也不能寫進存檔。
-- 舊鍵要全部讀到才會建立存檔。有一個讀不到，或存檔本身讀不到，這次遊玩就只放在記憶體，什麼都不寫，也不接受匯入與重新開始；請玩家重新整理再試。`info().lost` 會是 `unread`（舊鍵）或 `blocked`（存檔本身），這時匯出的內容可能不完整，請在畫面上說明。
+- 舊鍵要全部讀到才會建立存檔。有一個讀不到，或存檔本身讀不到，這次遊玩就只放在記憶體，什麼都不寫，也不接受匯入與重新開始；請玩家重新整理再試。`info().lost` 會是 `unread`（舊鍵）或 `blocked`（存檔本身），這時匯出的內容可能不完整，請在畫面上說明。給玩家看的說明在 `notices.js` 的 `LOST_NOTICE`。
 - 名稱不以 `prefix` 開頭時，寫入當下就丟出 `code: 'name'` 的錯誤（`bufferSave` 也會），不會等到下次開啟才被判成毀損。
 - `oneTab`：別的分頁存過之後，這個分頁停止寫入，不會蓋掉較新的進度。寫入前讀不到存檔、無法比對時也不寫，原檔保留，稍後自動再試。沒有開啟時（第 24 層），最後寫入的分頁為準。
 - `oneTab` 的限制：它是寫入前先比對，不是鎖。兩個分頁幾乎同時寫入時，可能都回報成功，只留下較晚的一份。匯入與重新開始是玩家的選擇，不受 `oneTab` 阻擋；請先看 `elsewhere()`：`'tab'` 是另一個分頁較新，`'unsure'` 是暫時讀不到、無法確認，兩種都要再問玩家一次；空字串才可以直接執行。

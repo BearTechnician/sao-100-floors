@@ -1,5 +1,6 @@
 // Only hud.js and hud-shared.js touch interface elements or listen for input.
 // systems.js chooses the interface: create(canvas) returns connect, render, tick, setMinimap/setMap and stage.
+import { createGoalMark } from '../../shared/goal-marker/goal-marker.js';
 import { createIntent } from './pointer-intent.js';
 import { iconFile, rarityOf, rarities } from './icon-data.js';
 import { portraitOf } from './portraits.js';
@@ -230,7 +231,7 @@ function mapGestures(canvas, send) {
       const other = [...points.values()].find(p => p.pointerId !== e.pointerId);
       const gap = p => Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY);
       if (gap(last) > 8) send({id:'map.zoom',factor:gap(e)/gap(last),...local(e)});
-    } else send({id:'map.pan',dx:dx/width,dy:dy/width});
+    } else send({id:'map.pan',dx:dx/width,dy:dy/width}); // both in shares of the width, like the span of the view
     points.set(e.pointerId,e);
   };
   const end = e => points.delete(e.pointerId);
@@ -283,8 +284,8 @@ function bookPage(page, send) {
       fill('#bookSlots',[...book.slots.map(({slot,kind,name}) => keyed(choice(name,keys[slot]+' '+kind,slot === book.slot,{id:'book.slot',slot}),'slot-'+slot)),
         ...book.reserve.list.map((r, i) => r ? keyed(choice(r.name,'備選 '+(i+1),r.chosen,{id:'book.pick',skill:r.id}),'reserve-'+r.id)
           : Object.assign(make('button','（空）',{type:'button',disabled:true}),{className:'empty'}))]);
-      fill('#bookList',book.list.map(({id,name,original,worn,chosen,locked}) => {
-        const button = keyed(choice((locked ? '🔒 ' : '')+name,original,chosen,{id:'book.pick',skill:id}),'skill-'+id);
+      fill('#bookList',book.list.map(({id,name,original,worn,chosen,locked,unlock}) => {
+        const button = keyed(choice((locked ? '🔒 ' : '')+name,locked && unlock || original,chosen,{id:'book.pick',skill:id}),'skill-'+id);
         button.classList.toggle('worn',worn);
         button.classList.toggle('locked',Boolean(locked));
         return button;
@@ -415,7 +416,7 @@ function menuPage(dialog, send, hosts, hold) {
     const quick = group('快捷欄（拖曳或點選後設定）',...slots.map(s => {
       const chip = button('',() => selected?.slotable && slot(s.n,selected.id),{className:'mslot'});
       chip.dataset.slot = s.n;
-      chip.append(make('b',s.n+' · '+s.key),make('span',s.name+' ×'+s.count));
+      chip.append(make('b',[s.n,s.key].filter(Boolean).join(' · ')),make('span',s.name+' ×'+s.count));
       stamp(chip,s.id);
       return chip;
     }));
@@ -493,12 +494,12 @@ function menuPage(dialog, send, hosts, hold) {
     box.append(list,make('p',hint,{className:'dim'}));
     return box;
   }
-  // The tutorial page: its five steps as tabs, the keyboard and touch lines of one, and the way back and forth.
-  function guide({at,count,title,keys,touch,tip,titles}) {
+  // The tutorial page: its five steps as tabs, what one says for this device, and the way back and forth.
+  function guide({at,count,title,how,tip,titles}) {
     const box = make('div','',{className:'mguide'});
     box.append(group('教學步驟',...titles.map((name,i) => button((i+1)+' '+name,() => send({id:'menu.guide',step:i}),{id:'guide'+i}))));
     titles.forEach((_,i) => box.querySelector('#guide'+i).setAttribute('aria-pressed',String(i === at)));
-    box.append(make('h3',(at+1)+' / '+count+'　'+title,{id:'guideTitle'}),make('p','鍵盤：'+keys,{className:'gkeys'}),make('p','觸控：'+touch,{className:'gtouch'}),make('p',tip,{className:'dim'}));
+    box.append(make('h3',(at+1)+' / '+count+'　'+title,{id:'guideTitle'}),make('p',how,{id:'guideHow'}),make('p',tip,{className:'dim'}));
     box.append(group('翻頁',button('上一步',() => send({id:'menu.guide',step:at-1}),{id:'guidePrev',disabled:at === 0}),button(at === count-1 ? '完成' : '下一步',() => send(at === count-1 ? {id:'ui.menu',close:true} : {id:'menu.guide',step:at+1}),{id:'guideNext'})));
     return box;
   }
@@ -560,6 +561,10 @@ function menuPage(dialog, send, hosts, hold) {
 
 // Keys typed into a text box (the bag filter, the save import) are text, not moves or shortcuts.
 const typingIn = e => Boolean(e.target?.closest?.('input,textarea,[contenteditable="true"]'));
+
+// What the mark over the goal steps aside for: every line, button and bar on the picture.
+const busy = '#hero,h1,#lv,#hp,#fx,nav,aside,output,#minimap,#stick,#quick,#combo,#combat button,#inspect,.gp-phone,.ruins-compare,.th-root button,.th-root canvas,.th-root .th-stick';
+const boxes = () => [...document.querySelectorAll(busy)].map(n => n.getBoundingClientRect()).filter(r => r.width && r.height).map(r => ({x:r.x,y:r.y,w:r.width,h:r.height}));
 
 export function createPages(canvas, drop) {
   let bridge, state = {};
@@ -704,6 +709,26 @@ export function createPages(canvas, drop) {
     }));
     if (picked) trips.querySelector('[aria-pressed=true]')?.focus();
   }
+  // The five buttons of the map: what each one shows is decided by the scene.
+  find('#mapTools').replaceChildren(...[['＋','放大',{id:'map.zoom',factor:1.6}],['－','縮小',{id:'map.zoom',factor:1/1.6}],['我的位置','',{id:'map.show',to:'me'}],['目標','看目標位置',{id:'map.show',to:'goal'}],['全層','看整個樓層',{id:'map.show',to:'all'}]].map(([label,title,event]) => {
+    const button = Object.assign(document.createElement('button'),{type:'button',textContent:label,onclick:() => send(event)});
+    if (title) button.setAttribute('aria-label',title);
+    if (event.to) button.dataset.to = event.to;
+    return button;
+  }));
+  let explained = null;
+  function chartNotes(goal, legend) {
+    text('#mapGoal',goal ? '目標：'+goal.name : '');
+    find('#mapTools [data-to=goal]').disabled = !goal;
+    if (!legend || legend === explained) return;
+    explained = legend;
+    find('#mapLegend').replaceChildren(...legend.map(({label,color,text}) => {
+      const row = document.createElement('li'), mark = Object.assign(document.createElement('i'),{textContent:label});
+      mark.style.background = color;
+      row.append(mark,text);
+      return row;
+    }));
+  }
   function panel(node, open) {
     if (open && !node.open) { drop(); letGo(); node.showModal(); }
     else if (!open && node.open) node.close();
@@ -835,8 +860,11 @@ export function createPages(canvas, drop) {
       Object.assign(floats.get(id).style,{left:x*100+'%',top:y*100+'%',opacity:(heavy || miss ? 1 : .88)*Math.min(1,3*(1-age))});
     }
   }
+  let goalMark = null;
   return {
     send, text,
+    // The mark over the goal in the picture (docs/shared/goal-marker), each frame.
+    mark(goal,dt,how) { (goalMark ??= createGoalMark({avoid:boxes})).update(goal,dt,how); },
     tick(dt) {
       tick(dt);
       const now = Boolean(state.fold || state.combat?.foes?.length);
@@ -845,7 +873,12 @@ export function createPages(canvas, drop) {
       fold();
     },
     connect(next) { bridge = next; },
-    setMap(node) { find('#mapCanvas').replaceChildren(node); mapGestures(node,send); },
+    setMap(node) {
+      find('#mapCanvas').replaceChildren(node);
+      mapGestures(node,send);
+      // The map is drawn for its box, which exists only once the page is up and changes when a phone is turned.
+      if (globalThis.ResizeObserver) new ResizeObserver(() => { if (node.clientWidth) send({id:'map.size'}); }).observe(node);
+    },
     render(next) {
       state = {...state,...next};
       text('h1',state.place);
@@ -857,7 +890,8 @@ export function createPages(canvas, drop) {
       text('#summary',[state.objective,state.warning].filter(Boolean).join('\n'));
       text('#heroMessage',state.message);
       text('output',[state.ready && 'WASD、↑ ↓ 或搖桿行走 · 按住左 Shift 或搖桿推到底跑步 · 拖曳或 ← → 轉向 · 1、2 切換主角 · M 地圖 · C 技能書 · H 說明',
-        state.combat?.ready && '左鍵攻擊 · Q 突進 · E 劍技 · 按住 R 格擋 · T 大招 · 左 Shift 或右鍵短按翻滾',state.status].filter(Boolean).join('\n'));
+        // Also in the safe town, where the keys only say so: the player knows them before the first monster. Touch has buttons instead.
+        state.ready && !narrow() && '戰鬥：左鍵攻擊 · Q 突進 · E 劍技 · 按住 R 格擋 · T 大招 · 左 Shift 或右鍵短按翻滾',state.status].filter(Boolean).join('\n'));
       if (state.ready && !state.status) find('output').dataset.ready = 'true';
       strikes(state.combat);
       foes(state.combat?.foes);
@@ -881,6 +915,7 @@ export function createPages(canvas, drop) {
         story(state.dialog);
       }
       text('#mapNote',state.mapNote);
+      if (state.mapOpen) chartNotes(state.mapGoal,state.mapLegend);
       if (state.travel) travel(state.travel);
       panel(clue,Boolean(state.dialog));
       menuUi.render(state);

@@ -516,7 +516,7 @@ function build(kit) {
 }
 
 export function makeReed(scene) {
-  let state = 'away', shown = null, waiting = null, kit = null;
+  let state = 'away', shown = null, waiting = null, kit = null, kept = false;
   async function fetchKit() {
     const { getSmartGltfLoader } = await import('../floor-001/glb-rig-loader.js');
     kit = (await getSmartGltfLoader().loadAsync('./reed.glb')).scene;
@@ -546,13 +546,19 @@ export function makeReed(scene) {
   }
   return {
     // For quick travel: settles when the ground can be shown.
-    prepare:id => id === field.id ? prepare() : null,
+    prepare(id) {
+      if (id !== field.id) return null;
+      kept = true;
+      return prepare();
+    },
     // `lamp` is the one light that all lanterns of the floor share.
     update(player, eye, {level,time,hours,evening,wind,wet,fog,sun,lamp}) {
       const away = Math.hypot(player.x-centre.x,player.z-centre.z);
       if (state === 'away' && away < load) prepare().catch(error => console.error('蘆葦淺灘載入失敗',error));
+      // A trip asks for the ground while the player is still far away; it is kept until he has arrived.
+      if (away < load) kept = false;
       if (state !== 'here') return;
-      if (away > release) { leave(); return; }
+      if (away > release && !kept) { leave(); return; }
       uniforms.reedTime.value = time;
       uniforms.reedWind.value = wind;
       uniforms.reedWet.value = wet;

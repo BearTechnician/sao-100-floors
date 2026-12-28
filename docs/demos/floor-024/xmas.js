@@ -7,6 +7,7 @@ import { fir, caps, placements } from './xmas-data.js';
 import { lit } from './winter-data.js';
 import { distant, smallCoarse } from './fewer.js';
 import { onlyFacing } from './in-view.js';
+import { seeThroughAll } from './see-through.js';
 
 const pieces = {wreath:'xmas_wreath',ribbon:'xmas_rail_ribbon',candle:'xmas_window_candle',icicle:'xmas_icicles',snowman:'xmas_snowman',gifts:'xmas_gifts'};
 const range = {laptop:{near:14,drop:55},phone:{near:0,drop:55}};
@@ -14,8 +15,8 @@ const tints = {wave:0x6fb7ff,fish:0xff9a4a,oars:0x7fe08a};
 const foot = {snowman:.6,gifts:.75};
 // Metres from the player within which a laptop draws the full fir, and the one with the same tiers in fewer faces.
 const firNear = 4, firMid = 60;
-// Metres from which a phone draws the fir by points `cell` metres apart, and `phoneCell` from `firLess` on (about three pixels there); a laptop by the first ones from `firMid` on.
-const firFar = 26, firLess = 42, cell = .14, phoneCell = .2;
+// Metres from which a phone draws the fir by points `cell` metres apart, and `phoneCell` from `firLess` on (about three points of the screen there); a laptop by the first ones from `firMid` on.
+const firFar = 26, firLess = 28, cell = .14, phoneCell = .2;
 // Metres from which it is drawn by points farther apart.
 const firTiny = 120, wideCell = .35;
 // From here on it is under forty lines high.
@@ -238,6 +239,7 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern, wal
       hooked.visible = false;
       body.add(hooked);
     }
+    seeThroughAll(body);
     root.add(tree);
     placed(body);
     const jobs = new Map();

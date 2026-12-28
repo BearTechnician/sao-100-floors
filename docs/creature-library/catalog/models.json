@@ -589,12 +589,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3915,
+        "line": 3916,
         "anchor": "if (typeId === 'brine_hermit')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4966,
+        "line": 4969,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -611,12 +611,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3967,
+        "line": 3968,
         "anchor": "if (typeId === 'reef_monitor')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4966,
+        "line": 4969,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -633,12 +633,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3989,
+        "line": 3990,
         "anchor": "if (typeId === 'cable_osprey')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4966,
+        "line": 4969,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -655,12 +655,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4010,
+        "line": 4011,
         "anchor": "if (typeId === 'hollow_lobster')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4966,
+        "line": 4969,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -677,12 +677,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3882,
+        "line": 3883,
         "anchor": "function buildMonsterRig("
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4966,
+        "line": 4969,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -990,7 +990,7 @@
       },
       {
         "path": "demos/floor-047/js/systems/boss.js",
-        "line": 1492,
+        "line": 1530,
         "anchor": "function updateBoss("
       }
     ],
@@ -1078,7 +1078,7 @@
       },
       {
         "path": "demos/floor-055/js/systems/boss.js",
-        "line": 997,
+        "line": 998,
         "anchor": "function updateBossAI("
       }
     ],
@@ -1100,7 +1100,7 @@
       },
       {
         "path": "demos/floor-055/js/systems/boss.js",
-        "line": 1243,
+        "line": 1244,
         "anchor": "function updateMinions("
       }
     ],
@@ -1122,7 +1122,7 @@
       },
       {
         "path": "demos/floor-056/js/characters/monster-ai.js",
-        "line": 216,
+        "line": 218,
         "anchor": "function updateCreature("
       }
     ],
@@ -1144,7 +1144,7 @@
       },
       {
         "path": "demos/floor-056/js/characters/monster-ai.js",
-        "line": 216,
+        "line": 218,
         "anchor": "function updateCreature("
       }
     ],
@@ -1166,7 +1166,7 @@
       },
       {
         "path": "demos/floor-056/js/characters/monster-ai.js",
-        "line": 216,
+        "line": 218,
         "anchor": "function updateCreature("
       }
     ],
@@ -1188,7 +1188,7 @@
       },
       {
         "path": "demos/floor-056/js/characters/monster-ai.js",
-        "line": 216,
+        "line": 218,
         "anchor": "function updateCreature("
       }
     ],
@@ -1210,7 +1210,7 @@
       },
       {
         "path": "demos/floor-056/js/characters/geocrawler.js",
-        "line": 97,
+        "line": 113,
         "anchor": "function updateSnake("
       }
     ],
@@ -1232,7 +1232,7 @@
       },
       {
         "path": "demos/floor-056/js/systems/boss.js",
-        "line": 928,
+        "line": 929,
         "anchor": "function updateBoss("
       }
     ],
@@ -1254,7 +1254,7 @@
       },
       {
         "path": "demos/floor-056/js/systems/boss.js",
-        "line": 1096,
+        "line": 1097,
         "anchor": "function updateMinions("
       }
     ],
@@ -1562,7 +1562,7 @@
       },
       {
         "path": "demos/floor-047/js/systems/expansion.js",
-        "line": 630,
+        "line": 697,
         "anchor": "const np = kernel.ExpansionLogic.fishGather"
       }
     ],

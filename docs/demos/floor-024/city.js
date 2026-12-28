@@ -174,7 +174,7 @@ const propModel = {'quay-crane':['crane',90],'scout-notice':['notice',0],'sign-n
 const thin = {lamp:700,bridge:1100};
 // Metres from which a far model gives way to its form for the horizon, on a laptop and on a phone: a lamp by coarse points, a gabled house
 // as plain walls and roof, a bridge or the quay of an islet by points of its own cells.
-const horizons = {lamp:[140,140],bridge:[260,170],house:[700,390]};
+const horizons = {lamp:[140,140],bridge:[260,170],house:[700,330]};
 // Metres from which the small things of a near model (fish, fruit, flowers) are drawn coarser.
 const coarser = [23,8];
 // On a phone a stone bridge farther than this has no thin rails and posts: they are less than a line on its screen.

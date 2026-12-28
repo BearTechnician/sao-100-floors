@@ -61,7 +61,7 @@ import { systems } from './systems.js';
 import { createActions } from './actions.js';
 import { createMapState, mapData } from './map-state.js';
 import { createMapView } from './map-view.js';
-import { stairsMark, serviceMarks } from './map-marks.js';
+import { legend, stairsMark, serviceMarks } from './map-marks.js';
 import { createTravel } from './travel.js';
 import { stops as travelStops, allOpen } from './travel-stops.js';
 import { createStatus } from './status.js';
@@ -85,7 +85,8 @@ import { crab as crabSpec, coldZones, mast as winterMast, middleOf, snowfall } f
 import { investigation } from './quest.js';
 import { height, pose, ferryAt, sailPose } from './lake.js';
 import { createSail } from './sail.js';
-import { hint as guideHint, autoOpen } from './guide-data.js';
+import { lampLight, skyLift } from './dawn.js';
+import { hint as guideHint, autoOpen, setsOff } from './guide-data.js';
 import { createWater } from './water.js';
 import { harborSound } from './audio.js';
 import { createMusic, loadScores } from './music.js';
@@ -101,13 +102,13 @@ import { mergeFlat } from './flat-merge.js';
 import { landmarks } from './landmarks.js';
 import { shadowProxy, farShape } from './shadow-proxies.js';
 import { distant, lightShadow } from './fewer.js';
-import { close, createFarView, talking as apart, talkingPhone } from './far-view.js';
+import { close, createFarView, fullest, talking as apart, talkingPhone } from './far-view.js';
 import { lookAtHero } from './see-through.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { createHeroes } from './heroes.js';
 import { meetXi } from './xi-place.js';
 import { talkToFolk } from './folk-talk.js';
-import { lightPeople, setPeopleLight } from './people-light.js';
+import { lightTownsfolk, setPeopleLight } from './people-light.js';
 import { heroes as fighters } from './combat-data.js';
 import { createFight } from './fight.js';
 import { createBurstOverlay } from './burst-overlay.js';
@@ -400,7 +401,7 @@ const nearLayer = createNearLayer({scene,camera});
     place(scene, '../../demos/floor-024/npc_gate_guard_far.glb', 1.78, 3.7, -3.1),
     ...level === 'laptop' ? [place(scene, '../../demos/floor-024/npc_gate_guard_low.glb', 1.78, 3.7, -3.1)] : []
   ]);
-  for (const guard of [results[1].value,results[3].value]) if (guard) lightPeople(guard);
+  for (const guard of [results[1].value,results[3].value]) if (guard) lightTownsfolk(guard);
   // The body between lies on the same pictures as the full one, so it wears the same material.
   if (results[4]?.value) results[1].value?.traverse(o => { if (o.isMesh) results[4].value.traverse(l => { if (l.isMesh) l.material = o.material; }); });
   // Gate and board from 16 m on: no picture, the colours of the full model at the corners.
@@ -517,17 +518,41 @@ const nearLayer = createNearLayer({scene,camera});
     shownSkill = key;
     fight.rehearse(demo?.skill,demo?.asked);
   }
-  let coldLevel = 0, mapOpen = false, mapNote = '', mapDue = 0, placeLabel = '', crossing = '', ready = false, notes = '', chosen = null;
+  let coldLevel = 0, mapOpen = false, mapNote = '', framed = '', mapDue = 0, placeLabel = '', crossing = '', ready = false, notes = '', chosen = null;
   const menuReady = () => menu.opened || !(quest.paused() || mapOpen || book.open || travel.moving || sail.active);
   const paused = () => menu.opened || book.open || mapOpen || quest.paused() || travel.moving || sail.active || Boolean(groupPhoto?.busy);
-  function drawMap(full) {
-    const point = [player.position.x,-player.position.z];
-    const heading = Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y));
+  const onMap = () => [player.position.x,-player.position.z];
+  // Where the player is sent now: the place chosen on the map, else the step of the quest. {at, name, place} or null.
+  function goalNow() {
     const goal = quest.goal();
-    const target = map.nav ? map.nav.arrive : zones.pointer(point,goal && [goal.x,-goal.z],zone?.id);
-    if (full) charts.full(point,heading,target,chosen);
-    else charts.mini(point,heading,target);
+    const at = map.nav ? map.nav.arrive : goal?.far ? [goal.x,-goal.z] : zones.pointer(onMap(),goal && [goal.x,-goal.z],zone?.id);
+    return at && {at,name:map.nav ? map.level(map.nav.id) === 'seen' ? '未知地點' : map.nav.name : goal.name ?? '目標',place:map.nav?.id ?? zones.at(at).id};
   }
+  // The goal in the picture: a mark over it, or at the edge on the side to turn to. The goal is looked up four times a second.
+  const goalAt = new T.Vector3(), heroAt = new T.Vector3();
+  let sought = null, soughtAge = 1;
+  function markGoal(dt) {
+    soughtAge += dt;
+    if (soughtAge > .25) {
+      soughtAge = 0;
+      sought = goalNow();
+      if (sought) sought.y = (footing({city,land})(sought.at[0],-sought.at[1]) ?? .8)+2.3;
+    }
+    const p = player.position, half = innerHeight/2, quiet = !ready || paused() || Boolean(shoot || arena || fight.fold || fight.engaged || foes.engaged || fight.focus);
+    if (!sought || quiet) { hud.mark?.(null,dt,{quiet:true}); return; }
+    goalAt.set(sought.at[0],sought.y,-sought.at[1]).applyMatrix4(camera.matrixWorldInverse);
+    const behind = goalAt.z > -camera.near;
+    goalAt.applyMatrix4(camera.projectionMatrix);
+    // The hero from the ground to the tips of his hair.
+    const foot = heroAt.set(p.x,p.y,p.z).project(camera), low = (1-foot.y)*half, mid = (foot.x+1)/2*innerWidth, high = (1-heroAt.set(p.x,p.y+1.95,p.z).project(camera).y)*half, wide = (low-high)*.42;
+    hud.mark?.({x:goalAt.x,y:goalAt.y,behind,distance:Math.hypot(sought.at[0]-p.x,sought.at[1]+p.z),name:sought.name},dt,{keep:[{x:mid-wide/2,y:high,w:wide,h:low-high}]});
+  }
+  function drawMap(full) {
+    const heading = Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y)), goal = goalNow();
+    if (full) charts.full(onMap(),heading,goal,chosen);
+    else charts.mini(onMap(),heading,goal?.at);
+  }
+  function showMap(to) { charts.show(to,onMap(),goalNow()?.at); drawMap(true); }
   // The small panel of a 320 px wide phone has no room for a tutorial line above the stick.
   const roomy = () => innerWidth >= 360;
   let talking = false;
@@ -537,14 +562,14 @@ const nearLayer = createNearLayer({scene,camera});
     talking = Boolean(view.dialog);
     hud.render({...view,prompt:sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : view.prompt ?? (fight.fold ? null : progress.prompt(player.position) ?? travel.near()),fold:fight.fold,party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && !fight.fold && quest.hint(),...progress.lines.filter(line => line !== guideHint || !fight.fold)].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
       place:placeLabel,crossing,cold:coldLevel,combat:book.open ? null : fight.view(camera),hp:arena || foes.engaged || vitals.now < vitals.max ? {now:vitals.now,max:vitals.max} : null,book:book.view(active()),sound:sound.on,mapOpen,mapNote,ready,status:notes,
-      travel:{points,chosen,blocked}});
+      mapGoal:mapOpen ? goalNow() : null,mapLegend:legend,travel:{points,chosen,blocked}});
   }
   function toggleMap() {
     if (quest.paused() || travel.moving || sail.active || book.open || menu.opened) return false;
     mapOpen = !mapOpen;
     chosen = null;
     mapNote = review ? '審查模式：點地點可直接跳過去' : '點地點可設為導航目標　虛線為尚未開放';
-    if (mapOpen) drawMap(true);
+    if (mapOpen) showMap(framed = 'open');
   }
   // The only place that moves the player without walking.
   function arrive({arrive:[x,y],level:ground = .8,yaw = actions.yaw}) {
@@ -609,8 +634,11 @@ const nearLayer = createNearLayer({scene,camera});
       if (!mapOpen) return quest.close();
       mapOpen = false;
     },
-    'map.pan'(e) { if (!mapOpen) return false; charts.pan(e.dx,e.dy); drawMap(true); },
-    'map.zoom'(e) { if (!mapOpen) return false; charts.zoom(e.factor,e.x,e.y); drawMap(true); },
+    'map.pan'(e) { if (!mapOpen) return false; framed = ''; charts.pan(e.dx,e.dy); drawMap(true); },
+    'map.zoom'(e) { if (!mapOpen) return false; framed = ''; charts.zoom(e.factor,e.x,e.y); drawMap(true); },
+    'map.show'(e) { if (!mapOpen) return false; showMap(framed = e.to); },
+    // The picture got its box, or the phone was turned: the same view again, for the new shape.
+    'map.size'() { if (!mapOpen) return false; if (framed) showMap(framed); else drawMap(true); },
     'map.pick'(e) {
       const id = mapOpen && charts.pick(e.x,e.y);
       if (!id) return false;
@@ -631,7 +659,17 @@ const nearLayer = createNearLayer({scene,camera});
     if (result === 'accepted' && !event.id.startsWith('move.') && event.id !== 'camera.look') present();
   },1.31,() => settings.get('sensitivity')); // Arrivals face the canal and the fish market.
   player.rotation.y = actions.yaw;
-  hud.connect(actions);
+  // The tutorial offers itself before the first input. Whoever walks or strikes instead plays on, and the page closes.
+  let offered = false, played = false;
+  hud.connect({reset:actions.reset,dispatch(event) {
+    if (offered && event.id !== 'camera.look') {
+      if (setsOff(event) && menu.opened) menu.close();
+      offered = event.id === 'audio.unlock';
+    }
+    const result = actions.dispatch(event);
+    played ||= setsOff(event) && result === 'accepted';
+    return result;
+  }});
   // The group photo (S37): P or the camera button, never in a fight. The fir is put behind the party when it stands.
   // A spot is free when it has ground at about the same height and nothing solid stands between it and the hero, at the knee or the chest.
   const sight = new T.Raycaster(), from = new T.Vector3(), way = new T.Vector3();
@@ -912,7 +950,7 @@ const nearLayer = createNearLayer({scene,camera});
       farView.add(afar[0],{stand:plain,swap:75});
       farView.add(light,{stand,swap});
       stand = middle;
-      swap = level === 'laptop' ? 30 : 16; // its carving shows longer on the larger picture
+      swap = level === 'laptop' ? 18.5 : 16; // as many points a metre on both screens
     }
     if (name === 'guard') {
       // Three bodies: the full one near, the one for afar beyond talking distance, and the plain shape across the plaza.
@@ -922,7 +960,16 @@ const nearLayer = createNearLayer({scene,camera});
       if (twin) {
         twin.traverse(o => { o.castShadow = false; });
         afar.add(twin);
-        farView.add(twin,{stand,swap});
+        if (level !== 'laptop') {
+          // On a phone from 18 m on, 40 lines high, by points 6 cm apart: from the mast he stands behind the crowd of the plaza.
+          const plain = twin.clone(true), pair = new T.Group();
+          plain.updateMatrixWorld(true);
+          plain.traverse(o => { if (o.isMesh) o.geometry = distant(T,o.geometry,.06/o.matrixWorld.getMaxScaleOnAxis()); });
+          pair.add(twin,plain);
+          afar.add(pair);
+          farView.add(twin,{stand:plain,swap:18});
+          farView.add(pair,{stand,swap});
+        } else farView.add(twin,{stand,swap});
         swap = level === 'laptop' ? apart : talkingPhone+7; // from the camera again
       }
       stand = afar;
@@ -979,7 +1026,7 @@ const nearLayer = createNearLayer({scene,camera});
   const timer = new T.Timer();
   timer.connect(document);
   const step = 1/60;
-  let carried = 0, toldGuide = false;
+  let carried = 0, toldGuide = false, shownBook = false;
   const boardFrom = new T.Vector3(), deckAt = new T.Vector3();
   let face = false;
   // The crossing: the player steps from the dock to the deck, stands on it while it sails, and is put ashore at the far dock.
@@ -998,6 +1045,9 @@ const nearLayer = createNearLayer({scene,camera});
     if (travel.board(id)) arrive(travel.place(id));
   }
   let animation;
+  // Rays meet the gate and the walls only where their matrices put them, and nothing has been drawn yet: without this the camera
+  // starts inside a pillar of the gate, and a panel opened at once keeps it there.
+  scene.updateMatrixWorld(true);
   follow(0);
   let elapsed = 0;
   let wind;
@@ -1018,6 +1068,7 @@ const nearLayer = createNearLayer({scene,camera});
     sky.applyLighting({ sun, hemi, fog: scene.fog });
     // Pale paving and plaster throw daylight back into the shaded side of the streets.
     hemi.intensity *= 1.7;
+    hemi.intensity *= skyLift(clock.time.hours,sky.lighting.sunDir.y);
     if (status.held('night')) hemi.intensity *= 1+.6*sky.lighting.night;
     const grey = hemi.color.r*.3+hemi.color.g*.5+hemi.color.b*.2;
     hemi.color.lerp(shade.setRGB(grey*1.05,grey,grey*.93),.4);
@@ -1033,7 +1084,13 @@ const nearLayer = createNearLayer({scene,camera});
     hemi.intensity *= 1-.45*fight.focus;
     const x = -430 + .65 * Math.sin(elapsed * .23);
     hud.tick(dt);
-    if (!toldGuide && elapsed > 5 && !paused() && !fight.chief) { toldGuide = true; if (autoOpen({guided:settings.get('guided'),review,automated:navigator.webdriver === true,forced:params.has('tutorial')})) { if (menuReady()) menu.open('guide'); } else if (!settings.get('guided') && !review) progress.say(guideHint); }
+    // Shown with the first picture, never on top of a player who has already set off: he gets the line instead.
+    if (!toldGuide && !paused() && !fight.chief) {
+      const open = !played && menuReady() && autoOpen({guided:settings.get('guided'),review,automated:navigator.webdriver === true,forced:params.has('tutorial')});
+      if (open) offered = menu.open('guide') !== false;
+      else if (elapsed > 5 && !settings.get('guided') && !review) progress.say(guideHint);
+      toldGuide = open || elapsed > 5;
+    }
     travel.step(dt);
     sail.step(dt);
     ride(dt);
@@ -1046,7 +1103,9 @@ const nearLayer = createNearLayer({scene,camera});
     // The sword is drawn where the last rules step left it, so the pose comes after the steps.
     rehearse();
     if (paused()) fight.settle(dt);
-    if (book.open || sail.active) follow(0);
+    // Once more as the book closes: with another page open the camera would stay where it showed the skill, at the height of the passers-by.
+    if (book.open || shownBook || sail.active) follow(0);
+    shownBook = book.open;
     hero.updatePose({speed:0,time:elapsed,walkPhase:0,turnBank:0});
     skills.mastery?.check();
     if (!groupPhoto?.busy) fight.update(paused() && !book.open ? 0 : dt,carried/step,camera);
@@ -1130,12 +1189,12 @@ const nearLayer = createNearLayer({scene,camera});
     wilds?.update(player.position,level !== 'laptop');
     sunken.update(player.position,level,{time:elapsed,wind,wet:groundWetness,day:1-sky.lighting.night});
     chamber.update(player.position,level,{time:elapsed,camera,night:sky.lighting.night});
-    glow.intensity = Math.max(clock.time.hours < 6 || clock.time.hours >= 18 ? 7 : 0,9*fight.focus);
+    glow.intensity = Math.max(clock.time.hours >= 18 ? 7 : 7*lampLight(clock.time.hours,sky.lighting.sunDir.y),9*fight.focus);
     lightPath(clock.time.hours, trip.weather === 'lake_fog');
     const {hours} = clock.time;
     updateFolk(player.position,hours,dt);
     townLife?.update(player.position,hours,dt);
-    const evening = T.MathUtils.smoothstep(hours,17.2,18.6)+1-T.MathUtils.smoothstep(hours,5.2,6.4);
+    const evening = lampLight(hours,sky.lighting.sunDir.y);
     setPeopleLight(evening);
     stallDress.userData.light(evening);
     updateTravel(elapsed,evening,travel.view().dark);
@@ -1154,11 +1213,12 @@ const nearLayer = createNearLayer({scene,camera});
     present();
     shoot?.aim();
     groupPhoto?.update(dt);
-    lightBodies.update(player.position,{phone:level !== 'laptop',hold:talking});
+    lightBodies.update(player.position,{phone:level !== 'laptop',hold:talking,most:townLife?.guarded ? 0 : fullest});
     farView.update(camera,renderer.domElement.height);
     harbor.cull(camera,behindHouses);
     causeway.userData.update(player.position,level,photo || groupPhoto?.busy ? null : camera);
     town.hide(camera);
+    markGoal(dt);
     const back = fight.entering && foes.entrance ? closedSet(foes.entrance) : null;
     pipeline.render(scene, camera);
     back?.();

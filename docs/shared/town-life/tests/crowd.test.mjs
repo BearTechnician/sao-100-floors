@@ -128,3 +128,30 @@ test('`fine` keeps the full body for the nearest few, and only where there is a 
   assert.deepEqual(await counts(light,level => level === 'phone' ? 1 : 9),[1,all-1]);
   assert.deepEqual(await counts(heavy,2),[all,0]);
 });
+
+test('`afar` gives the farther members a coarse copy over the same vertices, made of the lightest body', async () => {
+  const routes = [routeFrom([{id:'main',path:[[-30,0],[30,0]]}],{streets:['main']})];
+  for (const r of routes) fit(r,(x, y) => Math.abs(y) < 3 && Math.abs(x) < 32);
+  const wait = () => new Promise(r => setTimeout(r,20)), scene = new THREE.Scene(), asked = [], loaded = [];
+  const index = geometry => { asked.push(geometry.attributes.skinIndex !== undefined); return new THREE.BufferAttribute(new Uint32Array([0,1,2]),1); };
+  const entry = {name:'a',url:'a',low:'a_low'}, afar = {from:level => level === 'phone' ? 8 : Infinity,index};
+  const crowd = createTownCrowd({scene,routes,models:{laptop:[entry],phone:[entry]},load:async url => { loaded.push(url); return tinyModel(); },caps:{laptop:8,phone:8},pool:12,detail:3,afar,rng:() => .5});
+  // Everybody starts by the origin; the player looks from ten metres.
+  for (let i = 0; i < 3; i++) { crowd.update({x:0,z:10},12,.01,'phone'); await wait(); }
+  const shape = crowd.meshes.get('a~afar'), low = crowd.meshes.get('a~low');
+  assert.deepEqual([asked,loaded.sort()],[[true],['a','a_low']]); // made once, from the light body with its bones, and no file more
+  assert.equal(shape.geometry.attributes.position,low.geometry.attributes.position);
+  assert.equal(shape.material,low.material);
+  assert.notEqual(shape.geometry.attributes.cycle,low.geometry.attributes.cycle);
+  assert.deepEqual([shape.count,low.count],[8,0]);
+  crowd.update({x:0,z:10},12,.01,'laptop');
+  assert.deepEqual([shape.count,low.count],[0,8]);
+  crowd.update({x:0,z:0},12,.01,'phone');
+  assert.equal(shape.count,0);
+  // `most`: where they stand close together only the nearest keep theirs.
+  afar.most = 3;
+  crowd.update({x:0,z:0},12,.01,'phone');
+  assert.deepEqual([shape.count,low.count+crowd.meshes.get('a').count],[5,3]);
+  crowd.dispose();
+  assert.equal(scene.children.length,0);
+});

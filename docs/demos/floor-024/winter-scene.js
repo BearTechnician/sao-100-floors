@@ -5,6 +5,7 @@ import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { mast, lit, coldZones } from './winter-data.js';
 import { terrain } from './reed-ground.js';
 import { distant, lightShadow, smallCoarse } from './fewer.js';
+import { seeThroughAll } from './see-through.js';
 
 // Metres from which the lanterns of the tree are drawn coarser (the small parts of the mast too), coarser still, and only in outline.
 const coarser = {laptop:20,phone:11}, plainer = {laptop:45,phone:20}, outline = {laptop:80,phone:22};
@@ -44,6 +45,22 @@ export async function placeWinter(scene, {height, open}) {
   tree.geometry = whole;
   lightShadow(T,tree,.06);
   body.add(tree);
+  // Those in the picture come first, and the picture takes only them; the shadows take all.
+  const sight = new T.Frustum(), view = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(),1);
+  let drawn = points.length, places = '';
+  function inPicture(camera) {
+    sight.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    const list = points.map((p,i) => i), seen = points.map(p => sight.intersectsSphere(Object.assign(ball,{center:ball.center.set(...p).applyMatrix4(tree.matrixWorld)})));
+    list.sort((a,b) => seen[b]-seen[a]);
+    drawn = seen.filter(Boolean).length;
+    const now = list.join();
+    if (now === places) return;
+    places = now;
+    list.forEach((from,i) => tree.setMatrixAt(i,view.makeTranslation(...points[from])));
+    tree.instanceMatrix.needsUpdate = true;
+  }
+  tree.onBeforeRender = () => { tree.count = drawn; };
+  tree.onAfterRender = () => { tree.count = points.length; };
   // Its knots, rings and hooks, whole and coarse.
   const small = [];
   near.scene.traverse(o => {
@@ -52,6 +69,8 @@ export async function placeWinter(scene, {height, open}) {
     small.push([o,o.geometry,less,least.index.count < less.index.count*.8 ? least : less]);
   });
   near.scene.traverse(o => { if (o.isMesh && o.geometry.index?.count > 900) lightShadow(T,o,.08); });
+  // Whoever talks to the two at its foot has the post, the pennants or a lantern right before the camera.
+  seeThroughAll(body);
   const glow = new T.PointLight(0xffb060,0,16,1.6);
   glow.position.set(0,2.6,0);
   group.add(glow);
@@ -134,6 +153,7 @@ export async function placeWinter(scene, {height, open}) {
     group.visible = on;
     // A lantern is half a metre high: from half a kilometre off it is less than a point, and the glow on the tree is its own.
     tree.visible = on && Math.hypot(group.position.x-player.x,group.position.z-player.z) < 500;
+    if (tree.visible) inPicture(camera);
     if (boatLamps) {
       boatLamps.visible = on;
       const off = boatLamps.parent.getWorldPosition(boatAt).distanceTo(player), kind = level === 'laptop' ? 'laptop' : 'phone';

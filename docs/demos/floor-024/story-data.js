@@ -83,6 +83,15 @@ export const spots = {
   stairs:{center:[0,3022],reach:3.6,label:'查看上行階梯'}
 };
 
+// The main quest after the route map, in order: what to do, where it is and what the mark calls it. `over` has no place.
+export const ahead = {
+  console:{at:spots.console.center,name:'控制台',text:'經蘆葦淺灘到舊水閘，查看控制台'},
+  chamber:{at:[0,2990],name:'撞鐘背甲',text:'沿檢修廊進閘室，擊敗撞鐘背甲'},
+  stairs:{at:spots.stairs.center,name:'上行階梯',text:'查看閘室北側的上行階梯'},
+  home:{at:[-425.6,2.2],name:'澄',text:'回晨曦漁港見澄'},
+  over:{at:null,name:'',text:'主線完成，任務板還有委託'}
+};
+
 export const texts = {
   halt:(reasons) => ({steps:[say('渡船工','渡船工「今天這趟開不了。認準東北步橋，兩頭都能走。」',{note:'停航原因：'+reasons.join('、')+'\n'+route+'\n風霧限制全解除後等下一班，已離岸的船照常抵達。'})]}),
   missing:(lacking) => ({steps:[say('','控制台上的地圖只亮著還沒調查的地方。',{note:'尚缺：'+lacking.join('、')})]}),
