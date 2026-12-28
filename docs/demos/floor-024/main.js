@@ -102,7 +102,7 @@ import { mergeFlat } from './flat-merge.js';
 import { landmarks } from './landmarks.js';
 import { shadowProxy, farShape } from './shadow-proxies.js';
 import { distant, lightShadow } from './fewer.js';
-import { close, createFarView, fullPhone, talking as apart, talkingPhone } from './far-view.js';
+import { close, createFarView, fullest, talking as apart, talkingPhone } from './far-view.js';
 import { lookAtHero } from './see-through.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { createHeroes } from './heroes.js';
@@ -960,7 +960,16 @@ const nearLayer = createNearLayer({scene,camera});
       if (twin) {
         twin.traverse(o => { o.castShadow = false; });
         afar.add(twin);
-        farView.add(twin,{stand,swap});
+        if (level !== 'laptop') {
+          // On a phone from 18 m on, 40 lines high, by points 6 cm apart: from the mast he stands behind the crowd of the plaza.
+          const plain = twin.clone(true), pair = new T.Group();
+          plain.updateMatrixWorld(true);
+          plain.traverse(o => { if (o.isMesh) o.geometry = distant(T,o.geometry,.06/o.matrixWorld.getMaxScaleOnAxis()); });
+          pair.add(twin,plain);
+          afar.add(pair);
+          farView.add(twin,{stand:plain,swap:18});
+          farView.add(pair,{stand,swap});
+        } else farView.add(twin,{stand,swap});
         swap = level === 'laptop' ? apart : talkingPhone+7; // from the camera again
       }
       stand = afar;
@@ -1204,7 +1213,7 @@ const nearLayer = createNearLayer({scene,camera});
     present();
     shoot?.aim();
     groupPhoto?.update(dt);
-    lightBodies.update(player.position,{phone:level !== 'laptop',hold:talking,most:townLife?.guarded ? 0 : fullPhone});
+    lightBodies.update(player.position,{phone:level !== 'laptop',hold:talking,most:townLife?.guarded ? 0 : fullest});
     farView.update(camera,renderer.domElement.height);
     harbor.cull(camera,behindHouses);
     causeway.userData.update(player.position,level,photo || groupPhoto?.busy ? null : camera);

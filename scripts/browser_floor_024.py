@@ -90,11 +90,16 @@ def instrument(route):
     # The review camera is set before the scene decides what is too far or hidden, or it would decide for the player's own camera.
     far = "lightBodies.update(player.position,"
     assert code.count(far) == 1, "main.js must call lightBodies.update(player.position, ...) once, before it draws"
-    code = code.replace(far, """
+    # The townspeople ask first whether they are in the picture. Without the review camera there, they answered for the game's own camera
+    # in every frame with a step of the game and for this one in the others: 83,400 and 87,800 triangles in turn at one place.
+    folk = "updateFolk(player.position,hours,dt);"
+    assert code.count(folk) == 1, "main.js must call updateFolk(player.position,hours,dt); once a frame, before the other people"
+    for first in (folk, far):
+        code = code.replace(first, """
       if (window.shotCamera) {
         camera.position.set(...shotCamera[0]); camera.lookAt(...shotCamera[1]); camera.updateMatrixWorld();
       }
-      """+far)
+      """+first)
     code = code.replace(draw, """
       renderer.info.autoReset = false; renderer.info.reset();
       pipeline.render(scene, camera);
@@ -349,7 +354,11 @@ SHOTS = [
     ("ring", 400, -709, [[391,6.5,-721],[401,2.4,-705]]),
     ("hero", -165, 0, [[-167.6,2.1,1.5],[-165,1.75,0]]),
 ]
-LIMITS = dict(p95=16.7, calls=120, triangles=1_200_000, textures=180)
+# The budget of the whole frame, the same as in browser_floor_024_frame.py. The frame time is the laptop's.
+LIMITS = {"laptop": dict(p95=16.7, calls=120, triangles=120_000, textures=170), "phone": dict(calls=120, triangles=50_000, textures=170)}
+SCREENS = {"laptop": dict(viewport=dict(width=1920,height=1080)),
+           "phone": dict(viewport=dict(width=844,height=390),device_scale_factor=2,has_touch=True,is_mobile=True)}
+HEADINGS = [k*.785 for k in range(8)]
 # Includes the hero standing by, and textures that only a compiled shader refers to.
 TEXTURES = """() => {
   const {renderer,scene,heroes} = review24, seen = new Set();
@@ -390,25 +399,35 @@ def review(browser, url, folder):
             page.evaluate("([x,z,c])=>{test24.teleport(x,z);window.shotCamera=c}",[x,z,camera])
             page.wait_for_timeout(2500)
             page.screenshot(path=folder/f"{name}-{light}.jpg",type="jpeg",quality=88)
-    page.evaluate("window.slot=0; window.shotCamera=null")
-    load_both_heroes(page)
-    for name, x, z, _ in SHOTS[:-1]:
-        page.evaluate("([x,z])=>test24.teleport(x,z)",[x,z])
-        page.wait_for_timeout(2500)
-        page.evaluate("window.samples=[]")
-        for yaw in (0,1.57,3.14,-1.57):  # look every way: the view decides how much is drawn
-            page.evaluate("yaw=>test24.face(yaw)",yaw)
-            page.wait_for_timeout(1500)
-        got = page.evaluate("""() => {
-          const gaps = samples.slice(1).map((s,i)=>s[0]-samples[i][0]).sort((a,b)=>a-b);
-          return {p95:gaps[Math.floor(gaps.length*.95)], calls:Math.max(...samples.map(s=>s[1])),
-            triangles:Math.max(...samples.map(s=>s[2]))};
-        }""")
-        got["textures"] = page.evaluate(TEXTURES)
-        bad = [key for key, limit in LIMITS.items() if got[key] > limit]
-        over += [f"{name} {key} {got[key]:.0f} > {LIMITS[key]}" for key in bad]
-        print(f"BUDGET {name}: p95={got['p95']:.1f}ms calls={got['calls']} triangles={got['triangles']:,} textures={got['textures']:.0f}MB",flush=True)
     page.close()
+    for level, screen in SCREENS.items():
+        page = browser.new_page(**screen)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.route("**/floor-024/main.js", instrument)
+        page.add_init_script("window.slot = 0")
+        ready(page,url + f"?winter=preview&quality={level}")
+        load_both_heroes(page)
+        for name, x, z, _ in SHOTS[:-1]:
+            page.evaluate("([x,z])=>test24.teleport(x,z)",[x,z])
+            page.wait_for_timeout(4000)  # the place's own scenery arrives
+            worst, turned = None, 0
+            for yaw in HEADINGS:  # look every way: the view decides how much is drawn
+                page.evaluate("yaw=>{window.samples=[];test24.face(yaw)}",yaw)
+                page.wait_for_timeout(2000)
+                # Just after a turn, what the houses hide is still drawn for a moment. The budget is for the camera that stands still.
+                turned = max(turned,page.evaluate("()=>{const most=Math.max(...samples.map(s=>s[2]));window.samples=[];return most}"))
+                page.wait_for_timeout(1000)
+                got = page.evaluate("""() => {
+                  const gaps = samples.slice(1).map((s,i)=>s[0]-samples[i][0]).sort((a,b)=>a-b);
+                  return {p95:gaps[Math.floor(gaps.length*.95)], calls:Math.max(...samples.map(s=>s[1])),
+                    triangles:Math.max(...samples.map(s=>s[2]))};
+                }""")
+                worst = {key:max(got[key],worst[key]) for key in got} if worst else got
+            worst["textures"] = page.evaluate(TEXTURES)
+            limits = LIMITS[level]
+            over += [f"{level} {name} {key} {worst[key]:.0f} > {limits[key]}" for key in limits if worst[key] > limits[key]]
+            print(f"BUDGET {level} {name}: p95={worst['p95']:.1f}ms calls={worst['calls']} triangles={worst['triangles']:,} (turning {turned:,}) textures={worst['textures']:.0f}MB",flush=True)
+        page.close()
     assert not errors, errors
     assert not over, over
     print("PASS budget",flush=True)

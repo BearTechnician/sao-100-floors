@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../docs/demos/floor-041/three.module.min.js';
-import { casting, close, createFarView, createLightBodies, fullPhone, lookouts, midFile, reachOf, smallest, talking, within } from '../docs/demos/floor-024/far-view.js';
+import { casting, close, createFarView, createLightBodies, fullest, lookouts, midFile, reachOf, smallest, talking, within } from '../docs/demos/floor-024/far-view.js';
 
 test('a thing leaves the picture when it is smaller than three pixels, later on a finer screen', () => {
   const far = reachOf(1.8,900,48);
@@ -46,7 +46,7 @@ test('on a phone only the nearest two of those in sight wear the full body, and 
   const low = person(1), lights = createLightBodies(T,async () => ({scene:low}),x => x), bodies = [1,2,3,3.4].map(x => { const body = person(3), g = new T.Group(); g.position.set(x,0,0); g.add(body); return body; });
   for (const body of bodies) await lights.add(body,'far');
   const full = (x, options = {phone:true}) => { for (const body of bodies) body.parent.updateMatrixWorld(true); lights.update(new T.Vector3(x,0,0),options); return bodies.map(b => b.geometry === low.geometry ? 0 : 1).join(''); };
-  assert.equal(fullPhone,2);
+  assert.equal(fullest,2);
   assert.equal(full(0,{}),'1111');
   assert.equal(full(0),'1100');
   assert.equal(full(2.1),'1100'); // the third is nearer than the first now, but not by a metre
@@ -55,7 +55,7 @@ test('on a phone only the nearest two of those in sight wear the full body, and 
   assert.equal(full(2.8),'0011');
   bodies[1].parent.visible = true;
   assert.equal(full(2.8,{phone:true,most:0}),'0000');
-  assert.equal(full(2.8,{most:0}),'1111'); // a laptop has no such limit
+  assert.equal(full(2.8,{most:0}),'1111'); // on a laptop who has no body between keeps the full one
   full(2.8);
   full(3.4);
   assert.equal(full(0,{phone:true,hold:true}),'0011'); // who is being talked to keeps his
