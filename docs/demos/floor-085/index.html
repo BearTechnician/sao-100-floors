@@ -42,7 +42,11 @@ body.night header,body.night .btns button{border-color:rgba(160,200,255,.45)}
 #loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#0c1a26;z-index:30;font-size:15px;text-align:center;padding:0 24px}
 #loading b{font-weight:400;font-variant-numeric:tabular-nums}
 #loading small{font-size:12px;opacity:.75}
-#loading progress{width:min(260px,70vw);height:4px;accent-color:#ffd24a}
+/* 瀏覽器內建的進度條太細時不畫已完成的部分，所以自己畫 */
+#loading progress{appearance:none;-webkit-appearance:none;width:min(260px,70vw);height:6px;border:0;border-radius:3px;overflow:hidden;background:rgba(244,241,230,.22)}
+#loading progress::-webkit-progress-bar{background:rgba(244,241,230,.22)}
+#loading progress::-webkit-progress-value{background:#ffd24a}
+#loading progress::-moz-progress-bar{background:#ffd24a}
 #pbar{position:fixed;left:12px;bottom:46px;width:min(300px,60vw);padding:8px 10px;font-size:12px}
 .bar{height:10px;background:rgba(0,0,0,.45);border-radius:5px;overflow:hidden;margin:3px 0}
 .bar i{display:block;height:100%;width:100%;background:#5bd06a;transition:width .12s}
@@ -98,7 +102,7 @@ body.touch:has(#dialog.on) :is(#joy,#runbtn,#actpad,#prompt){visibility:hidden}
 @media (max-aspect-ratio:1/1){#tracker{top:100px;max-width:200px}}
 #life{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(680px,98vw);max-height:96vh;max-height:96dvh;overflow:auto;padding:8px 10px;z-index:61}#life.on{display:block}#life h2{margin:0 0 6px;font-size:15px}#closelife{float:right}#life canvas{max-width:100%;height:auto}@media (orientation:landscape) and (max-height:500px){#life{width:min(820px,98vw);padding:6px 8px}#life h2{font-size:13px;margin:0 0 4px}#life .mg-panel{display:grid;grid-template-columns:minmax(0,1fr) 210px;grid-template-rows:auto auto 1fr;column-gap:8px;padding:6px}#life .mg-panel canvas{grid-row:1/4;max-height:calc(100dvh - 70px);width:auto;max-width:100%;justify-self:center}#life .mg-panel .mg-msg{margin-top:0;font-size:13px}#life .mg-panel .mg-row{margin-top:4px;align-content:flex-start}#life .mg-panel .mg-row button{flex:1 1 90px}}
 #shop{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(460px,96vw);max-height:92vh;max-height:92dvh;overflow:auto;padding:10px 14px;z-index:60}#closeshop{position:sticky;top:0;float:right;z-index:1}@media (orientation:landscape) and (max-height:500px){#shop{width:min(760px,96vw)}#shop ul.shop{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}#shop .sline img{width:40px;height:40px}}#shop.on{display:block}#shop h2{margin:0 0 6px;font-size:16px}#shop h3{margin:8px 0 4px;font-size:14px}#shop .sline{display:flex;gap:8px;align-items:center;font-size:13px}#shop .sline img{width:56px;height:56px;border-radius:8px;object-fit:cover}#shop .col{font-size:13px;margin:6px 0}ul.shop{list-style:none;margin:0;padding:0}ul.shop li{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px}ul.shop img{width:32px;height:32px;border:2px solid #776;border-radius:6px}ul.shop span{flex:1}ul.shop small{margin-left:6px;opacity:.7}
-#journal .cxchips{position:sticky;top:-14px;z-index:1;display:flex;flex-wrap:wrap;gap:4px;padding:6px 0;background:#1c252e}#journal .cxchips button{min-height:32px;padding:2px 10px;font-size:13px;border-radius:16px}#journal h3[id^=cx-]{scroll-margin-top:84px}#journal ul.codex li.locked{opacity:.6;font-style:italic}
+#journal .cxchips{position:sticky;top:-14px;z-index:1;display:flex;flex-wrap:wrap;gap:4px;padding:6px 0;background:#1c252e}#journal .cxchips button{min-height:32px;padding:2px 10px;font-size:13px;border-radius:16px}#journal ul.codex li.locked{opacity:.6;font-style:italic}
 #journal{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,92vw);max-height:78vh;overflow:auto;padding:14px 16px;z-index:30}
 #journal.on{display:block}#journal h2{margin:0 0 8px;font-size:16px}#journal h3{margin:10px 0 4px;font-size:14px}#journal h3 small{opacity:.7;margin-left:6px}
 #journal ol{margin:0;padding-left:20px;font-size:13px}#journal li.done{opacity:.55;text-decoration:line-through}#journal li.now{color:#ffd27a}#journal .rw{font-size:12px;opacity:.8}
@@ -139,7 +143,7 @@ body:has(#menu[open])>:not(#stage):not(#menu){visibility:hidden}
 #menu #journal{position:static;transform:none;display:block;width:auto;box-sizing:border-box;max-height:min(460px,calc(100dvh - 150px));overflow:auto;padding:2px 4px;z-index:auto;color:#0f172a;font-size:14px}
 #menu #journal>h2,#menu #closejournal{display:none}
 #menu #journal li.now{color:#b45309;font-weight:600}#menu #journal .cxchips{background:#fff;top:0}
-#menu #journal button{color:#0f172a;background:#e0f2fe;border-color:#7dd3fc}#menu #journal ul.bag img{background:#e2e8f0;border-color:#94a3b8}
+#menu #journal button{color:#0f172a;background:#e0f2fe;border-color:#7dd3fc}#menu #journal button[aria-pressed=true]{color:#fff;background:#0369a1;border-color:#0369a1}#menu #journal ul.bag img{background:#e2e8f0;border-color:#94a3b8}
 /* 除錯資訊（fps、輸入延遲）只在 ?debug 時顯示 */
 html:not([data-debug]) :is(#fps,.th-stats){display:none!important}
 /* ?hud=shared：本層沒有跳躍；用滑鼠時收起共用觸控介面的觸控區與搖桿 */
