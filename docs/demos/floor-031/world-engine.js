@@ -11,6 +11,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadBlockout, landmark, landmarks } from './blockout-loader.js';
 import { WEATHER_PRESETS } from './world-data.js';
 import { createFloorSky } from './sky.js';
+import { createRain } from './rain.js';
 import { batchBuildings, clearBakedBox, clearBakedColumns, clearBakedHouses, createBuilder, createTownMaterials, onPlot } from './assets/architecture/building-kit.js';
 import { createGreystoneInn } from './assets/architecture/greystone-inn.js';
 import { createBlackIronSmithy } from './assets/architecture/black-iron-smithy.js';
@@ -438,6 +439,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
   let mistMaterials = new Set();
   let activeWeather = 'canopy_gloom';
   const floorSky = createFloorSky({ renderer, scene, camera, weather: activeWeather });
+  const rain = createRain({ scene, camera, renderer, sky: floorSky.sky, dryRoots: () => [villagers?.group, smoke?.mesh, forest?.group] });
   let smokeDue = 0;
   let rafId = 0;
   let disposed = false;
@@ -496,7 +498,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
     interior = createInterior(id, townMaterial, blockout.data.combat, variant);
     interior.scene.environment = roomLight.texture;
     renderer.shadowMap.needsUpdate = true;
-    warming = interior;
+    warming = interior; rain.leaveOutdoors();
     ui.onInterior?.(id);
     return interior;
   }
@@ -565,6 +567,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
 
     activeWeather = key;
     floorSky.setWeather(key);
+    rain.set(weather.rain ?? 0);
     for (const material of mistMaterials) material.opacity = weather.mistOpacity;
     smokeDue = 0;
     return true;
@@ -655,6 +658,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
       addVillagers(root, contract);
       root.traverse((part) => { if (part.isMesh && part.geometry.index?.count === 0) part.visible = false; });   // built anew by placeBuildings; an empty mesh still costs draw calls
       if (!(ui.initialFocus && focusLandmark(ui.initialFocus))) frameModel();
+      rain.prepare(scene);
       setWeather(activeWeather);
       if (ui.onReady) ui.onReady({ landmarks: landmarks(contract), links: contract.data.links, place });
       resolveReady({ contract: contract.data });
@@ -707,6 +711,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
       return;
     }
     updateSky(dt);
+    rain.update(dt);
     gate?.update(dt);
     smoke?.update(camera, dt);
     water?.update(dt);
@@ -736,6 +741,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
     controls.dispose();
     interior?.dispose();
     interior = null;
+    rain.dispose();
     floorSky.dispose();
     disposeObjectResources(scene);
     drawbridge?.mesh.dispose();
@@ -758,6 +764,12 @@ export function startFloor31Viewer(canvas, ui = {}) {
     leaveInterior() { const id = place; return leaveInterior() && focusLandmark(id); },
     getInterior: () => interior,
     setWeather,
+    /** For the rain: where drops end around a player (createGround() of walk-ground.js), and whether the camera is under a roof. */
+    setRainGround(ground) { rain.setGround(ground); },
+    setCovered(on) { rain.setCovered(on); },
+    getRain: () => rain.state(),
+    /** For tests and pictures: how full the puddles are, 0 to 1. */
+    setPools(to) { rain.setPools(to); },
     /** Another time of day for the view from above: a key of SKY_TIMES. */
     setTime(time) { floorSky.preview(walking || time === 'live' ? null : time); },
     getClock: () => floorSky.clock,
@@ -773,7 +785,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
       walking = on;
       controls.enabled = !on;
       if (on) floorSky.preview(null);
-      if (!on) leaveInterior();
+      if (!on) { leaveInterior(); rain.setGround(null); }
       camera.near = on ? 0.12 : 0.5;
       camera.updateProjectionMatrix();
     },

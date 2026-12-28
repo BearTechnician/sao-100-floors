@@ -408,6 +408,7 @@ export async function startFloor31Game(viewer, {
   for (const [element, name, listener] of listeners) element.addEventListener(name, listener);
 
   viewer.setWalking(true);
+  viewer.setRainGround(town);
 
   // ---------- every frame ----------
 
@@ -425,6 +426,7 @@ export async function startFloor31Game(viewer, {
     camera.position.x += jolt.x; camera.position.y += jolt.y; camera.position.z += jolt.z; camera.rotateZ(jolt.roll);
     controls.target.copy(focus);   // the viewer's fog reads this distance
     player.visible = look.distance > CAMERA.near;
+    if (!room) viewer.setCovered(ground.covered(camera.position));
   }
 
   function animate(timestamp) {

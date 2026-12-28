@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { createGround, measureGround, packGround, unpackGround } from '../../../docs/demos/floor-031/walk-ground.js';
+import { waterBeds, createGround, measureGround, packGround, unpackGround } from '../../../docs/demos/floor-031/walk-ground.js';
 import { bellAnswered, bridgeLabel, bridgeZone, createLift, LIFT_SECONDS } from '../../../docs/demos/floor-031/assets/architecture/drawbridge-lift.js';
 import { walkAll } from './walk-all.mjs';
 
@@ -141,5 +141,20 @@ t('a measured box: walls stop, kerbs do not, packing keeps every cell', () => {
   for (let i = 0; i < 50; i++) g.move(p, 0, 0.1); assert.ok(Math.abs(p.y - 0.15) < 0.02, p.y);
   for (let i = 0; i < 40; i++) g.move(p, 0.1, 0); assert.ok(p.x > 5, p.x);
   const back = unpackGround(loose(Buffer.from(packGround(grid)))); assert.deepEqual(back.floor, grid.floor); assert.deepEqual(back.cap, grid.cap);
+});
+t('rain falls on the open ground and not through roofs', () => {
+  assert.deepEqual(ground.lands(0, 20), { y: ground.height(0, 20, 0), splash: true }); assert.ok(!ground.covered({ x: 0, y: 1.7, z: 20 }), 'before the arena');
+  const gate = ground.lands(0, 79); assert.ok(gate.y > 2 && !gate.splash, `south gate: ${JSON.stringify(gate)}`); assert.ok(ground.covered({ x: 0, y: 1.7, z: 79 }), 'in the south gate');
+  assert.equal(ground.lands(9999, 0), null);
+});
+const beds = await waterBeds(ground.grid); const wetAt = (x, z) => beds.data[(Math.floor((z - beds.z0) / beds.cell) * beds.nx + Math.floor((x - beds.x0) / beds.cell)) * 2];
+t('puddles lie on level open ground, not under roofs or on stairs', () => {
+  assert.ok(wetAt(0, 20) > 0 && wetAt(0, 62) > 0, 'before the arena and on the plaza'); assert.equal(wetAt(0, 79), 0, 'in the south gate');
+  const { nx, nz, floor, cap } = ground.grid; let open = 0; let wet = 0;
+  for (let c = 1; c < nx * nz - 1; c++) {
+    if (floor[c] === -32768 || (cap[c] !== -32768 && cap[c] !== 32767)) assert.equal(beds.data[c * 2], 0); else { open += 1; if (beds.data[c * 2]) wet += 1; }
+    if (floor[c] !== -32768 && floor[c + 1] !== -32768 && Math.abs(floor[c + 1] - floor[c]) > 10) assert.equal(beds.data[c * 2], 0, 'a step');
+  }
+  assert.ok(wet / open > 0.5 && wet < open, `${wet} of ${open}`);
 });
 console.log(`${n} tests passed`);

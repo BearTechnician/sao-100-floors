@@ -27,7 +27,7 @@ The notes below name scripts by file name only; look for them here:
 
 | Folder | What is in it |
 |---|---|
-| top level | pages, `floor31-game.js`, `world-engine.js`, `world-data.js`, `villagers.js`, `walk-ground.js`, `sky.js`, `sword-skills.js`, `links.js`, `blockout-loader.js`, their data and map pictures |
+| top level | pages, `floor31-game.js`, `world-engine.js`, `world-data.js`, `villagers.js`, `walk-ground.js`, `sky.js`, `rain.js`, `pools.js`, `sword-skills.js`, `links.js`, `blockout-loader.js`, their data and map pictures |
 | `assets/architecture/` | houses, inn, shops, arena, market, gates, citadel, drawbridge, ruin, with the shared `building-kit.js` and `stonework.js` |
 | `assets/landscape/` | citadel island and lake, river, mine valley, outskirts, waysides, farm models |
 | `assets/vegetation/` | conifers and forest floor |
@@ -184,6 +184,9 @@ Each link joins two map markers and works both ways. `kind`: `walk`, `door` (a f
 ## 共用系統 / shared systems
 
 - 天空 (S04, `docs/shared/sky`): `sky.js` uses the clock, sun, moon, stars and clouds of the whole tower. The floor only adds its three weathers (`WEATHER_PRESETS` in `world-data.js`: tint, own clouds, fog) and the steel. Players always have the tower clock (JST), so it can be night on the page; the buttons Live / Day / Dusk / Night are for the view from above only and end with LINK START. By night a little extra light stays so that one finds the way.
+- 小雨 (S04, `docs/shared/near-weather/`): `rain.js` 接共用近景雨絲與共用天空的雨。本層另加濕潤地面，以及玩家步行時依 `walk-ground.bin` 停在屋頂、落地濺水的雨滴。室內不下雨，材質也是乾的。
+  The shared drops fade while the camera is under a roof; our own drops (`createShower`) ask `lands(x, z)` where they end, so one can stand in a gateway and see it rain outside. No sound yet.
+  積水 `pools.js`：下雨約 10 秒後石縫先積水，約 30 秒後出現水窪，80 秒滿；雨停後 150 秒乾。`waterBeds()`（`walk-ground.js`）由 `walk-ground.bin` 算出哪裡能積水：露天、平坦、低處與牆腳較多；屋簷下、坡和樓梯沒有。水面映天色，遇牆轉暗（沿高度格走幾步，不是真的鏡面，照不出人物）。It is drawn inside the ground materials, no extra draw calls. New ground materials have to be named in `GROUND`.
 - 技能 (S11, `docs/demos/floor-001/palette.js`, `practice.js`): quick bar, keys and practice page are those of floor 1 and are kept for all floors in the browser. `index.html` must import `palette.js` with the same `?v=` as `practice.js`, or there are two bars (tested).
 - 動作與劍光 (`docs/shared/avatar`, `docs/shared/sword-trail`): `sword-skills.js` plays the shared movements and draws the trail along the blade. Nothing takes damage: there are no fights on this page.
 - 狀態 (S36, `docs/shared/status-hud`; HP from `docs/shared/stats`): place, level, HP, objective, skill name. HP stays full.

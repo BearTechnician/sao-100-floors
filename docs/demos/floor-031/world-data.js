@@ -28,6 +28,14 @@ export const WEATHER_PRESETS = {
       fog: { density: 0.0014, horizonHaze: 0.3 }, clouds: { coverage: 0.36, density: 0.85, speed: 0.4, altitudeM: 1600, windDeg: 0 },
     },
   },
+  light_rain: {
+    label: '小雨 Rain', haze: 0.45, mistOpacity: 0.6, rain: 0.7,      // rain: strength of the drops near the camera, see rain.js
+    sky: {
+      atmosphere: { exposure: 0.82, gradient: { mix: 0.72, day: { zenith: '#6b7f8c', horizon: '#aab8bf' }, dusk: { zenith: '#48506a', horizon: '#b8958a' }, night: { zenith: '#0c1523', horizon: '#25323f' } } },
+      fog: { density: 0.003, horizonHaze: 0.6 }, clouds: { coverage: 0.97, density: 0.95, speed: 0.8, altitudeM: 1100, windDeg: 0 },
+      weather: { type: 'rain', intensity: 0.6 },
+    },
+  },
   deep_mist: {
     label: '深霧 Mist', haze: 1, mistOpacity: 0.88,
     sky: {
