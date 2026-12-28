@@ -33,8 +33,8 @@ export function paintMarks(ctx, view, size, marks, { blocked = [], ink = INK, ch
   const words = size.width < 420 ? 13 : 14;
   const waiting = []; // 先畫完所有標記、佔住位置，再放名字
 
-  // 比例尺與北方
-  const bar = scaleBar(at.k), bx = 16, by = size.height - 14;
+  // 北方與比例尺
+  const bar = scaleBar(at.k), bx = 56, by = 40; // 放在上方，下方留給按鈕
   const barBox = { x0: bx - 6, y0: by - 24, x1: bx + bar.width + 6, y1: by + 6 };
   ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   for (const [w, c] of [[5, C.dark], [2, C.edge]]) {
