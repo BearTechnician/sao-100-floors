@@ -155,6 +155,14 @@ await test('燈籠花、石頭、導板與拉桿的模型零件齊全', () => {
   for (const n of ['rock_large', 'rock_medium', 'rock_small', 'lantern_flower', 'lantern_flower_far']) assert.ok(names('field-props.glb').includes(n), n);
   for (const n of ['guide_plate', 'guide_plate_turn', 'return_lever', 'return_lever_arm']) assert.ok(names('sluice-gear.glb').includes(n), n);
 });
+await test('任務藍花放大的只有花鈴：兩段三角面都掛在莖上，不含葉子', () => {
+  const buf = readFileSync(join(DIR, 'models', 'props', 'field-props.glb')), n = buf.readUInt32LE(12), j = JSON.parse(buf.subarray(20, 20 + n)), bin = buf.subarray(28 + n);
+  const p = j.meshes[j.nodes.find((q) => q.name === 'lantern_flower').mesh].primitives[0], at = (i) => { const a = j.accessors[i], v = j.bufferViews[a.bufferView]; return (v.byteOffset || 0) + (a.byteOffset || 0); };
+  const src = readFileSync(join(DIR, 'lantern-flowers.js'), 'utf8'), bells = JSON.parse(src.match(/BELLS = (\[\[.*?\]\])/)[1]), pos = at(p.attributes.POSITION), idx = at(p.indices), stride = j.bufferViews[j.accessors[p.attributes.POSITION].bufferView].byteStride || 12;
+  const low = Array.from({ length: j.accessors[p.indices].count / 3 }, (_, t) => Math.min(...[0, 1, 2].map((k) => bin.readFloatLE(pos + bin.readUInt16LE(idx + (t * 3 + k) * 2) * stride + 4))));
+  for (const [a, b] of bells) assert.ok(low.slice(a, b).every((y) => y > 0.6), `${a}-${b}`);
+  assert.ok(low.slice(bells[1][1]).every((y) => y < 0.6));
+});
 await test('建築有 COL_* 碰撞盒與 P_* 互動點；魔物與 Boss 動作齊全', () => {
   for (const b of ['gate', 'shop', 'inn', 'house-a', 'house-b', 'grotto', 'bridge', 'stele']) {
     const names = glbJson(join(DIR, 'models', `bld_${b}.glb`)).nodes.map((n) => n.name);

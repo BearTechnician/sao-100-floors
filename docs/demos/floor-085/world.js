@@ -285,8 +285,8 @@ const zones = buildZones(scene, collider);
 const cave = buildCave(scene, collider, env.ground);
 solidify(scene, collider, blds.placed.filter((b) => b.kind !== 'grotto'), () => new T.Matrix4()); // 魔物擺放之前
 const flowers = new LanternFlowers(scene, field, lowSpec, collider);
-pieces.push({ at: [QSPOTS.flowers.x, QSPOTS.flowers.y], r: 90, list: [...flowers.quest.flowers, ...flowers.quest.slope] });
-for (const m of [...flowers.quest.flowers, ...flowers.quest.slope]) GRASS_HOLES.push([m.position.x, -m.position.z, 1.6]);
+pieces.push({ at: [QSPOTS.flowers.x, QSPOTS.flowers.y], r: 90, list: flowers.quest.all });
+for (const [x, y] of flowers.quest.holes) GRASS_HOLES.push([x, y, 1.6]);
 // 湖畔夜晚螢火：岸邊低空漂浮的月光色光點（一組 Points，頂點著色器飄動，HDR 色供泛光）
 const flies = (() => {
   const pts = [], r = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(4242);
@@ -446,8 +446,8 @@ for (const n of [...Object.values(story.npcs), ...story.folk]) lightPeople(n.g);
 const townsfolk = createTownsfolk({ scene, camera, glb, collider, ground: groundAt, low: lowSpec, shown: () => !photo?.busy });
 const standing = [...Object.values(story.npcs), ...story.folk].map((n) => ({ get x() { return n.g.position.x; }, get y() { return -n.g.position.z; } }));
 const weather = createWeather({ scene, camera, low: lowSpec, want: params.get('weather') });
-// 目前任務目標的暖色描邊（共用 outline，和第 24 層相同）：機關房的導板與拉桿，和湖畔的四株藍花。花莖細，線也細，才不會蓋住整朵
-const goalGlow = createTargetOutline(T, mergeVertices, { plate: [story.sl.plate], lever: [story.sl.arm] }), flowerGlow = createTargetOutline(T, mergeVertices, flowers.quest, { width: lowSpec ? 1 : 2 });
+// 目前任務目標的暖色描邊（共用 outline，和第 24 層相同）：機關房的導板與拉桿，和湖畔的四株藍花。花用淡藍白的細線，只描花鈴，遠看才是藍花
+const goalGlow = createTargetOutline(T, mergeVertices, { plate: [story.sl.plate], lever: [story.sl.arm] }), flowerGlow = createTargetOutline(T, mergeVertices, flowers.quest.bells, { color: 0xd8f0ff, width: lowSpec ? 1 : 2 });
 const sfx = new Sfx(music);
 startSound(music, sfx);
 fight.sfx = sfx; story.sfx = sfx;

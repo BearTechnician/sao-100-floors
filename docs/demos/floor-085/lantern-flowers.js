@@ -1,6 +1,7 @@
 // 燈籠花（湖岸、霧林道、任務用的四株）與田野石頭的模型。
 // 花照真實大小（最高約 1.1 公尺），三到五株一叢；走近用細模，遠處換 29 面的遠景版，兩者交接處抖動淡入淡出。
 import * as T from '../floor-041/three.module.min.js';
+import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
 import { glb } from './glb.js';
 import { glowTexture } from './kit.js';
 import { NODES, LAKE, ROUTE, WATER_LEVEL, lanternSpots, rng, routeDist, signedDist, walkable } from './data.js';
@@ -11,7 +12,7 @@ import { treeFade } from './dress.js';
 export const fieldFile = './models/props/field-props.glb';
 // 舊套件的石頭名稱對到新模型：擺放位置不變
 const ROCKS = { rock_boulder: 'rock_large', rock_mossy: 'rock_large', rock_slab: 'rock_medium', rock_cluster: 'rock_small' };
-const GLOW = { day: 0.05, night: 2.4 };
+const GLOW = { day: 0.05, night: 2.4 }, GOAL = 2.2;
 
 /** 石頭放進環境套件，回傳燈籠花的兩種模型與材質 */
 export async function loadField(env) {
@@ -66,14 +67,14 @@ export class LanternFlowers {
       im.name = `lantern-flower-${close ? 'near' : 'far'}`; im.count = 0; im.frustumCulled = false; im.receiveShadow = true; scene.add(im); return im;
     };
     this.meshes = [make(field.near, true), make(field.far, false)];
-    this.quest = questFlowers(scene, field);
+    this.quest = questFlowers(scene, field, lowSpec);
     this.mats = this.meshes.map((m) => m.material);
     this.reflect = reflections(scene, this.spots);
     this.last = new T.Vector3(1e9, 0, 0); this.dir = new T.Vector3(); this.frustum = new T.Frustum(); this.pm = new T.Matrix4(); this.ball = new T.Sphere();
   }
   set night(on) { this.lit = on; for (const m of this.mats) m.emissiveIntensity = on ? GLOW.night : GLOW.day; this.reflect.material.opacity = on ? 0.6 : 0; }
   // 目前要看的那幾株白天也亮，並慢慢明暗起伏；其餘照日夜
-  point(id, t) { for (const [k, list] of Object.entries(this.quest)) for (const m of list) m.material.emissiveIntensity = k === id ? 2.4 + Math.sin(t * 3) * 0.8 : this.lit ? GLOW.night : GLOW.day; }
+  point(id, t) { for (const [k, list] of Object.entries(this.quest.bells)) for (const m of list) m.material.emissiveIntensity = k === id ? GOAL + Math.sin(t * 3) * 0.6 : this.lit ? GLOW.night : GLOW.day; }
   // 和樹一樣：鏡頭移動 1.5 公尺或轉向才重排，只排看得到的
   update(camera, limit) {
     this.uni.cam.value.copy(camera.position);
@@ -95,19 +96,28 @@ export class LanternFlowers {
   }
 }
 
-// 任務要看的藍花：草坡上直立的三株，和坡頂斜向水面的一株。一直用細模，輪到它當目標時會亮起來
-function questFlowers(scene, field) {
-  const mats = { flowers: field.mat.clone(), slope: field.mat.clone() };
-  const one = (id, dx, dy, size, ry, lean = 0) => {
-    const at = SPOTS[id], m = new T.Mesh(field.near, mats[id]), x = at.x + dx, y = at.y + dy;
-    m.position.set(x, terrainAt(x, y) - 0.02, -y); m.scale.setScalar(size); m.name = 'lantern-flower-quest'; m.receiveShadow = true;
-    m.quaternion.setFromAxisAngle(new T.Vector3(0, 0, 1), -lean).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ry));
-    scene.add(m); return m;
+// 任務要看的藍花：草坡上三小叢，和坡頂斜向水面的一小叢，每叢兩三株。
+// 莖葉和別的花一樣；花鈴另外成一個網格，放大、染成藍色，輪到它當目標時會亮起來，描邊也只描花鈴
+export const BELLS = [[66, 134], [134, 181]]; // 細模裡主鈴、副鈴的三角面範圍
+const HANG = [[-0.24, 0.95, 0.13], [0.26, 0.8, 0.075]], BIGGER = 1.55; // 花鈴從掛著的地方往下放大
+const SPRAY = [[0, 0, 1.05, 0], [0.24, 0.16, 0.86, 2.1], [-0.2, 0.26, 0.72, 4.0]];
+const BLUE = { map: '#6cb4ff', glow: '#2f86ff' };
+const pick = (geo, ranges) => { const g = new T.BufferGeometry(), idx = []; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k].clone()); for (const [a, b] of ranges) for (let i = a * 3; i < b * 3; i++) idx.push(geo.index.getX(i)); g.setIndex(idx); return g.toNonIndexed(); };
+function questFlowers(scene, field, lowSpec) {
+  const stems = pick(field.near, [[0, BELLS[0][0]], [BELLS[1][1], field.near.index.count / 3]]);
+  const bells = mergeGeometries(BELLS.map((r, i) => { const [x, y, z] = HANG[i]; return pick(field.near, [r]).translate(-x, -y, -z).scale(BIGGER, BIGGER, BIGGER).translate(x, y, z); }));
+  const group = (id, tufts, lean = 0) => {
+    const at = SPOTS[id], h = terrainAt(at.x, at.y), parts = [[], []], m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), tilt = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), -lean);
+    for (const [dx, dy, size, ry] of tufts) for (const [u, v, s, turn] of SPRAY.slice(0, lowSpec ? 2 : 3)) {
+      const x = dx + u, y = dy + v;
+      m4.compose(new T.Vector3(x, terrainAt(at.x + x, at.y + y) - 0.02 - h, -y), tilt.clone().multiply(q.setFromAxisAngle(up, ry + turn * 0.35)), new T.Vector3().setScalar(size * s));
+      parts[0].push(stems.clone().applyMatrix4(m4)); parts[1].push(bells.clone().applyMatrix4(m4));
+    }
+    const mat = field.mat.clone(); mat.color.set(BLUE.map); mat.emissive.set(BLUE.glow);
+    return parts.map((list, i) => { const m = new T.Mesh(mergeGeometries(list), i ? mat : field.mat); m.position.set(at.x, h, -at.y); m.name = i ? 'lantern-flower-bells' : 'lantern-flower-quest'; m.receiveShadow = true; scene.add(m); return m; });
   };
-  return {
-    flowers: [[-1.5, 1.2, 1, 0.4], [0.2, 2.2, 1.05, 0], [1.7, 1, 0.95, -0.5]].map((p) => one('flowers', ...p)),
-    slope: [one('slope', 0.6, 1.1, 1.05, 0, 0.6)],
-  };
+  const [grass, bloom] = group('flowers', [[-1.7, 1.2, 1, 0.4], [0.1, 2.3, 1.05, 0], [1.7, 1, 0.95, -0.5]]), [grass2, bloom2] = group('slope', [[0.6, 1.1, 1.05, 0]], 0.6);
+  return { bells: { flowers: [bloom], slope: [bloom2] }, all: [grass, bloom, grass2, bloom2], holes: [[-1.7, 1.2], [0.1, 2.3], [1.7, 1]].map(([x, y]) => [SPOTS.flowers.x + x, SPOTS.flowers.y + y]).concat([[SPOTS.slope.x + 0.6, SPOTS.slope.y + 1.1]]) };
 }
 
 // 水面倒影：離水 6 公尺內的花，以水面為鏡像放一串越遠越淡的光點（只在夜晚顯示）
