@@ -99,7 +99,7 @@ def check(b, base, w, h, shots):
     f = state()
     assert len(f["marks"]) == 9, f"{name}: whole floor shows {len(f['marks'])} nodes"
     names = apart(f, name + " whole")
-    assert len(names) >= 9, f"{name}: only {names} are named on the whole floor"
+    assert len(names) == 10, f"{name}: only {names} are named on the whole floor"
     snap("whole")
     for i in range(10):
         page.click(".fm-tools [aria-label=放大]")

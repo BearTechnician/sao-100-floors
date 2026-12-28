@@ -25,7 +25,7 @@ export function mapMarks({ player, yaw = 0, known, goals = [], points = [], line
 export function createMap(root, hud, world) {
   const map = createFloorMap({
     root, title: '全層地圖', listTitle: '傳送到走過的節點',
-    frame: { centre: C, reach: R, nearest: 110, around: 430 },
+    frame: { centre: C, reach: R, nearest: 110, around: 430, sides: { x: 14, y: 42 } },
     extent: [{ x: C.x - R, y: C.y }, { x: C.x + R, y: C.y }, { x: C.x, y: C.y - R }, { x: C.x, y: C.y + R }],
     base: (ctx, view, size) => paintSheet(ctx, view, size, world()),
     marks: () => mapMarks({ player: hud.player ?? { x: 0, y: 0 }, yaw: hud.yaw, known: hud.discovered, goals: hud.goals?.() ?? [], points: hud.pois?.() ?? [], line: hud.goalLine?.() ?? '' }),

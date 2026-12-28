@@ -4,6 +4,7 @@ import { HudLayout } from './hud-layout.js';
 import { wayTo } from './goals.js';
 import { createMap } from './floor-map.js';
 import { paintSheet } from './map-sheet.js';
+import { arrow } from '../../shared/floor-map/marks.js';
 
 const SCALE = 0.5; // 小地圖底圖每公尺幾個像素
 const SIZE = Math.ceil(FLOOR.radius * 2 * SCALE) + 20;
@@ -95,9 +96,7 @@ export class Hud {
       if (L > rim) { dx *= rim / L; dy *= rim / L; }
       diamond(g, half + dx, half + dy, 13, q.side);
     }
-    g.translate(half, half); g.rotate(yaw);
-    g.fillStyle = '#1aa0ff'; g.strokeStyle = '#fff'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(0, 3); g.lineTo(-6, 7); g.closePath(); g.fill(); g.stroke();
+    arrow(g, half, half, yaw, 13, '#1aa0ff', '#fff');
     g.restore();
     g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 3; g.beginPath(); g.arc(half, half, half - 2, 0, 7); g.stroke();
     g.fillStyle = '#fff'; g.font = 'bold 11px system-ui'; g.textAlign = 'center'; g.fillText('N', half, 12);

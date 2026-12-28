@@ -42,49 +42,51 @@ export function paintMarks(ctx, view, size, marks, { blocked = [], ink = INK, ch
   }
   text(ctx, `${bar.metres} m`, bx + bar.width / 2, by - 13, 12, C.edge);
   arrow(ctx, 24, 24, 0, 10, C.edge); text(ctx, '北', 24, 46, 13, C.edge);
-  fit.take(barBox); fit.take({ x0: 8, y0: 8, x1: 40, y1: 56 });
+  const north = { x0: 8, y0: 8, x1: 40, y1: 56 }, corners = [...blocked, barBox, north];
+  fit.take(barBox); fit.take(north);
+  // 邊緣上的箭頭不壓在按鈕與比例尺上：往畫面中間挪
+  const clearOf = (c) => { for (let i = 0; i < 40 && corners.some((b) => c[0] > b.x0 - 14 && c[0] < b.x1 + 14 && c[1] > b.y0 - 14 && c[1] < b.y1 + 14); i++) { c[0] += (size.width / 2 - c[0]) * 0.05; c[1] += (size.height / 2 - c[1]) * 0.05; } return c; };
 
   for (const p of marks.points ?? []) {
     const c = at(p); if (at.k < (p.from ?? 0) || !seen(c)) continue;
     ctx.beginPath(); ctx.arc(...c, 11, 0, 7); ctx.fillStyle = p.color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.dark; ctx.stroke();
     text(ctx, p.ch, c[0], c[1] + 0.5, 12);
-    fit.hold(...c, 24); waiting.push({ order: 3, c, clear: 12, text: p.name, size: words - 1, color: C.edge });
+    fit.hold(...c, 24); waiting.push({ order: 3, c, clear: 16, text: p.name, size: words - 1, color: C.edge });
   }
   for (const p of marks.places ?? []) {
-    const c = at(p), r = 13; if (!seen(c, r)) continue;
+    const c = at(p), r = at.k < 0.3 ? 10 : 13; // 看整層時縮小，才不會疊成一團
+    if (!seen(c, r)) continue;
     if (p.id === chosen) { ctx.beginPath(); ctx.arc(...c, r + 5, 0, 7); ctx.lineWidth = 4; ctx.strokeStyle = C.edge; ctx.stroke(); }
     ctx.beginPath(); ctx.arc(...c, r, 0, 7); ctx.fillStyle = p.found ? (p.color ?? C.found) : C.unknown; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = C.dark; ctx.stroke(); ctx.lineWidth = 1.5; ctx.strokeStyle = p.found ? C.light : '#c4ccca'; if (!p.found) ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
-    text(ctx, String(p.n), c[0], c[1] + 0.5, 14, p.found ? C.light : '#e3e8e6');
+    text(ctx, String(p.n), c[0], c[1] + 0.5, r > 10 ? 14 : 12, p.found ? C.light : '#e3e8e6');
     fit.hold(...c, r * 2 + 2); places.push({ id: p.id, x: c[0], y: c[1], r });
-    if (p.found) waiting.push({ order: 2, c, clear: r + 1, text: p.name, size: words, color: C.light });
+    if (p.found) waiting.push({ order: 2, c, clear: r + 4, text: p.name, size: words, color: C.light });
   }
   const goals = [...(marks.goals ?? [])].sort((a, b) => Boolean(b.side) - Boolean(a.side)); // 主線最後畫，在最上面
   for (const g of goals) {
     const col = g.side ? C.side : C.gold, away = marks.hero ? ` ${metres(marks.hero, g)}` : '', out = rimMark(view, g, size, 26);
-    const c = out ? [out.x, out.y] : at(g), order = g.side ? 1 : 0, label = `${g.text}${away}`;
+    const c = out ? clearOf([out.x, out.y]) : at(g), order = g.side ? 1 : 0, label = `${g.text}${away}`, ring = at.k < 0.3 ? 15 : 20;
     if (out) {
-      // 邊緣上的箭頭也不能壓在按鈕上：沿著邊往畫面中間挪
-      for (let i = 0; i < 40 && blocked.some((b) => c[0] > b.x0 - 14 && c[0] < b.x1 + 14 && c[1] > b.y0 - 14 && c[1] < b.y1 + 14); i++) { c[0] += (size.width / 2 - c[0]) * 0.05; c[1] += (size.height / 2 - c[1]) * 0.05; }
       arrow(ctx, ...c, out.angle, g.side ? 11 : 14, col); fit.hold(...c, 28);
     } else {
-      for (const [w, s] of [[7, C.dark], [3.5, col]]) { ctx.beginPath(); ctx.arc(...c, 20, 0, 7); ctx.lineWidth = w; ctx.strokeStyle = s; ctx.stroke(); }
-      const y = c[1] - 30; ctx.beginPath(); ctx.moveTo(c[0], y - 10); ctx.lineTo(c[0] + 8, y); ctx.lineTo(c[0], y + 10); ctx.lineTo(c[0] - 8, y); ctx.closePath();
+      for (const [w, s] of [[7, C.dark], [3.5, col]]) { ctx.beginPath(); ctx.arc(...c, ring, 0, 7); ctx.lineWidth = w; ctx.strokeStyle = s; ctx.stroke(); }
+      const y = c[1] - ring - 10; ctx.beginPath(); ctx.moveTo(c[0], y - 10); ctx.lineTo(c[0] + 8, y); ctx.lineTo(c[0], y + 10); ctx.lineTo(c[0] - 8, y); ctx.closePath();
       ctx.fillStyle = col; ctx.lineWidth = 3; ctx.strokeStyle = C.dark; ctx.stroke(); ctx.fill();
-      fit.hold(...c, 42); fit.hold(c[0], y, 20, 24);
+      fit.hold(...c, ring * 2 + 2); fit.hold(c[0], y, 20, 24);
     }
-    waiting.push({ order, c, clear: out ? 15 : 22, text: label, size: g.side ? words : words + 2, color: col });
+    waiting.push({ order, c, clear: out ? 18 : ring + 5, text: label, size: g.side ? words : words + 2, color: col });
   }
   let hero = null;
   if (marks.hero) {
-    const out = rimMark(view, marks.hero, size, 26), c = out ? [out.x, out.y] : at(marks.hero);
+    const out = rimMark(view, marks.hero, size, 26), c = out ? clearOf([out.x, out.y]) : at(marks.hero);
     hero = { x: c[0], y: c[1], inside: !out };
     if (out) arrow(ctx, ...c, out.angle, 11, C.hero, C.light);
     else {
       ctx.beginPath(); ctx.arc(...c, 19, 0, 7); ctx.fillStyle = 'rgba(26,160,255,.28)'; ctx.fill();
       arrow(ctx, ...c, marks.hero.angle ?? 0, 16, C.light, C.dark); arrow(ctx, ...c, marks.hero.angle ?? 0, 12, C.hero, C.light);
     }
-    fit.hold(...c, 32); if (out) waiting.push({ order: 1, c, clear: 14, text: '你', size: words, color: C.light });
+    fit.hold(...c, 32); if (out) waiting.push({ order: 1, c, clear: 19, text: '你', size: words, color: C.light });
   }
 
   waiting.sort((a, b) => a.order - b.order);
