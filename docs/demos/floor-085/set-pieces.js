@@ -1,7 +1,6 @@
 // 第五階段美術：各區重點場景（廣場花圃與雕紋台階、街道路緣與花籬、石廳、石窟入口峽谷、霧林道、光束）。
 // 依 art-target 各板的 P0／P1 清單；共用 dress.js 的環境套件與材質。
 import * as T from '../floor-041/three.module.min.js';
-import { SPOTS } from './quest.js';
 import { NODES, ROUTE, heightAt, rng, routeDist, nearestNode, caveDist } from './data.js';
 import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
 import { Instancer, nearSpot, mergeGeos, worldMaterial } from './dress.js';
