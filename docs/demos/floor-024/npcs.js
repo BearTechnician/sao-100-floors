@@ -3,6 +3,7 @@ import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { lightTownsfolk } from './people-light.js';
 import { createLightBodies, farFile, midFile } from './far-view.js';
 import { joined } from './joined.js';
+import { must } from './files.js';
 
 // The light twins of the people and heroes (far-view.js); main.js updates them once a frame.
 export const lightBodies = createLightBodies(T, file => getSmartGltfLoader().loadAsync(file), joined);
@@ -15,7 +16,7 @@ export function lighten(body, file, options) {
 }
 
 export async function loadProps(level) {
-  const { scene } = await getSmartGltfLoader().loadAsync(lodFile('./props.glb',level));
+  const { scene } = await must(lodFile('./props.glb',level));
   return (name, parent, position, yaw = 0) => {
     const source = scene.getObjectByName(name);
     if (!source) throw Error('道具不存在 ' + name);
@@ -31,7 +32,7 @@ export async function loadProps(level) {
 export const lodFile = (file, level) => level === 'laptop' ? file : file.replace(/\.glb$/, '_low.glb');
 
 export async function loadNpc(file, position, yaw) {
-  const { scene: model, animations } = await getSmartGltfLoader().loadAsync(file);
+  const { scene: model, animations } = await must(file);
   model.position.set(...position);
   model.rotation.y = yaw;
   lightTownsfolk(model);

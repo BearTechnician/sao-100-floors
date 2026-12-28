@@ -8,6 +8,7 @@ import { lit } from './winter-data.js';
 import { distant, smallCoarse } from './fewer.js';
 import { onlyFacing } from './in-view.js';
 import { seeThroughAll } from './see-through.js';
+import { later } from './files.js';
 
 const pieces = {wreath:'xmas_wreath',ribbon:'xmas_rail_ribbon',candle:'xmas_window_candle',icicle:'xmas_icicles',snowman:'xmas_snowman',gifts:'xmas_gifts'};
 const range = {laptop:{near:14,drop:55},phone:{near:0,drop:55}};
@@ -160,7 +161,7 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern, wal
     const laptop = !phone;
     if (laptop) names.push('xmas_fir','xmas_fir_mid',...Object.values(pieces));
     const models = Object.fromEntries(await Promise.all(names.map(async n => [n,await load(n)])));
-    if (!models.xmas_fir_low) { loading = false; return; }
+    if (!models.xmas_fir_low) { later(() => { loading = false; }); return; }
     const x = fir.center[0], z = -fir.center[1];
     tree = new T.Group();
     tree.position.set(x,height(x,z) ?? .8,z);
