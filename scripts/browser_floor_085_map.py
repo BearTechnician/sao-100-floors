@@ -135,6 +135,16 @@ def check(b, base, w, h, shots):
     assert page.locator('#travel [data-node=hall]').is_disabled() and page.locator('#travel [data-node=hall]').inner_text().endswith("尚未發現"), f"{name}: unknown node can be used"
     page.click(".fm-tools [aria-label=看整層]")
     assert "Boss 房" not in apart(state(), name), f"{name}: unknown node named"
+    if phone:  # 轉向：正中的點不變，關閉鈕仍完整
+        page.click(".fm-tools [aria-label=我的位置]")
+        s = state()
+        page.set_viewport_size({"width": h, "height": w})
+        page.wait_for_timeout(500)
+        t = state()
+        assert abs(t["x"] - s["x"]) + abs(t["y"] - s["y"]) < 1 and page.evaluate(WHOLE, "#closemap"), f"{name}: turned"
+        apart(t, name + " turned")
+        page.set_viewport_size({"width": w, "height": h})
+        page.wait_for_timeout(500)
     page.locator("#travel [data-node=passage]").click()
     page.wait_for_timeout(300)
     assert page.evaluate("!__f085.hud.open && Math.hypot(__f085.state.x - 100, __f085.state.y - 1120) < 20"), f"{name}: travel from the map"

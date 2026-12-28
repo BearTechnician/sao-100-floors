@@ -2,7 +2,7 @@
 .fm{--fm-back:#0d2029;--fm-panel:#14303a;--fm-line:#4c727a;--fm-ink:#f2f6ee;--fm-dim:#b9ccca;--fm-gold:#ffc23d;--fm-focus:#ffd27a;
   position:fixed;inset:0;z-index:var(--fm-z,20);display:none;box-sizing:border-box;color:var(--fm-ink);background:var(--fm-back);outline:none;
   padding:max(8px,var(--st,env(safe-area-inset-top,0px))) max(8px,var(--sr,env(safe-area-inset-right,0px))) max(8px,var(--sb,env(safe-area-inset-bottom,0px))) max(8px,var(--sl,env(safe-area-inset-left,0px)));
-  grid-template:"sheet head" auto "sheet goal" auto "sheet side" minmax(0,1fr)/minmax(0,1fr) clamp(236px,27vw,350px);gap:8px 12px;overscroll-behavior:contain;user-select:none;-webkit-user-select:none}
+  grid-template:"sheet head" auto "sheet goal" auto "sheet side" minmax(0,1fr)/minmax(0,1fr) clamp(236px,27vw,350px);gap:8px 12px;overscroll-behavior:contain;touch-action:none;user-select:none;-webkit-user-select:none}
 .fm.on{display:grid}
 .fm *{box-sizing:border-box}
 .fm-sheet{grid-area:sheet;position:relative;min-width:0;min-height:0;border-radius:12px;overflow:hidden;box-shadow:0 0 0 2px var(--fm-line)}

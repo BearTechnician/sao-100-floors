@@ -37,7 +37,7 @@ export function createFloorMap({ root, frame: rules, extent, base, marks, onTrav
   root.replaceChildren(head, goal, sheet, side);
 
   const ctx = canvas.getContext('2d'), back = document.createElement('canvas'), bctx = back.getContext('2d');
-  let view = null, drawn = null, chosen = null, raf = 0, settle = 0, last = { labels: [], places: [] }, before = null, now = null, stale = true;
+  let view = null, drawn = null, chosen = null, raf = 0, settle = 0, last = { labels: [], places: [] }, before = null, now = null, stale = true, shown = 1;
   const size = () => ({ width: canvas.clientWidth || 600, height: canvas.clientHeight || 400 });
   const widest = () => F.whole(extent, size()).span;
   const isOpen = () => root.classList.contains('on');
@@ -68,7 +68,7 @@ export function createFloorMap({ root, frame: rules, extent, base, marks, onTrav
     const w = drawn.span / view.span * s.width, h = w * drawn.big.height / drawn.big.width, k = s.width / view.span;
     ctx.setTransform(r, 0, 0, r, 0, 0);
     ctx.drawImage(back, s.width / 2 + (drawn.x - view.x) * k - w / 2, s.height / 2 - (drawn.y - view.y) * k - h / 2, w, h);
-    now ??= marks();
+    now ??= marks(); shown = s.width;
     last = paintMarks(ctx, view, s, now, { blocked: blocked(), ink, chosen });
     canvas.dataset.view = [view.x, view.y, view.span].map((v) => +v.toFixed(2)).join(' ');
   }
@@ -97,7 +97,7 @@ export function createFloorMap({ root, frame: rules, extent, base, marks, onTrav
     raf ||= requestAnimationFrame(() => draw());
   }
   function fill() {
-    now = marks(); goal.textContent = now.line ?? ''; goal.hidden = !now.line; buttons.goal.hidden = !now.goals?.length;
+    now = marks(); if (goal.textContent !== (now.line ?? '')) goal.textContent = now.line ?? ''; goal.hidden = !now.line; buttons.goal.hidden = !now.goals?.length;
     const focused = list.contains(document.activeElement) ? document.activeElement.dataset.place : null;
     list.replaceChildren(...(now.places ?? []).map((p) => {
       const b = make('button', '', '', { type: 'button', disabled: !p.can }); b.dataset.place = b.dataset.node = p.id; b.setAttribute('aria-pressed', String(p.id === chosen));
@@ -135,7 +135,8 @@ export function createFloorMap({ root, frame: rules, extent, base, marks, onTrav
     e.stopPropagation();
   });
   root.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
-  addEventListener('resize', () => { if (isOpen()) { stale = true; show(F.hold(view, widest())); } });
+  // 轉向或改變視窗大小：正中的點與放大程度不變
+  addEventListener('resize', () => { if (!isOpen()) return; const w = size().width; stale = true; show(F.hold({ ...view, span: view.span * w / shown }, widest())); shown = w; });
 
   return {
     open, close, zoom, pan, go, choose,
