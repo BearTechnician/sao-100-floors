@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { slide, footing } from '../docs/demos/floor-024/walk.js';
 import { createLand } from '../docs/demos/floor-024/land.js';
 import { createCity } from '../docs/demos/floor-024/city-map.js';
 import { mapData } from '../docs/demos/floor-024/map-state.js';
@@ -68,4 +69,16 @@ test('a bend between two climbing roads has no gap that holds the walker', () =>
   for (let u = -1.6; u <= 1.6; u += .1) for (let v = -.6; v <= .6; v += .05) assert.notEqual(land.stand(x+u,y+v,h),null,[u,v].map(n => n.toFixed(2)).join());
   const shut = createLand(mapData(read('data'),read('shapes'),new Set()),createCity(read('city')));
   assert.equal(shut.stand(x,y+1,h),null,'nobody walks on past the end while the next road is closed');
+});
+
+test('along either edge of the bend at the old sluice nobody is held, whichever way he goes', () => {
+  const ground = {city:createCity(read('city')),land}, held = [];
+  for (let x = -1.75; x <= 1.76; x += .05) for (const [way,from] of [[1,2379.8],[-1,2384]]) for (const lean of [-.3,0,.3]) {
+    const p = {x:x-(way < 0 ? .3 : 0),y:3,z:-from};
+    if (footing(ground)(p.x,p.z,3) === null) continue;
+    for (let i = 0; i < 400; i++) slide(p,lean*2.8/60,-way*2.8/60,ground);
+    // The control desk stands at the east edge.
+    if (way*(-p.z-from) < 6 && !(p.x > .4 && -p.z < 2379.5)) held.push([p.x,-p.z,way,lean].map(n => n.toFixed(2)).join());
+  }
+  assert.deepEqual(held,[]);
 });

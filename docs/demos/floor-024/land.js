@@ -128,9 +128,11 @@ export function createLand({places,routes}, city, fields = []) {
   }
   const shores = [...sides,...[...grades.map(g => ({outline:g.polygon,grade:g})),...islands.map(i => ({outline:i.outline}))].flatMap(({outline,grade}) => outline.map((a,i) => {
     const b = outline[(i+1)%outline.length], length = Math.hypot(b[0]-a[0],b[1]-a[1]);
-    return {a,b,ux:(b[0]-a[0])/length,uy:(b[1]-a[1])/length,grade};
+    // The two ends of a climbing road: where another begins there it is no edge.
+    return {a,b,ux:(b[0]-a[0])/length,uy:(b[1]-a[1])/length,grade,end:Boolean(grade) && (i+1)%(outline.length/2) === 0};
   }))];
 
+  const walkable = (x,y) => gradeOn(x,y) || ground(x,y) || Boolean(under(x,y));
   return {
     islands, roads, grades, stops, decks, sides, solids, clearance, bump,
     props:[...props,...fields.flatMap(f => f.props)],
@@ -146,7 +148,7 @@ export function createLand({places,routes}, city, fields = []) {
       }
       if (gradeOn(x,y)) {
         const h = grade(x,y,from);
-        if (h !== null && reach.every(([dx,dy]) => gradeOn(x+dx,y+dy) || ground(x+dx,y+dy) || under(x+dx,y+dy))) return h;
+        if (h !== null && !blocked(x,y) && reach.every(([dx,dy]) => gradeOn(x+dx,y+dy) || ground(x+dx,y+dy) || under(x+dx,y+dy))) return h;
       }
       const h = level+bump(x,y);
       if (!on(x,y) || Math.abs(h-from) > .35 || city?.blocked(x,y)) return null;
@@ -155,13 +157,14 @@ export function createLand({places,routes}, city, fields = []) {
     },
     // Direction of the nearest open side.
     along(x, y) {
-      const own = under(x,y);
-      if (own) return own.along(x,y);
+      const own = under(x,y), road = own && grades.find(g => g.open && inside([x,y],g.polygon));
+      // Where only a climbing road carries him, although a ground of its own begins there, it is the edge of the road that holds him.
+      if (own && !(road && own.stand(x,y,road.heightAt(x,y)) === null)) return own.along(x,y);
       let best = Infinity, side;
       for (const s of shores) {
         if (s.grade && !s.grade.open) continue;
         const gap = distanceToLine([x,y],[s.a,s.b]);
-        if (gap < best) { best = gap; side = s; }
+        if (gap < best && !(s.end && walkable((s.a[0]+s.b[0])/2+s.uy*.2,(s.a[1]+s.b[1])/2-s.ux*.2))) { best = gap; side = s; }
       }
       // A solid nearer than any side is slid around, so a walker aimed at the middle of a small one goes by.
       let near = null, nearest = best;
@@ -170,9 +173,10 @@ export function createLand({places,routes}, city, fields = []) {
         if (gap < nearest) { nearest = gap; near = s; }
       }
       if (near) {
-        if (near.length) { const turn = (near.rot ?? 0)*Math.PI/180; return [Math.cos(turn),Math.sin(turn),true]; }
-        const away = Math.hypot(x-near.center[0],y-near.center[1]) || 1;
-        return [-(y-near.center[1])/away,(x-near.center[0])/away,true];
+        // Round its middle, or round the nearest point of the middle line of a long one: along its side and round its ends.
+        const turn = (near.rot ?? 0)*Math.PI/180, ux = Math.cos(turn), uy = Math.sin(turn), half = near.length ? near.length/2-near.radius : 0;
+        const s = Math.max(-half,Math.min(half,(x-near.center[0])*ux+(y-near.center[1])*uy)), dx = x-near.center[0]-ux*s, dy = y-near.center[1]-uy*s, away = Math.hypot(dx,dy) || 1;
+        return [-dy/away,dx/away,true];
       }
       return side && [side.ux,side.uy];
     },
