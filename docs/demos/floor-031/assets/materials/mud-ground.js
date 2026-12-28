@@ -164,13 +164,19 @@ export function createMudGround({ spots, lanes }, river) {
     return best;
   };
   for (const s of spots) { const key = `${Math.floor(s.x / 12)},${Math.floor(s.z / 12)}`; cells.set(key, [...(cells.get(key) ?? []), s]); }
+  // the box in which a road can show at all: its widest half width is 0.86 + 0.4 of `half`, and it fades out at 1.45 of that
+  const roads = ROADS.map((road) => {
+    const xs = road.points.map(([x]) => x); const zs = road.points.map(([, z]) => z); const reach = road.half * 1.26 * 1.45 + 0.01;
+    return { ...road, x0: Math.min(...xs) - reach, x1: Math.max(...xs) + reach, z0: Math.min(...zs) - reach, z1: Math.max(...zs) + reach };
+  });
   // cover, trodden, wet, place across the road
   const read = (x, z) => {
     const ragged = (lumps(x * 0.16, z * 0.16) - 0.5) * 5 + (lumps(x * 0.5, z * 0.5, 3) - 0.5) * 2;
     const house = smooth(9.5, 4.5, near(x, z) + ragged);
     let cover = house; let worn = 0; let wet = house * 0.42; let across = 9;
     if (house > 0) for (const lane of lanes) { const d = toRoad(lane, x, z); if (d < 2.4) { const k = smooth(2.4, 0.4, d); worn = Math.max(worn, k * 0.7); wet = Math.max(wet, 0.42 + k * 0.4); } }
-    for (const road of ROADS) {
+    for (const road of roads) {
+      if (x < road.x0 || x > road.x1 || z < road.z0 || z > road.z1) continue;
       const d = toRoad(road.points, x, z); const half = road.half * (0.86 + lumps(x * 0.2, z * 0.2, 5) * 0.4);
       const k = smooth(half * 1.45, half * 0.6, d);
       if (k <= 0) continue;

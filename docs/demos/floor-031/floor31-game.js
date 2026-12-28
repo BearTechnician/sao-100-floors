@@ -116,6 +116,7 @@ export async function startFloor31Game(viewer, {
   let busy = false;              // walking through a door
   const look = { yaw: 0, pitch: 0.16, distance: CAMERA.outdoors };
   let heading = Math.PI;         // the way the player faces: 0 = +Z (south), PI = north; the camera at yaw 0 stands south of them
+  await viewer.prepare(player);
   viewer.getScene().add(player, play.stage);
 
   const movement = new Set();

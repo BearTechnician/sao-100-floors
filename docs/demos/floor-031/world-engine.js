@@ -363,6 +363,8 @@ function createPixelBudget(apply) {
   };
 }
 
+const TOWN_LAMPS = 4;       // point lights outdoors, see warmLight in building-kit.js and teleport-gate.js; a wrong number only makes the first start slower
+
 export function startFloor31Viewer(canvas, ui = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const budget = createPixelBudget(() => renderer.setPixelRatio(budget.ratio()));
@@ -409,6 +411,10 @@ export function startFloor31Viewer(canvas, ui = {}) {
   const rim = new THREE.DirectionalLight(0x7ca6c8, 0.45);
   rim.position.set(-130, 50, -110);
   scene.add(rim);
+
+  // The shaders depend on the number of lamps. The sky makes its own while the town still loads, so unlit ones stand here for those of the town.
+  const lampsToCome = Array.from({ length: TOWN_LAMPS }, () => new THREE.PointLight(0x000000, 0));
+  scene.add(...lampsToCome);
 
   const timer = new THREE.Timer();
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -532,6 +538,29 @@ export function startFloor31Viewer(canvas, ui = {}) {
     return true;
   }
 
+  /**
+   * Make the shaders of `object` in the background, exactly as the town will use them, before it is drawn for the first time. Drawing it
+   * at once makes them one after the other, and the page stands still meanwhile.
+   */
+  function prepare(object) {
+    const own = scene.environment;
+    if (!own && floorSky.sky.quality.envSize) scene.environment = roomLight.texture;   // stands for the reflections of the sky, which come later: same size, same shaders
+    try { return renderer.compileAsync(object, camera, scene).catch(() => {}); } finally { scene.environment = own; }
+  }
+  // The town is drawn once its shaders and the sky with its reflections are there; without the reflections every surface would be made twice.
+  let preparing = false;
+  async function prepareTown() {
+    preparing = true;
+    try {
+      floorSky.sky.setEnvironment(true);
+      const parts = scene.children.filter((part) => part !== floorSky.sky.group && !part.isLight);   // the sky makes its own
+      await Promise.all([floorSky.sky.precompile(), ...parts.map(prepare)]);
+      for (const end = performance.now() + 4000; !disposed && !scene.environment && floorSky.sky.quality.envSize && performance.now() < end;) await new Promise((done) => setTimeout(done, 16));
+    } catch (error) { console.warn('Floor 31 shaders were not prepared; they are made when first drawn.', error); }
+    preparing = false;
+    budget.reset();
+  }
+
   // Overview frames the town and citadel, not the 460 m grass apron around them.
   function frameModel() {
     if (!modelRoot || !blockout || !controls.enabled) return false; // the walking player owns the camera
@@ -606,12 +635,14 @@ export function startFloor31Viewer(canvas, ui = {}) {
   // The town works without its people, so a failed download only leaves a warning.
   function addVillagers(townRoot, contract) {
     const { baked, shown } = townPeople(contract);
-    return createVillagers(shown).then((crowd) => {
+    return createVillagers(shown).then(async (crowd) => {
       if (disposed) {
         disposeObjectResources(crowd.group);
         crowd.dispose();
         return;
       }
+      await prepare(crowd.group);
+      if (disposed) return;
       villagers = crowd; for (const zone of away) crowd.setZoneVisible(zone, false);
       clearBakedColumns(townRoot, 'fabric', baked.map(({ x, y, z }) => ({ x, y, z, radius: 0.24, height: 1.76 })));
       crowd.group.visible = sunSpot === 'town' || sunSpot === 'all';
@@ -655,13 +686,14 @@ export function startFloor31Viewer(canvas, ui = {}) {
       islandRock = scene.getObjectByName('island_rock');
       litter = scene.getObjectByName('forest_litter');
       mist = createMist(fog.color); scene.add(mist);
+      scene.remove(...lampsToCome);
       addVillagers(root, contract);
       root.traverse((part) => { if (part.isMesh && part.geometry.index?.count === 0) part.visible = false; });   // built anew by placeBuildings; an empty mesh still costs draw calls
       if (!(ui.initialFocus && focusLandmark(ui.initialFocus))) frameModel();
       rain.prepare(scene);
       setWeather(activeWeather);
       if (ui.onReady) ui.onReady({ landmarks: landmarks(contract), links: contract.data.links, place });
-      resolveReady({ contract: contract.data });
+      prepareTown().then(() => resolveReady({ contract: contract.data }));
     },
     (error) => {
       if (!disposed) reportLoadError(error);
@@ -696,7 +728,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
     rafId = requestAnimationFrame(animate);
     timer.update(timestamp);
     const dt = Math.min(timer.getDelta(), 0.05);
-    if (!document.hidden) budget.sample(timestamp);
+    if (!document.hidden && modelRoot && !preparing) budget.sample(timestamp);   // the pauses of loading say nothing about the speed of the computer
     if (controls.enabled) controls.update(dt);
     if (interior) {
       if (warming) return;
@@ -711,6 +743,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
       return;
     }
     updateSky(dt);
+    if (preparing) return;   // the sky drawn last stays on the screen
     rain.update(dt);
     gate?.update(dt);
     smoke?.update(camera, dt);
@@ -756,7 +789,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
 
   window.addEventListener('pagehide', dispose);
   return {
-    ready,
+    ready, prepare,
     frameModel,
     focusLandmark,
     hasInterior,
