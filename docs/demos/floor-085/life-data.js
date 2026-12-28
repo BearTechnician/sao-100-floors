@@ -421,7 +421,7 @@ export const LIFE_DATA = {
    "rarity": "common",
    "hardness": 0.4,
    "cracks": 2,
-   "drift": 25,
+   "drift": 50,
    "hits": 3,
    "site": "入口灰綠砂岩",
    "cue": "淡綠晶粒聚在層縫下緣，輕敲鬆動的砂層。"
@@ -433,7 +433,7 @@ export const LIFE_DATA = {
    "rarity": "common",
    "hardness": 0.4,
    "cracks": 2,
-   "drift": 25,
+   "drift": 50,
    "hits": 3,
    "site": "機關房退水石脊",
    "cue": "藍黑礦線像魚脊，沿兩側細刺交替落鎬。"
@@ -445,7 +445,7 @@ export const LIFE_DATA = {
    "rarity": "uncommon",
    "hardness": 0.55,
    "cracks": 3,
-   "drift": 35,
+   "drift": 45,
    "hits": 3,
    "site": "藍白通道片岩",
    "cue": "兩面晶片夾著乳白薄層，從露出的頁角輕叩。"
@@ -457,7 +457,7 @@ export const LIFE_DATA = {
    "rarity": "uncommon",
    "hardness": 0.55,
    "cracks": 3,
-   "drift": 35,
+   "drift": 45,
    "hits": 3,
    "site": "旁槽上方乾岩帶",
    "cue": "彎曲銅紋交成兩個圈，對準圈外的暗色裂口。"
@@ -469,7 +469,7 @@ export const LIFE_DATA = {
    "rarity": "rare",
    "hardness": 0.7,
    "cracks": 3,
-   "drift": 45,
+   "drift": 60,
    "hits": 3,
    "site": "回程桿旁石英脈",
    "cue": "水藍晶針從同一點散開，避開針尖敲下整塊底岩。"
