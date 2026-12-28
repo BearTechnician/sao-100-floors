@@ -82,10 +82,13 @@ function convert(src, cache) {
   return m;
 }
 
+const partFile = (p, lowSpec) => `./models/cliff/${p}${lowSpec ? '_low' : ''}.glb`, gateFile = (lowSpec) => `./models/grotto-gate-kit${lowSpec ? '_low' : ''}.glb`;
+export const cliffFiles = (lowSpec) => [...PARTS.map((p) => partFile(p, lowSpec)), gateFile(lowSpec)];
+
 export async function loadCliffKit(lowSpec) {
-  const loader = glb, suf = lowSpec ? '_low' : '', kit = {}, cache = new Map();
+  const kit = {}, cache = new Map();
   await Promise.all(PARTS.map(async (p) => {
-    const g = await loader.loadAsync(`./models/cliff/${p}${suf}.glb`);
+    const g = await glb.loadAsync(partFile(p, lowSpec));
     g.scene.updateMatrixWorld(true);
     const subs = [];
     g.scene.traverse((o) => {
@@ -148,7 +151,7 @@ function chain(P, path, s0, s1, faceSign, r, { scale = 1.6, types, base, col }) 
 // 擺放來自 grotto-gate-data.js（地形提案版）；同 instanceGroup 合成 InstancedMesh；手機用 _low 並略過 mobile=0 的件。
 // 舊瀑布與水晶保留，改貼新牆面（reanchor）。
 export async function loadGateKit(lowSpec, cache) {
-  const g = await glb.loadAsync(`./models/grotto-gate-kit${lowSpec ? '_low' : ''}.glb`);
+  const g = await glb.loadAsync(gateFile(lowSpec));
   const kit = {};
   for (const root of g.scene.children) {
     root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.scale.set(1, 1, 1); root.updateMatrixWorld(true);

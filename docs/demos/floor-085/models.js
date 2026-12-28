@@ -16,15 +16,12 @@ export const BUILDINGS = ['gate', 'stele', 'shop', 'inn', 'house-a', 'house-b', 
 export const FOES = ['treefolk', 'mushroom', 'crab'];
 export const FOE_MODEL = { freshcrab: 'crab' }; // R28：鮮蟹借毒蟹模型，另上色
 
-export async function loadModels(lowSpec, onProgress) {
-  const loader = glb, suf = lowSpec ? '_low' : '';
-  const files = [...BUILDINGS.map((b) => `bld_${b}`), ...FOES.map((f) => `foe_${f}`), 'boss_trihead'];
+const FILES = [...BUILDINGS.map((b) => `bld_${b}`), ...FOES.map((f) => `foe_${f}`), 'boss_trihead'], pathOf = (f, lowSpec) => `./models/${f}${lowSpec ? '_low' : ''}.glb`;
+export const modelFiles = (lowSpec) => FILES.map((f) => pathOf(f, lowSpec));
+
+export async function loadModels(lowSpec) {
   const out = {};
-  let done = 0;
-  await Promise.all(files.map(async (f) => {
-    out[f] = await loader.loadAsync(`./models/${f}${suf}.glb`);
-    onProgress?.(++done, files.length);
-  }));
+  await Promise.all(FILES.map(async (f) => { out[f] = await glb.loadAsync(pathOf(f, lowSpec)); }));
   shareTextures(BUILDINGS.map((b) => out[`bld_${b}`].scene), (m, slot) => slot); // 八種建築是同一張貼圖
   return out;
 }

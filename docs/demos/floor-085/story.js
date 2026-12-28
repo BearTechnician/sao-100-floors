@@ -14,9 +14,11 @@ const $ = (id) => document.getElementById(id);
 const node = (id) => NODES.find((n) => n.id === id);
 
 // 第 85 層專屬 NPC 模型（models/npc，手機用 _low）：Idle／Walk／Talk 動作，Smile／Worry／Blink 形態鍵
+const npcFile = (def, lowSpec) => `./models/npc/npc_${def.model}${lowSpec ? '_low' : ''}.glb`;
+export const npcFiles = (lowSpec) => [...new Set([...Object.values(NPCS), ...FOLK].map((d) => npcFile(d, lowSpec)))];
 async function npcFigure(id, def, lowSpec) {
   try {
-    const gl = await glb.loadAsync(`./models/npc/npc_${def.model}${lowSpec ? '_low' : ''}.glb`);
+    const gl = await glb.loadAsync(npcFile(def, lowSpec));
     const g = gl.scene, mixer = new T.AnimationMixer(g), acts = {}, morphs = [];
     for (const c of gl.animations) acts[c.name] = mixer.clipAction(c);
     g.traverse((o) => { if (o.userData.visible === false) o.visible = false; if (o.isMesh) { o.castShadow = !lowSpec; if (o.morphTargetDictionary) morphs.push(o); } });

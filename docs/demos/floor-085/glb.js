@@ -6,3 +6,11 @@ import { limitTextures } from '../../shared/models/texture-budget.js';
 const SMALLER = /(^|\/)(npc_|foe_|crowd_|grotto-gate-kit)|\/props\//;
 export const capOf = (url) => (SMALLER.test(url) ? 512 : 0);
 export const glb = limitTextures(new GLTFLoader(), capOf);
+
+// 一進來就同時開始下載全部模型，不必等前一批用完才下載下一批。之後照常呼叫 glb.loadAsync，同一個檔第一次會拿到這裡先載好的那一份
+const early = new Map(), load = glb.loadAsync;
+glb.loadAsync = (url, ...rest) => { const p = early.get(url); early.delete(url); return p || load(url, ...rest); };
+/** 開始下載；每好一個（或失敗，之後由使用的人處理）就呼叫 one()。全部有結果時完成 */
+export function loadEarly(urls, one) {
+  return Promise.all(urls.map((url) => { const p = load(url); early.set(url, p); return p.then(one, one); }));
+}

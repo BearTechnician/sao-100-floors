@@ -19,7 +19,7 @@ import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud } from './hud.js';
 import { Collider, nearestFree } from './collide.js';
 import { Kit, LIFT, heroPool, blobShadow, hallDisc, onFloor } from './kit.js';
-import { loadModels, placeBuildings, Foes, Boss } from './models.js';
+import { loadModels, modelFiles, placeBuildings, Foes, Boss } from './models.js';
 import { sideGoals } from './goals.js';
 import { Quest, SLUICE, INN_PRICE, SPOTS as QSPOTS, minimapPois } from './quest.js';
 import { Sfx, stepAt } from './sfx.js';
@@ -31,7 +31,7 @@ import { LIFE_DATA } from './life-data.js';
 import { Loot } from './loot.js';
 import { BossLines } from './boss-lines.js';
 import { Fight } from './fight.js';
-import { Story } from './story.js';
+import { Story, npcFiles } from './story.js';
 import { Music, zoneTrack } from './audio.js';
 import { buildSky } from './sky.js';
 import { clearDistance } from '../../shared/camera/follow-camera.js';
@@ -56,13 +56,14 @@ import { initialQuality, sampleQuality } from '../../shared/dynres/quality.js';
 import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
 import { createFloorPhoto } from './group-photo-floor.js';
 import { createFeel, hitStop, browserVibrate } from '../../shared/feel/feel.js';
-import { buildP2Props } from './p2-props.js';
+import { buildP2Props, propFiles } from './p2-props.js';
 import { createTownsfolk } from './townsfolk.js';
 import { createWeather } from './weather.js';
 import { fieldElites } from './elites.js';
 import { createBladeLight } from './blade-light.js';
-import { glb } from './glb.js';
-import { loadCliffKit, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
+import { glb, loadEarly } from './glb.js';
+import { createLoading, sendTextures, warmShaders } from './loading.js';
+import { loadCliffKit, cliffFiles, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
 
 const params = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -138,7 +139,12 @@ scene.add(moon);
 
 // 場景
 const t0 = performance.now();
-const env = await loadEnv(lowSpec);
+// 載入畫面（loading.js）：全部模型一開始就同時下載，之後每蓋好一區更新一次
+const loading = createLoading(document.getElementById('loading'));
+const files = [...modelFiles(lowSpec), ...cliffFiles(lowSpec), ...propFiles(lowSpec), ...npcFiles(lowSpec)];
+loading.begin('files', files.length + 1);
+const [env] = await Promise.all([loadEnv(lowSpec).then((e) => { loading.one(); return e; }), loadEarly(files, () => loading.one())]);
+await loading.begin('build', 6); await loading.next('地形與湖');
 const terrain = buildTerrain(lowSpec, terrainMaterial(env.ground));
 const water = buildWater(lowSpec);
 const routes = buildRoute(env.ground, lowSpec);
@@ -153,8 +159,8 @@ function meshTop(x, y) {
   return h;
 }
 // glb 建築先擺放，森林再避開建築並登記樹幹碰撞
-const loadEl = document.getElementById('loading');
-const gl = await loadModels(lowSpec, (a, b) => { loadEl.textContent = `載入模型 ${a}/${b}…`; });
+await loading.next('街道與森林');
+const gl = await loadModels(lowSpec);
 const collider = new Collider();
 const town = buildTown(scene);
 const blds = placeBuildings(scene, gl, collider);
@@ -181,12 +187,14 @@ if (!lowSpec) {
   Object.assign(fl.material, { envMap: env, reflectivity: 0.35, combine: T.MixOperation, shininess: 140 });
   fl.material.color.set('#5d6c74'); fl.material.needsUpdate = true;
 }
+await loading.next('岩崖與石窟');
 const cliffKit = await loadCliffKit(lowSpec);
 const gateKit = await loadGateKit(lowSpec, cliffKit.cache);
 cliffKit.materials = [...cliffKit.cache.values()];
 const grottoSet = buildGrottoCliffs(scene, cliffKit, lowSpec, collider, gateKit);
 const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider), hallShafts = hallCliffs.meshes.find((m) => m.name === 'hall-shafts');
 // P2 近景道具：依區域整組顯示
+await loading.next('路邊的東西');
 { const p2 = await buildP2Props(scene, lowSpec, trees, terrain, collider), N = (id) => NODES.find((n) => n.id === id);
   pieces.push({ at: [N('hall').x, N('hall').y], r: lowSpec ? 90 : 200, list: p2.hall }, { at: [N('lake').x, N('lake').y], r: lowSpec ? 120 : 200, list: p2.lake },
     { at: [N('passage').x, N('passage').y], r: 160, list: p2.passage }, { at: [N('shroud').x, N('shroud').y], r: 160, list: p2.shroud },
@@ -349,6 +357,7 @@ const playerRim = { value: 0 };
 scene.add(player);
 // 正式角色：沿用第 24 層的英雄模型（hero.js）；載入失敗時保留上面的簡化人形
 // 主角預設桐人，可切換亞絲娜、有紀（Tab 依序、Shift+1/2/3 指定、選單「主角」鈕、手機共用介面的隊伍頭像）；預設開啟（桌機 hero_kirito.glb，手機 hero_kirito_phone.glb）；?hero=off 退回簡化人形
+await loading.next('主角');
 const hero = params.get('hero') === 'off' ? null : await createHero(player, { low: lowSpec, prefer: params.get('hero') || store.getItem(KEYS.hero) || 'kirito' }).catch((e) => { console.warn('hero', e); return null; });
 if (hero) player.userData.rig.visible = false;
 
@@ -425,6 +434,7 @@ function rollContacts(ph) {
 }
 const story = new Story({ scene, quest, hud, collider, state, lowSpec, onTravel: (id) => travel(NODES.find((n) => n.id === id)), fight });
 story.onShift = () => { const to = nearestFree(state.x, state.y, ok); if (to) Object.assign(state, to); };
+await loading.next('街坊');
 await story.loadNpcs();
 for (const n of [...Object.values(story.npcs), ...story.folk]) lightPeople(n.g);
 // 街上走動的人（townsfolk.js，共用 town-life）；拍照時先離場
@@ -810,7 +820,7 @@ function inputVec() {
   return [fx + sx, fy + sy];
 }
 function moveAngle() { const [fx, fy] = inputVec(); return Math.hypot(fx, fy) > 0.08 ? state.camYaw + Math.atan2(fx, fy) : undefined; }
-let fpsAcc = 0, fpsN = 0, gameTime = 0; // gameTime：遊戲內累計秒數（每幀最多 0.05 秒，慢機器走得比時鐘慢）
+let covered = true, fpsAcc = 0, fpsN = 0, gameTime = 0; // gameTime：遊戲內累計秒數（每幀最多 0.05 秒，慢機器走得比時鐘慢）
 const fpsEl = document.getElementById('fps');
 function frame() {
   const passed = clock.getDelta(), dt = Math.min(passed, 0.05), t = clock.elapsedTime;
@@ -1030,14 +1040,22 @@ function frame() {
   hud.update(state, state.yaw, node, inZone);
   face.update(dt);
   if (lowSpec) chiefLight(entrance.entering);
+  if (covered) return; // 載入畫面還蓋著：只決定看得到什麼，不畫
   post.render(scene, camera);
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 1) { fpsEl.textContent = `${Math.round(fpsN / fpsAcc)} fps · ${stats().calls} calls · ${(stats().triangles / 1000).toFixed(1)}k tris`; fpsAcc = fpsN = 0; }
   requestAnimationFrame(frame);
 }
-settledAt = performance.now(); dynres.reset(settledAt); // 載入時間不算卡頓
-requestAnimationFrame(frame);
-loadEl.remove();
+// 進場前編好看得到的著色器，第一個畫面也在載入畫面底下畫完，才把它拿掉
+frame();
+{ const list = []; scene.traverseVisible((o) => { if (o.material) list.push(o); });
+  await loading.begin('paint', 1);
+  await sendTextures({ list, send: (x) => renderer.initTexture(x), at: (n, all) => loading.count(n, all), wait: () => loading.say('') });
+  await loading.begin('draw', list.length ? 1 : 0, '顯示卡在準備，第一次來會久一點');
+  await warmShaders({ list, compile: (o) => post.as(() => renderer.compile(o, camera, scene)), programs: () => renderer.info.programs, at: (n, all) => loading.count(n, all) }); }
+await loading.say('就快好了');
+covered = false; settledAt = performance.now(); dynres.reset(settledAt); // 載入時間不算卡頓
+frame(); requestAnimationFrame(() => loading.end());
 live.hud = hud; if (store.problem()) hud.flash(store.problem());
 
 // 測試與截圖用

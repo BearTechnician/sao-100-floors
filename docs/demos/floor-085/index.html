@@ -39,7 +39,10 @@ body.touch #help{display:none}
 #travel button{display:block;width:100%;text-align:left;margin-bottom:6px}
 @media (max-aspect-ratio:1/1){#mapview{flex-direction:column}#bigmap{width:92vw;height:92vw}.btns{top:140px}header.panel{padding:6px 10px}header.panel h1{font-size:13px}#zone{font-size:12px}}
 body.night header,body.night .btns button{border-color:rgba(160,200,255,.45)}
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:#0c1a26;z-index:30;font-size:15px}
+#loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#0c1a26;z-index:30;font-size:15px;text-align:center;padding:0 24px}
+#loading b{font-weight:400;font-variant-numeric:tabular-nums}
+#loading small{font-size:12px;opacity:.75}
+#loading progress{width:min(260px,70vw);height:4px;accent-color:#ffd24a}
 #pbar{position:fixed;left:12px;bottom:46px;width:min(300px,60vw);padding:8px 10px;font-size:12px}
 .bar{height:10px;background:rgba(0,0,0,.45);border-radius:5px;overflow:hidden;margin:3px 0}
 .bar i{display:block;height:100%;width:100%;background:#5bd06a;transition:width .12s}
@@ -187,7 +190,7 @@ html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidde
 <div id="deadview"><div class="panel" style="position:static;padding:16px 24px">HP 歸零……回到最近的節點</div></div>
 <div id="result" role="dialog" aria-label="戰鬥結算"><div class="panel"><h2>CONGRATULATIONS</h2><div id="result-body"></div><button id="result-close">繼續</button></div></div>
 <dialog id="menu" aria-label="選單"></dialog>
-<div id="loading">連線至第 85 層…</div>
+<div id="loading" role="status"><b>連線至第 85 層…</b><progress aria-hidden="true"></progress><small></small></div>
 <script type="module">
 import { startPhone } from './phone.js';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
