@@ -2,6 +2,7 @@
 // 崖壁以 P_port 首尾相接沿曲線排列；同型零件合併為 InstancedMesh（每種材質一次繪製）。手機改用 _low。
 import * as T from '../floor-041/three.module.min.js';
 import { glb } from './glb.js';
+import { shareSources } from '../../shared/models/texture-budget.js';
 import { NODES, heightAt, rng } from './data.js';
 import { Kit } from './kit.js';
 import { thinHall } from './sight.js';
@@ -150,6 +151,10 @@ function chain(P, path, s0, s1, faceSign, r, { scale = 1.6, types, base, col }) 
 // ── 石窟入口峽谷：grotto-gate-kit 層岩牆、石階、晶燈與植物（取代舊崖壁鏈、前景矮崖與 grotto_steps）──
 // 擺放來自 grotto-gate-data.js（地形提案版）；同 instanceGroup 合成 InstancedMesh；手機用 _low 並略過 mobile=0 的件。
 // 舊瀑布與水晶保留，改貼新牆面（reanchor）。
+// 不同的零件檔帶著同一張圖（模型檔裡一位元組不差）；流動的水要自己捲動，所以貼圖分開、像素共用
+const SAME = { cliff85_card: 'card', cliff85_cardwater: 'card', cliff85_main: 'main', cliff85_glow: 'main', cliff85_falls: 'water', GrottoGate_Water: 'water' };
+export const shareCliff = (cache) => shareSources(cache.values(), (m) => SAME[m.name]);
+
 export async function loadGateKit(lowSpec, cache) {
   const g = await glb.loadAsync(gateFile(lowSpec));
   const kit = {};

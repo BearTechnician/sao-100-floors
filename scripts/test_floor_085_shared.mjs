@@ -17,7 +17,7 @@ const SHARED = {
   'shared/camera/follow-camera.js': ['clearDistance'],
   'shared/feel/feel.js': [],
   'shared/assets/assets.js': ['createAssets'],
-  'shared/models/texture-budget.js': ['limitTextures', 'shareTextures'],
+  'shared/models/texture-budget.js': ['limitTextures', 'shareTextures', 'shareSources'],
   'shared/outline/target.js': ['createTargetOutline'],
   'shared/anime/people-light.js': ['lightPeople', 'lightBeast', 'setPeopleLight'],
   'shared/avatar/expression.js': [],

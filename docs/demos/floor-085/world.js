@@ -66,7 +66,7 @@ import { createBladeLight } from './blade-light.js';
 import { glb, loadEarly } from './glb.js';
 import { json, need, onBytes, picture, retry } from './files.js';
 import { createLoading, sendTextures, warmShaders } from './loading.js';
-import { loadCliffKit, cliffFiles, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
+import { loadCliffKit, cliffFiles, loadGateKit, shareCliff, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
 
 const params = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -193,7 +193,7 @@ if (!lowSpec) {
 }
 await loading.next('岩崖與石窟');
 const cliffKit = await loadCliffKit(lowSpec);
-const gateKit = await loadGateKit(lowSpec, cliffKit.cache);
+const gateKit = await loadGateKit(lowSpec, cliffKit.cache); shareCliff(cliffKit.cache);
 cliffKit.materials = [...cliffKit.cache.values()];
 const grottoSet = buildGrottoCliffs(scene, cliffKit, lowSpec, collider, gateKit);
 const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider), hallShafts = hallCliffs.meshes.find((m) => m.name === 'hall-shafts');
