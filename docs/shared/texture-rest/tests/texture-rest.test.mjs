@@ -112,3 +112,19 @@ test('somebody who is not in the scene is brought in turns, and nothing takes hi
   assert.equal(ready, true);
   assert.deepEqual(f.up.sort(), ['m1', 'm2', 'm3']);
 });
+
+test('an object that is asked for goes ahead of a place that is being put back', async () => {
+  const mine = picture('mine'), other = mesh({ map: mine }), pile = ['a', 'b', 'c', 'd', 'e'].map((n) => picture(n));
+  const f = line([[picture('far')], [], [], pile], { places: [{ list: () => [other], near: () => false }] }); f.rest.settle();
+  f.at.x = 300; f.rest.update(.1);
+  assert.ok(f.rest.waiting >= 3); f.up.length = 0;
+  const wait = f.rest.bring(other); f.rest.update(.1); await wait;
+  assert.equal(f.up[0], 'mine');
+});
+
+test('the wait for an object ends by itself when no pictures are drawn', async () => {
+  const other = mesh({ map: picture('mine') }), f = line([[picture('far')]], { places: [{ list: () => [other], near: () => false }] }); f.rest.settle();
+  const t = Date.now(); await f.rest.bring(other, 30);
+  assert.ok(Date.now() - t < 2000);
+  assert.deepEqual(f.up, []);
+});

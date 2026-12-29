@@ -81,10 +81,13 @@ export function createPlaceRest({scene, places, up, lead = 20, slack = 8, after 
     get waiting() { return wanted.length; },
     /** Lets go of every place that is not near, at once: when the floor has been built, or after a jump. What was never drawn is put on the card in turns too. */
     settle() { for (const p of all) if (!p.near(lead + slack)) { p.resting = true; p.away = 0; } letGo(); },
-    /** Puts what `object` wears on the card before it is shown for the first time or again; the promise is kept when all of it is there. */
-    bring(object) {
-      const mine = new Set(); worn(object, t => { if (can(t)) mine.add(t); }); want(mine);
-      return new Promise(done => { asked.push({mine, done}); });
+    /**
+     * Puts what `object` wears on the card before it is shown for the first time or again, ahead of what already waits; the promise is kept when all
+     * of it is there. After `ms` it is kept anyway, so nobody waits for good when no pictures are drawn: three.js puts back what is missing.
+     */
+    bring(object, ms = 300) {
+      const mine = new Set(); worn(object, t => { if (can(t)) mine.add(t); }); wanted = [...mine, ...wanted.filter(t => !mine.has(t))];
+      return new Promise(done => { const one = {mine, done}; asked.push(one); setTimeout(() => { asked = asked.filter(a => a !== one); done(); }, ms); });
     },
     /** Once a picture. */
     update(dt) {
