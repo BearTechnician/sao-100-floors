@@ -589,12 +589,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3916,
+        "line": 3927,
         "anchor": "if (typeId === 'brine_hermit')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4969,
+        "line": 4991,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -611,12 +611,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3968,
+        "line": 3979,
         "anchor": "if (typeId === 'reef_monitor')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4969,
+        "line": 4991,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -633,12 +633,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3990,
+        "line": 4001,
         "anchor": "if (typeId === 'cable_osprey')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4969,
+        "line": 4991,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -655,12 +655,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4011,
+        "line": 4022,
         "anchor": "if (typeId === 'hollow_lobster')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4969,
+        "line": 4991,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -677,12 +677,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3883,
+        "line": 3894,
         "anchor": "function buildMonsterRig("
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4969,
+        "line": 4991,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -721,12 +721,12 @@
     "sources": [
       {
         "path": "demos/floor-015/game.js",
-        "line": 541,
+        "line": 576,
         "anchor": "function buildCrassusBossRig("
       },
       {
         "path": "demos/floor-015/game.js",
-        "line": 3086,
+        "line": 3047,
         "anchor": "_updateBoss(dt) {"
       }
     ],
@@ -831,12 +831,12 @@
     "sources": [
       {
         "path": "demos/floor-040/figures.js",
-        "line": 134,
+        "line": 135,
         "anchor": "if(kind==='slime')"
       },
       {
         "path": "demos/floor-040/hunt.mjs",
-        "line": 97,
+        "line": 102,
         "anchor": "function tickHunt("
       }
     ],
@@ -853,12 +853,12 @@
     "sources": [
       {
         "path": "demos/floor-040/figures.js",
-        "line": 142,
+        "line": 145,
         "anchor": "const fur=paint(0x7d594c)"
       },
       {
         "path": "demos/floor-040/hunt.mjs",
-        "line": 97,
+        "line": 102,
         "anchor": "function tickHunt("
       }
     ],
@@ -1315,12 +1315,12 @@
     "sources": [
       {
         "path": "demos/floor-084/runtime/kitbash-zones.js",
-        "line": 409,
-        "anchor": "if (kind === 'beast')"
+        "line": 619,
+        "anchor": "if (rig.kind === 'beast')"
       },
       {
         "path": "demos/floor-084/runtime/combat-ai.js",
-        "line": 199,
+        "line": 198,
         "anchor": "function ai(mob,"
       }
     ],
@@ -1337,12 +1337,12 @@
     "sources": [
       {
         "path": "demos/floor-084/runtime/kitbash-zones.js",
-        "line": 361,
+        "line": 522,
         "anchor": "function createRig("
       },
       {
         "path": "demos/floor-084/runtime/combat-ai.js",
-        "line": 199,
+        "line": 198,
         "anchor": "function ai(mob,"
       }
     ],
@@ -1359,12 +1359,12 @@
     "sources": [
       {
         "path": "demos/floor-084/runtime/kitbash-zones.js",
-        "line": 377,
+        "line": 591,
         "anchor": "if (kind === 'boss')"
       },
       {
         "path": "demos/floor-084/runtime/combat-ai.js",
-        "line": 199,
+        "line": 198,
         "anchor": "function ai(mob,"
       }
     ],
@@ -1381,12 +1381,12 @@
     "sources": [
       {
         "path": "demos/floor-001/town-world.js",
-        "line": 1916,
+        "line": 2035,
         "anchor": "const doveMat ="
       },
       {
         "path": "demos/floor-001/town-world.js",
-        "line": 2684,
+        "line": 2817,
         "anchor": "for (const d of this._doves)"
       }
     ],

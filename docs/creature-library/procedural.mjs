@@ -116,7 +116,7 @@ export function procedural() {
     ['hound', '灰燼獵犬', 'function ashHound(', '糧院遭遇，伏身、躍擊與受傷姿勢'],
   ])
   group('084', 'runtime/kitbash-zones.js', 'runtime/combat-ai.js', 'function ai(mob,', [
-    ['beast', '獸型敵人（beast）', "if (kind === 'beast')", '共用角色組裝，獸型分支'],
+    ['beast', '獸型敵人（beast）', "if (rig.kind === 'beast')", '共用角色組裝，獸型分支'],
     ['guard', '守衛（guard）', 'function createRig(', '共用角色組裝，守衛配置'],
     ['boss', '星穹鋼鐵帝王', "if (kind === 'boss')", '共用角色組裝，Boss 分支'],
   ])
