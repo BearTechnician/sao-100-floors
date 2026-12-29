@@ -68,6 +68,7 @@ status: integration_guide
 |S47|3D 畫面上的目標標記：名稱、距離，畫面外停在邊緣指方向，會避開主角與按鈕|可用|docs/shared/goal-marker/README.md docs/shared/goal-marker/goal-marker.js#createGoalMark,placeMark,markStrength,wayText,RULE|
 |S48|野外菁英魔物「名字 [菁英]」：倍率、出現機率與等待、掉落加成、換色|可用|docs/shared/elite/README.md docs/shared/elite/elite.js#ELITE,FIELD,createElites,eliteName,stronger docs/shared/elite/elite-look.js#createEliteLook|
 |S50|全層地圖：縮放、拖動、雙指，主角方向、目標距離、不重疊的地名、傳送清單，直式與橫式版面|可用|docs/shared/floor-map/README.md docs/shared/floor-map/panel.js#createFloorMap docs/shared/floor-map/view.js#RULES,createFrame,pointAt,projector,rimMark,metres,scaleBar docs/shared/floor-map/labels.js#createFitter,overlap docs/shared/floor-map/marks.js#paintMarks,arrow,text,INK,FONT docs/shared/floor-map/gestures.js#mapGestures,TAP docs/shared/floor-map/floor-map.css|
+|S52|顯示卡的貼圖記憶體：看不到的地方放掉貼圖、走近之前放回，陰影貼圖只留一份深度|可用|docs/shared/texture-rest/README.md docs/shared/texture-rest/texture-rest.js#createPlaceRest,createRest,onlyOf docs/shared/texture-rest/lean-shadow.js#leanShadow|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -368,6 +369,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S50　全層地圖
 
 適用：樓層要有一張可以放大、拖動並從上面傳送的地圖。來源：第 24 層的全層地圖，第 85 層先採用。先讀 `docs/shared/floor-map/README.md`。`createFloorMap({root,frame,extent,base,marks,onTravel,legend})` 建立整個面板：`base(ctx,view,size)` 由樓層從自己的座標畫底圖，`marks()` 交出主角、目標、可前往的地方與人物，能否前往由樓層的 `can` 決定。`open()`、`close()`、`refresh()` 控制顯示。只要範圍計算或地名排列時，可單獨用 `view.js`、`labels.js`。和 S13 探索紀錄、S47 目標標記是不同的事，可以並用。替代路徑：樓層自己的地圖。驗四種畫面大小下地名不重疊、關閉鈕完整可按、打開時主角在正中、雙指不會放大網頁，執行 `node --test "docs/shared/floor-map/tests/*.test.mjs"`。編號可能依其他進行中的共用項目調整。
+
+### S52　顯示卡的貼圖記憶體
+
+適用：整層的貼圖同時留在顯示卡，手機或筆電的記憶體過高。先讀 `docs/shared/texture-rest/README.md`。`createPlaceRest({scene,places,up})` 依「哪些東西在哪裡才看得到」放掉與放回貼圖；只有裡外兩種狀態時用 `createRest` 與 `onlyOf`（來源：第 24 層的 `outside-rest.js`）。`leanShadow(T,renderer,light)` 讓陰影貼圖只留一份深度，要在第一個畫面之前叫。第 85 層先採用。和 S03 的 `texture-budget.js` 是不同的事：那邊在載入時縮圖或合併相同的圖。驗走一整趟的最高用量與最久一幀、傳送、換主角、畫面前後相同，執行 `node --test "docs/shared/texture-rest/tests/*.test.mjs"`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 

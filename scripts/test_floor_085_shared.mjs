@@ -18,6 +18,8 @@ const SHARED = {
   'shared/feel/feel.js': [],
   'shared/assets/assets.js': ['createAssets'],
   'shared/models/texture-budget.js': ['limitTextures', 'shareTextures', 'shareSources'],
+  'shared/texture-rest/texture-rest.js': ['createPlaceRest'],
+  'shared/texture-rest/lean-shadow.js': ['leanShadow'],
   'shared/outline/target.js': ['createTargetOutline'],
   'shared/anime/people-light.js': ['lightPeople', 'lightBeast', 'setPeopleLight'],
   'shared/avatar/expression.js': [],
