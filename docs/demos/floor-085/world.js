@@ -104,7 +104,7 @@ if (!lowSpec) {
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 10, far: 300 });
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
-  leanShadow(T, renderer, sun); // 陰影貼圖只留一份深度
+  leanShadow(T, renderer, sun, { fine: false }); // 陰影貼圖只留一份 16 位元的深度
   sun.shadow.intensity = 0.8; sun.shadow.radius = 3; // 影子不壓死黑：留三成受光、邊緣再柔一點
 }
 scene.add(hemi, sun, sun.target);

@@ -86,6 +86,14 @@ function convert(src, cache) {
 const partFile = (p, lowSpec) => `./models/cliff/${p}${lowSpec ? '_low' : ''}.glb`, gateFile = (lowSpec) => `./models/grotto-gate-kit${lowSpec ? '_low' : ''}.glb`;
 export const cliffFiles = (lowSpec) => [...PARTS.map((p) => partFile(p, lowSpec)), gateFile(lowSpec)];
 
+/** 同一種材質，貼圖換成一半大小的一份；瀏覽器不能縮圖時照用原來的 */
+async function halved(mat) {
+  const { image } = mat.map, small = await createImageBitmap(image, { resizeWidth: image.width / 2, resizeHeight: image.height / 2, resizeQuality: 'high', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }).catch(() => null);
+  if (!small || small.width !== image.width / 2) return mat;
+  const own = Object.assign(mat.clone(), { onBeforeCompile: mat.onBeforeCompile, customProgramCacheKey: mat.customProgramCacheKey });
+  own.map = mat.map.clone(); own.map.source = new T.Source(small); own.map.needsUpdate = true; return own;
+}
+
 export async function loadCliffKit(lowSpec) {
   const kit = {}, cache = new Map();
   await Promise.all(PARTS.map(async (p) => {
@@ -99,6 +107,8 @@ export async function loadCliffKit(lowSpec) {
     });
     kit[p] = subs;
   }));
+  // 圓頂外側的苔只在 130 公尺外看得到幾個像素：用一半大小的圖，不必和湖岸岩崖共用整張
+  for (const sub of lowSpec ? [] : kit.hall_dome) if (sub.mat.name === 'cliff85_moss') sub.mat = await halved(sub.mat);
   kit.cache = cache;
   kit.materials = [...cache.values()];
   return kit;
