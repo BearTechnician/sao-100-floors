@@ -1,5 +1,6 @@
 // 大量靜態物件的批次繪製：同一份幾何、同一個材質，以 multi-draw 一次送出。自行做網格剔除、細節等級與陰影清單。
 // ai_assisted: true · human_reviewed: false
+import { trimQuay, isQuay } from './market-stairs.js';
 import { fittings } from './harbor-fittings.js';
 import { LITE } from '../phone-lite.js';
 import * as THREE from 'three';
@@ -17,6 +18,11 @@ export class KitLibrary {
     for (const p of packs) for (const m of p.items) {
       const part = fittings(m, LITE, p.views);
       if (!part) continue;
+      if (isQuay(m)) {
+        const before = m.ni;
+        trimQuay(m, p.views);
+        ni -= before - m.ni;
+      }
       details.set(m, part);
       nv += part.vertices.length;
       ni += part.indices.length;
@@ -76,7 +82,7 @@ export class KitBatch extends THREE.Mesh {
     this.cx = new Float32Array(n); this.cy = new Float32Array(n); this.cz = new Float32Array(n); this.cr = new Float32Array(n); this.st = new Uint32Array(n * 3); this.ct = new Uint32Array(n * 3); this.items = dynamic ? items : null; this.pre = dynamic ? new Array(n) : null;
     const list = this._list('main'), sh = this._list('shadow'); this.lists = { main: list, shadow: sh }; this._multiDrawInstances = null; this._bind(list); const grid = new Map();
     for (let i = 0; i < n; i++) {
-      const it = items[i], G = lib.models.get(it.n)[it.cls]; this._pre(G, i); _m.fromArray(it.m.elements || it.m); this._put(i, G, _m); col[i * 4] = it.ao ?? 1; col[i * 4 + 1] = it.lamp ?? 0; col[i * 4 + 3] = 1; for (let l = 0; l < 3; l++) { const L = G.lods[l] || G.lods[l - 1] || G.lods[l + 1] || G.lods[2] || G.lods[0]; this.st[i * 3 + l] = L.start; this.ct[i * 3 + l] = L.count; }
+      const it = items[i], G = lib.models.get(it.n)[it.cls]; this._pre(G, i); _m.fromArray(it.m.elements || it.m); this._put(i, G, _m); col[i * 4] = it.ao ?? 1; col[i * 4 + 1] = it.lamp ?? 0; col[i * 4 + 2] = it.dye ?? 0; col[i * 4 + 3] = 1; for (let l = 0; l < 3; l++) { const L = G.lods[l] || G.lods[l - 1] || G.lods[l + 1] || G.lods[2] || G.lods[0]; this.st[i * 3 + l] = L.start; this.ct[i * 3 + l] = L.count; }
       const k = Math.floor(this.cx[i] / cell) * 4096 + Math.floor(this.cz[i] / cell); let c = grid.get(k); if (!c) grid.set(k, c = []); c.push(i);
     }
     this._matricesTexture.needsUpdate = this._colorsTexture.needsUpdate = true;

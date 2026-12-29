@@ -1,5 +1,7 @@
 // 8.6 km 圓盤地形：四元樹 LOD 網格（一次繪製），高度與法線取自高度場貼圖，材質沿用共用紋理陣列。
 // ai_assisted: true · human_reviewed: false
+import { collidersNear, fieldHeight as contactHeight } from './field.js';
+import { groundContact, resolution, span } from './ground-contact.js';
 import * as THREE from 'three';
 import { field, FIELD_N as N, CELL, DISC_R, CORE_R } from './field.js';
 import { KIT_INDEX as K, KIT_LAYERS } from './kit-layers.js';
@@ -35,6 +37,8 @@ float vn3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 const FRAG_PARS = /* glsl */`
 precision highp sampler2DArray; uniform sampler2DArray uKitA, uKitN; uniform float uTide, uWet, uTime; varying vec3 vP; varying float vCr;
 ${FIELD_GLSL}
+uniform sampler2D uContact;
+uniform vec2 uContactCentre;
 vec3 gN; float gR, gAo;
 // 以低頻雜訊挑兩個偏移量取樣後混合，消除重複圖樣
 void tap(float l, vec2 uv, vec2 dx, vec2 dy, float k, out vec4 a, out vec2 n) {
@@ -56,6 +60,9 @@ void tap(float l, vec2 uv, vec2 dx, vec2 dy, float k, out vec4 a, out vec2 n) {
 }
 void shadeDisc(out vec3 col) {
   vec2 w = vP.xz; float h = vP.y, dist = distance(cameraPosition, vP); vec4 t = texture(uNt, discUv(w)); vec2 g = t.rg * 2.0 - 1.0; vec3 N0 = normalize(vec3(g.x, sqrt(max(0.02, 1.0 - dot(g, g))), g.y)); vec4 c = texture(uCt, discUv(w)); gAo = t.b;
+  vec2 contactUV = (w-uContactCentre)/${span}.0+.5;
+  float occlusion = texture2D(uContact,contactUV).r;
+  gAo *= 1.-occlusion*(1.-smoothstep(32.,52.,dist));
   float slope = length(N0.xz) / N0.y, m0 = n2(w / 210.0), m1 = n2(w / 61.0), m2 = n2(w / 17.0), m3 = n2(w / 4.3), m4 = n2(w * 1.1); float jag = (m3 - 0.5) * 0.5 + (m4 - 0.5) * 0.3;
   float rock = smoothstep(0.62, 0.98, slope + jag * 0.55), tidal = 1.0 - smoothstep(18.2, 20.4, h + jag * 3.0), marsh = tidal * smoothstep(2.3, 3.4, h + jag) * (1.0 - smoothstep(0.25, 0.5, slope)), bay = tidal * (1.0 - smoothstep(850.0, 1050.0, length(w - vec2(-60.0, -1230.0)))) * (1.0 - smoothstep(1.2, 2.6, h));
   float fieldM = smoothstep(0.02, 0.2, c.g), road = smoothstep(0.30, 0.62, c.r + jag * 0.35);
@@ -100,11 +107,22 @@ void shadeDisc(out vec3 col) {
   col = cc; gR = clamp(rr, 0.1, 1.0); gN = Nw; }
 `;
 export class DiscTerrain {
+  updateContact(p) {
+    const x = Math.round(p.x/16)*16, z = Math.round(p.z/16)*16;
+    if (this.contactCentre.x === x && this.contactCentre.y === z) return;
+    this.contactCentre.set(x,z);
+    groundContact(this.contact.image.data,x,z,collidersNear(x,z,span/2+2),contactHeight);
+    this.contact.needsUpdate = true;
+  }
+
   constructor(renderer, kitU, tex) {
     this.tex = tex; const p = [], ix = []; for (let j = 0; j <= GRID; j++) for (let i = 0; i <= GRID; i++) p.push(i / GRID, 0, j / GRID);
     for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) { const a = j * (GRID + 1) + i, b = a + 1, c = a + GRID + 1, d = c + 1; (i + j) & 1 ? ix.push(a, c, b, b, c, d) : ix.push(a, c, d, a, d, b); }
     const g = this.geo = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(ix); this.nodes = new Float32Array(MAXN * 4); this.attr = new THREE.InstancedBufferAttribute(this.nodes, 4); this.attr.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iNode', this.attr); g.instanceCount = 0;
-    this.u = { uH: { value: tex.ht }, uNt: { value: tex.nt }, uCt: { value: tex.ct }, uEye: { value: new THREE.Vector3() }, uCoreR: { value: CORE_R - 0.5 } };
+    this.contact = new THREE.DataTexture(new Uint8Array(resolution**2),resolution,resolution,THREE.RedFormat);
+    this.contact.minFilter = this.contact.magFilter = THREE.LinearFilter;
+    this.contactCentre = new THREE.Vector2(Infinity,Infinity);
+    this.u = { uContact: { value:this.contact }, uContactCentre: { value:this.contactCentre }, uH: { value: tex.ht }, uNt: { value: tex.nt }, uCt: { value: tex.ct }, uEye: { value: new THREE.Vector3() }, uCoreR: { value: CORE_R - 0.5 } };
     const m = this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.name = 'disc-terrain';
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u, { uKitA: kitU.uKitA, uKitN: kitU.uKitN, uTide: kitU.uTide, uWet: kitU.uWet, uTime: kitU.uTime }); applyAir(s, 'vP');
@@ -118,7 +136,7 @@ export class DiscTerrain {
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAo; reflectedLight.directDiffuse *= mix(1.0, gAo, 0.4);');
     };
-    m.customProgramCacheKey = () => 'f015-disc-terrain-12'; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.name = 'disc-terrain'; this.mesh.matrixAutoUpdate = false;
+    m.customProgramCacheKey = () => 'f015-disc-terrain-13'; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.name = 'disc-terrain'; this.mesh.matrixAutoUpdate = false;
     // 高度極值金字塔
     this.levels = []; let S = 1 << LEAF, k = N / S, lo = new Float32Array(S * S).fill(1e9), hi = new Float32Array(S * S).fill(-1e9); const H = field.H; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = ((j / k) | 0) * S + ((i / k) | 0), v = H[j * N + i]; if (v < lo[q]) lo[q] = v; if (v > hi[q]) hi[q] = v; }
     this.levels[LEAF] = { lo, hi }; for (let l = LEAF - 1; l >= 0; l--) { const s = 1 << l, a = new Float32Array(s * s), b = new Float32Array(s * s), p0 = this.levels[l + 1]; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const q = j * 2 * s * 2 + i * 2, r = q + s * 2; a[j * s + i] = Math.min(p0.lo[q], p0.lo[q + 1], p0.lo[r], p0.lo[r + 1]); b[j * s + i] = Math.max(p0.hi[q], p0.hi[q + 1], p0.hi[r], p0.hi[r + 1]); } this.levels[l] = { lo: a, hi: b }; }

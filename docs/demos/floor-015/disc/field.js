@@ -106,6 +106,17 @@ export function deckAt(x, z, y = 1e9, step = 0.62) {
 }
 export function walkHeight(x, z, y) { return Math.max(fieldHeight(x, z), deckAt(x, z, y === undefined ? 1e9 : y)); }
 /** 圓柱或線段障礙，放進 4 m 網格 */
+export function collidersNear(x,z,r) {
+  const result = new Set();
+  for (let i=Math.floor((x-r)/CS); i<=Math.floor((x+r)/CS); i++) {
+    for (let j=Math.floor((z-r)/CS); j<=Math.floor((z+r)/CS); j++) {
+      const list = field.cols.get(i*8192+j);
+      if (list) for (const c of list) result.add(c);
+    }
+  }
+  return result;
+}
+
 export function addCollider(c) { const p = c.r + 0.6, ax = Math.min(c.x, c.x2 ?? c.x) - p, bx = Math.max(c.x, c.x2 ?? c.x) + p, az = Math.min(c.z, c.z2 ?? c.z) - p, bz = Math.max(c.z, c.z2 ?? c.z) + p; for (let i = Math.floor(ax / CS); i <= Math.floor(bx / CS); i++) for (let j = Math.floor(az / CS); j <= Math.floor(bz / CS); j++) { const k = i * 8192 + j; let l = field.cols.get(k); if (!l) field.cols.set(k, l = []); l.push(c); } }
 /** 將半徑 rad 的角色推出障礙；out＝[x, z]，回傳是否碰到 */
 export function pushOut(x, z, y, rad, out, h = 1.6) {

@@ -13,9 +13,13 @@ export function createKitUniforms() {
 }
 const VERT_PARS = /* glsl */`
 attribute vec4 aTint; attribute vec4 aKit;
-varying vec2 vKUv; varying vec4 vKTint; varying vec3 vKMix; flat varying float vKLayer; varying vec3 vKPos; varying vec3 vKNrm;
+flat varying vec3 vKDye; varying vec2 vKUv; varying vec4 vKTint; varying vec3 vKMix; flat varying float vKLayer; varying vec3 vKPos; varying vec3 vKNrm;
 `;
 const VERT_MAIN = /* glsl */`
+vKDye = vec3(0.);
+#ifdef USE_BATCHING_COLOR
+  vKDye = mod(floor(vColor.b / vec3(65536.,256.,1.)),256.) / 255.;
+#endif
 vKUv = uv * ${KIT_UV_RANGE.toFixed(1)} - ${(KIT_UV_RANGE / 2).toFixed(1)}; vKTint = vec4(aTint.rgb * 2.0, aTint.a); vKMix = aKit.yzw / 255.0; vKLayer = aKit.x;
 { vec4 kp = vec4(transformed, 1.0); vec3 kn = objectNormal;
 #ifdef USE_BATCHING
@@ -29,7 +33,7 @@ vKUv = uv * ${KIT_UV_RANGE.toFixed(1)} - ${(KIT_UV_RANGE / 2).toFixed(1)}; vKTin
 const FRAG_PARS = /* glsl */`
 precision highp sampler2DArray;
 uniform sampler2DArray uKitA; uniform sampler2DArray uKitN; uniform vec4 uKitP[${KIT_LAYERS.length}]; uniform vec3 uLampColor; uniform float uTide, uLampPower, uGlow, uWindowGlow, uWet, uTime; uniform vec4 uLampP[6], uCaveP;
-varying vec2 vKUv; varying vec4 vKTint; varying vec3 vKMix; flat varying float vKLayer; varying vec3 vKPos; varying vec3 vKNrm;
+flat varying vec3 vKDye; varying vec2 vKUv; varying vec4 vKTint; varying vec3 vKMix; flat varying float vKLayer; varying vec3 vKPos; varying vec3 vKNrm;
 float kHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float kNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(kHash(i), kHash(i + vec2(1, 0)), f.x), mix(kHash(i + vec2(0, 1)), kHash(i + vec2(1, 1)), f.x), f.y); }
 vec3 kPerturb(vec3 eye, vec3 n, vec2 st, vec3 t) {
@@ -148,6 +152,41 @@ const FRAG_MAP = /* glsl */`
     c = mix(c,c*vec3(.58,.74,.83)+vec3(.09,.14,.19)*sky,glass*.72);
     kr = mix(.63,.19,glass);
   }
+  // Regional cloth, cut stone and glazing share a dye, not a global tint.
+  if (vKDye.r > 0.) {
+    vec3 pigment = vKDye / max(max(vKDye.r,vKDye.g),vKDye.b);
+    if (kl == ${KIT_INDEX.canvas}.0 || kl == ${KIT_INDEX.crest_cloth}.0) {
+      bool heraldry = kl == ${KIT_INDEX.crest_cloth}.0;
+      float light = dot(c,vec3(.30,.59,.11));
+      vec3 warp = vec3(.13)+1.75*pigment;
+      float ink = heraldry ? smoothstep(.38,.62,kAlb.a) : .44;
+      float plain = smoothstep(.49,.95,light);
+      c = mix(c,warp*max(light,.048),ink*(.84-.38*plain));
+      // Filter the gold lozenges and paired selvage bands before subpixel scale.
+      vec2 repeatUV = vKUv * vec2(6.,2.);
+      vec2 cell = abs(fract(repeatUV)-.5);
+      float width = length((abs(kdx)+abs(kdy))*vec2(6.,2.));
+      float visible = 1.-smoothstep(.055,.29,width);
+      float motif = abs(cell.x + 3.*cell.y - .38);
+      float seam = abs(cell.y-.21);
+      float gold = 1.-smoothstep(.012,.045+width,min(motif,3.*seam));
+      float stripe = 1.-smoothstep(.205,.225+width,cell.y);
+      c *= 1.-.16*visible*stripe;
+      c = mix(c,vec3(.62,.39,.117)*(.62+.38*vKTint.a),gold*visible*ink);
+      kr = mix(kr,.44,gold*visible*ink);
+      kNap = max(kNap,.65);
+    } else if (kl == ${KIT_INDEX.roof_slate}.0 || kl == ${KIT_INDEX.roof_shingle}.0 ||
+               kl == ${KIT_INDEX.boat_paint}.0 || kl == ${KIT_INDEX.carved_frieze}.0) {
+      c *= .78+.4*pigment;
+    } else if (kl == ${KIT_INDEX.window_leaded}.0 || kl == ${KIT_INDEX.stained_glass}.0) {
+      vec2 lead = abs(fract(vKUv*3.)-.5);
+      float enamel = 1.-smoothstep(.29,.34,lead.x+lead.y);
+      c = mix(c, c*(.4+1.15*pigment)+vKDye*.06,enamel);
+    } else if (kl == ${KIT_INDEX.ashlar}.0 || kl == ${KIT_INDEX.dressed_stone}.0 ||
+               kl == ${KIT_INDEX.plaster_aged}.0 || kl == ${KIT_INDEX.rubble_wall}.0) {
+      c *= .93+.125*pigment;
+    }
+  }
   float up = smoothstep(-0.2, 0.75, kN.y); kSalt = 0.0;
   if (vKMix.x > 0.004) { vec2 sp = abs(vKNrm.y) > 0.6 ? vKPos.xz : vec2(vKPos.x + vKPos.z, vKPos.y); float sn = kNoise(sp * 2.3) * 0.55 + kNoise(sp * 7.1) * 0.3 + kNoise(sp * 19.0) * 0.15; kSalt = smoothstep(1.0 - vKMix.x * 1.15, 1.12 - vKMix.x * 0.95, sn * 0.72 + up * 0.28); vec4 s = texture(uKitA, vec3(sp * 0.42, ${KIT_INDEX.salt_granular.toFixed(1)})); c = mix(c, s.rgb * 0.94, kSalt * 0.92); kr = mix(kr, 0.78, kSalt); kTn = mix(kTn, vec3(0.0, 0.0, 1.0), kSalt * 0.6); }
   // 潮間帶：目前水位以下及飛濺帶變深變亮，18 m 高潮線以下有藻痕
@@ -254,7 +293,7 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'f015-disc-kit-14'; return m;
+  m.customProgramCacheKey = () => 'f015-disc-kit-15'; return m;
 }
 /** 將 kit GLB 的一個 mesh 轉成執行期幾何：位置還原成 float32，其餘維持壓縮格式。 */
 export function toKitGeometry(mesh) {

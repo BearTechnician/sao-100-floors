@@ -53,7 +53,7 @@ export class DiscWorld {
     U.uKitA.value = tx.albedo; U.uKitN.value = tx.normal; this.textures = [tx.albedo, tx.normal, ...leaves]; this._sharp = LITE || !tx.compressed; // 沒有壓縮格式時，換上的會是同樣大小的另一份
     step(0.45, '紋理');
     const maps = buildFieldTextures(r);
-    this.terrain = new DiscTerrain(r, U, maps); this.water = new DiscWater(U, maps); this.flora = new DiscFlora(r, U, maps, leaves);
+    this.terrain = new DiscTerrain(r, U, maps); this.textures.push(this.terrain.contact); this.water = new DiscWater(U, maps); this.flora = new DiscFlora(r, U, maps, leaves);
     step(0.6, '地形');
     this.placer = await new DiscPlacer({ data: DATA, models: MODELS, kitU: U, material: createKitMaterial(U), thin: sight.patch(createKitMaterial(U), true) }).load();
     await this.placer.registerScenes(); this.core = new CoreSwap(this.placer, e); step(0.9, '聚落');
@@ -183,6 +183,12 @@ export class DiscWorld {
 
   _sync() {
     const e = this.engine, U = this.U; U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0; const pp = e.playerPos, cv = field.meta.scenes.cave, inCave = Math.hypot(pp.x - cv[0], pp.z - cv[2]) < 48 && pp.y < 70; const L = Math.max(LAMP[e.lightingMood] ?? 0.35, inCave ? 1.5 : 0); this._lamps(pp); U.uLampPower.value += (L - U.uLampPower.value) * 0.08; U.uWindowGlow.value = 0.25 + (U.uLampPower.value - 0.35) * 0.9;
+    // Both weather systems render in camera space. Shelter only below the cave roof.
+    const cam = e.camera.position;
+    const covered = cam.y < 70 && Math.hypot(cam.x-cv[0], cam.z-cv[2]) < 48;
+    if (covered && e.rainLines) e.rainLines.visible = false; // engine resets this every weather tick
+    if (e.nearWeather?.group) e.nearWeather.group.visible = !covered;
+    if (inCave) U.uWet.value *= .16;
     airUniforms.uAirSun.value.copy(e.sun.position).sub(e.sun.target.position).normalize(); airUniforms.uCloudT.value = e.elapsed * 0.0052; airUniforms.uCloudK.value = e.lightingMood === 'afternoon' ? 1 : 0.5;
   }
 
@@ -197,7 +203,7 @@ export class DiscWorld {
   update() {
     if (!this.ready) return; const e = this.engine, cam = e.camera; cam.updateMatrixWorld(); this._sync();
     const p = cam.position, d2 = p.x * p.x + p.z * p.z, h = e.renderer.domElement.height;
-    this.terrain.update(cam); this.water.update(cam); this.flora.group.visible = true; this.flora.update(cam);
+    this.terrain.updateContact(p); this.terrain.update(cam); this.water.update(cam); this.flora.group.visible = true; this.flora.update(cam);
     for (const m of this.flora.rings) m.visible = d2 > (CORE_R - 130) ** 2 && p.y < 420; // 腳邊草環只在外圈附近出現
     this.placer.tick(e.elapsed, e.waterY); this.core.tick(); this.placer.update(cam, h);
     for (const k of SCENE_KEYS) if (!this.placer.scenes[k]) { const s = field.meta.scenes[k]; if ((s[0] - p.x) ** 2 + (s[2] - p.z) ** 2 < 900 ** 2) { this.placer.loadScene(k).then(() => { this.setQuality(e.qualityMode); e._shadowDirty = true; }).catch((err) => console.warn('[Floor015] scene', k, err)); break; } }
