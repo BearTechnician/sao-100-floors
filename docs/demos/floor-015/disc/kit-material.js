@@ -161,7 +161,7 @@ const FRAG_MAP = /* glsl */`
       vec3 warp = vec3(.13)+1.75*pigment;
       float ink = heraldry ? smoothstep(.38,.62,kAlb.a) : .44;
       // Standards already have a raised brass emblem. Keep the field clear.
-      bool standard = vKMix.z>0. && vKMix.z<.005;
+      bool standard = vKMix.x>0. && vKMix.x<.004;
       if (standard) { ink=.86; warp=vec3(.034)+pigment*1.32; }
       float plain = smoothstep(.49,.95,light);
       c = mix(c,warp*max(light,.048),ink*(.84-.38*plain));
@@ -321,7 +321,7 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'f015-disc-kit-17'; return m;
+  m.customProgramCacheKey = () => 'f015-disc-kit-18'; return m;
 }
 /** 將 kit GLB 的一個 mesh 轉成執行期幾何：位置還原成 float32，其餘維持壓縮格式。 */
 export function toKitGeometry(mesh) {

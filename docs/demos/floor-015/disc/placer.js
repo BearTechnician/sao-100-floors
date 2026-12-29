@@ -1,10 +1,10 @@
 // 把 place.json（聚落、道路、峽谷壁、野外小景）與四個主場景展開成批次繪製清單，並把碰撞與平台交給 field。
 // ai_assisted: true · human_reviewed: false
-import { markOf } from './standards.js';
+import { markOf, mountFor } from './standards.js';
 import { dyes } from './regional-craft.js';
 import { abutments } from './harbor-fittings.js';
 import { marketDeck, oldQuaySolid } from './market-stairs.js';
-import { southQuay, rockWalls } from './south-quay.js';
+import { southQuay, rockWalls, onSouthQuay } from './south-quay.js';
 import { castCliff } from './cliff.js';
 import * as THREE from 'three';
 import { loadPacks } from './pack.js';
@@ -31,36 +31,33 @@ export class DiscPlacer {
   _fluid(cls, prop) { return /fall/.test(cls) ? 'fall' : /water/.test(cls) ? (prop ? 'clear' : 'pool') : 'kit'; }
   async load() {
     const [index, props, place, solid] = await Promise.all([json(new URL('packs.json', this.models)), json(new URL('props.json', this.data)), json(new URL('place.json', this.data)), json(new URL('solid.json', this.data))]); this.index = index; this.props = props; this.place = place;
+    this.marked = new Map();
+    solid.at = solid.at.filter(e => !oldQuaySolid(index.scenes.market.at,e));
     this.lib = new KitLibrary(await loadPacks(index.props.map((f) => new URL(f, this.models).href))); const out = [], N = place.names; for (const n in props) if (!props[n].c) { const c = autoSolid(n, this.lib); if (c) props[n].c = c; }
     // solid.json：貼著實際模型補上的障礙（props 為道具局部座標，at 為世界座標）
     for (const n in solid.props) if (props[n]) props[n].c = [...(props[n].c || []), ...solid.props[n].map(thin)];
-    this._solid({ c: solid.at.filter(e => !isPlazaRiser(index.scenes.plaza.at, e) && !oldQuaySolid(index.scenes.market.at, e)).map(thin) }, IDENT);
-    const marked = new Map();
-    for (const [k, x, y, z, ry, s] of place.inst) {
-      const site = siteAt(x,z), dye = dyes[site], name = N[k];
-      matOf(x,y,z,ry,s,M);
-      this._expand(name,M,1,0,out,0,dye);
-      this._solid(props[name],M);
-      // Mount on existing posts only. Ruins use the notice board or boundary
-      // stones instead. Keep the entrance and every collision shape intact.
-      if (!site || !markOf[site]) continue;
-      const board = ['hunters','oldsluice','bellstones'].includes(site);
-      const stone = site==='barrow' || site==='beaconhill';
-      if (name !== (board ? 'notice_board' : stone ? 'milestone' : 'lamp_post')) continue;
-      const count = marked.get(site) || 0;
-      if (count >= (board || stone ? 1 : 3)) continue;
-      marked.set(site,count+1);
-      const mount = new THREE.Matrix4().makeTranslation(board ? -1.21 : 0,board ? 2.22 : stone ? .83 : 2.92,0);
-      const size = board ? .78 : stone ? .49 : .88;
-      mount.scale(new THREE.Vector3(size,size,size));
-      out.push({n:'standard_'+markOf[site],cls:'standard',dye,ao:1,m:mount.premultiply(M).toArray()});
-    }
-    for (const [n, a, ao, lamp] of southQuay.inst) { m12(a, M); this._expand(n, M, ao, lamp, out, 0, dyes.market); this._solid(props[n], M); }
+    this._solid({ c: solid.at.filter(e => !isPlazaRiser(index.scenes.plaza.at, e)).map(thin) }, IDENT);
+    for (const [k, x, y, z, ry, s] of place.inst) { matOf(x, y, z, ry, s, M); this._expand(N[k], M, 1, 0, out); this._solid(props[N[k]], M); }
+    for (const [n, a, ao, lamp] of southQuay.inst) { m12(a, M); this._expand(n, M, ao, lamp, out); this._solid(props[n], M); }
     this._solid({ c: [...southQuay.solid, ...rockWalls(castCliff, fieldHeight)], w: southQuay.walk }, IDENT);
     this._batch(this.lib, out, true, 'disc-world'); this.npcs = place.npc.map(([role, x, y, z, ry, site]) => ({ role, x, y, z, ry, site })); this._dynamics(); return this;
   }
   /** 巢狀道具展開；人物與船的停靠點一併收集 */
   _expand(name, m, ao, lamp, out, depth = 0, dye = 0) {
+    if (!depth) {
+      // Inherit the final pose, including terrain alignment, for every accessory.
+      const x=m.elements[12], z=m.elements[14];
+      const site=onSouthQuay(x,z) ? 'market' : siteAt(x,z);
+      dye=dyes[site] || 0;
+      const count=this.marked.get(site) || 0;
+      const a=site!=='market' && mountFor(site,name,count);
+      if (a) {
+        const mount=new THREE.Matrix4().makeTranslation(a.x,a.y,0);
+        mount.scale(new THREE.Vector3(a.size,a.size,a.size));
+        out.push({n:'standard_'+markOf[site],cls:'standard',dye,ao:1,m:mount.premultiply(m).toArray()});
+        this.marked.set(site,count+1);
+      }
+    }
     const G = this.lib.models.get(name), P = this.props[name]; if (G) for (const cls in G) out.push({ n: name, cls, m: m.toArray(), ao, lamp, dye });
     if (!P || depth > 4) return; for (const e of P.e || []) this.lights.push([...v.set(e[0], e[1], e[2]).applyMatrix4(m).toArray(), e[3]]);
     for (const [c, a] of P.i || []) this._expand(c, new THREE.Matrix4().multiplyMatrices(m, m12(a, T)), ao, lamp, out, depth + 1, dye);

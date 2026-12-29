@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { field,siteAt } from './disc/field.js';
-import { markOf, standardsPack } from './disc/standards.js';
+import { markOf, mountFor, standardsPack } from './disc/standards.js';
 import { fittings } from './disc/harbor-fittings.js';
 import { roofCaps } from './disc/metalwork.js';
 import { KIT_INDEX as K } from './disc/kit-layers.js';
@@ -17,9 +17,12 @@ test('every named area has a mark and a real mounting point',()=>{
   const p=data('place'), anchors=new Set();
   for (const [k,x,,z] of p.inst) {
     const id = siteAt(x,z);
-    const mount = ['hunters','oldsluice','bellstones'].includes(id) ? 'notice_board' :
-      ['barrow','beaconhill'].includes(id) ? 'milestone' : 'lamp_post';
-    if (id && p.names[k]===mount) anchors.add(id);
+    const a = mountFor(id,p.names[k],0);
+    if (a) {
+      assert.ok(a.size>0 && a.y>0);
+      assert.equal(mountFor(id,p.names[k],a.limit),null);
+      anchors.add(id);
+    }
   }
   for (const k of Object.keys(meta.scenes)) {
     if (data('scene_'+k).i.some(([n])=>n==='lamp_post')) anchors.add(k);

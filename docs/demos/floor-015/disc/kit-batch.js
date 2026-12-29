@@ -1,5 +1,6 @@
 // 大量靜態物件的批次繪製：同一份幾何、同一個材質，以 multi-draw 一次送出。自行做網格剔除、細節等級與陰影清單。
 // ai_assisted: true · human_reviewed: false
+import { KIT_INDEX as L } from './kit-layers.js';
 import { standardsPack } from './standards.js';
 import { trimQuay, isQuay } from './market-stairs.js';
 import { fittings } from './harbor-fittings.js';
@@ -8,6 +9,18 @@ import * as THREE from 'three';
 import { loadPacks } from './pack.js';
 import { THIN_PROPS } from '../sight.js';
 const MAXD = 8192;
+
+// The shipwright's awning already carries UVs measured along each bent spar.
+// Reuse the unwrap at the timber layer's two-metre scale on the batch copy.
+// Keep the pack intact for context recovery and skip painted or lit surfaces.
+function dressHull(m, start, P, U, K) {
+  for (let i=start;i<start+m.nv;i++) {
+    const k=i*4;
+    if (K[k]!==L.plain || K[k+3] || m.off[2]+P[k+2]*m.sc/65535<8) continue;
+    K[k]=L.wood_weathered;
+    U[2*i]=Math.round((U[2*i]+32768)/2);
+  }
+}
 /** 幾何庫：多個 pack 併成一份 BufferGeometry。models：label → { cls: { off, sc, lods:[{start,count}|null], c:[x,y,z], r } } */
 export class KitLibrary {
   constructor(packs) {
@@ -34,6 +47,7 @@ export class KitLibrary {
       P.set(p.views[0], v * 4); N.set(p.views[1], v * 4); U.set(p.views[2], v * 2); C.set(p.views[3], v * 4); K.set(p.views[4], v * 4);
       for (const m of p.items) {
         const a = v + m.v0, s = q, src = p.views[5], see = THIN_PROPS.has(m.label);
+        if (m.label==='s_hullhouse') dressHull(m,a,P,U,K);
         for (let k = 0; k < m.ni; k++) { const w = I[q++] = src[m.i0 + k] + a; if (see) thin[w] = 1; }
         const part = details.get(m);
         if (part) {
@@ -44,7 +58,8 @@ export class KitLibrary {
             U.set([Math.round(32768 + pt.s * 1024), Math.round(32768 + pt.t * 1024)], tail * 2);
             C.set(pt.tint, tail * 4);
             K[tail * 4] = pt.layer;
-            if (m.cls==='standard') K[tail * 4+3] = 1;
+            // Reserve the sub-threshold salt byte for the embroidered field.
+            if (m.cls==='standard' && pt.layer===L.canvas) K[tail * 4+1] = 1;
             thin[tail++] = Number(see);
           }
         }

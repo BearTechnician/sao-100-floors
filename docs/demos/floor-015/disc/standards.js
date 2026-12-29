@@ -4,6 +4,16 @@
 import { KIT_INDEX as K } from './kit-layers.js';
 import { rod } from './metalwork.js';
 
+// Anchor the pennant to a real post after the settlement's placement pass.
+const lamp = {name:'lamp_post', x:0, y:2.92, size:.88, limit:3};
+const board = {name:'notice_board', x:-1.21, y:2.22, size:.78, limit:1};
+const stone = {name:'milestone', x:0, y:.83, size:.49, limit:1};
+const anchors = {hunters:board, oldsluice:board, bellstones:board, barrow:stone, beaconhill:stone};
+export function mountFor(site,name,count) {
+  const anchor = anchors[site] || lamp;
+  return markOf[site] && name===anchor.name && count<anchor.limit ? anchor : null;
+}
+
 const districts = {
   grain: 'whitefold oatrow shepherd eastfold southfarm terracefarm rimfold',
   bell: 'ebbchapel bellstones tidegraves barrow pineshrine cragshrine',
