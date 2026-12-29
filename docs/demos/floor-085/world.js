@@ -537,9 +537,9 @@ const foot = { x: 1e9, y: 0, h: 0, off: 0 };
 
 // 倒下或重新整理之後從哪裡站起來：石廳退到前一站
 function standUp(id) { return NODES.find((n) => n.id === (id === 'hall' ? 'sluice' : id)) || NODES[0]; }
-let dark = false; // 傳送的黑幕底下：先把那一區的貼圖放回顯示卡，再畫第一個畫面
+let dark = ''; // 傳送的黑幕底下：先把那一區的貼圖放回顯示卡，再畫第一個畫面
 function travel(n) {
-  const to = landing(n); dark = true;
+  const to = landing(n); dark = 'new';
   state.x = to.x; state.y = to.y; state.yaw = state.camYaw = to.yaw;
   hud.flash(`傳送至　${n.name}`);
   // 傳送淡入：遮住樹木分幀重建與草塊生成
@@ -1055,9 +1055,10 @@ function frame() {
   face.update(dt);
   if (lowSpec) chiefLight(entrance.entering);
   if (covered) return; // 載入畫面還蓋著：只決定看得到什麼，不畫
+  if (dark === 'new') { rest.settle(); dark = 'wait'; }
   rest.update(dt);
   if (dark && rest.waiting) { requestAnimationFrame(frame); return; }
-  dark = false;
+  dark = '';
   post.render(scene, camera);
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 1) { fpsEl.textContent = `${Math.round(fpsN / fpsAcc)} fps · ${stats().calls} calls · ${(stats().triangles / 1000).toFixed(1)}k tris`; fpsAcc = fpsN = 0; }
@@ -1065,7 +1066,7 @@ function frame() {
 }
 rest = createFloorRest({ renderer, scene, camera, state, low: lowSpec, far: FAR, pieces, props: props.meshes, look: () => look, story, foes, boss, townsfolk, town: TOWN, flowers, blds, merged: scene.children.filter((o) => /-merged$/.test(o.name)), sky: skyset.maps, heroes });
 // 進場前編好看得到的著色器，第一個畫面也在載入畫面底下畫完，才把它拿掉
-frame(); rest.settle(); dark = false;
+frame(); rest.settle(); dark = '';
 { const list = []; scene.traverseVisible((o) => { if (o.material) list.push(o); });
   await loading.begin('paint', 1);
   await sendTextures({ list, send: (x) => renderer.initTexture(x), at: (n, all) => loading.count(n, all), wait: () => loading.say('') });

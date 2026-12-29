@@ -10,7 +10,7 @@ const rest = createPlaceRest({
   scene, up: (t) => renderer.initTexture(t),
   places: [{ list: () => lakeMeshes, near: (more) => distance(hero, lake) < 200 + more }],
 });
-rest.settle();   // 場景建好之後叫一次：不在附近的地方先放掉
+rest.settle();   // 場景建好之後、傳送之後各叫一次：不在附近的地方立刻放掉
 rest.update(dt); // 每幀，畫之前
 ```
 
@@ -18,7 +18,7 @@ rest.update(dt); // 每幀，畫之前
 - 每幀最多放回 60 萬像素，至少一張。輪到之前就被畫到的，Three.js 會自己補上，畫面不會錯，只是那一幀較久。
 - 小於 7 萬像素的圖不放掉：省不到多少，而小畫布重新讀取時可能停頓 40 毫秒。大畫布先換成 `getImageData` 的結果再交給貼圖，就不會停頓。
 - 場景裡不屬於任何地方的東西所用的圖一律留著，天空與環境貼圖也是。畫到一半的目標與骨架用的數字表不會動；確定可以重讀的數字表，直接放進 `list()` 點名。
-- 傳送：先設好新位置並叫 `update`，在黑幕底下等 `rest.waiting` 變成 0 再畫第一個畫面。
+- 傳送：先設好新位置，叫 `settle` 放掉原來的地方，再每幀叫 `update`，在黑幕底下等 `rest.waiting` 變成 0 再畫第一個畫面。
 - 換人：`await rest.bring(holder)` 之後再把人放進場景。
 - `onlyOf` 與 `createRest` 是只有「裡面、外面」兩種狀態時的簡單版，來源是第 24 層的 `outside-rest.js`。
 

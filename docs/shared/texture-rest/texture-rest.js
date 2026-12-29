@@ -79,8 +79,8 @@ export function createPlaceRest({scene, places, up, lead = 20, slack = 8, after 
     /** How many places are let go, and how many textures wait for their turn. */
     get resting() { return all.filter(p => p.resting).length; },
     get waiting() { return wanted.length; },
-    /** Lets go of every place that is not near, at once: when the floor has been built. What was never drawn is put on the card in turns too. */
-    settle() { for (const p of all) { p.resting = !p.near(lead + slack); p.away = 0; } letGo(); },
+    /** Lets go of every place that is not near, at once: when the floor has been built, or after a jump. What was never drawn is put on the card in turns too. */
+    settle() { for (const p of all) if (!p.near(lead + slack)) { p.resting = true; p.away = 0; } letGo(); },
     /** Puts what `object` wears on the card before it is shown for the first time or again; the promise is kept when all of it is there. */
     bring(object) {
       const mine = new Set(); worn(object, t => { if (can(t)) mine.add(t); }); want(mine);

@@ -92,7 +92,7 @@ test('turning round on the way in lets go of the rest, and a jump into a far pla
   f.walk(51, .2); f.walk(0);
   assert.equal(f.rest.waiting, 0);
   assert.ok(list.every((t) => t.let === 2));
-  f.up.length = 0; f.at.x = 100; f.rest.update(.1);
+  f.up.length = 0; f.at.x = 100; f.rest.settle(); f.rest.update(.1);
   assert.equal(f.rest.waiting, 3);
   f.walk(100, .3);
   assert.deepEqual(f.up.sort(), ['a', 'b', 'c', 'd']);

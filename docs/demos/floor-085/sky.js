@@ -7,7 +7,7 @@ export function buildSky(lowSpec) {
   // 圖還沒到或下載不到時的底色：天空是上下漸層，遠山先不畫
   const stand = { 'sky-day': ['#3f86c8', '#a9d3ec', '#dcebe6'], 'sky-night': ['#0a1330', '#1c2c55', '#33466e'] };
   const tex = (name, wrap) => {
-    const t = picture(T, `./textures/${name}-${res}.webp`, stand[name] ?? [CLEAR, CLEAR]); t.anisotropy = 4;
+    const t = picture(T, `./textures/${name}-${res}.webp`, stand[name] ?? [CLEAR, CLEAR], { again: /^sky/.test(name) }); t.anisotropy = 4;
     if (/^sky/.test(name)) { t.generateMipmaps = false; t.minFilter = T.LinearFilter; } // 天空一直是放大著看，用不到縮小版
     if (wrap) { t.wrapS = T.RepeatWrapping; t.repeat.set(2, 1); }
     return t;
