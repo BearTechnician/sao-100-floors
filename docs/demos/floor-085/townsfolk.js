@@ -90,8 +90,8 @@ export function createTownsfolk({ scene, camera, glb, collider, ground, low, sho
       if (Math.hypot(player.x, player.z) > TOWN) { for (const m of town.meshes.values()) m.visible = false; feet.visible = false; return; }
       camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); camera.getWorldDirection(dir); mingle();
       town.update(player, hour, dt, low ? 'phone' : 'laptop', avoid(Object.assign(me, { x: player.x, y: -player.z }), others)); shade(player);
-      // 模型一到就空畫一幀，之後第一次有人這種身形走進畫面才不會頓
-      for (const m of town.meshes.values()) if (!warm.has(m) && shown()) { warm.add(m); m.visible = true; }
+      // 模型一到就空畫一幀，之後第一次有人這種身形走進畫面才不會頓；傳送的黑幕底下有幾幀不畫，真的畫到才算
+      for (const m of town.meshes.values()) if (!warm.has(m) && shown()) { m.visible = true; m.onAfterRender = () => { warm.add(m); m.onAfterRender = () => {}; }; }
     },
   };
 }
