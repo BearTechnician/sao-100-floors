@@ -4,6 +4,8 @@ import { markOf } from './standards.js';
 import { dyes } from './regional-craft.js';
 import { abutments } from './harbor-fittings.js';
 import { marketDeck, oldQuaySolid } from './market-stairs.js';
+import { southQuay, rockWalls } from './south-quay.js';
+import { castCliff } from './cliff.js';
 import * as THREE from 'three';
 import { loadPacks } from './pack.js';
 import { KitLibrary, KitBatch } from './kit-batch.js';
@@ -53,6 +55,8 @@ export class DiscPlacer {
       mount.scale(new THREE.Vector3(size,size,size));
       out.push({n:'standard_'+markOf[site],cls:'standard',dye,ao:1,m:mount.premultiply(M).toArray()});
     }
+    for (const [n, a, ao, lamp] of southQuay.inst) { m12(a, M); this._expand(n, M, ao, lamp, out, 0, dyes.market); this._solid(props[n], M); }
+    this._solid({ c: [...southQuay.solid, ...rockWalls(castCliff, fieldHeight)], w: southQuay.walk }, IDENT);
     this._batch(this.lib, out, true, 'disc-world'); this.npcs = place.npc.map(([role, x, y, z, ry, site]) => ({ role, x, y, z, ry, site })); this._dynamics(); return this;
   }
   /** 巢狀道具展開；人物與船的停靠點一併收集 */
@@ -97,9 +101,10 @@ export class DiscPlacer {
     this._solid({ c: abutments }, matOf(px, 0, pz, yaw));
     for (const key of SCENE_KEYS) { const d = await this._sceneData(key), [x, , z, ry] = this.index.scenes[key].at; matOf(x, 0, z, ry, 1, M); const base = M.clone(); this._solid({ c: d.c, w: d.w }, base); for (const [n, a] of d.i) this._solid(this.props[n], new THREE.Matrix4().multiplyMatrices(base, T.fromArray(a)), 4);
       d.s.forEach((s, i) => { v.fromArray(s.p).applyMatrix4(base); const q = { ...s, x: v.x, y: v.y, z: v.z, ry: ry + (s.ry || 0), scene: key, id: `${key}-${i}` }; if (s.kind === 'npc') this.npcs.push({ role: s.role, x: q.x, y: q.y, z: q.z, ry: q.ry, site: key, id: q.id }); else this.spots.push(q); }); }
+    this.npcs.push(...southQuay.people.map((p) => ({ ...p })));
   }
   _dynamics() {
-    const it = [], add = (n, o) => { const G = this.lib.models.get(n); if (!G) return; const ids = []; for (const cls in G) { if (this._fluid(cls, true) !== 'kit') continue; ids.push(it.length); it.push({ n, cls, m: IDENT.toArray(), dye: dyes[siteAt(o.x,o.z)] }); } const kids = (this.props[n].i || []).flatMap(([c, a]) => { const g = this.lib.models.get(c); return g ? Object.keys(g).filter((cls) => this._fluid(cls, true) === 'kit').map((cls) => { const id = it.length; it.push({ n: c, cls, m: IDENT.toArray() }); return { id, m: m12(a) }; }) : []; }); return { ...o, n, ids, kids, m: new THREE.Matrix4() }; };
+    const it = [], add = (n, o) => { const G = this.lib.models.get(n); if (!G) return; const ids = []; for (const cls in G) { if (this._fluid(cls, true) !== 'kit') continue; ids.push(it.length); it.push({ n, cls, m: IDENT.toArray(), dye: o.x==null ? 0 : dyes[siteAt(o.x,o.z)] }); } const kids = (this.props[n].i || []).flatMap(([c, a]) => { const g = this.lib.models.get(c); return g ? Object.keys(g).filter((cls) => this._fluid(cls, true) === 'kit').map((cls) => { const id = it.length; it.push({ n: c, cls, m: IDENT.toArray() }); return { id, m: m12(a) }; }) : []; }); return { ...o, n, ids, kids, m: new THREE.Matrix4() }; };
     this.boats = this.place.boats.map(([n, x, z, ry]) => add(n, { x, z, ry, ground: fieldHeight(x, z), ph: (x * 0.37 + z * 0.61) % 6.28 })).filter(Boolean); for (const s of this.spots) if (s.kind === 'boat') { const b = add(s.prefab, { x: s.x, z: s.z, ry: s.ry, ground: fieldHeight(s.x, s.z), ph: (s.x + s.z) % 6.28 }); if (b) this.boats.push(b); }
     this.gondolas = []; for (const [[a, b], n] of this.place.cables) for (let i = 0; i < n; i++) { const g = add('gondola', { a, b, t: i / n, len: Math.hypot(a[0] - b[0], a[2] - b[2]) }); if (g) this.gondolas.push(g); }
     this.sails = this.spots.filter((q) => q.kind === 'sails').map((q) => add(q.prefab || 'windmill_sails', { x: q.x, y: q.y, z: q.z, ry: q.ry, s: q.sc || 1, spd: q.spd ?? 0.42, ph: q.x % 6 })).filter(Boolean);
