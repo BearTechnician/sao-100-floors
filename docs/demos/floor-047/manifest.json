@@ -86,7 +86,7 @@
       "file": "js/world/buildings.js",
       "title": "建築與街道家具",
       "desc": "建築零件、攤位、燈柱等",
-      "lines": 596,
+      "lines": 597,
       "from": 862,
       "to": 1162
     },
@@ -94,7 +94,7 @@
       "file": "js/world/landmarks.js",
       "title": "地標建築",
       "desc": "噴泉、轉移門、教堂、旅館、回憶之丘花床",
-      "lines": 710,
+      "lines": 717,
       "from": 1178,
       "to": 1609
     },
@@ -230,7 +230,7 @@
       "file": "js/systems/interaction.js",
       "title": "互動系統",
       "desc": "互動點、護送任務、靈魂之花事件",
-      "lines": 236,
+      "lines": 291,
       "from": 4514,
       "to": 4643
     },
@@ -254,7 +254,7 @@
       "file": "js/systems/input.js",
       "title": "輸入與相機",
       "desc": "鍵盤、滑鼠、手機搖桿（修復版）與相機",
-      "lines": 388,
+      "lines": 389,
       "from": 4970,
       "to": 5148
     },
@@ -270,7 +270,7 @@
       "file": "js/systems/movement.js",
       "title": "玩家更新",
       "desc": "移動、跳躍、空中衝刺、戰鬥",
-      "lines": 240,
+      "lines": 235,
       "from": 5231,
       "to": 5232
     },
@@ -329,6 +329,24 @@
       "title": "精緻化接線",
       "desc": "合批接線 + env_tudor 遠景/env_fountain 粉白引用（CC BY-SA 署名見 README）",
       "lines": 133
+    },
+    {
+      "file": "js/world/interiors.js",
+      "title": "建築室內",
+      "desc": "家具分區佈置、室內判定、特色互動點",
+      "lines": 579
+    },
+    {
+      "file": "js/systems/expansion.js",
+      "title": "世界擴充系統",
+      "desc": "門、特色玩法、探索收集、家具互動",
+      "lines": 767
+    },
+    {
+      "file": "js/utils/expansion-logic.js",
+      "title": "擴充純邏輯",
+      "desc": "插花評分、作息、樓梯/樓層支撐、建築淨空",
+      "lines": 348
     }
   ],
   "css": [
@@ -340,7 +358,7 @@
     {
       "file": "css/hud.css",
       "desc": "SAO 風 HUD",
-      "lines": 52
+      "lines": 104
     },
     {
       "file": "css/dialogue.css",

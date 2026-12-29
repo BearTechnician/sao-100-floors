@@ -11,9 +11,9 @@ import { scheduleDest } from "./expansion-logic.js";
 /* 街道節點圖（避開建築/池塘/訓練場圍欄的通路） */
 export const NODES = {
   plazaS: [0, 17], gateE: [7, 4], northPlaza: [0, -10], caravan: [-10.5, 15.5],
-  westAve: [-22, 14.5], eastAve: [22, 17.5], eastRoad: [24, 4],
-  forgeSt: [-31, 9.5], dinerSt: [-2.88, 21.5], innSt: [10.86, 21.8],
-  supplySt: [33.5, 13.8], trainingSt: [30.5, -2], barracksCorr: [30, -24],
+  westAve: [-20.5, 11], eastAve: [22, 17.5], eastRoad: [24, 4],
+  forgeSt: [-31, 7.6], dinerSt: [-2.88, 21.5], innSt: [10.86, 21.8],
+  supplySt: [33.5, 7.6], trainingSt: [30.5, -2], barracksCorr: [30, -24], /* fix29b 建築擴大後街道錨點外移 */
   barracksSt: [29.5, -30.1], towerSt: [-44.5, 22.8], westLane: [-42, 14],
   westGate: [-40, 6], bathSt: [-30, -4], eastGate: [42, 6],
 };
@@ -22,10 +22,10 @@ export const EDGES = [
   ["plazaS", "caravan"], ["plazaS", "gateE"], ["gateE", "northPlaza"], ["gateE", "eastRoad"],
   ["eastRoad", "eastAve"], ["eastRoad", "trainingSt"], ["eastRoad", "eastGate"],
   ["trainingSt", "barracksCorr"], ["barracksCorr", "barracksSt"],
-  ["westAve", "forgeSt"], ["forgeSt", "dinerSt"], ["forgeSt", "westGate"],
+  ["westAve", "forgeSt"], ["westAve", "dinerSt"], ["forgeSt", "westGate"], /* fix29b 鐵匠前擴，原直線穿建築改經西大道 */
   ["westGate", "westLane"], ["westLane", "towerSt"], ["towerSt", "dinerSt"],
   ["bathSt", "westLane"], ["bathSt", "northPlaza"], ["northPlaza", "eastRoad"],
-  ["eastAve", "supplySt"], ["eastAve", "innSt"], ["caravan", "westAve"],
+  ["eastRoad", "supplySt"], ["eastAve", "innSt"], ["caravan", "westAve"], /* fix29b 倉庫前擴，改經東路 */
   ["dinerSt", "innSt"], ["supplySt", "trainingSt"],
 ];
 
@@ -67,7 +67,7 @@ function nearestNode(x, z) {
 const PLACES = {
   forge: {
     anchor: "forgeSt",
-    pathIn: [[-31, 12.4], [-31, 13.6], [-30.7, 14.8]],
+    pathIn: [[-31, 9.0], [-31, 10.9], [-30.7, 12.4]], /* fix29b 鐵匠正門北移 */
     spots: { brock: { x: -30.2, z: 15.5, mode: "smith", yaw: 2.6 } },
   },
   diner: {
@@ -91,7 +91,7 @@ const PLACES = {
   },
   supply: {
     anchor: "supplySt",
-    pathIn: [[33.5, 15.6], [33.5, 17.6], [32.6, 18.8]],
+    pathIn: [[33.5, 9.2], [33.5, 11.4], [32.6, 13.2]], /* fix29b 倉庫大門北移 */
     spots: {
       odette: { x: 30.2, z: 18.35, mode: "read", yaw: Math.PI },
       milo: { x: 36.6, z: 19.6, mode: "carry", yaw: -1.2 },
@@ -116,14 +116,14 @@ const PLACES = {
   },
   barracks: {
     anchor: "barracksSt",
-    pathIn: [[31.6, -30.1], [33.2, -30.1], [35.2, -30.1]],
+    pathIn: [[31.2, -30.1], [33, -30.1], [35, -30.1]],
     spots: {
-      glen: { x: 36.2, z: -29.2, mode: "idle", yaw: -1.57 },
-      rio: { x: 36.4, z: -27, mode: "idle", yaw: -1.57 },
-      fia: { x: 36.2, z: -23.6, mode: "idle", yaw: -1.57 },
-      odette: { x: 36.6, z: -25.2, mode: "read", yaw: -1.57 },
-      milo: { x: 36.6, z: -28.2, mode: "idle", yaw: -1.57 },
-      nia: { x: 36.6, z: -23.4, mode: "idle", yaw: -1.57 },   /* 避開右牆上閣樓樓梯 */
+      glen: { x: 37.6, z: -29.2, mode: "idle", yaw: -1.57 },
+      rio: { x: 37.9, z: -27, mode: "idle", yaw: -1.57 },
+      fia: { x: 37.9, z: -23.6, mode: "idle", yaw: -1.57 },
+      odette: { x: 38.1, z: -25.2, mode: "read", yaw: -1.57 },
+      milo: { x: 37.9, z: -28.2, mode: "idle", yaw: -1.57 },
+      nia: { x: 38.1, z: -23.4, mode: "idle", yaw: -1.57 },   /* fix29b 兵營東擴，活動點東移避置物櫃 */
     },
   },
   eastgate: {
@@ -136,8 +136,8 @@ const PLACES = {
   },
   bath: {
     anchor: "bathSt",
-    pathIn: [[-31.2, -6.2], [-32.25, -7.4], [-34.2, -8.2]],
-    spots: { yuri: { x: -33.6, z: -12.4, mode: "idle", yaw: 2.4 } },
+    pathIn: [[-29.6, -6.5], [-31.2, -6.8], [-33, -8]], /* fix29b 浴場東擴新門位 */
+    spots: { yuri: { x: -32.8, z: -12.8, mode: "idle", yaw: 2.4 } },
   },
   tower: {
     anchor: "towerSt",

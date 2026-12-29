@@ -211,7 +211,7 @@ function expansionInteractables() {
     onLift ? "升降台 · 上城牆（站穩）" : (lift.y > 3 ? "升降台 · 叫台下來" : "升降台 · 站上台面按 E 上城牆"), liftFn);
   add(lift.x, lift.z, lift.topY + 0.24, 3.6,
     onLift ? "升降台 · 回地面（站穩）" : (lift.y > 3 ? "升降台 · 站上台面按 E 回地面" : "升降台 · 叫台上來"), liftFn);
-  add(34.6, -31.4, 0, 3.0, kernel.xSecretDoor?.target > 0.5 ? "武器架機關 · 關閉密門" : "武器架機關 · 有什麼在動……", () => {
+  add(37.0, -31.6, 0, 3.0, /* fix29b 兵營東擴，機關點隨武器架 */ kernel.xSecretDoor?.target > 0.5 ? "武器架機關 · 關閉密門" : "武器架機關 · 有什麼在動……", () => {
     const sd = kernel.xSecretDoor;
     sd.target = sd.target > 0.5 ? 0 : 1;
     kernel.sfx("gate"); kernel.shake = Math.max(kernel.shake, 0.2);

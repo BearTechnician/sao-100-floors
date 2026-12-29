@@ -57,19 +57,22 @@ function buildHouse(hs,idx){
   // facade, door and porch stay reachable while the back and sides are solid
   /* 主岩體後移讓出可進入室內（interiors.js 建內牆/家具/門）；
      碰撞改由室內牆段承擔（kind:"house"，含防翻牆高度），不再用整顆岩體徑向碰撞擋門。 */
+  /* 2026-12-29b 室內深 14.2m、內寬 w+1.05：主岩後移到後牆之後，
+     肩岩拉長（sz 4.8→7.6）覆蓋深室兩側、裁切面退到內牆外 0.28m，
+     外部看仍是岩體、內部不凸岩。 */
   {const g=clipRock(kernel.rockGeo(idx*3.1+2,30,.36,.42),"z",.16,true),
-     o=Object.assign({sx:w*.82,sy:h*.98,sz:5.2},kernel.wallUV(w*1.64,h*1.96,5.2));
-   kernel.put("rock",g,0,h*.36,-10.0,o);} /* 2026-12-29 室內深 8.8m，主岩再後移 */
-  {const g=clipRock(kernel.rockGeo(idx*5.7+8,20,.44,.4),"x",(.28*w+.57)/3.2,true),
-     o={sx:3.2,sy:h*.55,sz:4.8,uv:2};
-   kernel.put("rock",g,-w*.78,h*.2,-5.4,o);
-   kernel.collideRock(g,-w*.78,h*.2,-5.4,o,{y0:-1,y1:h*.8,kind:"houserock",surfY:-.2});}
-  {const g=clipRock(kernel.rockGeo(idx*7.3+4,20,.44,.4),"x",(-.3*w-.57)/2.8,false),
-     o={sx:2.8,sy:h*.46,sz:4.6,uv:2};
-   kernel.put("rock",g,w*.8,h*.16,-5.4,o);
-   kernel.collideRock(g,w*.8,h*.16,-5.4,o,{y0:-1,y1:h*.72,kind:"houserock",surfY:-.2});}
+     o=Object.assign({sx:w*.95,sy:h*.98,sz:5.6},kernel.wallUV(w*1.9,h*1.96,5.6));
+   kernel.put("rock",g,0,h*.36,-15.6,o);}
+  {const g=clipRock(kernel.rockGeo(idx*5.7+8,20,.44,.4),"x",(.28*w-.28)/3.2,true),
+     o={sx:3.2,sy:h*.55,sz:7.6,uv:2};
+   kernel.put("rock",g,-w*.78,h*.2,-7.6,o);
+   kernel.collideRock(g,-w*.78,h*.2,-7.6,o,{y0:-1,y1:h*.8,kind:"houserock",surfY:-.2});}
+  {const g=clipRock(kernel.rockGeo(idx*7.3+4,20,.44,.4),"x",(-.3*w+.28)/2.8,false),
+     o={sx:2.8,sy:h*.46,sz:7.4,uv:2};
+   kernel.put("rock",g,w*.8,h*.16,-7.6,o);
+   kernel.collideRock(g,w*.8,h*.16,-7.6,o,{y0:-1,y1:h*.72,kind:"houserock",surfY:-.2});}
   kernel.put("rock",clipRock(kernel.rockGeo(idx*9.1,16,.4,.35),"z",-.05,true),
-    w*.2,h*.92,-8.6,{sx:3.4,sy:1.7,sz:2.8,uv:1.8});
+    w*.2,h*.92,-13.4,{sx:3.8,sy:1.7,sz:3.2,uv:1.8});
   // chiselled facade with an irregular brow; 拱門洞真開口（門扇由 interiors.js 動態掛載）
   const dx=(idx%3-1)*1.5;
   const sh=new kernel.THREE.Shape();const hw=w/2;
@@ -126,10 +129,10 @@ function buildHouse(hs,idx){
   kernel.glowPts.push(kernel.worldPt(0,0,.4));kernel.pop();
   // stone chimney with a clay pot, pine smoke
   const cx=w*.3*(idx%2?1:-1);
-  kernel.put("stone",kernel.CYL(.34,.48,2.6,11),cx,h+.7,-5.4,{uv:1.8});
-  kernel.put("stone",kernel.CYL(.5,.42,.26,11),cx,h+2.05,-5.4,{uv:1.5});
-  kernel.put("dark",kernel.CYL(.3,.3,.1,11),cx,h+2.2,-5.4);
-  kernel.chimneys.push(kernel.worldPt(cx,h+2.3,-5.4));
+  kernel.put("stone",kernel.CYL(.34,.48,2.6,11),cx,h+.7,-11.8,{uv:1.8});
+  kernel.put("stone",kernel.CYL(.5,.42,.26,11),cx,h+2.05,-11.8,{uv:1.5});
+  kernel.put("dark",kernel.CYL(.3,.3,.1,11),cx,h+2.2,-11.8);
+  kernel.chimneys.push(kernel.worldPt(cx,h+2.3,-11.8));
   // porch on some: posts, lean-to roof, bench, hanging herbs
   if(idx%2===0){
     [-2.2,2.2].forEach(px=>{kernel.put("log",kernel.CYL(.1,.13,2.9,9),dx+px,1.45,2.1);
@@ -158,7 +161,9 @@ function buildHouse(hs,idx){
   const fx=Math.sin(ry),fz=Math.cos(ry),rx2=Math.cos(ry),rz2=-Math.sin(ry);
   const P=(lx,lz)=>[x+rx2*lx+fx*lz, z+rz2*lx+fz*lz];
   let p=P(side*w*.42,1.6);kernel.woodPile(p[0],p[1],ry,6);
-  p=P(-side*w*.4,1.3);kernel.barrel(p[0],p[1],1);p=P(-side*w*.4+.8,1.7);kernel.barrel(p[0],p[1],.88);
+  /* 庭院桶避開門口通道（dx±1.6 內不放，糧倉實測擋門） */
+  const barrelLx=Math.abs(dx-(-side*w*.4))<1.9?-dx+(dx>=0?-2.9:2.9):-side*w*.4;
+  p=P(barrelLx,1.3);kernel.barrel(p[0],p[1],1);p=P(barrelLx+(barrelLx>=0?.8:-.8),1.7);kernel.barrel(p[0],p[1],.88);
   // 庭院雜物避開門口通道（dx 門心 ±1.3m 內不放碰撞物，否則擋進出）
   const crateLx = Math.abs(dx-(-side*2.2))<1.6 ? -dx+ (dx>=0?-2.6:2.6) : -side*2.2;
   p=P(crateLx,2.6);kernel.crate(p[0],p[1],1,ry+.3);

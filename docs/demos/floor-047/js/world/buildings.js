@@ -55,8 +55,9 @@ function chimney(base,x,y,z,s){
 
 function house(x,z,ry,o){
   o=o||{};
-  const w=o.w||kernel.rr(9.4,11.4), d=o.d||kernel.rr(8.8,10.6), floors=o.floors||(kernel.rng()>.35?2:2); // 2026-12-29 全建築再擴大：預設 footprint +約25% 面積（rng 呼叫數不變）
-  const fh=3.25, h=floors*fh+.5, col=o.col||kernel.pick(HOUSE_COLS), roof=o.roof||kernel.pick(ROOF_COLS);
+  const w=o.w||kernel.rr(11,13), d=o.d||kernel.rr(10.5,12.5), floors=o.floors||(kernel.rng()>.35?2:2); // 2026-12-29b 再大幅擴大：預設 footprint 約 +55% 面積（rng 呼叫數不變）
+  const fh=3.7, // 層高 3.25→3.7 挑高（與 expansion-logic FLOOR_H 同步）
+   h=floors*fh+.5, col=o.col||kernel.pick(HOUSE_COLS), roof=o.roof||kernel.pick(ROOF_COLS);
   const base=kernel.M(x,kernel.groundH(x,z),z,ry);
   const doorX=o.noDoor?0:(o.doorX!==undefined?o.doorX:kernel.rr(-w/5,w/5));
   const gy=kernel.groundH(x,z);
@@ -87,7 +88,7 @@ function house(x,z,ry,o){
   seg("wood",kernel.scaleUV(kernel.BOX(w-.4,.1,d-.4),w*.3,d*.3),0,.04,0,0xa87e52);
   if(!o.noDoor)seg("stone",kernel.BOX(gap+.24,.09,.62),doorX,.075,d/2-.18,0xd8cdb4); // 門檻條頂 .12（地板頂 .09 差 .03 防閃爍）
   const isInn=o.type==="inn";
-  seg(isInn?"carpetInn":"cloth",kernel.BOX(Math.min(w-2.2,4.6),.035,Math.min(d-2.4,3.4)),0,.145,-.3, // 地毯底 .1275（地板頂 .09 差 .0375）
+  seg(isInn?"carpetInn":"cloth",kernel.BOX(Math.min(w-2.8,6.4),.035,Math.min(d-3.2,5.2)),0,.145,-.3, // 地毯底 .1275（地板頂 .09 差 .0375）
     isInn?0x7e5e82:kernel.pick([0xc44f5e,0x2e6e66,0x7a4fa3,0xb85a42,0x3f6e8a]));
   if(isInn){ // 旅館腰板 y0–0.95m #5A3D2B（內牆周邊，門洞留缺口）+ 上緣壓條
     seg("wainscot",kernel.BOX(w-.62,.95,.06),0,.475,-d/2+.33,0x5a3d2b);
@@ -118,7 +119,7 @@ function house(x,z,ry,o){
     seg("beam",kernel.BOX(.94,1.14,.06),px,2.0,-d/2+.36,0x5a4026);
     seg("cloth",kernel.BOX(.8,1.0,.07),px,2.0,-d/2+.37,kernel.pick([0xffb7cf,0xa8d4e8,0xf6e3a8,0xc4e2c4,0xe2c4f2]));
   }
-  const lampY=Math.min(ceilY,3.85);
+  const lampY=Math.min(ceilY,4.35);
   if(nearFade){ // 橫樑＋吊燈獨立 mesh：距相機 <1.8m opacity 0.15 淡出，不擋花坊斜樑視線
     const items=[],pts=[];
     for(let i=0;i<3;i++){const bz=-d/4+i*d/4;

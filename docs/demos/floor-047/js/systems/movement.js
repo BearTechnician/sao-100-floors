@@ -26,12 +26,7 @@ function updatePlayer(t,dt){
     if(kernel.keys.KeyD||kernel.keys.ArrowRight)ix+=1;
     ix+=kernel.joyVec.x;iz-=kernel.joyVec.y;
   }
-  // 花束手持逾時自動收起（修復 13）
-  if(p.hasFlower&&p.flowerHeld&&kernel.ExpansionLogic){
-    const st=kernel.ExpansionLogic.flowerHoldStep(p.flowerT,dt);p.flowerT=st.t;
-    if(!st.held&&kernel.setFlowerHeld){kernel.setFlowerHeld(false,false);
-      kernel.toast("花束已收起（按 H 再拿出）","ITEM",1800);}
-  }
+  // 花束手持（2026-12-29b）：取消自動收起，一直拿在手上，玩家用畫面「收起」選項/H 主動收起。
   // 坐/躺時按移動鍵直接起身（修復 1，不必先找 E）
   if((p.sitting||p.lying)&&(ix||iz)&&kernel.standUp)kernel.standUp();
   // 點擊移動（修復 15）：左鍵短按設定 moveTarget；鍵盤/搖桿輸入立即取消

@@ -22,7 +22,7 @@
       "file": "js/world/terrain-height.js",
       "title": "地形高度",
       "desc": "原始地形函數與高度格網，groundH(x,z) 是全場高度真相來源",
-      "lines": 66,
+      "lines": 82,
       "from": 309,
       "to": 344
     },
@@ -108,7 +108,7 @@
       "file": "js/world/palisade-gate.js",
       "title": "木樁牆與西門",
       "desc": "不可破壞木樁牆、牆上走道、瞭望台、木門",
-      "lines": 215,
+      "lines": 228,
       "from": 1279,
       "to": 1429
     },
@@ -116,7 +116,7 @@
       "file": "js/world/village.js",
       "title": "帕尼村",
       "desc": "岩鑿屋、市集、鐵匠鋪、羊圈、小門",
-      "lines": 368,
+      "lines": 373,
       "from": 1463,
       "to": 1728
     },
@@ -140,7 +140,7 @@
       "file": "js/world/canyon.js",
       "title": "峽谷與遠景",
       "desc": "峽谷岩壁、拱門、落石、遠山",
-      "lines": 110,
+      "lines": 115,
       "from": 2029,
       "to": 2037
     },
@@ -148,7 +148,7 @@
       "file": "js/world/vegetation.js",
       "title": "植被散佈",
       "desc": "松樹、岩石、草叢、花、旗幟",
-      "lines": 213,
+      "lines": 217,
       "from": 2107,
       "to": 2119
     },

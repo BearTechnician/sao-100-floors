@@ -270,7 +270,7 @@ function updateEscort(dt){
 function setupCrateJob(){
   const granary = kernel.buildings.find(b=>b.id==="granary");
   if(!granary) return;
-  const spots = [[-1.8,-2.2],[.6,-3.4],[2.0,-1.6]];
+  const spots = [[-1.7,-3.15],[1.2,-4.65],[-1.7,-7.65]]; // 2026-12-29b 糧袋列拉開後，搬箱點放列間走道
   crateSpawns = spots.map(s=>{
     const p = granary.local(s[0], s[1]);
     const g = new kernel.THREE.Group();
@@ -405,7 +405,7 @@ function buildPoints(){
       label:()=>"雲帆櫃台 · 買賣與護送委託", fn:()=>kernel.expUI.showShop()});
   }
   if(gatekeeper){
-    const table = gatekeeper.local(.2,-2.3);
+    const table = gatekeeper.local(.15,-7.6);
     addPoint({id:"story", x:table.x, y:gatekeeper.floorY, z:table.z, r:3,
       label:()=>"聽守門人說故事 · 搖籃曲線索",
       fn:()=>{
@@ -415,7 +415,7 @@ function buildPoints(){
       }});
   }
   if(lodge){
-    const table = lodge.local(0,-2.2);
+    const table = lodge.local(.35,-8.0);
     addPoint({id:"lodge-map", x:table.x, y:lodge.floorY, z:table.z, r:3.2,
       label:()=>"看攻略組宿舍地圖",
       fn:()=>kernel.subtitle("攻略組宿舍", "地圖上兩條路：一條引怪入村，一條先取得村民信任。宿舍的床，睡的是輪班的人。", 5)});

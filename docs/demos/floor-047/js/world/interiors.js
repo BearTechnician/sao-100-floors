@@ -53,7 +53,7 @@ function reg(kind, b, lx, lz, ryLocal = 0, label = '') {
   const p = localToWorld(b, lx, lz);
   (kernel.furnitureSpots = kernel.furnitureSpots || []).push({
     kind, x: p.x, z: p.z, y: (b.gy || 0) + Y0, ry: b.ry + ryLocal,
-    label, bId: b.id, bType: b.type, bName: b.name || '', floor: Y0 > 0.1 ? Math.round((Y0 - 0.55) / 3.25) + 1 : 1 });
+    label, bId: b.id, bType: b.type, bName: b.name || '', floor: Y0 > 0.1 ? Math.round((Y0 - 0.55) / 3.7) + 1 : 1 });
 }
 function table(b, lx, lz, w = 1.7, d = 1.0, ry = 0) {
   P(b, 'wood', kernel.RBOX(w, 0.09, d, 0.03), lx, 0.76, lz, WOOD, ry);
@@ -184,14 +184,19 @@ function furnishGeneric(b, idx) {
   /* 2026-12-29 擴大後分區佈置：入口走道（門心 ±1.05m、front→center）不放家具；
    * 家具靠牆分區（臥眠/起居/餐桌/書牆），彼此留 >=0.55m 間距、主走道 >=1.5m。 */
   if (b.type === 'house') {
-    const tx = stair ? -hw + 3.95 : -hw + 2.05;      // 餐桌區（避樓梯）
-    table(b, tx, 0.15); chair(b, tx + 1.05, 0.15, -Math.PI / 2); chair(b, tx, -0.75, 0); // 側椅不擋入口走道
-    teaSet(b, tx, 0.81, 0.15);
-    bed(b, hw - 0.85, -hd + 1.45, 0, pick([0x7a9ab0, 0xc48a9a, 0x7d9a7a, 0xb08ac4])); // 臥眠區右後
-    fireplace(b, -1.05, -hd + 0.12, 0);              // 壁爐後牆左段
-    shelf(b, 1.05, -hd + 0.28, 0, R, [0xc44f5e, 0x3f6e8a, 0xe8a83c, 0x5d7d46, 0x7a4fa3]); // 書牆後牆中段，與床/壁爐各留間距
-    sofa(b, hw - 1.05, 1.2, -Math.PI / 2, pick([0x5d7d6a, 0x8a5a6a, 0x54627a])); // 起居區右牆
-    if (!stair) shelf(b, -hw + 0.28, -1.35, Math.PI / 2, R, goods); // 無樓梯才用左牆
+    // 2026-12-29b 大室內分區：餐桌前區 / 起居中區（壁爐+沙發）/ 臥眠+書牆後區，區間留白 >=2m
+    const tx = stair ? -hw + 4.3 : -hw + 2.3;        // 餐桌區（避樓梯）
+    const tz = hd * 0.38;
+    table(b, tx, tz, 2.0, 1.15); chair(b, tx + 1.25, tz, -Math.PI / 2); chair(b, tx, tz - 1.0, 0);
+    if (hd > 4.6) chair(b, tx - 0.55, tz + 1.0, Math.PI); // 深夠才放前椅，縮深屋不擋門內落點
+    teaSet(b, tx, 0.81, tz);
+    bed(b, hw - 1.05, -hd + 1.55, 0, pick([0x7a9ab0, 0xc48a9a, 0x7d9a7a, 0xb08ac4])); // 臥眠區右後
+    bed(b, hw - 3.15, -hd + 1.55, 0, pick([0x7d9a7a, 0xb08ac4, 0x7a9ab0]));           // 第二張床（客床，床間留取消落點）
+    fireplace(b, hw - 0.15, -hd * 0.02, -Math.PI / 2); // 壁爐右牆中段
+    sofa(b, hw - 2.35, -hd * 0.02, Math.PI / 2, pick([0x5d7d6a, 0x8a5a6a, 0x54627a])); // 起居沙發面壁爐，中間留 1.4m
+    shelf(b, -0.4, -hd + 0.28, 0, R, [0xc44f5e, 0x3f6e8a, 0xe8a83c, 0x5d7d46, 0x7a4fa3]); // 書牆後牆
+    if (!stair) shelf(b, -hw + 0.28, -hd * 0.25, Math.PI / 2, R, goods); // 無樓梯才用左牆
+    plant(b, hw - 0.65, hd * 0.55, 1.1, pick([0xff8fb8, 0xffd23e])); // 前區右角盆栽（避門口走道）
     // 門口走道淨空：盆栽/木箱避開門心 ±1.6m（2026-12-29 逐棟驗證）
     const doorX=b.doorX||0;
     const plantX=(stair ? -hw + 3.35 : -hw + 0.6);
@@ -202,24 +207,28 @@ function furnishGeneric(b, idx) {
     kernel.crate(b.base, crateX, 0, hd - 0.65, R() * 0.6, 0.9, pick(goods));
     col(b, crateX, hd - 0.65, 0.45, 0.45); reg('crate', b, crateX, hd - 0.65, 0, '打開木箱查看');
   } else if (b.type === 'warehouse') {
-    for (let i = 0; i < 6; i++) {                     // 貨箱區：1.6m 網格、留走道
-      const lx = (stair ? -hw + 3.55 : -hw + 1.05) + (i % 3) * 1.6, lz = -hd + 1.05 + ((i / 3) | 0) * 1.85;
+    for (let i = 0; i < 8; i++) {                     // 貨箱區：2.1m 網格、走道寬敞
+      const lx = (stair ? -hw + 3.9 : -hw + 1.2) + (i % 4) * 2.1, lz = -hd + 1.2 + ((i / 4) | 0) * 2.7;
       if (lx > hw - 1.5) continue;                    // 右牆貨架前留走道
       kernel.crate(b.base, lx, 0, lz, R() * 0.8, 1.05, pick(goods));
       if (i % 2) kernel.crate(b.base, lx + 0.1, 0.52, lz, R() * 0.8, 0.9, pick(goods));
       col(b, lx, lz, 0.55, 0.5); reg('crate', b, lx, lz, 0, '打開木箱查看');
     }
-    shelf(b, hw - 0.28, -0.7, Math.PI / 2, R, goods);
-    table(b, 0.7, hd - 1.25, 1.5, 0.9); chair(b, 0.7, hd - 2.1, 0); // 盤點桌前區
+    shelf(b, hw - 0.28, -hd * 0.3, Math.PI / 2, R, goods);
+    shelf(b, hw - 0.28, hd * 0.35, Math.PI / 2, R, goods);
+    table(b, 0.7, hd - 1.6, 1.7, 1.0); chair(b, 0.7, hd - 2.55, 0); // 盤點桌前區
     plant(b, hw - 0.6, hd - 0.6, 0.9, 0xffd23e);
   } else { // 一般店屋：櫃台後區 / 兩側貨架 / 中央展示桌，入口到櫃台走道全淨空
-    counter(b, 0, -hd + 1.3, Math.min(4.8, b.w - 3.2));
-    if (!stair) shelf(b, -hw + 0.28, -0.85, Math.PI / 2, R, goods);
-    shelf(b, hw - 0.28, -0.85, Math.PI / 2, R, goods);
-    const tx2 = stair ? 0.75 : -hw + 2.1;
-    table(b, tx2, 1.05, 1.5, 0.95); chair(b, tx2 + 1.15, 1.05, -Math.PI / 2); // 側椅不擋入口走道
-    for (let i = 0; i < 3; i++)
-      kernel.flowerBucket(b.base, -1.15 + i * 1.15, 1.06, -hd + 1.3, pick(goods), 0.8);
+    counter(b, 0, -hd + 1.4, Math.min(6.2, b.w - 3.4));
+    if (!stair) { shelf(b, -hw + 0.28, -hd * 0.35, Math.PI / 2, R, goods);
+      shelf(b, -hw + 0.28, hd * 0.32, Math.PI / 2, R, goods); }
+    shelf(b, hw - 0.28, -hd * 0.35, Math.PI / 2, R, goods);
+    shelf(b, hw - 0.28, hd * 0.32, Math.PI / 2, R, goods);
+    // 展示桌兩張沿右側成列，入口→櫃台中央走道（寬約 3m）全淨空
+    table(b, hw - 2.5, hd * 0.3, 1.9, 1.1); chair(b, hw - 2.5, hd * 0.3 + 1.05, Math.PI);
+    table(b, hw - 2.5, -hd * 0.32, 1.9, 1.1); chair(b, hw - 2.5, -hd * 0.32 - 1.05, 0);
+    for (let i = 0; i < 4; i++)
+      kernel.flowerBucket(b.base, -1.7 + i * 1.15, 1.06, -hd + 1.4, pick(goods), 0.85);
     plant(b, Math.abs(hw-0.6-(b.doorX||0))<1.7 ? hw - 2.2 : hw - 0.6, hd - 0.6, 1.05, pick(goods));
     if (!stair) { kernel.crate(b.base, -hw + 0.7, 0, hd - 0.65, 0.3, 0.95, pick(goods));
       col(b, -hw + 0.7, hd - 0.65, 0.48, 0.45); reg('crate', b, -hw + 0.7, hd - 0.65, 0, '打開木箱查看'); }
@@ -230,44 +239,50 @@ function furnishGeneric(b, idx) {
 function furnishFlowershop(b) {
   const R = kernel.mulberry(8801);
   const hw = b.w / 2 - 0.55, hd = b.d / 2 - 0.55;
-  counter(b, 0, -hd + 1.3, Math.min(5.4, b.w - 3.0));
+  counter(b, 0.3, -hd + 1.4, Math.min(7.0, b.w - 3.2));
   const cols = [0xff8fb8, 0xffd23e, 0xe86a5e, 0x9a7fc9, 0xffffff, 0x6f9fd8];
+  for (let i = 0; i < 5; i++)
+    kernel.flowerBucket(b.base, -2.1 + i * 1.2, 1.06, -hd + 1.4, cols[i % 6], 0.95);
+  if (b.floors < 2) shelf(b, -hw + 0.28, -hd * 0.3, Math.PI / 2, R, cols);
+  shelf(b, hw - 0.28, -hd * 0.38, Math.PI / 2, R, cols);
+  shelf(b, hw - 0.28, hd * 0.28, Math.PI / 2, R, cols);
+  // 右側展示桌（花束陳列），與工作桌留 2m+ 走道
+  table(b, hw - 2.3, -hd * 0.05, 1.1, 2.6, Math.PI / 2);
+  for (let i = 0; i < 3; i++)
+    kernel.flowerBucket(b.base, hw - 2.3, 0.81, -hd * 0.05 - 0.8 + i * 0.8, cols[(i + 3) % 6], 0.75);
+  // 中央插花工作桌（小遊戲點）：花材、花瓶、緞帶捲；前區留大片迎賓空地
+  const wz = hd * 0.22;
+  table(b, -0.4, wz, 3.6, 1.45);
   for (let i = 0; i < 4; i++)
-    kernel.flowerBucket(b.base, -1.8 + i * 1.2, 1.06, -hd + 1.3, cols[i % 6], 0.95);
-  if (b.floors < 2) shelf(b, -hw + 0.28, -0.9, Math.PI / 2, R, cols);
-  shelf(b, hw - 0.28, -0.9, Math.PI / 2, R, cols);
-  // 中央插花工作桌（小遊戲點）：花材、花瓶、緞帶捲
-  table(b, 0, 0.75, 2.9, 1.2);
+    kernel.flowerBucket(b.base, -1.65 + i * 0.85, 0.81, wz - 0.28, cols[(i + 2) % 6], 0.72);
+  P(b, 'solid', kernel.lathe([[0.05, 0], [0.14, 0.06], [0.09, 0.3], [0.12, 0.42]], 12), 0.95, 0.81, wz + 0.32, 0x9fd4e8);
   for (let i = 0; i < 3; i++)
-    kernel.flowerBucket(b.base, -0.85 + i * 0.85, 0.81, 0.55, cols[(i + 2) % 6], 0.72);
-  P(b, 'solid', kernel.lathe([[0.05, 0], [0.14, 0.06], [0.09, 0.3], [0.12, 0.42]], 12), 0.85, 0.81, 1.02, 0x9fd4e8);
-  for (let i = 0; i < 3; i++)
-    P(b, 'cloth', kernel.CYL(0.09, 0.09, 0.16, 12), -0.6 + i * 0.28, 0.89, 1.08, cols[i], 0, Math.PI / 2);
-  chair(b, -0.95, 1.85, Math.PI, 0xff8fb8); chair(b, 0.95, 1.85, Math.PI, 0xffd23e);
+    P(b, 'cloth', kernel.CYL(0.09, 0.09, 0.16, 12), -0.9 + i * 0.28, 0.89, wz + 0.38, cols[i], 0, Math.PI / 2);
+  chair(b, -1.5, wz + 1.35, Math.PI, 0xff8fb8); chair(b, 0.7, wz + 1.35, Math.PI, 0xffd23e);
   // 吊掛花環
-  for (let i = 0; i < 3; i++) {
-    const lx = -1.6 + i * 1.6;
-    P(b, 'beam', kernel.CYL(0.012, 0.012, 0.5, 5), lx, 3.05, -hd + 0.55, DARK);
-    P(b, 'canopy', kernel.TOR(0.3, 0.09), lx, 2.62, -hd + 0.55, 0x4f7040);
+  for (const wz2 of [-hd + 0.55, hd * 0.22]) for (let i = 0; i < 3; i++) {
+    const lx = -2.3 + i * 2.3;
+    P(b, 'beam', kernel.CYL(0.012, 0.012, 0.6, 5), lx, 3.45, wz2, DARK);
+    P(b, 'canopy', kernel.TOR(0.34, 0.1), lx, 2.95, wz2, 0x4f7040);
     for (let k = 0; k < 8; k++) {
       const a = k / 8 * kernel.TAU;
-      P(b, 'solid', kernel.SPH(0.07, 7, 5), lx + Math.cos(a) * 0.31, 2.62 + Math.sin(a) * 0.31, -hd + 0.66, cols[k % 6]);
+      P(b, 'solid', kernel.SPH(0.075, 7, 5), lx + Math.cos(a) * 0.35, 2.95 + Math.sin(a) * 0.35, wz2 + 0.11, cols[k % 6]);
     }
   }
   if (b.floors < 2) plant(b, -hw + 0.55, hd - 0.55, 1.15, 0xe86a7a);
   plant(b, Math.abs(hw-0.55-(b.doorX||0))<1.7 ? hw - 2.2 : hw - 0.55, hd - 0.55, 1.15, 0x9a7fc9);
-  spot('bouquet', '插花工作桌（選花配色）', b, 0, 1.7, 2.2);
-  spot('flowershop-counter', '向芙蘿拉買花', b, 0, -hd + 2.35, 2.2);
+  spot('bouquet', '插花工作桌（選花配色）', b, -0.4, hd * 0.22 + 1.5, 2.4);
+  spot('flowershop-counter', '向芙蘿拉買花', b, 0.3, -hd + 2.5, 2.4);
 }
 function furnishTeahouse(b) {
   const R = kernel.mulberry(8802);
   const hw = b.w / 2 - 0.55, hd = b.d / 2 - 0.55;
-  counter(b, 0, -hd + 1.15, Math.min(4.6, b.w - 2.4), 0, 0x6a4c2c);
+  counter(b, 0.3, -hd + 1.3, Math.min(6.0, b.w - 3.0), 0, 0x6a4c2c);
   shelf(b, 0, -hd + 0.25, 0, R, [0x7a9ab0, 0xf4ecd8, 0xb85a42, 0x5d7d46]);
-  teaSet(b, -0.9, 1.06, -hd + 1.15); teaSet(b, 0.9, 1.06, -hd + 1.15);
-  candles(b, 0, 1.06, -hd + 1.15, 3);
+  teaSet(b, -1.1, 1.06, -hd + 1.3); teaSet(b, 1.5, 1.06, -hd + 1.3);
+  candles(b, 0.2, 1.06, -hd + 1.3, 3);
   // 低桌 + 坐墊 x3
-  for (const [lx, lz] of [[-hw + 3.3, -1.15], [hw - 1.95, -0.35], [0.35, 1.55]]) { // 低桌分區分散、避樓梯與入口走道
+  for (const [lx, lz] of [[-hw + 3.7, -hd * 0.38], [hw - 2.1, -hd * 0.12], [-0.9, hd * 0.18], [2.9, hd * 0.42]]) { // 低桌四區分散、避樓梯與入口走道，桌間 >=2.4m
     P(b, 'wood', kernel.RBOX(1.5, 0.09, 0.95, 0.03), lx, 0.42, lz, 0x7a5a3c);
     for (const sx of [-1, 1]) for (const sz of [-1, 1])
       P(b, 'beam', kernel.CYL(0.04, 0.05, 0.4, 8), lx + sx * 0.62, 0.2, lz + sz * 0.36, DARK);
@@ -286,25 +301,28 @@ function furnishTeahouse(b) {
   shelf(b, hw - 0.28, -hd + 1.55, Math.PI / 2, R, [0xf4ecd8, 0xc44f5e, 0x3f6e8a]);
   plant(b, Math.abs(hw-0.55-(b.doorX||0))<1.7 ? hw - 2.2 : hw - 0.55, hd - 0.55, 1.1, 0xffffff);
   if (b.floors < 2) plant(b, -hw + 0.55, hd - 0.55, 1.0, 0xffb7cf);
-  spot('tea', '品茶聽故事', b, 0, -hd + 2.1, 2.3);
+  spot('tea', '品茶聽故事', b, 0.3, -hd + 2.4, 2.4);
 }
 function furnishInn(b) {
   const R = kernel.mulberry(8803);
   const hw = b.w / 2 - 0.55, hd = b.d / 2 - 0.55; // 13 x 9
   // 櫃檯（後中，左牆留給實體樓梯）+ 存檔水晶台
-  counter(b, 0.4, -hd + 1.3, 4.6);
-  shelf(b, 0.4, -hd + 0.28, 0, R, [0xf2c94c, 0x7a9ab0, 0xc44f5e, 0xf4ecd8]);
-  P(b, 'stone', kernel.lathe([[0.34, 0], [0.26, 0.2], [0.2, 0.85], [0.3, 1.0]], 14), 4.1, 0, -hd + 1.3, 0xe2d8c2);
+  counter(b, 0.2, -hd + 1.45, 7.2);
+  shelf(b, -1.6, -hd + 0.28, 0, R, [0xf2c94c, 0x7a9ab0, 0xc44f5e, 0xf4ecd8]);
+  shelf(b, 1.9, -hd + 0.28, 0, R, [0x7a9ab0, 0xf4ecd8, 0x5d7d46, 0xf2c94c]);
+  P(b, 'stone', kernel.lathe([[0.34, 0], [0.26, 0.2], [0.2, 0.85], [0.3, 1.0]], 14), 5.6, 0, -hd + 1.45, 0xe2d8c2);
   P(b, 'crystal', kernel.lathe([[0.001, 0], [0.2, 0.18], [0.26, 0.5], [0.1, 0.85], [0.001, 1.05]], 10),
-    4.1, 1.02, -hd + 1.3, 0x8ad4f2);
-  col(b, 4.1, -hd + 1.3, 0.42, 0.42);
-  candles(b, -0.9, 1.06, -hd + 1.3, 3);
-  teaSet(b, 1.6, 1.06, -hd + 1.3);
+    5.6, 1.02, -hd + 1.45, 0x8ad4f2);
+  col(b, 5.6, -hd + 1.45, 0.42, 0.42);
+  candles(b, -1.6, 1.06, -hd + 1.45, 3);
+  teaSet(b, 1.9, 1.06, -hd + 1.45);
   // 壁爐（右牆）+ 沙發
-  fireplace(b, hw - 0.15, -1.3, -Math.PI / 2);
-  sofa(b, hw - 2.15, -1.3, Math.PI / 2, 0x8a5a6a);
-  // 餐桌 x3
-  for (const [lx, lz] of [[-3.7, 0.75], [-0.3, 2.15], [3.3, 0.85]]) { // 餐廳區三桌分散、走道寬敞
+  fireplace(b, hw - 0.15, -2.2, -Math.PI / 2);
+  sofa(b, hw - 2.4, -2.2, Math.PI / 2, 0x8a5a6a);
+  sofa(b, hw - 2.4, 1.6, Math.PI / 2, 0x5d7d6a);   // 第二組起居沙發
+  shelf(b, hw - 0.28, hd - 1.6, Math.PI / 2, R, [0xc44f5e, 0x3f6e8a, 0xe8a83c, 0xf4ecd8]); // 前右書架
+  // 餐桌 x4
+  for (const [lx, lz] of [[-5.4, -0.6], [-1.6, 2.4], [2.6, -0.9], [5.9, 2.9]]) { // 餐廳區四桌大分散、走道 >=2.2m
     table(b, lx, lz, 1.6, 1.05);
     chair(b, lx - 0.5, lz + 0.85, Math.PI); chair(b, lx + 0.5, lz - 0.85, 0);
     teaSet(b, lx, 0.81, lz);
@@ -312,61 +330,62 @@ function furnishInn(b) {
   }
   // 客房在二、三樓（實體樓梯左牆，見 furnishUpper）
   // 左前為樓梯起步區，不放盆栽
-  plant(b, hw - 0.6, hd - 0.6, 1.2, 0xffd23e);
-  spot('inn-rest', '在旅店休息・存檔', b, 0.4, -hd + 2.4, 2.5);
-  spot('inn-save', '存檔水晶', b, 4.1, -hd + 2.3, 2.0);
+  plant(b, hw - 0.6, hd - 0.6, 1.25, 0xffd23e);
+  plant(b, -3.6, hd - 0.65, 1.15, 0xff8fb8);        // 前區左盆栽（避門心與樓梯起步）
+  spot('inn-rest', '在旅店休息・存檔', b, 0.2, -hd + 2.6, 2.6);
+  spot('inn-save', '存檔水晶', b, 5.6, -hd + 2.5, 2.1);
 }
 function furnishChapel(b) {
-  const hd = b.d / 2 - 0.55; // 9 x 15，祭壇在 -Z 端
-  // 長椅排 x3 兩側
-  for (let r = 0; r < 3; r++) for (const s of [-1, 1]) {
-    const lx = s * 2.7, lz = 4.1 - r * 2.7;
-    P(b, 'wood', kernel.RBOX(3.5, 0.12, 0.55, 0.04), lx, 0.5, lz, 0x8a6844);
-    P(b, 'wood', kernel.RBOX(3.5, 0.72, 0.1, 0.04), lx, 0.92, lz + 0.34, 0x7a5a3c, 0, -0.12);
-    for (const e of [-1.35, 0, 1.35])
+  const hw = b.w / 2 - 0.55, hd = b.d / 2 - 0.55; // 15 x 20，祭壇在 -Z 端
+  // 長椅排 x4 兩側（2026-12-29b）：中央走道 3.2m、排距 3.1m、側走道約 1.6m
+  for (let r = 0; r < 4; r++) for (const s of [-1, 1]) {
+    const lx = s * 3.95, lz = 6.6 - r * 3.1;
+    P(b, 'wood', kernel.RBOX(4.7, 0.12, 0.55, 0.04), lx, 0.5, lz, 0x8a6844);
+    P(b, 'wood', kernel.RBOX(4.7, 0.72, 0.1, 0.04), lx, 0.92, lz + 0.34, 0x7a5a3c, 0, -0.12);
+    for (const e of [-1.9, 0, 1.9])
       P(b, 'beam', kernel.BOX(0.12, 0.5, 0.5), lx + e, 0.25, lz, DARK);
-    P(b, 'chapelRed', kernel.RBOX(3.3, 0.07, 0.44, 0.03), lx, 0.59, lz, 0xa8324a); // #A8324A
-    col(b, lx, lz + 0.1, 1.8, 0.45);
+    P(b, 'chapelRed', kernel.RBOX(4.5, 0.07, 0.44, 0.03), lx, 0.59, lz, 0xa8324a); // #A8324A
+    col(b, lx, lz + 0.1, 2.4, 0.45);
     reg('chair', b, lx, lz, Math.PI, '坐在長椅上');
   }
   // 祭壇 + 花拱 + 燭台
-  P(b, 'stone', kernel.BOX(3.4, 0.35, 1.5), 0, 0.55, -hd + 1.15, 0xece2cc);
-  P(b, 'cloth', kernel.BOX(3.5, 0.5, 1.55), 0, 0.82, -hd + 1.15, 0xf8f4ee);
-  P(b, 'chapelRed', kernel.BOX(1.4, 0.56, 1.58), 0, 0.82, -hd + 1.15, 0xa8324a);
-  P(b, 'chapelGold', kernel.BOX(3.52, 0.08, 0.12), 0, 1.1, -hd + 1.9, 0xd4af5a); // #D4AF5A 祭壇金邊
-  col(b, 0, -hd + 1.15, 1.8, 0.85); reg('altar', b, 0, -hd + 1.15, 0, '查看祭壇');
-  candles(b, -1.25, 1.08, -hd + 1.15, 3); candles(b, 1.25, 1.08, -hd + 1.15, 3);
-  kernel.flowerBucket(b.base, -0.55, 1.08, -hd + 1.0, 0xffffff, 0.85);
-  kernel.flowerBucket(b.base, 0.55, 1.08, -hd + 1.0, 0xffb7cf, 0.85);
+  P(b, 'stone', kernel.BOX(4.6, 0.35, 1.7), 0, 0.55, -hd + 1.35, 0xece2cc);
+  P(b, 'cloth', kernel.BOX(4.7, 0.5, 1.75), 0, 0.82, -hd + 1.35, 0xf8f4ee);
+  P(b, 'chapelRed', kernel.BOX(1.8, 0.56, 1.78), 0, 0.82, -hd + 1.35, 0xa8324a);
+  P(b, 'chapelGold', kernel.BOX(4.72, 0.08, 0.12), 0, 1.1, -hd + 2.2, 0xd4af5a); // #D4AF5A 祭壇金邊
+  col(b, 0, -hd + 1.35, 2.4, 0.95); reg('altar', b, 0, -hd + 1.35, 0, '查看祭壇');
+  candles(b, -1.7, 1.08, -hd + 1.35, 3); candles(b, 1.7, 1.08, -hd + 1.35, 3);
+  kernel.flowerBucket(b.base, -0.7, 1.08, -hd + 1.2, 0xffffff, 0.9);
+  kernel.flowerBucket(b.base, 0.7, 1.08, -hd + 1.2, 0xffb7cf, 0.9);
   const altarLeaves = [];
   for (const s of [-1, 1]) {
-    P(b, 'beam', kernel.CYL(0.07, 0.09, 3.1, 9), s * 2.1, 1.55, -hd + 0.85, DARK);
+    P(b, 'beam', kernel.CYL(0.08, 0.1, 3.9, 9), s * 2.9, 1.95, -hd + 0.95, DARK);
     const vinePts = [];
     for (let i = 0; i <= 24; i++) { const t = i / 24, a = t * 11 + s;
-      vinePts.push([s * 2.1 + Math.cos(a) * 0.15, 0.35 + t * 2.85, -hd + 0.85 + Math.sin(a) * 0.15]); }
+      vinePts.push([s * 2.9 + Math.cos(a) * 0.15, 0.35 + t * 3.6, -hd + 0.95 + Math.sin(a) * 0.15]); }
     P(b, 'canopy', kernel.tube(vinePts, 0.06, 36), 0, 0, 0, 0x4a6a3a); // 主藤半徑 .06
     for (let i = 0; i < 26; i++) { const t = i / 26, a = t * 11 + s;
-      altarLeaves.push({ x: s * 2.1 + Math.cos(a) * 0.22, y: 0.45 + t * 2.75,
-        z: -hd + 0.85 + Math.sin(a) * 0.22, ry: a, rx: (i % 5 - 2) * 0.3, rz: (i % 3 - 1) * 0.4,
+      altarLeaves.push({ x: s * 2.9 + Math.cos(a) * 0.22, y: 0.45 + t * 3.5,
+        z: -hd + 0.95 + Math.sin(a) * 0.22, ry: a, rx: (i % 5 - 2) * 0.3, rz: (i % 3 - 1) * 0.4,
         s: 1.05, col: i % 4 === 0 ? (i % 8 ? 0xffb7cf : 0xffffff) : 0x5d7d46 }); }
-    col(b, s * 2.1, -hd + 0.85, 0.3, 0.3);
+    col(b, s * 2.9, -hd + 0.95, 0.3, 0.3);
   }
   const archPts = [];
   for (let i = 0; i <= 14; i++) {
     const t = i / 14, a = Math.PI * (1 - t);
-    archPts.push([Math.cos(a) * 2.1, 3.1 + Math.sin(a) * 1.15, -hd + 0.85]);
+    archPts.push([Math.cos(a) * 2.9, 3.9 + Math.sin(a) * 1.5, -hd + 0.95]);
   }
   P(b, 'beam', kernel.tube(archPts, 0.06, 28), 0, 0, 0, DARK);
   P(b, 'canopy', kernel.tube(archPts.map((p, i) => [p[0], p[1] + Math.sin(i * 1.6) * 0.1,
     p[2] + Math.cos(i * 1.6) * 0.12]), 0.06, 36), 0, 0, 0, 0x4a6a3a); // 主藤 .06
   for (let i = 0; i < 44; i++) { const t = i / 44, a = Math.PI * (1 - t);
-    altarLeaves.push({ x: Math.cos(a) * 2.1 + Math.sin(i * 2.3) * 0.14,
-      y: 3.1 + Math.sin(a) * 1.15 + Math.cos(i * 1.9) * 0.13, z: -hd + 0.85 + Math.sin(i * 2.7) * 0.16,
+    altarLeaves.push({ x: Math.cos(a) * 2.9 + Math.sin(i * 2.3) * 0.14,
+      y: 3.9 + Math.sin(a) * 1.5 + Math.cos(i * 1.9) * 0.13, z: -hd + 0.95 + Math.sin(i * 2.7) * 0.16,
       ry: i * 0.7, rx: (i % 5 - 2) * 0.28, rz: (i % 3 - 1) * 0.35, s: 1.1,
       col: i % 4 === 0 ? 0xffb7cf : (i % 4 === 2 ? 0xffffff : 0x5d7d46) }); }
   if (kernel.vineLeaves) kernel.vineLeaves(b.base, altarLeaves); // 扁葉片 InstancedMesh 取代圓球
   // 管風琴（側牆）
-  const ox = -4.35, oz = -hd + 2.9;
+  const ox = -hw + 0.55, oz = -hd + 3.4;
   P(b, 'wood', kernel.BOX(0.85, 1.25, 2.2), ox, 0.68, oz, 0x6a4c2c);
   P(b, 'cloth', kernel.BOX(0.5, 0.09, 1.7), ox + 0.5, 0.98, oz, 0xffffff);
   for (let i = 0; i < 9; i++)
@@ -374,16 +393,16 @@ function furnishChapel(b) {
       ox - 0.15, 1.3 + (1.5 + Math.sin(i / 8 * Math.PI) * 1.5) / 2, oz - 0.95 + i * 0.24, 0xd8b86a);
   col(b, ox, oz, 0.55, 1.2); reg('organ', b, ox, oz, Math.PI / 2, '查看管風琴');
   // 鐘繩（門邊）+ 許願台 + 花盆走道
-  P(b, 'beam', kernel.CYL(0.03, 0.03, 4.6, 7), 4.35, 3.4, hd - 1.1, 0x8a7a5c);
-  P(b, 'cloth', kernel.CONE(0.14, 0.42, 9), 4.35, 1.0, hd - 1.1, 0xc44f5e, 0, Math.PI);
-  col(b, 4.35, hd - 1.1, 0.25, 0.25);
-  P(b, 'stone', kernel.lathe([[0.42, 0], [0.3, 0.25], [0.24, 0.8], [0.4, 0.95]], 14), 2.9, 0, -hd + 2.4, 0xe2d8c2);
-  P(b, 'crystal', kernel.SPH(0.21, 14, 11), 2.9, 1.22, -hd + 2.4, 0xffc4dc);
-  col(b, 2.9, -hd + 2.4, 0.45, 0.45);
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) // 花盆靠側牆，不佔中央走道（2026-12-29）
-    plant(b, s * 4.65, 4.9 - i * 2.7, 0.95, i % 2 ? 0xffffff : 0xffb7cf);
-  spot('chapel-wish', '在祭壇前許願', b, 0, -hd + 2.6, 2.5);
-  spot('chapel-bell', '拉鐘繩敲鐘', b, 4.35, hd - 1.1, 2.2);
+  P(b, 'beam', kernel.CYL(0.03, 0.03, 5.6, 7), hw - 0.55, 3.9, hd - 1.3, 0x8a7a5c);
+  P(b, 'cloth', kernel.CONE(0.14, 0.42, 9), hw - 0.55, 1.0, hd - 1.3, 0xc44f5e, 0, Math.PI);
+  col(b, hw - 0.55, hd - 1.3, 0.25, 0.25);
+  P(b, 'stone', kernel.lathe([[0.42, 0], [0.3, 0.25], [0.24, 0.8], [0.4, 0.95]], 14), 4.4, 0, -hd + 2.8, 0xe2d8c2);
+  P(b, 'crystal', kernel.SPH(0.21, 14, 11), 4.4, 1.22, -hd + 2.8, 0xffc4dc);
+  col(b, 4.4, -hd + 2.8, 0.45, 0.45);
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) // 花盆靠側牆，不佔中央/側走道
+    plant(b, s * (hw - 0.55), 7.4 - i * 3.1, 1.05, i % 2 ? 0xffffff : 0xffb7cf);
+  spot('chapel-wish', '在祭壇前許願', b, 0, -hd + 3.1, 2.6);
+  spot('chapel-bell', '拉鐘繩敲鐘', b, hw - 0.55, hd - 1.3, 2.2);
 }
 function furnishGreenhouse(b) {
   const hw = b.w / 2 - 0.5, hd = b.d / 2 - 0.5; // 5 x 7
@@ -506,21 +525,23 @@ function furnishUpper(b, idx) {
     col(b, edgeX, midZ, 0.09, (g.bot - g.top) / 2);
     // 上層房間佈置（臥房/客房/儲藏，依建築類型）
     P(b, b.type === 'inn' ? 'carpetInn' : 'cloth',
-      kernel.BOX(Math.min(b.w - 3.4, 4.2), 0.035, Math.min(b.d - 2.6, 3.2)),
-      0.9, 0.055, -0.2, b.type === 'inn' ? 0x7e5e82 : pick([0xc44f5e, 0x2e6e66, 0x7a4fa3, 0x3f6e8a]));
-    bed(b, hw - 0.85, -hd + 1.45, 0, pick([0xc48a9a, 0x7a9ab0, 0x7d9a7a]));
-    if (b.type === 'inn') bed(b, hw - 2.8, -hd + 1.45, 0, pick([0x7a9ab0, 0xb08ac4]));
-    table(b, 0.55, 0.55, 1.5, 0.95); chair(b, 0.55, 1.4, Math.PI, pick([0xc44f5e, 0x2e6e66, 0xe8a83c]));
-    teaSet(b, 0.55, 0.81, 0.55);
-    shelf(b, hw - 0.28, 1.35, Math.PI / 2, R, [0xc44f5e, 0x3f6e8a, 0xe8a83c, 0x5d7d46]); // 與床尾留 1m+，不重疊
-    plant(b, hw - 0.55, hd - 0.55, 1, pick([0xff8fb8, 0xffd23e, 0xffffff]));
-    candles(b, 0.05, 0.81, 0.35, 2);
-    sofa(b, 1.55, hd - 0.85, Math.PI, pick([0x5d7d6a, 0x8a5a6a, 0x54627a])); // 閱讀角前區
+      kernel.BOX(Math.min(b.w - 4.2, 6.6), 0.035, Math.min(b.d - 3.4, 5.0)),
+      1.2, 0.055, -0.2, b.type === 'inn' ? 0x7e5e82 : pick([0xc44f5e, 0x2e6e66, 0x7a4fa3, 0x3f6e8a]));
+    bed(b, hw - 1.05, -hd + 1.55, 0, pick([0xc48a9a, 0x7a9ab0, 0x7d9a7a]));
+    bed(b, hw - 3.15, -hd + 1.55, 0, pick([0x7a9ab0, 0xb08ac4, 0x7d9a7a])); // 第二張床（大房間，床間留落點）
+    if (b.type === 'inn') bed(b, hw - 4.7, -hd + 1.55, 0, pick([0xb08ac4, 0xc48a9a])); // 旅館客房三床
+    table(b, -0.6, hd * 0.12, 1.8, 1.05); chair(b, -0.6, hd * 0.12 + 1.0, Math.PI, pick([0xc44f5e, 0x2e6e66, 0xe8a83c]));
+    chair(b, 0.75, hd * 0.12, -Math.PI / 2, pick([0x2e6e66, 0xe8a83c, 0xc44f5e]));
+    teaSet(b, -0.6, 0.81, hd * 0.12);
+    shelf(b, hw - 0.28, hd * 0.3, Math.PI / 2, R, [0xc44f5e, 0x3f6e8a, 0xe8a83c, 0x5d7d46]); // 與床尾留白
+    plant(b, hw - 0.55, hd - 0.55, 1.05, pick([0xff8fb8, 0xffd23e, 0xffffff]));
+    candles(b, -1.15, 0.81, hd * 0.12 - 0.2, 2);
+    sofa(b, 2.4, hd - 0.95, Math.PI, pick([0x5d7d6a, 0x8a5a6a, 0x54627a])); // 閱讀角前區
     // 上層吊燈 + 內窗光面
-    P(b, 'beam', kernel.CYL(0.018, 0.018, 0.55, 6), 0.9, 2.62, 0, DARK);
+    P(b, 'beam', kernel.CYL(0.018, 0.018, 0.7, 6), 1.2, 3.15, 0, DARK);
     P(b, 'lamp', kernel.lathe([[0.001, -0.18], [0.14, -0.12], [0.18, 0], [0.14, 0.12], [0.001, 0.18]], 11),
-      0.9, 2.25, 0, 0xffd9a0);
-    kernel.lanternPts.push(new kernel.V3(b.x, b.gy + yTop + 2.25, b.z));
+      1.2, 2.7, 0, 0xffd9a0);
+    kernel.lanternPts.push(new kernel.V3(b.x, b.gy + yTop + 2.7, b.z));
     for (const sd of [-1, 1])
       kernel.put('win', new kernel.THREE.PlaneGeometry(1.0, 1.4),
         kernel.MM(b.base, kernel.M(sd * (b.w / 2 - 0.32), yTop + 1.55, 0, sd > 0 ? -Math.PI / 2 : Math.PI / 2)), 0xffffff);

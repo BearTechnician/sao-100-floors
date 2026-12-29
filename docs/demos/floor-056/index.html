@@ -112,6 +112,46 @@
 <link rel="stylesheet" href="../../shared/aincrad-hud/hud.css" />
 <link rel="stylesheet" href="./css/shared-hud.css" />
 <link rel="stylesheet" href="./css/shared-menu.css" />
+<style>
+/* 2026-12-29b 小螢幕響應式（Jimmy 回報左側選單重疊）：
+   ≤900px 寬或 ≤560px 高時，左上玩家牌縮小、樓層標題下移第二列、
+   左下操作說明縮放、任務追蹤條限寬、右下技能/選單鈕縮小上移、
+   credit 與觀測塔連結隱藏，中央提示/字幕限寬換行，互不重疊。 */
+@media (max-width:900px),(max-height:560px){
+  #plate{top:calc(10px + env(safe-area-inset-top,0px));left:10px;gap:7px}
+  #crest{width:34px;height:34px;flex-basis:34px}
+  #pinfo{min-width:128px}
+  #pname b{font-size:13px}
+  #ftitle{top:calc(62px + env(safe-area-inset-top,0px))}
+  #ftitle .f1{font-size:8.5px}
+  #ftitle .f2{font-size:15px}
+  #ftitle .rule{width:140px}
+  #tools{top:calc(10px + env(safe-area-inset-top,0px));right:10px;gap:5px}
+  .tbtn{padding:0 8px;font-size:11.5px;min-height:34px}
+  .tbtn svg{display:none}
+  #expTracker{left:10px;top:calc(96px + env(safe-area-inset-top,0px));
+    max-width:min(238px,52vw);font-size:10.5px;padding:6px 9px}
+  #help{left:10px;bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:scale(.8);transform-origin:bottom left}
+  #credit,#sao-seo-backlink{display:none}
+  #ac-skills{right:10px;bottom:12px;transform:scale(.8);transform-origin:bottom right}
+  #ac-menu-btn{right:14px;bottom:104px;transform:scale(.9);transform-origin:bottom right}
+  #prompt{bottom:calc(142px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    max-width:92vw;white-space:normal;text-align:center}
+  #sub{bottom:calc(190px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));font-size:14px}
+  #boss{bottom:calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(560px,72vw)}
+  #toast{top:calc(112px + env(safe-area-inset-top,0px));max-width:92vw;white-space:normal;text-align:center}
+  #lore{top:calc(108px + env(safe-area-inset-top,0px));right:10px;
+    width:min(340px,calc(100vw - 20px));max-height:calc(100dvh - 122px)}
+}
+@media (max-width:560px){
+  #pinfo{min-width:104px}
+  #tools .tbtn span{display:none}
+  .tbtn svg{display:block}
+  #help{transform:scale(.68)}
+  #expTracker{max-width:min(200px,58vw)}
+}
+</style>
 </head>
 <body>
 <canvas id="c"></canvas>

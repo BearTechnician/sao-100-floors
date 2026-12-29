@@ -114,7 +114,7 @@ kernel.camFrom = null;
 kernel.lookFrom = null;
 
 kernel.camLook = new kernel.V3(-24,5,-2);
-kernel.INDOOR_CAM = {offsetX:.42, dist:2.6, fov:60,
+kernel.INDOOR_CAM = {offsetX:.42, dist:3.6, fov:66, /* 2026-12-29b 室內擴大後鏡頭拉遠，寬敞感才看得出來（原 2.6m/60°） */
   /* 室內牆/屋頂會淡出透視，相機不被家具/壁爐/箱桶拉到貼背俯視
      （原只忽略 house/door，家具擋鏡頭使 clear=.2、主角佔滿畫面） */
   ignoreKinds:new Set(["house","houserock","door","furniture","fireplace",

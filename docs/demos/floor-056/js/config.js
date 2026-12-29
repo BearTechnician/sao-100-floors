@@ -87,7 +87,7 @@ kernel.EXP56 = {
     {id:"mason-shop",     name:"石匠鋪",       kind:"mason"},
     {id:"gatekeeper-cottage", name:"守門人小屋", kind:"gatekeeper"},
   ],
-  stationHall: {x:43, z:19.5, ry:Math.PI, w:12.4, d:10.6, h:4.9, /* 2026-12-29 室內大幅擴大：10.6x8.2→12.4x10.6（面積+51%） */ name:"雲帆商隊驛站大廳"},
+  stationHall: {x:43, z:19.5, ry:Math.PI, w:16.4, d:14.6, h:4.9, /* 2026-12-29b 再擴大：12.4x10.6→16.4x14.6（面積+82%，Jimmy 回報看不出變寬敞） */ name:"雲帆商隊驛站大廳"},
   startCoins: 120,
   shop: [
     {id:"whetstone", name:"上等磨石", price:35, desc:"劍刃保養，攻擊手感更俐落（收藏）"},

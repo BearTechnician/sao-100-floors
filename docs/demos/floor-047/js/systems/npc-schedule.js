@@ -42,25 +42,25 @@ function resolveSpot(n, key) {
   const indoor = (b, lx, lz, action, yawLocal = 0) =>
     b ? { kind: 'indoor', b, lx, lz, action, yawLocal } : null;
   switch (key) {
-    case 'flowershop': { const b = buildingBy('flowershop'); return indoor(b, 0, b ? -hd(b) + 0.35 : 0, 'arrange'); }
+    case 'flowershop': { const b = buildingBy('flowershop'); return indoor(b, 0.3, b ? -hd(b) + 0.4 : 0, 'arrange'); }
     case 'teahouse': {
       const b = buildingBy('teahouse'); if (!b) return null;
-      if (n.id === 'bard') return indoor(b, 1.35, -hd(b) + 1.35, 'talk', 0.5);
-      if (n.id === 'flora') return indoor(b, 0.5, 1.95, 'talk', Math.PI);
-      return indoor(b, hw(b) - 1.7 + (n.id === 'groom' ? 0.9 : -0.1), 1.1, 'talk', Math.PI);
+      if (n.id === 'bard') return indoor(b, 2.6, -hd(b) + 2.2, 'talk', 0.5); // 說書角屏風前
+      if (n.id === 'flora') return indoor(b, -0.9, hd(b) * 0.18 + 1.5, 'talk', Math.PI); // 低桌旁
+      return indoor(b, 2.9 + (n.id === 'groom' ? 0.85 : -0.85), hd(b) * 0.42 + 1.35, 'talk', Math.PI); // 前區低桌旁
     }
     case 'inn': {
       const b = buildingBy('inn'); if (!b) return null;
-      if (n.id === 'marian') return indoor(b, 0.4, -hd(b) + 0.35, 'carry');
+      if (n.id === 'marian') return indoor(b, 0.2, -hd(b) + 0.45, 'carry');
       if (n.id === 'bride' || n.id === 'groom')
-        return indoor(b, 0.4 + (n.id === 'groom' ? 0.85 : -0.85), 0.35, 'talk', n.id === 'groom' ? -1.4 : 1.4);
-      return indoor(b, 3.2 + (n.id === 'aoi' ? 0.85 : -0.85), 1.65, 'talk', Math.PI);
+        return indoor(b, -1.6 + (n.id === 'groom' ? 0.95 : -0.95), 2.4, 'talk', n.id === 'groom' ? -1.4 : 1.4); // 餐桌旁
+      return indoor(b, 2.6 + (n.id === 'aoi' ? 0.95 : -0.95), -0.9, 'talk', Math.PI); // 餐桌旁
     }
-    case 'inn-night': { const b = buildingBy('inn'); return indoor(b, b ? hw(b) - 1.8 : 0, b ? -hd(b) + 3.1 : 0, 'read', Math.PI); }
-    case 'chapel': { const b = buildingBy('chapel'); return indoor(b, 1.9, b ? -hd(b) + 2.6 : 0, 'read', 0.3); }
+    case 'inn-night': { const b = buildingBy('inn'); return indoor(b, b ? hw(b) - 2.4 : 0, b ? -2.2 : 0, 'read', Math.PI); } // 壁爐沙發區
+    case 'chapel': { const b = buildingBy('chapel'); return indoor(b, 2.2, b ? -hd(b) + 3.4 : 0, 'read', 0.3); }
     case 'greenhouse': { const b = buildingBy('greenhouse'); return indoor(b, 0, 0.7, 'arrange', Math.PI); }
     case 'inn-terrace':
-      return { kind: 'outdoor', x: n.id === 'aoi' ? 19.8 : 18.6, z: n.id === 'aoi' ? 4.6 : 3.2, action: 'talk' }; // 露台隨旅館擴大外移 .8
+      return { kind: 'outdoor', x: n.id === 'aoi' ? 17.8 : 16.6, z: n.id === 'aoi' ? 2.8 : 1.6, action: 'talk' }; // 露台隨旅館擴大外移
     case 'garden': return { kind: 'free', x: -6, z: 11 };
     case 'plaza': return { kind: 'free', x: 8.6, z: 16.8 };
     case 'bench': return { kind: 'free', x: -6.8, z: 13.4, bench: true };

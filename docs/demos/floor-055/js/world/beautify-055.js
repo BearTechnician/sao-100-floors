@@ -24,7 +24,7 @@ const PBR = '../../../floor-001/textures/pbr/';
 const SETS = [
   { key: 'youngPine', src: 'winter', file: 'f090_alpine_pine_young.glb',
     lod: 'f090_alpine_pine_young_lod1.glb', kind: 'pine', hide: 150, cast: true,
-    at: [{ x: -13.5, z: -14, h: 9, ry: 0.4 }, { x: 13.5, z: -14, h: 9.6, ry: 2.1 },
+    at: [{ x: -15, z: -12.5, h: 9, ry: 0.4 }, { x: 15, z: -12.5, h: 9.6, ry: 2.1 }, /* fix29b 避雕像/台階 */
          { x: -15, z: 20.5, h: 8.4, ry: 1.2 }, { x: 15.5, z: 20, h: 9, ry: 3.4 }] },
   { key: 'wideCedar', src: 'winter', file: 'f090_alpine_pine_wide.glb',
     lod: 'f090_alpine_pine_wide_lod1.glb', kind: 'pine', hide: 160, cast: true,
@@ -44,16 +44,16 @@ const SETS = [
          { x: 20, z: -36.2, h: 0.9, ry: 2.7 }, { x: -20, z: 36.2, h: 0.95, ry: 1.4 }] },
   { key: 'stallRed', src: 'winter', file: 'f090_stall_red.glb', kind: 'stall',
     hide: 105, cast: true, solid: [3.1, 2.1],
-    at: [{ x: -20.3, z: 12.8, h: 2.65, ry: 0.55 }] }, /* fix29 離鐵匠鋪東牆 */
+    at: [{ x: -17.8, z: 7.8, h: 2.65, ry: 0.55 }] }, /* fix29b 鐵匠擴大，攤位北移出建築 */
   { key: 'stallWarm', src: 'winter', file: 'f090_stall_warm.glb', kind: 'stall',
     hide: 105, cast: true, solid: [3.1, 2.1],
-    at: [{ x: -25.5, z: 8.5, h: 2.65, ry: 0.95 }] },
+    at: [{ x: -25.5, z: 6.8, h: 2.65, ry: 0.95 }] }, /* fix29b 離鐵匠新前牆/NPC 路徑 */
   { key: 'stallGreen', src: 'winter', file: 'f090_stall_green.glb', kind: 'stall',
     hide: 105, cast: true, solid: [3.1, 2.1],
     at: [{ x: 21.5, z: 15, h: 2.65, ry: -0.55 }] },
   { key: 'gateGuard', src: 'shared', file: 'npcs/npc_town_gate_guard.glb', kind: 'guard',
     hide: 70, cast: true, solid: [0.7, 0.7],
-    at: [{ x: -3.4, z: -15.6, h: 1.8, ry: 0 }, { x: 3.4, z: -15.6, h: 1.8, ry: 0 }] },
+    at: [{ x: -3.4, z: -14.4, h: 1.8, ry: 0 }, { x: 3.4, z: -14.4, h: 1.8, ry: 0 }] }, /* fix29b 台階前移 */
 ];
 const FOUNTAIN = { x: 0, z: -11, h: 4.6, hide: 110 };
 

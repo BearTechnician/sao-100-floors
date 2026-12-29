@@ -434,7 +434,7 @@ function buildControllables(P) {
 
   // barracks secret vault annex：兵營北牆與城牆內面（z=-34.4）之間只有 1.6m，
   // 原 2.9m 深密室大半埋進城牆碰撞體、寶箱拿不到；改寬 4.6m × 深 1.4m 的牆內密櫃。
-  const vx = 36, vz = -33.55;
+  const vx = 38.45, vz = -33.55; /* fix29b 兵營東擴，密櫃對齊新機關門 */
   kernel.box("stone", vx - 2.3, 1.7, vz, 0.4, 3.4, 1.5);
   kernel.box("stone", vx + 2.3, 1.7, vz, 0.4, 3.4, 1.5);
   kernel.box("stone", vx, 1.7, vz - 0.7, 5.0, 3.4, 0.4);
@@ -445,7 +445,7 @@ function buildControllables(P) {
   kernel.solid(vx + 2.3, vz, 0.55, 1.6, 0, 3.7);
   kernel.solid(vx, vz - 0.7, 5.1, 0.55, 0, 3.7);
   kernel.sph("lampGlow", vx, 2.7, vz, 0.2, { sy: 1.25 });
-  kernel.xInteriors.push({ name: "兵營密室", x: vx, z: vz, w: 4.5, d: 1.4, h: 3.4, doorX: 36, doorZ: -32.82, floors: 1 });
+  kernel.xInteriors.push({ name: "兵營密室", x: vx, z: vz, w: 4.5, d: 1.4, h: 3.4, doorX: 38.45, doorZ: -32.82, floors: 1 });
   P.vault = { x: vx, z: vz };
 }
 

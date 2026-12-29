@@ -85,7 +85,7 @@ function refreshStatus(){
   const rows=[
     ["等級","Lv.47"],["HP",Math.round(p.hp)+" / "+p.maxhp],
     ["耐力",Math.round(p.stamina)+" / 100"],["Col",p.col.toLocaleString()],
-    ["花束",p.hasFlower?(p.hasFlower+(p.flowerHeld?"（手持中 "+Math.ceil(p.flowerT||0)+" 秒）":"（已收起・H 拿出）")):"—"],
+    ["花束",p.hasFlower?(p.hasFlower+(p.flowerHeld?"（手持中・可送給 NPC）":"（已收起・H 拿出）")):"—"],
     ["祝福",p.buff>0?Math.ceil(p.buff)+" 秒":"—"],
     ["任務",(kernel.$("questt")||{}).textContent||"—"],
     ["位置",kernel.playerInside?(kernel.playerInside.name||"室內"):"弗洛莉亞（室外）"],
@@ -362,11 +362,12 @@ addEventListener("keyup",e=>kernel.keys[e.code]=false);
 }
 
 bindBtn("btnAtk",()=>kernel.tryAttack());
-{const chip=kernel.$("flowerchip");
+{const chip=kernel.$("flowerchip"),putBtn=kernel.$("flowerput");
+ const toggleFlower=()=>{if(kernel.player.hasFlower&&kernel.setFlowerHeld)
+   kernel.setFlowerHeld(!kernel.player.flowerHeld,true);};
  if(chip){chip.style.cursor="pointer";chip.title="點擊收起/拿出花束（H）";
-   chip.addEventListener("click",e=>{e.stopPropagation();
-     if(kernel.player.hasFlower&&kernel.setFlowerHeld)
-       kernel.setFlowerHeld(!kernel.player.flowerHeld,true);});}}
+   chip.addEventListener("click",e=>{e.stopPropagation();toggleFlower();});}
+ if(putBtn)putBtn.addEventListener("click",e=>{e.stopPropagation();toggleFlower();});}
 
 bindBtn("btnJump",()=>kernel.tryJump());
 
