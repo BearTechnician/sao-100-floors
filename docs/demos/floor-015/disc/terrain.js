@@ -39,7 +39,10 @@ precision highp sampler2DArray; uniform sampler2DArray uKitA, uKitN; uniform flo
 ${FIELD_GLSL}
 uniform sampler2D uContact;
 uniform vec2 uContactCentre;
-vec3 gN; float gR, gAo;
+uniform vec4 uLampP[6];
+uniform vec3 uLampColor;
+uniform float uLampPower;
+vec3 gN; float gR, gAo, gShine;
 // 以低頻雜訊挑兩個偏移量取樣後混合，消除重複圖樣
 void tap(float l, vec2 uv, vec2 dx, vec2 dy, float k, out vec4 a, out vec2 n) {
   float q = k * 6.0, i = floor(q), f = fract(q);
@@ -87,7 +90,7 @@ void shadeDisc(out vec3 col) {
     float cr = c.r + (m3 - 0.5) * 0.10, rut = (smoothstep(0.66, 0.72, cr) - smoothstep(0.77, 0.83, cr)) * (1.0 - pave) * (0.55 + 0.45 * m2); float low = n2(w / 2.1 + 19.0) * 0.62 + n2(w / 0.8 + 4.0) * 0.20 + n2(w / 15.0 + 2.0) * 0.30 + rut * 0.15 - (L[i0] == ${K.cobble_rough}.0 ? 0.10 : 0.0) - (dot(cc, vec3(0.33)) - 0.12) * 0.5; float flatK = 1.0 - smoothstep(0.05, 0.13, slope);
     // Rain joins the ruts into pools, leaving the raised gravel rough.
     low += uWet * flatK * (.13 + .09*rut);
-    float damp_ = smoothstep(0.62, 0.80, low) * rd * nr; pud = smoothstep(0.80, 0.85, low) * smoothstep(0.7, 0.95, road) * nr * flatK * land; cc *= mix(1.0, 0.70, rut * rd * nr); cc *= mix(1.0, 0.70, damp_); rr = mix(rr, 0.62, damp_); nn.y += rut * 0.10; cc = mix(cc, cc * vec3(0.80, 0.78, 0.75) + vec3(0.006, 0.007, 0.008), pud); rr = mix(rr, 0.07, pud); nn *= 1.0 - pud; }
+    float damp_ = smoothstep(0.62, 0.80, low) * rd * nr; pud = (.12+.88*uWet)*smoothstep(0.80, 0.90, low) * smoothstep(0.7, 0.95, road) * nr * flatK * land; cc *= mix(1.0, 0.70, rut * rd * nr); cc *= mix(1.0, 0.70, damp_); rr = mix(rr, 0.62, damp_); nn.y += rut * 0.10; cc = mix(cc, cc * vec3(0.80, 0.78, 0.75) + vec3(0.006, 0.007, 0.008), pud); rr = mix(rr, mix(.36,.135,uWet), pud); nn *= 1.0 - pud; }
   vec3 Nw = normalize(vec3(N0.x + nn.x * 0.9, N0.y, N0.z - nn.y * 0.9));
   if (rock > 0.01) {
     vec3 b = pow(abs(N0), vec3(3.0)); b.y *= 0.35; b /= b.x + b.y + b.z; float ly = ${K.cliff_pale}.0, bas = smoothstep(0.50, 0.74, m1 * 0.5 + m0 * 0.3 + n2(vec2((w.x + w.y) * 0.11, h * 0.018)) * 0.25 + jag * 0.10); float s = 1.0 / 9.0, s2 = 1.0 / 43.0; vec4 A = vec4(0.0); vec3 pn = vec3(0.0); vec3 F = vec3(0.0); float kk = n2(vec2(w.x + w.y, h) / 23.0); vec4 ta; vec2 e;
@@ -104,6 +107,13 @@ void shadeDisc(out vec3 col) {
   if (pud > 0.0) { vec2 ev = normalize(cameraPosition.xz - w) * 0.13; Nw = normalize(mix(Nw, vec3(ev.x + sin(w.x * 5.0 + uTime * 1.3) * 0.006, 1.0, ev.y + cos(w.y * 5.6 + uTime * 1.1) * 0.006), pud)); } // 法線略朝鏡頭傾，掠射角才映得到天空而不是地平線
   // 潮間帶：藻痕、水位以下變暗、剛退潮的濕亮面
   float wl = uTide + 0.25 + jag * 0.5, wet = 1.0 - smoothstep(wl - 0.1, wl + 0.9, h); cc = mix(cc, cc * vec3(0.52, 0.57, 0.44), tidal * rock * 0.8); cc *= mix(1.0, 0.60, wet); rr = mix(rr, 0.22, wet * 0.75); float rain = uWet * (1.0 - rock * 0.5); cc *= 1.0 - 0.30 * rain; rr = mix(rr, 0.42, rain * 0.6);
+  // Wet earth should retain its diffuse colour at grazing angles. Reserve
+  // the narrow highlights for standing water rather than the entire hillside.
+  float pasture = land*(1.-rock)*(1.-road);
+  float film = max(pud,wet);
+  gShine = mix(mix(.52,.09,pasture),1.,film);
+  rr = mix(rr,max(.78,rr),pasture*(1.-film));
+  cc *= mix(vec3(1.),vec3(.74,.91,.87),pasture);
   col = cc; gR = clamp(rr, 0.1, 1.0); gN = Nw; }
 `;
 export class DiscTerrain {
@@ -125,7 +135,8 @@ export class DiscTerrain {
     this.u = { uContact: { value:this.contact }, uContactCentre: { value:this.contactCentre }, uH: { value: tex.ht }, uNt: { value: tex.nt }, uCt: { value: tex.ct }, uEye: { value: new THREE.Vector3() }, uCoreR: { value: CORE_R - 0.5 } };
     const m = this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.name = 'disc-terrain';
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, this.u, { uKitA: kitU.uKitA, uKitN: kitU.uKitN, uTide: kitU.uTide, uWet: kitU.uWet, uTime: kitU.uTime }); applyAir(s, 'vP');
+      Object.assign(s.uniforms, this.u, { uKitA: kitU.uKitA, uKitN: kitU.uKitN, uTide: kitU.uTide, uWet: kitU.uWet, uTime: kitU.uTime,
+        uLampP: kitU.uLampP, uLampPower: kitU.uLampPower, uLampColor: kitU.uLampColor }); applyAir(s, 'vP');
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 iNode; uniform vec3 uEye; varying vec3 vP; varying float vCr;\n${FIELD_GLSL}`)
         .replace('#include <beginnormal_vertex>', /* glsl */`vec2 dw = iNode.xy + position.xz * iNode.z; float dh = discH(dw), dd = distance(vec3(dw.x, dh, dw.y), uEye), mk = clamp((dd / iNode.w - 0.72) / 0.24, 0.0, 1.0); dw -= fract(position.xz * ${(GRID / 2).toFixed(1)}) * ${(2 / GRID).toFixed(5)} * mk * iNode.z; dh = discH(dw);
           vec2 dg = texture2DLodEXT_(uNt, discUv(dw)); vec3 objectNormal = normalize(vec3(dg.x, sqrt(max(0.02, 1.0 - dot(dg, dg))), dg.y));`)
@@ -134,9 +145,29 @@ export class DiscTerrain {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uCoreR;\n${FRAG_PARS}`)
         .replace('#include <map_fragment>', 'if (dot(vP.xz, vP.xz) < uCoreR * uCoreR) discard; { vec3 dc; shadeDisc(dc); float cr = length(vP.xz); if (cr < ' + (CORE_R + 170).toFixed(1) + ') { float k = 1.0 - smoothstep(' + (CORE_R - 1).toFixed(1) + ', ' + (CORE_R + 165).toFixed(1) + ', cr + (vn3(vec3(vP.x * 0.03, 0.0, vP.z * 0.03)) - 0.5) * 70.0 * smoothstep(' + CORE_R.toFixed(1) + ', ' + (CORE_R + 40).toFixed(1) + ', cr)); dc *= mix(vec3(1.0), vec3(0.36, 0.34, 0.31), k * (1.0 - smoothstep(3.0, 9.0, vP.y))); } diffuseColor.rgb = dc; } /* 灘地由核心的深泥色漸變到外圈淺砂 */')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
-        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAo; reflectedLight.directDiffuse *= mix(1.0, gAo, 0.4);');
+        .replace('#include <aomap_fragment>', /* glsl */`
+          reflectedLight.indirectDiffuse *= gAo;
+          reflectedLight.directDiffuse *= mix(.57,1.,gAo);
+          reflectedLight.directSpecular *= gShine;
+          reflectedLight.indirectSpecular *= mix(.35,1.,gShine)*gAo;
+          // Reuse the six actual lanterns selected for the nearby buildings.
+          // The occlusion map softens the pool of light at posts and walls.
+          if (dot(vViewPosition,vViewPosition)<3600.) {
+            float spill = 0.;
+            for (int j=0;j<6;j++) {
+              vec3 l = uLampP[j].xyz-vP;
+              float d2 = dot(l,l);
+              if (uLampP[j].w<=0. || d2>121.) continue;
+              float edge = 1.-d2/121.;
+              float cosine = max(0.,dot(gN,l)*inversesqrt(.08+d2));
+              spill += uLampP[j].w*edge*edge*cosine/(1.+.26*d2);
+            }
+            float fade = 1.-smoothstep(1600.,3600.,dot(vViewPosition,vViewPosition));
+            reflectedLight.indirectDiffuse += diffuseColor.rgb*uLampColor*uLampPower*spill*fade*2.3*gAo;
+          }
+        `);
     };
-    m.customProgramCacheKey = () => 'f015-disc-terrain-13'; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.name = 'disc-terrain'; this.mesh.matrixAutoUpdate = false;
+    m.customProgramCacheKey = () => 'f015-disc-terrain-14'; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.name = 'disc-terrain'; this.mesh.matrixAutoUpdate = false;
     // 高度極值金字塔
     this.levels = []; let S = 1 << LEAF, k = N / S, lo = new Float32Array(S * S).fill(1e9), hi = new Float32Array(S * S).fill(-1e9); const H = field.H; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = ((j / k) | 0) * S + ((i / k) | 0), v = H[j * N + i]; if (v < lo[q]) lo[q] = v; if (v > hi[q]) hi[q] = v; }
     this.levels[LEAF] = { lo, hi }; for (let l = LEAF - 1; l >= 0; l--) { const s = 1 << l, a = new Float32Array(s * s), b = new Float32Array(s * s), p0 = this.levels[l + 1]; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const q = j * 2 * s * 2 + i * 2, r = q + s * 2; a[j * s + i] = Math.min(p0.lo[q], p0.lo[q + 1], p0.lo[r], p0.lo[r + 1]); b[j * s + i] = Math.max(p0.hi[q], p0.hi[q + 1], p0.hi[r], p0.hi[r + 1]); } this.levels[l] = { lo: a, hi: b }; }

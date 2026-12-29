@@ -1,5 +1,7 @@
 // ai_assisted: true · human_reviewed: false
 // 近景五金與棚架支承。沿用原模型的座標、圖層與批次，遠景沿用封包內的 LOD。
+import { standard } from './standards.js';
+import { roofCaps, fittingsByTrade } from './metalwork.js';
 import { landing, isQuay } from './market-stairs.js';
 import { joinery } from './joinery.js';
 import { KIT_INDEX } from './kit-layers.js';
@@ -184,12 +186,12 @@ function detail(mesh, name) {
 
 export function fittings(item, lite = false, views = null) {
   const streetMesh = item.label === 'plaza' && item.cls === 'kit-3';
-  const quay = isQuay(item);
-  if (!quay && (item.lod > 1 || (!streetMesh && item.cls !== 'kit'))) return null;
+  const quay = isQuay(item), flag = item.cls === 'standard';
+  if (!flag && !quay && (item.lod > 1 || (!streetMesh && item.cls !== 'kit'))) return null;
   const dress = views && !lite && item.lod === 0 && item.cls === 'kit' &&
     !/^(goat|chicken|sheep|donkey|gull)/.test(item.label);
-  if (!quay && !streetMesh && !dress && !/^(stall_|canopy$|canopy_cream$|lamp_post$|fountain$|barrel(_salt|_water)?$|rail$)/.test(item.label)) return null;
-  const dye = /fish|cloth|cream|produce_b/.test(item.label) ? [9, 43, 54, 226] : [63, 9, 6, 226];
+  if (!flag && !quay && !streetMesh && !dress && !/^(stall_|canopy$|canopy_cream$|lamp_post$|fountain$|barrel(_salt|_water)?$|rail$)/.test(item.label)) return null;
+  const dye = flag ? [32, 29, 25, 235] : /fish|cloth|cream|produce_b/.test(item.label) ? [9, 43, 54, 226] : [63, 9, 6, 226];
   const vertices = [], indices = [];
   const mesh = {
     face(layer, a, b, c, d) {
@@ -206,12 +208,17 @@ export function fittings(item, lite = false, views = null) {
       if (d) indices.push(start, start + 2, start + 3);
     }
   };
+  if (flag) standard(mesh,item.label.slice(9),item.lod);
   if (quay) landing(mesh, item.lod);
   if (streetMesh) retainingWall(mesh);
   if (item.label.startsWith('stall_')) rack(mesh, item.label);
   if (!lite && item.lod === 0) detail(mesh, item.label);
   if (dress && item.label.startsWith('stall_')) valance(mesh, item, views);
-  if (dress) joinery(item, views, mesh);
+  if (dress) {
+    joinery(item, views, mesh);
+    fittingsByTrade(item.label,mesh);
+    if (/^(s_|house_|cottage_|barn|tavern|shrine|watchtower)/.test(item.label)) roofCaps(item,views,mesh);
+  }
   if (!vertices.length) return null;
   // 若未來替換了素材且尺寸不符，不讓無號整數座標繞回遠處。
   for (const v of vertices) {

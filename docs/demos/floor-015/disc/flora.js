@@ -3,6 +3,7 @@
 // ai_assisted: true
 import * as THREE from 'three';
 import { field, fieldHeight, FIELD_N as N, CELL, DISC_R, CORE_R } from './field.js';
+import { rockGrid, spacing, selectRocks } from './rock-cells.js';
 import { FIELD_GLSL } from './terrain.js';
 import { KIT_INDEX as K } from './kit-layers.js';
 import { applyAir } from './air.js';
@@ -54,7 +55,10 @@ export class DiscFlora {
     // 三片一叢、向外傾倒的草片：俯視時看到葉面而不是十字線
     const tuft = (n, lean, off, seg) => { const p = [], N = [], uv = [], av = [], ix = []; for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + 0.4 * Math.sin(k * 5.1), c = Math.cos(a), s = Math.sin(a), w = 0.5 * (0.88 + 0.2 * Math.sin(k * 3.7)), b = p.length / 3; for (let j = 0; j <= seg; j++) { const t = j / seg, d = off + lean * Math.pow(t, 1.45), y = t * (1 - 0.10 * lean * t); for (const u of [-1, 1]) { p.push(c * d - s * w * u, y, s * d + c * w * u); N.push(0, 1, 0); uv.push(u * 0.5 + 0.5, 1 - t); av.push(0, 0.45 + 0.55 * t, 1); } if (j) { const q = b + j * 2; ix.push(q - 2, q - 1, q + 1, q - 2, q + 1, q); } } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aV', new THREE.Float32BufferAttribute(av, 3)); g.setIndex(ix); return g; };
     this.ring('grass', tuft(3, 0.42, 0.02, 2), 0.54, 164, 0); this.ring('grassFar', tuft(3, 0.30, 0.04, 1), 1.55, 148, 1); this.ring('plants', tuft(3, 0.26, -0.02, 2), 2.3, 116, 2);
-    const ico = new THREE.IcosahedronGeometry(1, 2), p = ico.attributes.position; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i), n = Math.sin(v.x * 3.1 + 1) * Math.cos(v.z * 2.7) * 0.18 + Math.sin(v.y * 5.3 + v.x * 4.1) * 0.08; v.multiplyScalar(1 + n); v.x = Math.max(-0.82, Math.min(0.86, v.x)); v.z = Math.max(-0.85, Math.min(0.80, v.z)); v.y = Math.min(0.62, v.y * 0.72); p.setXYZ(i, v.x, v.y, v.z); } ico.computeVertexNormals(); ico.setAttribute('aV', new THREE.Float32BufferAttribute(new Float32Array(p.count * 3).fill(1), 3)); this.ring('rocks', ico, 3.4, 90, 3);
+    const ico = new THREE.IcosahedronGeometry(1, 2), p = ico.attributes.position; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i), n = Math.sin(v.x * 3.1 + 1) * Math.cos(v.z * 2.7) * 0.18 + Math.sin(v.y * 5.3 + v.x * 4.1) * 0.08; v.multiplyScalar(1 + n); v.x = Math.max(-0.82, Math.min(0.86, v.x)); v.z = Math.max(-0.85, Math.min(0.80, v.z)); v.y = Math.min(0.62, v.y * 0.72); p.setXYZ(i, v.x, v.y, v.z); } ico.computeVertexNormals(); ico.setAttribute('aV', new THREE.Float32BufferAttribute(new Float32Array(p.count * 3).fill(1), 3)); this.ring('rocks', ico, spacing, rockGrid, 3);
+    this.rocks = this.rings.at(-1).geometry;
+    this.rockOrder = this.rocks.attributes.iC.array.slice();
+    this.rocks.attributes.iC.setUsage(THREE.DynamicDrawUsage);
   }
   ring(name, geo, sp, n, mode) {
     const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); const c = new Float32Array(n * n * 2), o = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) o.push([i, j]); let sd = 9176; for (let k = o.length - 1; k > 0; k--) { sd = (sd * 48271) % 2147483647; const q = sd % (k + 1), t = o[k]; o[k] = o[q]; o[q] = t; } /* 打亂順序，降低密度時才會均勻變稀 */ o.forEach((q, k) => { c[k * 2] = q[0]; c[k * 2 + 1] = q[1]; }); g.setAttribute('iC', new THREE.InstancedBufferAttribute(c, 2)); g.instanceCount = n * n;
@@ -135,10 +139,20 @@ export class DiscFlora {
     m.customProgramCacheKey = () => `f015-disc-imp-${step}-2`; const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.name = `disc-trees-far-${step}`; return me;
   }
   update(camera) {
-    const e = camera.getWorldPosition(this.U.uEye.value), ci = Math.floor(e.x / TREE_CELL), cj = Math.floor(e.z / TREE_CELL), key = ci * 65536 + cj; if (key === this._cell) return; this._cell = key; const cnt = new Int32Array(8), M = this._M ??= new THREE.Matrix4(), q = this._q ??= new THREE.Quaternion(), up = this._up ??= new THREE.Vector3(0, 1, 0), p = this._p ??= new THREE.Vector3(), s = this._s ??= new THREE.Vector3(), t = {}, rr = Math.ceil(NEAR / TREE_CELL) + 1;
+    const e = camera.getWorldPosition(this.U.uEye.value);
+    const x = Math.floor(Math.fround(e.x)/Math.fround(spacing));
+    const z = Math.floor(Math.fround(e.z)/Math.fround(spacing));
+    const limit = Math.floor(rockGrid**2*Math.min(1,this.density));
+    if (x!==this.rockX || z!==this.rockZ || limit!==this.rockLimit) {
+      const attr = this.rocks.attributes.iC;
+      this.rocks.instanceCount = selectRocks(this.rockOrder,limit,attr.array,x,z,fieldHeight);
+      attr.needsUpdate = true;
+      this.rockX=x; this.rockZ=z; this.rockLimit=limit;
+    }
+    const ci = Math.floor(e.x / TREE_CELL), cj = Math.floor(e.z / TREE_CELL), key = ci * 65536 + cj; if (key === this._cell) return; this._cell = key; const cnt = new Int32Array(8), M = this._M ??= new THREE.Matrix4(), q = this._q ??= new THREE.Quaternion(), up = this._up ??= new THREE.Vector3(0, 1, 0), p = this._p ??= new THREE.Vector3(), s = this._s ??= new THREE.Vector3(), t = {}, rr = Math.ceil(NEAR / TREE_CELL) + 1;
     for (let j = -rr; j <= rr; j++) for (let i = -rr; i <= rr; i++) { const d = Math.hypot((ci + i + 0.5) * TREE_CELL - e.x, (cj + j + 0.5) * TREE_CELL - e.z); if (d > NEAR || !treeCell(ci + i, cj + j, t)) continue; let k = t.sp * 2 + (d < 38 ? 0 : 1); if (cnt[k] >= this.near[k].instanceMatrix.count) { k |= 1; if (cnt[k] >= this.near[k].instanceMatrix.count) continue; } const im = this.near[k], n = cnt[k]++; M.compose(p.set(t.x, t.y - 0.1, t.z), q.setFromAxisAngle(up, t.yaw), s.setScalar(t.sc)); im.setMatrixAt(n, M); const a = im.geometry.attributes.iT; a.setXYZW(n, t.sp, 0.86 + 0.28 * fr(t.sc * 31), 0, 0); a.needsUpdate = true; }
     for (let k = 0; k < 8; k++) { this.near[k].count = cnt[k]; this.near[k].instanceMatrix.needsUpdate = true; }
   }
-  setQuality(k) { this.density = k; for (const m of this.rings) m.geometry.instanceCount = Math.floor(m.userData.full * Math.min(1, k)); }
+  setQuality(k) { this.density = k; for (const m of this.rings) if (m.geometry!==this.rocks) m.geometry.instanceCount = Math.floor(m.userData.full * Math.min(1, k)); }
 }
 export async function loadLeaves(base, renderer) { const O = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' }; return Promise.all([0, 1].map(async (i) => { const t = new THREE.Texture(await shrinkBitmap(await readBitmap(new URL(`leaf${i}.webp`, base), O), 1024)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t; })); }

@@ -194,7 +194,12 @@ export class DiscWorld {
 
   /** 最近的六盞燈火以逐像素光照亮牆面與地板 */
   _lamps(p) {
-    const e = this.engine, A = this.placer.lights, U = this.U.uLampP.value; if (this._lt && e.elapsed - this._lt < 0.3 && e.elapsed >= this._lt) return; this._lt = e.elapsed || 0.001; const best = this._lb ??= new Float64Array(12);
+    const e = this.engine, A = this.placer.lights, U = this.U.uLampP.value;
+    if (this._lt && e.elapsed-this._lt<.3 && e.elapsed>=this._lt &&
+        (p.x-this._lx)**2+(p.z-this._lz)**2<4 && A.length===this._nl) return;
+    this._lt = e.elapsed || .001;
+    this._lx = p.x; this._lz = p.z; this._nl = A.length;
+    const best = this._lb ??= new Float64Array(12);
     for (let i = 0; i < 6; i++) { best[i * 2] = 60 * 60; best[i * 2 + 1] = -1; }
     for (let k = 0; k < A.length; k++) { const a = A[k], d = (a[0] - p.x) ** 2 + (a[1] - p.y) ** 2 * 2 + (a[2] - p.z) ** 2; if (d >= best[10]) continue; let i = 5; while (i && best[i * 2 - 2] > d) { best[i * 2] = best[i * 2 - 2]; best[i * 2 + 1] = best[i * 2 - 1]; i--; } best[i * 2] = d; best[i * 2 + 1] = k; }
     for (let i = 0; i < 6; i++) { const a = A[best[i * 2 + 1]]; if (a) U[i].set(a[0], a[1], a[2], Math.min(2.2, a[3] || 1) * (1 - (best[i * 2] / 3600) ** 2)); else U[i].w = 0; }

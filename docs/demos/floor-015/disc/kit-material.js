@@ -160,13 +160,16 @@ const FRAG_MAP = /* glsl */`
       float light = dot(c,vec3(.30,.59,.11));
       vec3 warp = vec3(.13)+1.75*pigment;
       float ink = heraldry ? smoothstep(.38,.62,kAlb.a) : .44;
+      // Standards already have a raised brass emblem. Keep the field clear.
+      bool standard = vKMix.z>0. && vKMix.z<.005;
+      if (standard) { ink=.86; warp=vec3(.034)+pigment*1.32; }
       float plain = smoothstep(.49,.95,light);
       c = mix(c,warp*max(light,.048),ink*(.84-.38*plain));
       // Filter the gold lozenges and paired selvage bands before subpixel scale.
       vec2 repeatUV = vKUv * vec2(6.,2.);
       vec2 cell = abs(fract(repeatUV)-.5);
       float width = length((abs(kdx)+abs(kdy))*vec2(6.,2.));
-      float visible = 1.-smoothstep(.055,.29,width);
+      float visible = standard ? 0. : 1.-smoothstep(.055,.29,width);
       float motif = abs(cell.x + 3.*cell.y - .38);
       float seam = abs(cell.y-.21);
       float gold = 1.-smoothstep(.012,.045+width,min(motif,3.*seam));
@@ -186,6 +189,25 @@ const FRAG_MAP = /* glsl */`
                kl == ${KIT_INDEX.plaster_aged}.0 || kl == ${KIT_INDEX.rubble_wall}.0) {
       c *= .93+.125*pigment;
     }
+  }
+  // Cold-rolled panels and salt-weathered iron: preserve directional grain
+  // and a readable blue-grey return in the shadow of the industrial towers.
+  if (kl == ${KIT_INDEX.iron_plate}.0 || kl == ${KIT_INDEX.fallen_plate}.0) {
+    float run = .46*kNoise(kws*vec2(2.4,.36)+patina*.38)+.54*kAlb.a;
+    float rust = smoothstep(.49,.83,run+.32*kOxide);
+    vec3 iron = max(c*vec3(.86,1.12,1.3),vec3(.052,.061,.068)*(.6+.7*kAlb.a));
+    c = mix(iron,vec3(.145,.068,.037)*(.57+.75*kAlb.a),rust*.64);
+    kr = mix(.36+.25*kAlb.a,.88,rust);
+    kOxide = max(kOxide,rust);
+  }
+  // Differentiate mortar, cut faces and damp stone plinths on the vertical plane.
+  if (kl == ${KIT_INDEX.ashlar}.0 || kl == ${KIT_INDEX.dressed_stone}.0 ||
+      kl == ${KIT_INDEX.rubble_wall}.0 || kl == ${KIT_INDEX.ashlar_dark}.0) {
+    float edge = smoothstep(.16,.59,dot(kTn.xy,kTn.xy));
+    float seep = (1.-abs(kN.y))*smoothstep(.44,.82,kAlb.a-patina*.44);
+    c *= mix(vec3(1.07,1.025,.965),vec3(.62,.71,.76),seep*.67+edge*.32);
+    kr = mix(kr,.48,seep*uWet);
+    kTn.xy *= 1.+.24*edge;
   }
   float up = smoothstep(-0.2, 0.75, kN.y); kSalt = 0.0;
   if (vKMix.x > 0.004) { vec2 sp = abs(vKNrm.y) > 0.6 ? vKPos.xz : vec2(vKPos.x + vKPos.z, vKPos.y); float sn = kNoise(sp * 2.3) * 0.55 + kNoise(sp * 7.1) * 0.3 + kNoise(sp * 19.0) * 0.15; kSalt = smoothstep(1.0 - vKMix.x * 1.15, 1.12 - vKMix.x * 0.95, sn * 0.72 + up * 0.28); vec4 s = texture(uKitA, vec3(sp * 0.42, ${KIT_INDEX.salt_granular.toFixed(1)})); c = mix(c, s.rgb * 0.94, kSalt * 0.92); kr = mix(kr, 0.78, kSalt); kTn = mix(kTn, vec3(0.0, 0.0, 1.0), kSalt * 0.6); }
@@ -233,10 +255,11 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
           float nearPane = 1.-smoothstep(3.,9.,distance(cameraPosition,vKPos));
           float frost = kNoise(vKUv*72.);
           float core = smoothstep(.24,.98,nv);
-          vec3 pane = mix(vec3(.49,.18,.035),vec3(1.,.68,.29),core);
+          vec3 pane = mix(vec3(.62,.195,.035),vec3(1.,.68,.29),core);
           pane *= (1.+nearPane*(frost-.5)*.39)*(1.-.68*lead*nearPane);
           diffuseColor.rgb *= pane*.42;
-          totalEmissiveRadiance += pane*uGlow*1.72;
+          float wick = .96+.04*sin(7.7*uTime+dot(floor(vKPos),vec3(.2,.5,.4)));
+          totalEmissiveRadiance += pane*uGlow*1.85*wick;
         } else totalEmissiveRadiance += (floor(vKLayer + 0.5) == ${KIT_INDEX.window_leaded.toFixed(1)} ? kAlb.rgb * vec3(1.0, 0.62, 0.26) * uWindowGlow * 3.0 * step(kAlb.a, 0.45) : floor(vKLayer + 0.5) == ${KIT_INDEX.stained_glass.toFixed(1)} ? kAlb.rgb * vec3(1.0, 0.86, 0.66) * (0.10 + uWindowGlow * 2.6) * step(kAlb.a, 0.45) : kThin == 0.6 ? kGlowC * uGlow * 1.15 : diffuseColor.rgb * uGlow * 6.0) * vKMix.z;
         if (kThin != 0.6) totalEmissiveRadiance += kGlowC * uGlow * 1.8;
         {
@@ -249,7 +272,7 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
             float r2 = dot(ld,ld);
             if (r2 >= 225.) continue;
             float f = 1.-r2/225.;
-            float energy = uLampP[i].w*f*f/(1.+r2*.22);
+            float energy = uLampP[i].w*f*f/(1.+r2*.24);
             ld *= inversesqrt(r2+.01);
             float facing = max(0.,dot(ln,ld));
             ls += energy*(.17+.83*facing);
@@ -281,6 +304,11 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
         reflectedLight.indirectDiffuse *= mix(0.27, 1.0, ao); reflectedLight.directDiffuse *= mix(1.0, ao, 0.35);
         // Warm the sun-facing facets, preserve cooler light in cast shadow.
         // Mask the soft grazing response with the same crevice AO as the base.
+        // Keep oxidised metal in shade readable even under a dark sky map.
+        if (metalnessFactor>.45) {
+          vec3 env = vec3(.052,.069,.093)*(.48+.52*nv);
+          reflectedLight.indirectSpecular += env*metalnessFactor*ao*sqrt(diffuseColor.rgb);
+        }
         float facingSky = clamp((geometryNormal * mat3(viewMatrix)).y*.5+.5,0.,1.);
         float wrap = 1.-saturate(dot(geometryNormal,geometryViewDir));
         float rim = wrap*wrap*wrap * smoothstep(.2,.94,ao);
@@ -293,7 +321,7 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'f015-disc-kit-15'; return m;
+  m.customProgramCacheKey = () => 'f015-disc-kit-17'; return m;
 }
 /** 將 kit GLB 的一個 mesh 轉成執行期幾何：位置還原成 float32，其餘維持壓縮格式。 */
 export function toKitGeometry(mesh) {

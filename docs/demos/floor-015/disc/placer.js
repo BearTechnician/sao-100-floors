@@ -1,5 +1,6 @@
 // 把 place.json（聚落、道路、峽谷壁、野外小景）與四個主場景展開成批次繪製清單，並把碰撞與平台交給 field。
 // ai_assisted: true · human_reviewed: false
+import { markOf } from './standards.js';
 import { dyes } from './regional-craft.js';
 import { abutments } from './harbor-fittings.js';
 import { marketDeck, oldQuaySolid } from './market-stairs.js';
@@ -32,7 +33,26 @@ export class DiscPlacer {
     // solid.json：貼著實際模型補上的障礙（props 為道具局部座標，at 為世界座標）
     for (const n in solid.props) if (props[n]) props[n].c = [...(props[n].c || []), ...solid.props[n].map(thin)];
     this._solid({ c: solid.at.filter(e => !isPlazaRiser(index.scenes.plaza.at, e) && !oldQuaySolid(index.scenes.market.at, e)).map(thin) }, IDENT);
-    for (const [k, x, y, z, ry, s] of place.inst) { matOf(x, y, z, ry, s, M); this._expand(N[k], M, 1, 0, out, 0, dyes[siteAt(x,z)]); this._solid(props[N[k]], M); }
+    const marked = new Map();
+    for (const [k, x, y, z, ry, s] of place.inst) {
+      const site = siteAt(x,z), dye = dyes[site], name = N[k];
+      matOf(x,y,z,ry,s,M);
+      this._expand(name,M,1,0,out,0,dye);
+      this._solid(props[name],M);
+      // Mount on existing posts only. Ruins use the notice board or boundary
+      // stones instead. Keep the entrance and every collision shape intact.
+      if (!site || !markOf[site]) continue;
+      const board = ['hunters','oldsluice','bellstones'].includes(site);
+      const stone = site==='barrow' || site==='beaconhill';
+      if (name !== (board ? 'notice_board' : stone ? 'milestone' : 'lamp_post')) continue;
+      const count = marked.get(site) || 0;
+      if (count >= (board || stone ? 1 : 3)) continue;
+      marked.set(site,count+1);
+      const mount = new THREE.Matrix4().makeTranslation(board ? -1.21 : 0,board ? 2.22 : stone ? .83 : 2.92,0);
+      const size = board ? .78 : stone ? .49 : .88;
+      mount.scale(new THREE.Vector3(size,size,size));
+      out.push({n:'standard_'+markOf[site],cls:'standard',dye,ao:1,m:mount.premultiply(M).toArray()});
+    }
     this._batch(this.lib, out, true, 'disc-world'); this.npcs = place.npc.map(([role, x, y, z, ry, site]) => ({ role, x, y, z, ry, site })); this._dynamics(); return this;
   }
   /** 巢狀道具展開；人物與船的停靠點一併收集 */
@@ -62,6 +82,12 @@ export class DiscPlacer {
       const o = this.index.scenes[key], d = await this._sceneData(key), lib = S.lib = new KitLibrary(await loadPacks(o.files.map((f) => new URL(f, this.models).href))); const [x, , z, ry] = o.at; matOf(x, 0, z, ry, 1, M); const base = M.clone(), items = [], far = [], props = [];
       for (const [label, G] of lib.models) for (const cls in G) (cls.startsWith('far-') ? far : items).push({ n: label, cls, m: base.toArray(), dye: dyes[key], ao: 1, lamp: 0 });
       for (const [n, a, ao, lp] of d.i) { T.fromArray(a); const w = new THREE.Matrix4().multiplyMatrices(base, T), G = this.lib.models.get(n); if (G) for (const cls in G) props.push({ n, cls, m: w.toArray(), dye: dyes[key], ao: ao / 255, lamp: lp / 255 }); for (const e of this.props[n]?.e || []) this.lights.push([...v.set(e[0], e[1], e[2]).applyMatrix4(w).toArray(), e[3]]); }
+      let hung = 0;
+      for (const [n,a] of d.i) if (n==='lamp_post' && hung++<4) {
+        const mast = new THREE.Matrix4().multiplyMatrices(base,T.fromArray(a));
+        const bracket = new THREE.Matrix4().makeTranslation(0,2.92,0).scale(new THREE.Vector3(.88,.88,.88));
+        props.push({n:'standard_'+markOf[key], cls:'standard', dye:dyes[key],m:mast.multiply(bracket).toArray()});
+      }
       S.at = [x, z]; S.far = this._batch(lib, far, false, `disc-${key}-far`, { cast: false }); S.near = this._batch(lib, items, false, `disc-${key}`); S.batches = [...S.far, ...S.near, ...this._batch(this.lib, props, true, `disc-${key}-props`)]; return S;
     })(); return S.ready;
   }
@@ -73,7 +99,7 @@ export class DiscPlacer {
       d.s.forEach((s, i) => { v.fromArray(s.p).applyMatrix4(base); const q = { ...s, x: v.x, y: v.y, z: v.z, ry: ry + (s.ry || 0), scene: key, id: `${key}-${i}` }; if (s.kind === 'npc') this.npcs.push({ role: s.role, x: q.x, y: q.y, z: q.z, ry: q.ry, site: key, id: q.id }); else this.spots.push(q); }); }
   }
   _dynamics() {
-    const it = [], add = (n, o) => { const G = this.lib.models.get(n); if (!G) return; const ids = []; for (const cls in G) { if (this._fluid(cls, true) !== 'kit') continue; ids.push(it.length); it.push({ n, cls, m: IDENT.toArray() }); } const kids = (this.props[n].i || []).flatMap(([c, a]) => { const g = this.lib.models.get(c); return g ? Object.keys(g).filter((cls) => this._fluid(cls, true) === 'kit').map((cls) => { const id = it.length; it.push({ n: c, cls, m: IDENT.toArray() }); return { id, m: m12(a) }; }) : []; }); return { ...o, n, ids, kids, m: new THREE.Matrix4() }; };
+    const it = [], add = (n, o) => { const G = this.lib.models.get(n); if (!G) return; const ids = []; for (const cls in G) { if (this._fluid(cls, true) !== 'kit') continue; ids.push(it.length); it.push({ n, cls, m: IDENT.toArray(), dye: dyes[siteAt(o.x,o.z)] }); } const kids = (this.props[n].i || []).flatMap(([c, a]) => { const g = this.lib.models.get(c); return g ? Object.keys(g).filter((cls) => this._fluid(cls, true) === 'kit').map((cls) => { const id = it.length; it.push({ n: c, cls, m: IDENT.toArray() }); return { id, m: m12(a) }; }) : []; }); return { ...o, n, ids, kids, m: new THREE.Matrix4() }; };
     this.boats = this.place.boats.map(([n, x, z, ry]) => add(n, { x, z, ry, ground: fieldHeight(x, z), ph: (x * 0.37 + z * 0.61) % 6.28 })).filter(Boolean); for (const s of this.spots) if (s.kind === 'boat') { const b = add(s.prefab, { x: s.x, z: s.z, ry: s.ry, ground: fieldHeight(s.x, s.z), ph: (s.x + s.z) % 6.28 }); if (b) this.boats.push(b); }
     this.gondolas = []; for (const [[a, b], n] of this.place.cables) for (let i = 0; i < n; i++) { const g = add('gondola', { a, b, t: i / n, len: Math.hypot(a[0] - b[0], a[2] - b[2]) }); if (g) this.gondolas.push(g); }
     this.sails = this.spots.filter((q) => q.kind === 'sails').map((q) => add(q.prefab || 'windmill_sails', { x: q.x, y: q.y, z: q.z, ry: q.ry, s: q.sc || 1, spd: q.spd ?? 0.42, ph: q.x % 6 })).filter(Boolean);

@@ -1,5 +1,6 @@
 // 大量靜態物件的批次繪製：同一份幾何、同一個材質，以 multi-draw 一次送出。自行做網格剔除、細節等級與陰影清單。
 // ai_assisted: true · human_reviewed: false
+import { standardsPack } from './standards.js';
 import { trimQuay, isQuay } from './market-stairs.js';
 import { fittings } from './harbor-fittings.js';
 import { LITE } from '../phone-lite.js';
@@ -11,6 +12,7 @@ const MAXD = 8192;
 export class KitLibrary {
   constructor(packs) {
     this.urls = packs.map((p) => p.url);
+    if (packs.some(p=>p.items.some(m=>m.label==='lamp_post'))) packs = [...packs,standardsPack()];
     let nv = 0, ni = 0; for (const p of packs) { nv += p.views[1].length / 4; ni += p.views[5].length; }
     // 額外頂點放在所有封包之後，索引則緊接各自的 LOD，保留一次繪製。
     const details = new Map();
@@ -42,6 +44,7 @@ export class KitLibrary {
             U.set([Math.round(32768 + pt.s * 1024), Math.round(32768 + pt.t * 1024)], tail * 2);
             C.set(pt.tint, tail * 4);
             K[tail * 4] = pt.layer;
+            if (m.cls==='standard') K[tail * 4+3] = 1;
             thin[tail++] = Number(see);
           }
         }
@@ -115,11 +118,15 @@ export class KitBatch extends THREE.Mesh {
     const mainIds = L.ids.image.data, shadowIds = S.ids.image.data;
     let mainChanged = !L.ids.version, shadowChanged = !S.ids.version;
     vis.length = L.n = S.n = L.tris = 0;
-    for (const c of this.cells) { const d = Math.max(0, c.s.center.distanceTo(p) - c.s.radius); c.d = d; c.in = c.big * px > d * this.minPx && fr.intersectsSphere(c.s); if (c.in || d < shr) vis.push(c); }
+    // Moving objects start at the origin. Their construction-time cell can be
+    // kilometres from the boat, cable car or rotor. Test live spheres below.
+    for (const c of this.cells) {
+      if (this.dynamic) { c.in = true; vis.push(c); continue; }
+      const d = Math.max(0, c.s.center.distanceTo(p) - c.s.radius); c.d = d; c.in = c.big * px > d * this.minPx && fr.intersectsSphere(c.s); if (c.in || d < shr) vis.push(c); }
     vis.sort((a, b) => a.d - b.d);
     for (const c of vis) for (const i of c.ids) {
       const dx = this.cx[i] - p.x, dy = this.cy[i] - p.y, dz = this.cz[i] - p.z, r = this.cr[i], d = Math.sqrt(dx * dx + dy * dy + dz * dz), s = r * px / Math.max(0.5, d - r * 0.8);
-      if (s < this.minPx && !this.dynamic) { if (d > c.s.radius * 2 + r) break; continue; } const l = s > k0 * 4 ? 0 : s > k1 * 3 ? 1 : 2;
+      if (s < this.minPx) { if (!this.dynamic && d > c.s.radius * 2 + r) break; continue; } const l = s > k0 * 4 ? 0 : s > k1 * 3 ? 1 : 2;
       if (d - r < shr && s > 9 && S.n < S.cap) { const q = Math.min(2, l + 1); S.starts[S.n] = this.st[i * 3 + q]; S.counts[S.n] = this.ct[i * 3 + q]; if (shadowIds[S.n] !== i) { shadowIds[S.n] = i; shadowChanged = true; } S.n++; }
       if (!c.in || L.n >= L.cap) continue; const P = fr.planes; let ok = true; for (let q = 0; q < 6; q++) { const a = P[q], nn = a.normal; if (nn.x * this.cx[i] + nn.y * this.cy[i] + nn.z * this.cz[i] + a.constant < -r) { ok = false; break; } } if (!ok) continue;
       L.starts[L.n] = this.st[i * 3 + l]; L.counts[L.n] = this.ct[i * 3 + l]; L.tris += this.ct[i * 3 + l] / 3; if (mainIds[L.n] !== i) { mainIds[L.n] = i; mainChanged = true; } L.n++;

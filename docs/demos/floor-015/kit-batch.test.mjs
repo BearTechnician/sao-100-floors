@@ -68,3 +68,19 @@ test('moving props still get fresh LOD ranges and instance IDs under a static ca
   assert.equal(main.n,items.length-1);
   assert.ok(main.ids.version>version);
 });
+
+test('moving sails and boats cross cells far from their initial transform', () => {
+  const camera = new T.PerspectiveCamera(58,1.5,.1,5000);
+  camera.position.set(2210,86,-2300);
+  camera.updateMatrixWorld();
+  const batch = new KitBatch(pack,null,items,{dynamic:true});
+  batch.setMatrixAt(3,new T.Matrix4().makeTranslation(2210,86,-2320));
+  batch.update(camera,720);
+  assert.equal(batch.lists.main.n,1);
+  assert.equal(batch.lists.main.ids.image.data[0],3);
+  assert.equal(batch.lists.shadow.n,1);
+  batch.setMatrixAt(3,new T.Matrix4().makeTranslation(2210,86,-2280));
+  batch.update(camera,720);
+  assert.equal(batch.lists.main.n,0);
+  assert.equal(batch.lists.shadow.n,1);
+});
