@@ -14,7 +14,7 @@ export const NODES = {
   westAve: [-22, 14.5], eastAve: [22, 17.5], eastRoad: [24, 4],
   forgeSt: [-31, 9.5], dinerSt: [-2.88, 21.5], innSt: [10.86, 21.8],
   supplySt: [33.5, 13.8], trainingSt: [30.5, -2], barracksCorr: [30, -24],
-  barracksSt: [29.5, -30.1], towerSt: [-43, 22.6], westLane: [-42, 14],
+  barracksSt: [29.5, -30.1], towerSt: [-44.5, 22.8], westLane: [-42, 14],
   westGate: [-40, 6], bathSt: [-30, -4], eastGate: [42, 6],
 };
 export const EDGES = [
@@ -74,7 +74,7 @@ const PLACES = {
     anchor: "dinerSt",
     pathIn: [[-2.88, 23.2], [-2.88, 25.2], [-3.6, 26.8]],
     spots: {
-      emma: { x: -7.7, z: 30.5, mode: "idle", yaw: Math.PI },
+      emma: { x: -7.7, z: 32.1, mode: "idle", yaw: Math.PI }, /* fix29 櫃台後移同步 */
       brock: { x: -2.4, z: 29.4, mode: "idle", yaw: 0.4 },
       rio: { x: -6.2, z: 28.7, mode: "idle", yaw: -0.6 },
       yuri: { x: -9.6, z: 27.6, mode: "idle", yaw: 0.9 },
@@ -84,7 +84,7 @@ const PLACES = {
     anchor: "innSt",
     pathIn: [[10.86, 23.6], [10.86, 25.8], [10.2, 27.6]],
     spots: {
-      emma: { x: 10.4, z: 30.8, mode: "idle", yaw: Math.PI },
+      emma: { x: 10.4, z: 32.3, mode: "idle", yaw: Math.PI }, /* fix29 櫃台後移同步 */
       yuri: { x: 4.7, z: 30.5, mode: "idle", yaw: 2.8 },
       jialian: { x: 11.0, z: 29.3, mode: "read", yaw: -0.4 },
     },
@@ -141,9 +141,11 @@ const PLACES = {
   },
   tower: {
     anchor: "towerSt",
-    pathIn: [[-43, 23.9], [-43, 25.6], [-44.6, 27.2], [-45.3, 30.35], [-40.4, 30.35],
-             [-40.4, 25.65], [-45.6, 25.65], [-45.6, 30.35], [-40.4, 30.35], [-42.4, 27.8]],
-    spots: { yuri: { x: -42.4, z: 27.8, mode: "idle", yaw: -1.2 } },
+    /* fix29 瞭望塔移位擴大後的新門/樓梯路徑 */
+    pathIn: [[-44.5, 23.9], [-44.5, 25.9], [-46.8, 28.8], [-47, 31.55], [-41.9, 31.55],
+             [-41.7, 28.6], [-41.9, 26.45], [-47, 26.45], [-47.3, 29], [-47, 31.55],
+             [-41.9, 31.55], [-42.7, 29.6]],
+    spots: { yuri: { x: -42.7, z: 29.6, mode: "idle", yaw: -1.2 } },
   },
 };
 
@@ -203,13 +205,32 @@ function updateManaged(n, t, dt, phase) {
     if (st.stuckT > 1.2) {
       const moved = Math.hypot(n.x - (st.lastX ?? n.x), n.z - (st.lastZ ?? n.z));
       if (moved < 0.6 && d > 1.1 && !(distP < 1.55 && sameLevel)) {
-        st.detourSide = -(st.detourSide || 1);
-        const px = -dz / d * st.detourSide, pz = dx / d * st.detourSide;
-        st.path.splice(st.idx, 0, [n.x + px * 2.4 + dx / d * 1.0, n.z + pz * 2.4 + dz / d * 1.0]);
-      }
+        /* fix29 脫困升級：繞行點先驗證不在碰撞內；次數上限→跳點；久卡且玩家遠→安全重定位到下一路徑點 */
+        st.detourN = (st.detourN || 0) + 1;
+        st.stuckTotal = (st.stuckTotal || 0) + 1.2;
+        if (st.stuckTotal > 9 && distP > 18) {
+          n.x = tx; n.z = tz; st.stuckTotal = 0; st.detourN = 0;
+        } else if (st.detourN > 4) {
+          st.detourN = 0; st.idx++;
+          if (st.idx >= st.path.length) st.arrived = true;
+        } else {
+          st.detourSide = -(st.detourSide || 1);
+          const px = -dz / d * st.detourSide, pz = dx / d * st.detourSide;
+          let placed = false;
+          for (const rr2 of [2.4, 3.4, 1.6]) {
+            const cand = { x: n.x + px * rr2 + dx / d * 1.0, z: n.z + pz * rr2 + dz / d * 1.0 };
+            const bx = cand.x, bz = cand.z;
+            kernel.collide(cand, 0.42, n.y);
+            if (Math.hypot(cand.x - bx, cand.z - bz) < 0.25) {
+              st.path.splice(st.idx, 0, [cand.x, cand.z]); placed = true; break;
+            }
+          }
+          if (!placed) { st.idx++; if (st.idx >= st.path.length) st.arrived = true; }
+        }
+      } else if (moved >= 0.6) st.stuckTotal = 0;
       st.stuckT = 0; st.lastX = n.x; st.lastZ = n.z;
     }
-    if (d < (st.idx >= st.path.length - 1 ? 0.95 : 0.42)) { st.idx++; if (st.idx >= st.path.length) st.arrived = true; }
+    if (d < (st.idx >= st.path.length - 1 ? 0.95 : 0.42)) { st.idx++; st.detourN = 0; if (st.idx >= st.path.length) st.arrived = true; }
     else if (!(distP < 1.55 && sameLevel)) {          // 玩家擋路就停下等
       const sp = id === "milo" ? 2.05 : 1.78;
       let vx = dx / d * sp, vz = dz / d * sp;

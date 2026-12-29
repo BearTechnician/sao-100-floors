@@ -175,7 +175,7 @@ export function addUnique(list, id) {
 }
 
 /* ---------- 室內相機 / 近相機淡出 / 互動高度 / 門提示（2026-12-16 修正） ---------- */
-export const SMALL_INTERIOR_CAM_DIST = 2.9; // 小室內相機距離（2026-12-27 室內擴大後 2.1→2.9m，配合相機碰撞縮距）
+export const SMALL_INTERIOR_CAM_DIST = 4.6; // 室內相機距離（2026-12-29 建築擴大＋牆屋頂透視，2.9→4.6m）
 export const NEAR_FADE_DIST = 1.8;          // 斜樑/橫樑/吊燈距相機 <1.8m 淡出
 export const NEAR_FADE_OPACITY = 0.15;
 export const INTERACT_MAX_DY = 1.8;         // 互動點垂直容差 |Δy|<1.8（跨樓層不觸發）
@@ -232,6 +232,63 @@ export function createZoneTitleTimer({ delay = 2500, onShow, onFade,
   };
 }
 
+
+/* ---------- 2026-12-29 實玩修復純邏輯（點擊移動/花束/NPC脫困/建築淨空） ---------- */
+export const FLOWER_HOLD_SEC = 90;      // 買花後拿在手上 90 秒，逾時自動收起
+export const CLICK_MOVE_MAX_MS = 260;   // 左鍵短按上限（超過=長按旋轉視角）
+export const CLICK_MOVE_MAX_PX = 7;     // 左鍵短按位移上限（超過=拖曳旋轉）
+/** 左鍵短按分流：近身有敵人或正在攻擊→攻擊；否則點擊移動。 */
+export function leftClickAction({ ms, px, nearestEnemyDist = Infinity, attacking = false }) {
+  if (ms > CLICK_MOVE_MAX_MS || px > CLICK_MOVE_MAX_PX) return 'rotate';
+  if (attacking || nearestEnemyDist <= 4.4) return 'attack';
+  return 'move';
+}
+/** 花束手持計時步進：回傳 {t, held}；t<=0 時 held=false（自動收起，物品保留）。 */
+export function flowerHoldStep(t, dt) {
+  const nt = Math.max(0, (t || 0) - Math.max(0, dt || 0));
+  return { t: nt, held: nt > 0 };
+}
+/** NPC 卡住判定：想移動（speed>0.25）但一段時間位移太小。 */
+export function npcStuck({ speed, moved, windowSec }) {
+  return windowSec >= 1.0 && speed > 0.25 && moved < 0.18;
+}
+/** 點到建築 footprint 的距離（本地座標鉗制）；在內部回傳負值（深入深度）。 */
+export function buildingClearance(b, x, z) {
+  const dx = x - b.x, dz = z - b.z;
+  const lx = dx * Math.cos(b.ry) - dz * Math.sin(b.ry);
+  const lz = dx * Math.sin(b.ry) + dz * Math.cos(b.ry);
+  const ox = Math.abs(lx) - b.w / 2, oz = Math.abs(lz) - b.d / 2;
+  if (ox <= 0 && oz <= 0) return Math.max(ox, oz);
+  return Math.hypot(Math.max(ox, 0), Math.max(oz, 0));
+}
+/** 戶外物件/樹冠淨空：中心距任一建築 footprint 須 >= radius。 */
+export function clearOfBuildings(buildings, x, z, radius) {
+  for (const b of buildings || []) if (buildingClearance(b, x, z) < radius) return false;
+  return true;
+}
+/** 兩建築 footprint 是否重疊（SAT，含 pad 間距）；擴大 footprint 驗收用。 */
+export function buildingsOverlap(a, b, pad = 0) {
+  const corners = (r) => {
+    const c = Math.cos(r.ry), s = Math.sin(r.ry), pts = [];
+    for (const [lx, lz] of [[-1,-1],[1,-1],[1,1],[-1,1]]) {
+      const hx = lx * (r.w / 2 + pad), hz = lz * (r.d / 2 + pad);
+      pts.push([r.x + hx * c + hz * s, r.z - hx * s + hz * c]);
+    }
+    return pts;
+  };
+  const axes = [a, b].flatMap(r => {
+    const c = Math.cos(r.ry), s = Math.sin(r.ry);
+    return [[c, -s], [s, c]];
+  });
+  const pa = corners(a), pb = corners(b);
+  for (const [ax, az] of axes) {
+    const proj = pts => pts.map(([x, z]) => x * ax + z * az);
+    const A = proj(pa), B = proj(pb);
+    if (Math.max(...A) < Math.min(...B) || Math.max(...B) < Math.min(...A)) return false;
+  }
+  return true;
+}
+
 /** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */
 export function register(context) {
   context.ExpansionLogic = { BOUQUET_MAIN, BOUQUET_ACCENT, BOUQUET_WRAP, scoreBouquet,
@@ -242,6 +299,8 @@ export function register(context) {
     DOOR_PROMPT_DIST, ROCK_BUILDING_PAD, CHAPEL_SHAFT_OPACITY,
     nearFadeOpacity, interactHeightOK, doorPromptLabel, insideBuildingFootprint,
     verticalFadeFactor, createZoneTitleTimer,
+    FLOWER_HOLD_SEC, CLICK_MOVE_MAX_MS, CLICK_MOVE_MAX_PX, leftClickAction,
+    flowerHoldStep, npcStuck, buildingClearance, clearOfBuildings, buildingsOverlap,
     FLOOR_H, FLOOR_BASE, STAIR_W, floorY, stairGeom, supportLocalY };
 }
 export async function init() {}
@@ -250,10 +309,10 @@ export async function init() {}
  * 本地座標：正面門 +Z、左牆 -X。樓梯雙跑 switchback 貼左牆：
  *   第 1 跑（strip A，貼牆）：一樓前段起步、往後牆爬升到二樓後段平台。
  *   第 2 跑（strip B，A 右側）：二樓後段起步、往前爬升到三樓前段。
- * floorY(0)=0（一樓地面）；floorY(f)=0.55+f*2.95（f>=1 樓板面）。
+ * floorY(0)=0（一樓地面）；floorY(f)=0.55+f*3.25（f>=1 樓板面）。
  * supportLocalY 回傳該本地座標、參考高度 refY 下可踩的最高支撐面（本地 Y），
  * 無樓板/樓梯時回傳 0（一樓地面）。refY 用來避免一樓玩家被吸上樓板。 */
-export const FLOOR_H = 2.95, FLOOR_BASE = 0.55, STAIR_W = 1.08;
+export const FLOOR_H = 3.25, FLOOR_BASE = 0.55, STAIR_W = 1.25; // 2026-12-29 層高 2.95→3.25、樓梯寬 1.08→1.25
 export function floorY(f) { return f <= 0 ? 0 : FLOOR_BASE + f * FLOOR_H; }
 export function stairGeom(b) {
   const hw = b.w / 2, hd = b.d / 2;

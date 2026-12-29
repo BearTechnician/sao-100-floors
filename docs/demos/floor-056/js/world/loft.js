@@ -20,10 +20,10 @@ function localToWorld(b, lx, lz){
 function buildLoft(b){
   const hw = b.w/2, hd = b.d;
   const side = b.stairSide || 1;
-  const loftY = 2.72, platD = 1.95;                 // 平台深度（後段）
+  const loftY = 2.72, platD = 2.6;                  // 平台深度（2026-12-29 擴大 1.95→2.6）
   const stairX = side*(hw-1.02), z0 = -.55, z1 = -hd+platD;
-  for(let i=0;i<5;i++)
-    kernel.put("wood", kernel.RB(b.w-1.0,.1,.4,.015), 0,loftY-.05,-hd+.22+i*.42,{uvx:3,uv:1});
+  for(let i=0;i<6;i++)
+    kernel.put("wood", kernel.RB(b.w-1.0,.1,.44,.015), 0,loftY-.05,-hd+.24+i*.44,{uvx:3,uv:1});
   kernel.put("log", kernel.RB(b.w-1.0,.2,.16,.02), 0,loftY-.16,z1);
   [-hw+.75,0,hw-.75].forEach(px=>{
     if(Math.abs(px-stairX)<.8) return;

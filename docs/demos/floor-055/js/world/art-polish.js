@@ -25,6 +25,7 @@ function arch(cx, cz, ry, snowy) {
     kernel.box("darkSteel", p[0], 0.55, p[1], 1.7, 1.1, 1.7, { ry: ry });
     if (snowy) kernel.box("snow", p[0], 6.32, p[1], 1.85, 0.26, 1.85, { ry: ry });
     kernel.cone("roof", p[0], 7.55, p[1], 0.98, 2.3, 10, { ry: ry });
+    kernel.solid(p[0], p[1], 1.75, 1.75, 0, 6.4); /* fix29 拱門柱碰撞，防穿柱 */
     kernel.sph("brass", p[0], 8.85, p[1], 0.17);
     if (snowy) kernel.cone("snow", p[0], 7.95, p[1], 0.62, 1.15, 10, { ry: ry });
   });
@@ -51,7 +52,7 @@ function brazier(x, y, z, plinth) {
   if (plinth) { kernel.box("stone", x, y + 0.25, z, 0.95, 0.5, 0.95); base = y + 0.5; }
   kernel.lathe("darkSteel", x, base, z,
     [[0.42, 0], [0.16, 0.2], [0.12, 0.85], [0.5, 1.05], [0.58, 1.25], [0.42, 1.3]], 12);
-  kernel.sph("flame", x, base + 1.28, z, 0.34, { sy: 0.45, seg: 10 });
+  if (kernel.registerFlame) kernel.registerFlame(x, base + 1.26, z, 0.95); /* fix29 shader 火焰 */
   flameData.push({ x: x, y: base + 1.3, z: z, ph: flameData.length * 1.7 });
 }
 
@@ -110,18 +111,18 @@ export async function init(context) {
   ].forEach(function (p) { brazier(p[0], 11.65, p[1], false); });
 
   /* ---- 血盟紅旗：拱門垂旗 + 大道旗桿垂旗 + 塔頂飄旗 ---- */
-  [-5.4, 5.4].forEach(function (x) {
-    kernel.bannerPole(x, 5.9, 17.85, 0, kernel.texBannerRed, 0.95);
-  });
+  /* fix29 拱門垂旗只留 beautify wind banner 一組（原兩組同柱重疊穿插） */
   [[-7.2, 10], [7.2, 10], [-7.2, -8], [7.2, -8]].forEach(function (p) {
     kernel.cyl("darkSteel", p[0], 2.6, p[1], 0.055, 0.075, 5.2, 8);
     kernel.sph("brass", p[0], 5.35, p[1], 0.11);
     kernel.bannerPole(p[0], 5.05, p[1], 0, kernel.texBannerRed, 0.9);
+    kernel.solid(p[0], p[1], 0.4, 0.4, 0, 5.2);
   });
-  [[-6.6, 36.8, -22.8, 0.5], [6.6, 36.8, -22.8, -0.4],
-   [-48, 18.2, -36, 0.9], [48, 18.2, -36, -0.9],
-   [-48, 18.2, 36, 0.9], [48, 18.2, 36, -0.9]].forEach(function (p, i) {
+  [[-7.7, 36.8, -21.9, 0.5], [7.7, 36.8, -21.9, -0.4],
+   [-47, 18.2, -34.8, 0.9], [47, 18.2, -34.8, -0.9],
+   [-47, 18.2, 34.8, 0.9], [47, 18.2, 34.8, -0.9]].forEach(function (p, i) {
     const f = kernel.flag(p[0], p[1], p[2], p[3], kernel.texBannerRed, 0.55, 2.9, i * 1.3);
+    f.userData.amp = 0.45; /* fix29 靠塔減波幅防穿牆 */
     f.rotation.order = "YXZ";
     f.rotation.z = 1.32; /* 垂旗轉成橫向飄旗，布料擺動沿用 loop 的 flagMeshes 更新 */
     streamers.push({ m: f, ph: i * 1.3 });
@@ -131,8 +132,8 @@ export async function init(context) {
   const pines = [
     [-9.5, 15, 1.1], [9.5, 15, 1.15], [-10.5, 6, 1.3], [10.5, 6, 1.25],
     [-9.5, -6, 1.0], [9.5, -6, 1.05], [-12, -13, 1.2], [12, -13, 1.15],
-    [-25, -16, 1.2], [25, -16, 1.25], [-27, -31, 1.4], [27, -31, 1.35],
-    [-16, 20.5, 1.0], [16, 20.5, 1.05],
+    [-25, -16, 1.2], [19, -16, 1.25], [-27, -31, 1.4], [27, -31, 1.35],
+    /* fix29 ±16,20.5 與 beautify 松重複，移除 */
     [-60, -5, 1.3], [-60, 13, 1.1], [-68, -3, 1.5], [-68, 11, 1.2], [-76, 15, 1.4]
   ];
   const THREE = kernel.THREE;
@@ -192,7 +193,7 @@ export async function init(context) {
   kernel.box("snow", 0, 21.24, -21.9, 14.8, 0.18, 0.7);
   kernel.box("snow", 0, 32.64, -22.6, 11.8, 0.18, 0.7);
   [[-20, 18, 3.2], [21, 17, 2.6], [-24, -12, 3.6], [24, -11, 3.0],
-   [-34, 14, 2.8], [34, 15, 3.4], [-18, -18, 2.4], [18, -18, 2.7]
+   [-34, 9.5, 2.8], [20, 14, 3.4], [-18, -18, 2.4], [18, -18, 2.7]
   ].forEach(function (p, i) {
     kernel.sph(i % 2 ? "snowShade" : "snow", p[0], -0.18, p[1], p[2],
       { sy: 0.13, seg: 14 });
@@ -244,46 +245,15 @@ export async function init(context) {
   kernel.cyl("trim", 0, 12.16, -21.2, 0.1, 0.1, 8.6, 8, { rz: Math.PI / 2 });
   kernel.artPolishDetail = { fortressButtresses: 2, wingPiers: 6, merlons: 18 + 10 + 8 };
 
+  /* fix29 統一路燈（原 beautify garland 燈柱移除後同位補 lampPost） */
+  if (kernel.lampPost) [[-6.4, 8], [6.4, 8], [-6.4, -13.8], [6.4, -13.8]]
+    .forEach(function (p) { kernel.lampPost(p[0], p[1]); });
   kernel.flushBuckets();
 
-  /* ---- 火焰（InstancedMesh）+ 火光暈（Points），applySky 每幀克制更新 ---- */
-  const flameGeo = new THREE.ConeGeometry(0.34, 1.05, 8);
-  flameGeo.translate(0, 0.52, 0);
-  flames = new THREE.InstancedMesh(flameGeo, kernel.MAT.flame, flameData.length);
-  flames.castShadow = false;
-  kernel.scene.add(flames);
-  const glowTex = kernel.makeTex(128, 128, function (g) {
-    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, "rgba(255,255,255,1)");
-    gr.addColorStop(0.35, "rgba(255,200,130,.55)");
-    gr.addColorStop(1, "rgba(255,154,46,0)");
-    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-  }, false);
-  const glowPos = new Float32Array(flameData.length * 3);
-  flameData.forEach(function (f, i) {
-    glowPos[i * 3] = f.x; glowPos[i * 3 + 1] = f.y + 0.45; glowPos[i * 3 + 2] = f.z;
-  });
-  const glowGeo = new THREE.BufferGeometry();
-  glowGeo.setAttribute("position", new THREE.BufferAttribute(glowPos, 3));
-  glowMat = new THREE.PointsMaterial({ map: glowTex, color: 0xff9a2e, size: 2.6,
-    transparent: true, opacity: 0.55, depthWrite: false,
-    blending: THREE.AdditiveBlending, sizeAttenuation: true });
-  const glow = new THREE.Points(glowGeo, glowMat);
-  glow.frustumCulled = false;
-  kernel.scene.add(glow);
-
+  /* ---- 飄旗 tick（火焰改 flame-fx 統一）+ 火光暈（Points），applySky 每幀克制更新 ---- */
   const fm4 = new THREE.Matrix4(), fq = new THREE.Quaternion(),
     fe = new THREE.Euler(), fv = new THREE.Vector3(), fs = new THREE.Vector3();
   function tick(t) {
-    flameData.forEach(function (f, i) {
-      const fl = 1 + Math.sin(t * 11 + f.ph) * 0.14 + Math.sin(t * 23 + f.ph * 2) * 0.08;
-      fe.set(Math.sin(t * 7 + f.ph) * 0.08, f.ph, Math.cos(t * 6 + f.ph) * 0.08);
-      fq.setFromEuler(fe);
-      fm4.compose(fv.set(f.x, f.y, f.z), fq, fs.set(2 - fl > 1.15 ? 1.15 : 2 - fl, fl, 1));
-      flames.setMatrixAt(i, fm4);
-    });
-    flames.instanceMatrix.needsUpdate = true;
-    glowMat.opacity = 0.48 + Math.sin(t * 9) * 0.07 + (kernel.nightT || 0) * 0.25;
     streamers.forEach(function (s) {
       s.m.rotation.z = 1.32 + Math.sin(t * 2.1 + s.ph) * 0.07;
     });

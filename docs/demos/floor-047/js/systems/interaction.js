@@ -20,11 +20,8 @@ function nearestInteract(){
     const d=Math.hypot(p.x-x,p.z-z);
     if(d<=r&&(!best||d<best.d))best={d,label,fn};
   }
-  if(kernel.player.sitting)return {d:0,label:"站起來",fn:()=>{kernel.player.sitting=null;kernel.Snd.ui()}};
-  if(kernel.player.lying)return {d:0,label:"起身",fn:()=>{const L=kernel.player.lying;
-    kernel.player.lying=null; // 移到床邊站起，避免卡在床體碰撞內
-    kernel.player.pos.set(L.x+Math.cos(L.ry)*1.05,0,L.z-Math.sin(L.ry)*1.05);
-    kernel.player.y=L.y;kernel.Snd.ui()}};
+  if(kernel.player.sitting)return {d:0,label:"站起來",fn:()=>standUp()};
+  if(kernel.player.lying)return {d:0,label:"起身",fn:()=>standUp()};
   for(const n of kernel.npcs){
     if(n.id==="rei"&&kernel.quest.stage===1&&Math.hypot(p.x-kernel.SHRINE.x,p.z-kernel.SHRINE.z)<9)continue;
     cand(n.pos.x,n.pos.z,2.7,"與 "+n.name+" 交談",()=>talkTo(n));
@@ -52,6 +49,53 @@ function nearestInteract(){
   return best;
 }
 
+
+/* 起身還原（2026-12-29 修復 1）：優先回互動前站位；被佔/不自由時在家具周圍
+ * 環狀搜尋最近可站點（isFreeSpot 驗證），速度歸零，不再卡進家具/地形碰撞。 */
+function standUp(){
+  const p=kernel.player, cur=p.sitting||p.lying;
+  if(!cur)return false;
+  const ret=cur.returnPos, fy=cur.y!==undefined?cur.y:p.y;
+  p.sitting=null;p.lying=null;p.vel.set(0,0,0);p.vy=0;p.grounded=true;
+  const free=(x,z)=>!kernel.isFreeSpot||kernel.isFreeSpot(x,z,.38,fy);
+  if(ret&&Math.hypot(ret.x-cur.x,ret.z-cur.z)<3.2&&free(ret.x,ret.z)){
+    p.pos.set(ret.x,0,ret.z);p.y=fy;if(ret.yaw!==undefined)p.yaw=ret.yaw;
+  }else{
+    let placed=false;
+    for(const r of [.85,1.15,1.5,1.9])for(let i=0;i<12&&!placed;i++){
+      const a=(cur.ry||0)+i/12*Math.PI*2;
+      const x=cur.x+Math.sin(a)*r,z=cur.z+Math.cos(a)*r;
+      if(free(x,z)){p.pos.set(x,0,z);p.y=fy;placed=true}
+    }
+    if(!placed){p.pos.set(cur.x+Math.cos(cur.ry||0)*1.2,0,cur.z-Math.sin(cur.ry||0)*1.2);p.y=fy;
+      kernel.resolveCollisions(p.pos,.38,null,fy);}
+  }
+  kernel.Snd.ui();
+  return true;
+}
+/* 花束手持（2026-12-29 修復 13）：買到先拿手上 90 秒，逾時自動收起（物品保留）；
+ * H 鍵/點花束 chip 可收起或再拿出，不再永遠拿在手上。 */
+function giveFlower(name){
+  const p=kernel.player;
+  p.hasFlower=name;p.flowerHeld=true;
+  p.flowerT=kernel.ExpansionLogic?kernel.ExpansionLogic.FLOWER_HOLD_SEC:90;
+  if(kernel.bouquetMesh)kernel.bouquetMesh.visible=true;
+  const chip=kernel.$("flowerchip"),nm=kernel.$("flowername");
+  if(chip)chip.style.display="flex";
+  if(nm)nm.textContent=name;
+}
+function setFlowerHeld(held,announce){
+  const p=kernel.player;
+  if(!p.hasFlower)return false;
+  p.flowerHeld=!!held;
+  if(held)p.flowerT=kernel.ExpansionLogic?kernel.ExpansionLogic.FLOWER_HOLD_SEC:90;
+  if(kernel.bouquetMesh)kernel.bouquetMesh.visible=!!held;
+  const nm=kernel.$("flowername");
+  if(nm)nm.textContent=p.hasFlower+(held?"":"（已收起・H 拿出）");
+  if(announce)kernel.toast(held?"拿出「"+p.hasFlower+"」":"已收起「"+p.hasFlower+"」（按 H 再拿出）","ITEM",1800);
+  return true;
+}
+
 function talkTo(n){
   n.talking=true;
   const lines=typeof n.lines==="function"?n.lines():n.lines;
@@ -73,9 +117,7 @@ function talkTo(n){
 
 function buyFlower(){
   if(kernel.player.col<120){kernel.toast("Col 不足","");return}
-  kernel.player.col-=120;kernel.player.hasFlower="晨露波斯菊";
-  kernel.bouquetMesh.visible=true;
-  kernel.$("flowerchip").style.display="flex";kernel.$("flowername").textContent="晨露波斯菊";
+  kernel.player.col-=120;giveFlower("晨露波斯菊");
   kernel.updateHUD();kernel.Snd.coin();
   kernel.burst(kernel.player.pos.x,kernel.player.y+1.4,kernel.player.pos.z,20,0xffb7cf,1.8,.9,-1,1);
   kernel.toast("獲得「晨露波斯菊」花束","ITEM GET");
@@ -123,7 +165,7 @@ function restInn(){
 }
 
 function sitBench(b){
-  kernel.player.sitting=b;
+  kernel.player.sitting={...b,returnPos:{x:kernel.player.pos.x,z:kernel.player.pos.z,yaw:kernel.player.yaw}};
   kernel.player.pos.set(b.x+Math.sin(b.ry)*.05,0,b.z+Math.cos(b.ry)*.05);
   kernel.player.yaw=b.ry;kernel.player.y=kernel.groundH(b.x,b.z);kernel.player.vel.set(0,0,0);
   kernel.cam.yaw=b.ry+Math.PI+.5;kernel.cam.pitch=.14;kernel.cam.dist=6.4;
@@ -174,6 +216,9 @@ function showBubble(n,text,secs){
 export function register(context) {
   kernel = context;
   kernel.nearestInteract = nearestInteract;
+  kernel.standUp = standUp;
+  kernel.giveFlower = giveFlower;
+  kernel.setFlowerHeld = setFlowerHeld;
   kernel.startBloomEvent = startBloomEvent;
   kernel.showBubble = showBubble;
 }

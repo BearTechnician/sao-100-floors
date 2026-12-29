@@ -22,6 +22,7 @@ export async function init(context) {
 /* ============ Knights of the Blood HQ: the steel tower ============ */
 (function(){
   var cz=-27;
+  if(kernel.setBucketSuffix)kernel.setBucketSuffix("血盟總部大廳"); /* fix29 外殼透視 */
   /* stepped ceremonial terrace */
   for(var i=0;i<4;i++)kernel.box("stone",0,0.22+i*0.42,cz+8.6-i*1.15,20-i*2.4,0.44,2.6);
   kernel.surfaces.push({x1:-8.5,z1:cz+3.4,x2:8.5,z2:cz+10.2,axis:"z",h0:1.72,h1:0});
@@ -136,8 +137,8 @@ export async function init(context) {
   kernel.box("red",0,15.05,cz+6.24,0.58,0.16,0.08,{nouv:1});
   kernel.bannerPole(-5.4,9.2,cz+6.6,0,kernel.texBannerKoB,1.35);
   kernel.bannerPole(5.4,9.2,cz+6.6,0,kernel.texBannerKoB,1.35);
-  kernel.bannerPole(-8.2,13.5,cz+5.2,0,kernel.texBannerRed,1.5);
-  kernel.bannerPole(8.2,13.5,cz+5.2,0,kernel.texBannerRed,1.5);
+  kernel.bannerPole(-8.2,13.5,cz+6.05,0,kernel.texBannerRed,1.5); /* fix29 旗離牆防穿插 */
+  kernel.bannerPole(8.2,13.5,cz+6.05,0,kernel.texBannerRed,1.5);
   var sign=new kernel.THREE.Mesh(new kernel.THREE.PlaneGeometry(6.4,2.0),
     kernel.std({map:kernel.signTex("血盟騎士團","KNIGHTS OF THE BLOOD · 總部"),roughness:.5,metalness:.3}));
   sign.position.set(0,8.55,cz+6.78);kernel.scene.add(sign);
@@ -164,6 +165,7 @@ export async function init(context) {
     kernel.solid(s*9.4,cz+zo,1.6,1.5,0,11);});});
   /* 上層鋼塔實心罩（大廳天花以上不可進入） */
   kernel.solid(0,cz,13.6,9.6,6.7,32);
+  if(kernel.setBucketSuffix)kernel.setBucketSuffix(null);
   /* ===== 總部接待大廳室內 + 雙側樓梯上迴廊 ===== */
   (function(){
     var FY=1.72,GY=4.7;                       /* 大廳地板 / 迴廊地板高 */
@@ -174,6 +176,7 @@ export async function init(context) {
     [[-6.6,-4.2],[6.6,-4.2],[-6.6,4.2],[6.6,4.2]].forEach(function(p){
       kernel.solid(p[0],cz+p[1],3.0,3.0,0,6.8);
       kernel.solid(p[0]-Math.sign(p[0])*0.9,cz+p[1],1.8,1.8,0,6.8);});
+    if(kernel.setBucketSuffix)kernel.setBucketSuffix("血盟總部大廳"); /* 迴廊樓板/欄杆透視 */
     /* 迴廊：兩側廊 + 後橋（角塔柱身穿廊而過，通道在內側） */
     [-1,1].forEach(function(sd){
       kernel.box("wood",sd*6.5,GY-0.09,cz-0.3,3.0,0.18,3.8);
@@ -202,6 +205,7 @@ export async function init(context) {
     kernel.box("darkWood",0,GY+0.92,cz-1.95,7.2,0.09,0.09);           /* 欄杆中段，兩側樓梯口留缺口 */
     for(var j2=0;j2<=10;j2++)kernel.box("darkWood",-3.5+j2*0.7,GY+0.46,cz-1.95,0.07,0.92,0.07);
     kernel.solid(0,cz-1.95,7.2,0.2,GY,GY+0.98);
+    if(kernel.setBucketSuffix)kernel.setBucketSuffix(null);
     /* 大廳佈置：半圓會議長桌、椅、後牆大旗、武器架、火盆、吊燈 */
     kernel.box("darkWood",0,FY+0.78,cz-1.2,5.6,0.16,1.7);
     [-2.5,2.5].forEach(function(px){kernel.box("darkWood",px,FY+0.39,cz-1.2,0.2,0.78,1.5);});
@@ -222,7 +226,7 @@ export async function init(context) {
         kernel.box("brass",sd*7.5,FY+2.1,cz+0.2+zo,0.42,0.09,0.1);}
       kernel.solid(sd*7.7,cz+0.2,0.7,3.1,FY,FY+2.4);
       kernel.lathe("darkSteel",sd*3.1,FY,cz+3.9,[[0.4,0],[0.16,0.2],[0.12,1.0],[0.52,1.25],[0.58,1.45]],12);
-      kernel.sph("lampGlow",sd*3.1,FY+1.62,cz+3.9,0.36,{sy:0.62});
+      if(kernel.registerFlame)kernel.registerFlame(sd*3.1,FY+1.35,cz+3.9,0.85); /* fix29 火盆火焰 */
       kernel.solid(sd*3.1,cz+3.9,0.9,0.9,FY,FY+1.8);
       kernel.sph("lampGlow",sd*2.6,5.95,cz+0.4,0.24,{sy:1.25});
       kernel.cyl("darkSteel",sd*2.6,6.45,cz+0.4,0.03,0.03,0.8,6);});
@@ -245,6 +249,7 @@ export async function init(context) {
   /* side wings: 西翼會議廳 + 東翼騎士宿舍（空心可進入，閣樓+實體樓梯） */
   [-1,1].forEach(function(s){
     var x=s*16.5,doorX=x-s*3.4,name=s<0?"總部西翼會議廳":"總部東翼騎士宿舍";
+    if(kernel.setBucketSuffix)kernel.setBucketSuffix(name);
     /* 牆體：前牆留門洞（下石上鋼，外觀同原實心翼樓），其餘三面整牆 */
     var fz2=cz+5.25,bz2=cz-3.25;
     [[(x-6.5+doorX-0.95)/2,(doorX-0.95)-(x-6.5)],[(doorX+0.95+x+6.5)/2,(x+6.5)-(doorX+0.95)]]
@@ -266,7 +271,7 @@ export async function init(context) {
       kernel.windowUnit(x+o,7.8,cz+5.55,0,1.5,3.0,i%2===0);
       kernel.windowUnit(x+o,3.0,cz+5.55,0,0.95,1.7,i%2===1);});
     kernel.put("darkSteel",kernel.prismGeo(2.6,0.8,0.7),doorX,3.9,cz+5.7,{});
-    kernel.bannerPole(x+s*3.2,9.6,cz+5.6,0,s<0?kernel.texBannerKoB:kernel.texBannerRed,1.1);
+    kernel.bannerPole(x+s*3.2,9.6,cz+6.1,0,s<0?kernel.texBannerKoB:kernel.texBannerRed,1.1); /* fix29 旗離牆 */
     /* 門扇（靠近自動開） */
     var pivot=new kernel.THREE.Group();
     pivot.position.set(doorX-0.88,0,cz+5.3);kernel.scene.add(pivot);
@@ -278,10 +283,12 @@ export async function init(context) {
     var dcol=kernel.solid(doorX,cz+5.3,1.9,0.5,0,3.8);
     kernel.xDoors.push({kind:"swing",pivot:pivot,baseRy:0,x:doorX,z:cz+5.3,y:0,
       open:0,target:0,col:dcol,name:name+"門",swing:2.75});
+    if(kernel.setBucketSuffix)kernel.setBucketSuffix(null);
     /* 室內：地板、閣樓（後半）+ 外牆樓梯、欄杆、佈置 */
     var LY=5.35;
     kernel.box("wood",x,0.07,cz+1,12.4,0.14,8.4);
     kernel.deck(x,cz+1,12.4,8.4,0.14);
+    if(kernel.setBucketSuffix)kernel.setBucketSuffix(name); /* 閣樓樓板/欄杆透視 */
     var stairX=x+s*5.28,zB=cz+4.6,zT=cz-1.2;
     var loftFront=cz-0.2,loftBack=cz-3.0;
     var mainX1=s<0?x-4.55:x-6.0,mainX2=s<0?x+6.0:x+4.55;
@@ -309,6 +316,7 @@ export async function init(context) {
       kernel.box("darkWood",stairX-s*0.66,hMid+0.88,(zz0+zz1)/2,0.08,0.08,Math.abs(zz1-zz0)+0.06);
       kernel.box("darkWood",stairX-s*0.66,hMid+0.44,zz0,0.07,0.9,0.07);
       kernel.solid(stairX-s*0.66,(zz0+zz1)/2,0.2,Math.abs(zz1-zz0),hMid-0.15,hMid+0.95);}
+    if(kernel.setBucketSuffix)kernel.setBucketSuffix(null);
     /* 佈置：西翼長桌會議 / 東翼雙層床；閣樓書架+床；後牆旗、吊燈 */
     if(s<0){
       kernel.box("darkWood",x,0.92,cz+0.6,6.4,0.16,2.0);

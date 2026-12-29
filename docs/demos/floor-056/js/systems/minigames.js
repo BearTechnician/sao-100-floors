@@ -175,6 +175,11 @@ function cancelMinigame(){
 }
 function updateRhythm(){
   if(!rhythm) return;
+  /* 走離互動點自動取消（原會鎖住提示直到打完，屬互動卡死） */
+  const anchor = rhythm.kind==="chisel" ? kernel.masonStatue : kernel.wellState;
+  if(anchor && Math.hypot(kernel.P.pos.x-anchor.x, kernel.P.pos.z-anchor.z) > 6.5){
+    cancelMinigame(); return;
+  }
   const now = kernel.perfTime, cfg = rhythm.cfg;
   const phase = ((now - rhythm.t0)/cfg.period) % 1;
   const pos = phase < .5 ? phase*2 : 2-phase*2;
@@ -299,6 +304,23 @@ function pickupCrate(spawn){
   kernel.toast("扛起箱子 · 移動變慢，送到糧倉門外貨車旁", 3);
   if(kernel.SFX) kernel.SFX.ui();
   refresh();
+}
+function dropCrate(){
+  const st = kernel.expState;
+  if(!st.carrying) return false;
+  st.carrying = false;
+  const spawn = crateSpawns.find(s=>s.taken);
+  if(spawn){ /* 箱子放回玩家腳邊（可再扛起），不消失不卡任務 */
+    spawn.taken = false;
+    spawn.x = kernel.P.pos.x + Math.sin(kernel.P.yaw)*.9;
+    spawn.z = kernel.P.pos.z + Math.cos(kernel.P.yaw)*.9;
+    spawn.y = kernel.groundH(spawn.x, spawn.z);
+    spawn.group.position.set(spawn.x, spawn.y, spawn.z);
+    spawn.group.visible = true;
+  }
+  kernel.toast("放下糧箱 · 需要時再扛起", 2.2);
+  refresh();
+  return true;
 }
 function deliverCrate(){
   const st = kernel.expState;
@@ -614,6 +636,7 @@ export function register(context) {
   kernel.rhythmHit = rhythmHit;
   kernel.rhythmState = ()=>rhythm;
   kernel.cancelMinigame = cancelMinigame;
+  kernel.dropCrate = dropCrate;
   kernel.rhythmJudge = rhythmJudge;
   kernel.buyItem = buyItem;
   kernel.sellItem = sellItem;
