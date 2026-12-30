@@ -295,7 +295,7 @@ export class Boss {
     if (!this.head[k]) return;
     this.hidden[k] = !on;
     if (k === 'R' && this.horn) this.horn.visible = on; // 斷頭瞬間封印角一起折落（掉落物另由 fight 給）
-    if (on) { this.grow[k] = 0; const clip = k === 'R' ? 'RegrowRight' : k === 'L' ? 'RegrowLeft' : null; if (clip) this.play(clip, 0.1); }
+    if (on) { this.grow[k] = 0; this.head[k].scale.setScalar(1); const clip = k === 'R' ? 'RegrowRight' : k === 'L' ? 'RegrowLeft' : null; if (clip) this.play(clip, 0.1); }
   }
   get headRHidden() { return this.hidden.R; }
   // 除錯 H：切換右頭
@@ -308,7 +308,10 @@ export class Boss {
       if (d > 58) this.armed = true;
     }
     this.g.visible = this.g.userData.gone ? false : Math.hypot(this.x - camPos.x, -this.y - camPos.z) < 220;
-    if (this.g.visible) this.mixer.update(dt);
+    if (this.g.visible) {
+      for (const k in this.head) this.head[k].scale.setScalar(1); // 斷頭時縮成零的大小不能留給片段，不然長回來的頭看不見
+      this.mixer.update(dt);
+    }
     // 水脈慢速脈動：自發光 1.2–2.2，約 4.8 秒一輪
     this.pulseT = (this.pulseT || 0) + dt;
     if (this.vein) this.vein.emissiveIntensity = 1.7 + 0.5 * Math.sin(this.pulseT * 1.3);

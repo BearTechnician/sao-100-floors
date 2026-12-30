@@ -8,6 +8,7 @@ import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { basinBed, depth, field, floor, waters, walls, sides, bells, logs, heap, torches, barriers } from './chamber-plan.js';
 import { markThin, seeThrough } from './see-through.js';
 import { arch, door, inSight, placeOf, through } from './chamber-view.js';
+import { later } from './files.js';
 
 const [cx,cy] = field.center, whole = [walls.chamber[0],basinBed,-walls.chamber[3],walls.chamber[2],walls.high+2,-walls.chamber[1]], loadAt = 300, dropAt = 350, bellFar = 14;
 const lake = ['Far shore','Ceiling','Pillars'], arched = [arch.x0,arch.y0,arch.z-.1,arch.x1,arch.y1,arch.z];
@@ -438,6 +439,7 @@ export function createChamber(scene) {
     for (const o of Object.values(room.kit)) { o.geometry.dispose(); for (const t of Object.values(o.material)) if (t?.isTexture) t.dispose(); o.material.dispose(); }
     room = null;
   }
+  let resting = false; // after a failure the next try of its own accord waits half a minute; a trip tries at once
   function prepare(id = field.id) {
     if (id !== field.id) return null;
     kept = true;
@@ -481,7 +483,7 @@ export function createChamber(scene) {
       }
       const away = Math.hypot(player.x-cx,player.z+cy);
       phone = level !== 'laptop';
-      if (!room && !loading && away < loadAt) prepare().catch(error => console.error('閘室載入失敗',error));
+      if (!room && !loading && !resting && away < loadAt) prepare().catch(error => { console.error('閘室載入失敗',error); resting = true; later(() => { resting = false; }); });
       // A trip asks for the place while the player is still far away; it is kept until he has arrived.
       if (away < loadAt) kept = false;
       if (!room) return;

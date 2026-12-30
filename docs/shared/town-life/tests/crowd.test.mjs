@@ -155,3 +155,27 @@ test('`afar` gives the farther members a coarse copy over the same vertices, mad
   crowd.dispose();
   assert.equal(scene.children.length,0);
 });
+
+test('a file that fails is asked for once per 30 s; its people stay away and leave their places to the others', async () => {
+  const routes = [routeFrom([{id:'main',path:[[-30,0],[30,0]]}],{streets:['main']})];
+  for (const r of routes) fit(r,(x, y) => Math.abs(y) < 3 && Math.abs(x) < 32);
+  const wait = () => new Promise(r => setTimeout(r,5)), asked = [], errors = [], broken = new Set(['b','a_low']);
+  let time = 0;
+  const list = [{name:'a',url:'a',low:'a_low'},{name:'b',url:'b'}];
+  const crowd = createTownCrowd({scene:new THREE.Scene(),routes,models:{laptop:list,phone:list},caps:{laptop:4,phone:4},pool:12,detail:0,rng:() => .5,now:() => time,onError:e => errors.push(e.message),
+    load:async url => { asked.push(url); if (broken.has(url)) throw Error(url); return tinyModel(); }});
+  const run = async n => { for (let i=0;i<n;i++) { crowd.update({x:0,z:0},12,.01,'laptop'); if (i < 5) await wait(); } await wait(); }, times = url => asked.filter(u => u === url).length;
+  await run(300);
+  assert.deepEqual([times('a'),times('b'),times('a_low'),errors.sort()],[1,1,1,['a_low','b']]);
+  assert.deepEqual([crowd.meshes.has('b'),crowd.meshes.get('a').count,crowd.around()],[false,4,4]);
+  time = 29999; await run(50);
+  assert.deepEqual([times('b'),times('a_low')],[1,1]);
+  time = 30001; await run(50);
+  assert.deepEqual([times('b'),times('a_low')],[2,2]);
+  broken.clear(); time = 61000; await run(50);
+  assert.deepEqual([times('a'),times('b'),times('a_low')],[1,3,3]);
+  assert.ok(crowd.meshes.get('b').count > 0 && crowd.meshes.get('a~low').count > 0,'they come back');
+  time = 200000; await run(50);
+  assert.equal(asked.length,7);
+  crowd.dispose();
+});

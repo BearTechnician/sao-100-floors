@@ -40,9 +40,9 @@ export const solids = [['Spine','Chest',.088],['Chest','Neck',.098],['Pelvis','S
   ...['L','R'].flatMap(s => [['Arm'+s,'Forearm'+s,.042],['Forearm'+s,'Hand'+s,.036],['Thigh'+s,'Calf'+s,.070]])];
 
 export async function loadAsuna() {
-  const T = await import('three'), {getSmartGltfLoader} = await import('../floor-001/glb-rig-loader.js'), {createSway} = await import('./xi-sway.js');
+  const T = await import('three'), {heroFile} = await import('./files.js'), {createSway} = await import('./xi-sway.js');
   const small = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const model = await loadHero(T,file => getSmartGltfLoader().loadAsync(file),'asuna',small), group = new T.Group();
+  const model = await loadHero(T,heroFile,'asuna',small), group = new T.Group();
   let face;
   model.traverse(n => { if (n.isSkinnedMesh) { n.frustumCulled = false; n.customDepthMaterial = clearFace(T,chin); face = n; } });
   group.add(model);
