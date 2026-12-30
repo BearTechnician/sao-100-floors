@@ -1,0 +1,33 @@
+name: Issue Arbiter
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '0 2 1 */3 *'
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Leave empty for /audit-deferred, or provide an Issue number"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  id-token: write
+
+jobs:
+  call-arbiter:
+    uses: waterdolphinkiller/issue-arbiter-skill/.github/workflows/arbiter-reusable.yml@main
+    with:
+      default_stage: growth
+      fetch_depth: 100
+      skill_ref: main
+      issue_number: ${{ inputs.issue_number || '' }}
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
