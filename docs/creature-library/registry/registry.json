@@ -2905,7 +2905,7 @@
       "name": "鹽殼寄居蟹",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:8064da77e5355e7e027a9874fa23c87ab7690588dcd618f19851ff3b5e6322b2",
+      "source_version": "sha256:0ac8e6f3ad7af70b644b7e2c828043c4b71a0aa0844f4a14e13f2ae4131a6bf1",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -2954,7 +2954,7 @@
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5096,
+          "line": 5149,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -2965,7 +2965,7 @@
       "name": "礁霧蜥",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:8064da77e5355e7e027a9874fa23c87ab7690588dcd618f19851ff3b5e6322b2",
+      "source_version": "sha256:0ac8e6f3ad7af70b644b7e2c828043c4b71a0aa0844f4a14e13f2ae4131a6bf1",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3014,7 +3014,7 @@
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5096,
+          "line": 5149,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3025,7 +3025,7 @@
       "name": "斷崖索翼鶚",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:8064da77e5355e7e027a9874fa23c87ab7690588dcd618f19851ff3b5e6322b2",
+      "source_version": "sha256:0ac8e6f3ad7af70b644b7e2c828043c4b71a0aa0844f4a14e13f2ae4131a6bf1",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3074,7 +3074,7 @@
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5096,
+          "line": 5149,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3085,7 +3085,7 @@
       "name": "潮穴巨螯蝦",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:8064da77e5355e7e027a9874fa23c87ab7690588dcd618f19851ff3b5e6322b2",
+      "source_version": "sha256:0ac8e6f3ad7af70b644b7e2c828043c4b71a0aa0844f4a14e13f2ae4131a6bf1",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3134,7 +3134,7 @@
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5096,
+          "line": 5149,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3145,7 +3145,7 @@
       "name": "海閘重裝蟹衛",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:8064da77e5355e7e027a9874fa23c87ab7690588dcd618f19851ff3b5e6322b2",
+      "source_version": "sha256:0ac8e6f3ad7af70b644b7e2c828043c4b71a0aa0844f4a14e13f2ae4131a6bf1",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3194,7 +3194,7 @@
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5096,
+          "line": 5149,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3265,7 +3265,7 @@
       "name": "斷潮重螯・克萊斯",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:c2620ee9e117f048ea6ce9444464ed244911a0d68e6261a1e02c7ec7e502b586",
+      "source_version": "sha256:98ff8feb1f06bc662be399e411a0f355523c43784ff44a9eb710681bbf11c41a",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3309,12 +3309,12 @@
       "sources": [
         {
           "path": "demos/floor-015/game.js",
-          "line": 267,
+          "line": 269,
           "anchor": "function buildCrassusBossRig("
         },
         {
           "path": "demos/floor-015/game.js",
-          "line": 1126,
+          "line": 1130,
           "anchor": "_updateBoss(dt) {"
         }
       ]
@@ -4586,7 +4586,7 @@
       "name": "鐵甲大蛇",
       "format": "樓層程式",
       "stage": "程式動作",
-      "source_version": "sha256:2ff24ec30686aa6140dd3dd620d16dffc2eba1e18e087c62b2873f3a917c7175",
+      "source_version": "sha256:7a318a37f69ccf5cf873654756b9445a3456ee06487570005ac6ea1494cd79bd",
       "release_version": null,
       "species_ref": null,
       "level": "L2",
@@ -4635,7 +4635,7 @@
         },
         {
           "path": "demos/floor-056/js/characters/geocrawler.js",
-          "line": 113,
+          "line": 122,
           "anchor": "function updateSnake("
         }
       ]
@@ -4646,7 +4646,7 @@
       "name": "守門巨像",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:357b521281cc75a7bfd7a630057399df06ea0e62f828b2b7675fe3cebef31ea7",
+      "source_version": "sha256:444be53a3918bbb8d6c368cfb0cf23dafab59fb31e090cb22385f547ea738eb5",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -4695,7 +4695,7 @@
         },
         {
           "path": "demos/floor-056/js/systems/boss.js",
-          "line": 929,
+          "line": 932,
           "anchor": "function updateBoss("
         }
       ]
@@ -4706,7 +4706,7 @@
       "name": "小巨像",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:357b521281cc75a7bfd7a630057399df06ea0e62f828b2b7675fe3cebef31ea7",
+      "source_version": "sha256:444be53a3918bbb8d6c368cfb0cf23dafab59fb31e090cb22385f547ea738eb5",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -4755,7 +4755,7 @@
         },
         {
           "path": "demos/floor-056/js/systems/boss.js",
-          "line": 1097,
+          "line": 1100,
           "anchor": "function updateMinions("
         }
       ]
@@ -5542,7 +5542,7 @@
       "name": "池塘魚群",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:3e9725c5d2952110de92dca6753f48d5d10cb0ca90c11514ea07e3ca94b2ce0a",
+      "source_version": "sha256:0900f98ada1261af810f524badf41bcce736142184d2955df637f3bc1141a158",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -5591,7 +5591,7 @@
         },
         {
           "path": "demos/floor-047/js/systems/expansion.js",
-          "line": 697,
+          "line": 704,
           "anchor": "const np = kernel.ExpansionLogic.fishGather"
         }
       ]

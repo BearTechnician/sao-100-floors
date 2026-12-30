@@ -772,7 +772,7 @@ function findFreeLanding(x, z) {
 }
 let clipBase = null;
 if (clipFix) {
-  clipBase = mesh(new THREE.CircleGeometry(460, 64), new THREE.MeshBasicMaterial({ color: scene.fog.color.clone() }), 0, -0.55, 0);
+  clipBase = mesh(new THREE.CircleGeometry(460, 64), new THREE.MeshBasicMaterial({ color: scene.fog.color.clone() }), 0, -2.6, 0); // 降到草地裙邊（distant.js）與山城海床（-2.4）之下：原 -0.55 蓋住 -0.7 的裙邊，地面整片顯示成霧色
     clipBase.rotation.x = -Math.PI / 2;
   clipBase.castShadow = false;
   clipBase.receiveShadow = false;
