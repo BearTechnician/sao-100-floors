@@ -1,4 +1,4 @@
-"""Builds the minimal sample of the "Standard 65" humanoid rig (issue #668): 65 joints straight from standard.json and one plain test skin.
+"""Builds the "Standard 65" humanoid rig (issue #668): 65 joints straight from standard.json, one plain test skin, and controllers in an armature of their own.
 
 blender -b --factory-startup --python-exit-code 1 -P scripts/avatar/rig/build.py -- OUT_DIR [BLEND_DIR]
 Writes OUT_DIR/rig.glb, rig.glb.avatar.json, bones.json and BLEND_DIR/rig.blend (default: OUT_DIR). Needs only the files next to this script.
@@ -15,7 +15,9 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
+import controls  # noqa: E402
 import fit  # noqa: E402
+import poses  # noqa: E402
 
 STANDARD = "e592126fb3e1e317bc1ed8257e99edaf7d663cc5293d8def878c808d564a01dd"
 KEEP = .75  # share of triangles left after thinning
@@ -367,12 +369,13 @@ def main(out, keep):
     o.modifiers.new("Rig", "ARMATURE").object = body
     out.mkdir(parents=True, exist_ok=True)
     keep.mkdir(parents=True, exist_ok=True)
-    # only the scene: a normal save also stores the window layout, with folder names of this computer
-    bpy.data.libraries.write(str(keep / "rig.blend"), {bpy.context.scene}, path_remap="NONE", compress=True)
-    bpy.ops.export_scene.gltf(filepath=str(out / "rig.glb"), export_format="GLB", export_yup=True, export_animations=False, export_morph=False, export_skins=True,
-                              export_influence_nb=4, export_all_influences=False, export_def_bones=False, export_armature_object_remove=True,
-                              export_hierarchy_flatten_bones=False, export_rest_position_armature=True, export_image_format="AUTO", export_extras=False,
-                              export_cameras=False, export_lights=False, export_copyright="Joints: standard-65-rc1. Test skin: made from VRoid Project Base_Male (CC0).")
+    controls.attach(body)
+    panel = bpy.data.texts.new("rig_ui.py")
+    panel.from_string((HERE / "rig_ui.py").read_text(encoding="utf-8"))
+    panel.use_module = True  # shows the panel at once where Blender is allowed to run scripts of a file
+    # only the scene and that text: a normal save also stores the window layout, with folder names of this computer
+    bpy.data.libraries.write(str(keep / "rig.blend"), {bpy.context.scene, panel}, path_remap="NONE", compress=True)
+    poses.export(body, out / "rig.glb")
     used = dict(zip(names, (w > 0).sum(0).tolist()))
     (out / "bones.json").write_text(json.dumps(dict(
         profile="standard-65-rc1", standard_sha256=STANDARD, units="metre", up="+Y", forward="+Z", left="+X", rotation="0 0 0 1 (xyzw) for every joint at rest",
