@@ -589,12 +589,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3969,
+        "line": 3968,
         "anchor": "if (typeId === 'brine_hermit')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5150,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -611,12 +611,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4021,
+        "line": 4020,
         "anchor": "if (typeId === 'reef_monitor')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5150,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -633,12 +633,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4043,
+        "line": 4042,
         "anchor": "if (typeId === 'cable_osprey')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5150,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -655,12 +655,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4064,
+        "line": 4063,
         "anchor": "if (typeId === 'hollow_lobster')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5150,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -677,12 +677,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3936,
+        "line": 3935,
         "anchor": "function buildMonsterRig("
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5150,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -699,12 +699,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-ecology.js",
-        "line": 304,
+        "line": 306,
         "anchor": "function buildSeabirdGeo()"
       },
       {
         "path": "demos/floor-015/world-ecology.js",
-        "line": 844,
+        "line": 846,
         "anchor": "const a = elapsed * birdSpd[i]"
       }
     ],

@@ -2332,7 +2332,7 @@
       "name": "潮間帶岸蟹",
       "format": "樓層 GLB",
       "stage": "已有模型",
-      "source_version": "sha256:01fab458ec37acda96a8e49dc33812b2f5807332fef39a728e5133baa82317cd",
+      "source_version": "sha256:bc413fef476278f740a2fae683beb1d0dde7eff535e5556b6bfa0191ff154ab6",
       "release_version": null,
       "species_ref": null,
       "level": "L2",
@@ -2398,7 +2398,7 @@
         },
         {
           "path": "demos/floor-015/world-ecology.js",
-          "line": 837,
+          "line": 839,
           "anchor": "crabIm.setMatrixAt(i, dummy.matrix)"
         }
       ]
@@ -2905,7 +2905,7 @@
       "name": "鹽殼寄居蟹",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:0ac8e6f3ad7af70b644b7e2c828043c4b71a0aa0844f4a14e13f2ae4131a6bf1",
+      "source_version": "sha256:e1aa3eebff465fd11a61c3151156e337c7d4a0837feb0be645bdda157c23b36b",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -2949,12 +2949,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 3969,
+          "line": 3968,
           "anchor": "if (typeId === 'brine_hermit')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5149,
+          "line": 5150,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -2965,7 +2965,7 @@
       "name": "礁霧蜥",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:0ac8e6f3ad7af70b644b7e2c828043c4b71a0aa0844f4a14e13f2ae4131a6bf1",
+      "source_version": "sha256:e1aa3eebff465fd11a61c3151156e337c7d4a0837feb0be645bdda157c23b36b",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3009,12 +3009,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 4021,
+          "line": 4020,
           "anchor": "if (typeId === 'reef_monitor')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5149,
+          "line": 5150,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3025,7 +3025,7 @@
       "name": "斷崖索翼鶚",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:0ac8e6f3ad7af70b644b7e2c828043c4b71a0aa0844f4a14e13f2ae4131a6bf1",
+      "source_version": "sha256:e1aa3eebff465fd11a61c3151156e337c7d4a0837feb0be645bdda157c23b36b",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3069,12 +3069,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 4043,
+          "line": 4042,
           "anchor": "if (typeId === 'cable_osprey')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5149,
+          "line": 5150,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3085,7 +3085,7 @@
       "name": "潮穴巨螯蝦",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:0ac8e6f3ad7af70b644b7e2c828043c4b71a0aa0844f4a14e13f2ae4131a6bf1",
+      "source_version": "sha256:e1aa3eebff465fd11a61c3151156e337c7d4a0837feb0be645bdda157c23b36b",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3129,12 +3129,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 4064,
+          "line": 4063,
           "anchor": "if (typeId === 'hollow_lobster')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5149,
+          "line": 5150,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3145,7 +3145,7 @@
       "name": "海閘重裝蟹衛",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:0ac8e6f3ad7af70b644b7e2c828043c4b71a0aa0844f4a14e13f2ae4131a6bf1",
+      "source_version": "sha256:e1aa3eebff465fd11a61c3151156e337c7d4a0837feb0be645bdda157c23b36b",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3189,12 +3189,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 3936,
+          "line": 3935,
           "anchor": "function buildMonsterRig("
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5149,
+          "line": 5150,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3205,7 +3205,7 @@
       "name": "海岸飛鳥",
       "format": "樓層程式",
       "stage": "程式動作",
-      "source_version": "sha256:7629437ac2c05bfbf3cbcd8bccca14481bd4428149700fc29a38fb9c19652a52",
+      "source_version": "sha256:38fd391522a345a5a577e36e0479a8366426b5135f0991b7996735046a4eea17",
       "release_version": null,
       "species_ref": null,
       "level": "L2",
@@ -3249,12 +3249,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-ecology.js",
-          "line": 304,
+          "line": 306,
           "anchor": "function buildSeabirdGeo()"
         },
         {
           "path": "demos/floor-015/world-ecology.js",
-          "line": 844,
+          "line": 846,
           "anchor": "const a = elapsed * birdSpd[i]"
         }
       ]
