@@ -74,10 +74,10 @@ const valid = card => card && templates[card.template] && card.params && ['open'
 // Cards drawn under another set of templates are dropped and the day is drawn again.
 const kindOf = card => { const t = templates[card.template]; return t.options ? t.options[card.params.option].type : t.type; };
 
-// `ctx`: store, bag, grant({exp,item,col}) -> true, owed(the same) -> what grant will leave in the save (names and texts), ends(routeId) -> [[x,y],[x,y]] in map metres, sfx.play(id), now() -> Date.
+// `ctx`: store, bag, grant({exp,item,col,late}) -> true, owed(the same) -> what grant will leave in the save (names and texts), ends(routeId) -> [[x,y],[x,y]] in map metres, sfx.play(id), now() -> Date.
 export function createBoard(ctx) {
   const {store,bag,grant,sfx} = ctx, now = ctx.now ?? (() => new Date());
-  let day = '', cards = [], legacy = [], locked = false, warning = '', screen = null, shown = null, clock = 0, settled = Promise.resolve(), pending = false;
+  let day = '', cards = [], legacy = [], unpaid = [], locked = false, warning = '', screen = null, shown = null, clock = 0, settled = Promise.resolve(), pending = false;
   // The reward and the note that it was paid go into the save in one write: closed in between, or stopped by another tab, neither is there.
   let owing = null; // {id, reward, paid}
   const claimedIn = (text, id) => Boolean(JSON.parse(text ?? 'null')?.quests?.['f024:'+questId(id)]?.claimed);
@@ -111,12 +111,13 @@ export function createBoard(ctx) {
       ({day} = data);
       cards = data.cards.filter(valid);
       legacy = (data.claimed ?? []).filter(id => templates[id]);
+      unpaid = Array.isArray(data.unpaid) ? data.unpaid.filter(id => templates[id]) : [];
       if (cards.length !== data.cards.length) { cards = []; day = ''; }
     }
   } catch { locked = true; warning = '任務板紀錄無法讀取，已保留原資料'; }
   function save() {
     if (locked) return;
-    try { store?.setItem(keys.board,JSON.stringify({version:1,day,cards,...(legacy.length ? {claimed:legacy} : {})})); } catch { warning = '本次任務板進度未保存'; }
+    try { store?.setItem(keys.board,JSON.stringify({version:1,day,cards,...(legacy.length ? {claimed:legacy} : {}),...(unpaid.length ? {unpaid} : {})})); } catch { warning = '本次任務板進度未保存'; }
   }
   // A new day replaces the cards. A clock set back keeps the last draw.
   function sync() {
@@ -132,10 +133,12 @@ export function createBoard(ctx) {
   function welcome() {
     const at = cards.findIndex(c => c.template === starter);
     if (isClaimed(starter)) { if (at >= 0 && cards[at].state === 'done') { cards.splice(at,1); save(); } return; }
-    if (at < 0) { cards.unshift({template:starter,params:{who:['board'],count:1},state:'open',progress:{}}); save(); }
+    if (at < 0 && !unpaid.includes(starter)) { cards.unshift({template:starter,params:{who:['board'],count:1},state:'open',progress:{}}); save(); }
   }
-  // Handed in, and the page was closed before the reward was settled. Looked for before a new day takes the cards away.
-  const unpaid = cards.filter(c => c.state === 'done' && !isClaimed(c.template) && log.state(24,questId(c.template)) !== 'unknown').map(c => c.template);
+  // Handed in, and the page was closed before the reward was settled. Looked for before a new day takes the cards away, and kept in the save until paid.
+  const noted = unpaid.length;
+  unpaid = [...new Set([...unpaid,...cards.filter(c => c.state === 'done' && log.state(24,questId(c.template)) !== 'unknown').map(c => c.template)])].filter(id => !isClaimed(id));
+  if (unpaid.length < noted) save();
   sync();
   welcome();
   // One-time migration of a save from before the quest log: its claimed rewards are marked claimed in the log (the reward
@@ -146,7 +149,10 @@ export function createBoard(ctx) {
     for (const id of legacy) { await reach(id,steps.length); if (log.state(24,questId(id)) !== 'done') await log.claim(24,questId(id)); }
     const left = legacy.filter(id => log.state(24,questId(id)) !== 'done');
     if (left.length !== legacy.length) { legacy = left; save(); }
-    for (const id of unpaid) await settle(id);
+    for (const id of [...unpaid]) {
+      await settle(id,true);
+      if (isClaimed(id)) { unpaid = unpaid.filter(other => other !== id); save(); }
+    }
   })();
   // Called once the import has settled (main.js): an untouched draw of today follows whether the minigames are there. A failed import
   // takes the fishing and brewing cards off again; a loaded one adds them. Taken or handed-in cards are never redrawn.
@@ -198,11 +204,11 @@ export function createBoard(ctx) {
     for (const card of taken(type)) if (!ready(card) && change(card)) any = true;
     if (any) save();
   }
-  // Pays a template once: true when it was paid now. The piece of the reward is in the bag already.
-  async function settle(id) {
+  // Pays a template once: true when it was paid now. The piece of the reward is in the bag already. `late`: handed in at an earlier visit.
+  async function settle(id, late = false) {
     const {reward} = templates[id];
     await reach(id,steps.length);
-    const due = owing = {id,reward:{exp,item:reward.item,col:reward.col},paid:false};
+    const due = owing = {id,reward:{exp,item:reward.item,col:reward.col,late},paid:false};
     try {
       const got = await log.claim(24,questId(id));
       if (got && !due.paid) grant(due.reward);
