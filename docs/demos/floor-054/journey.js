@@ -1,5 +1,5 @@
 // ai_assisted: true · human_reviewed: true
-import { openSave, getFlag, memoryAdapter, devFromURL } from '../../shared/aincrad-save/save.js';
+import { openSave, getFlag, idbAdapter, memoryAdapter, devFromURL, SLOT, SWAP_KEY } from '../../shared/aincrad-save/save.js';
 
 const flag = key => 'flag_f054_' + key;
 const guards = 'item-f054-hem-guards';
@@ -22,7 +22,28 @@ export async function journey() {
   const options = {floor:54, handle:'Rin', mirror:false, fallback:'readonly'};
   const temporary = () => openSave({...options,adapter:memoryAdapter(),channel:null,legacy:null,dev:false});
   let practice = devFromURL() || new URLSearchParams(location.search).has('practice');
-  let slot = practice ? temporary() : openSave(options);
+  // Keep the screen's swap number across reconnects. Capture both keys in
+  // the shared adapter's own transaction, without a separate preflight read.
+  let screenSwap, transaction, retry, stale=false;
+  function connect(){
+    let store;
+    try { store=idbAdapter(); } catch { store=idbAdapter({indexedDB:null}); }
+    return openSave({...options,adapter:{
+      ...store,
+      async read(key,also){
+        const pair=await store.read(key,also);
+        if(key===SLOT && also===SWAP_KEY)screenSwap=pair[1];
+        return pair;
+      },
+      update(fn,key,also){
+        return store.update((raw,swap)=>{
+          transaction={raw,swap};
+          try { return fn(raw,swap); } finally { transaction=undefined; }
+        },key,also);
+      }
+    }});
+  }
+  let slot = practice ? temporary() : connect();
   let loaded = await slot.load();
   if (!['empty','ok'].includes(loaded.status) || !loaded.persistent) {
     slot.close(); slot = temporary(); loaded = await slot.load(); practice = true;
@@ -48,9 +69,22 @@ export async function journey() {
     get coatComplete(){return endings.some(has)},
     close(){slot.close()},
     async record(key, changes = {}) {
+      if(stale)throw Error('replaced');
+      let attempted;
       const entering=key===null&&changes.scene==='boss'&&changes.checkpoint==='entry';
       const result = await slot.patch(w=>{
         const known = name=>!!w.flag(flag(name)) || (name==='cleared'&&cleared(w.get()));
+        attempted=transaction;
+        if(retry){
+          // A byte-identical import still changes the swap number. On the
+          // same save, never replay a failed action over newer progress.
+          if(screenSwap===undefined || attempted.swap!==screenSwap)throw Error('replaced');
+          if(attempted.raw!==retry.raw){
+            const retreat=key===null&&changes.scene==='tower'&&changes.checkpoint==='door';
+            if((entering||retreat)&&known('cleared'))return false; // #1097: sync the winner
+            throw Error('replaced');
+          }
+        }
         // Test both decisions against the transaction's latest flags, including other tabs.
         if(key==='wear'||key==='remove'){
           // A second tab can change the slot while the inspection is open.
@@ -142,14 +176,17 @@ export async function journey() {
         return true;
       });
       if(!result.ok){
-        // A failed IndexedDB commit leaves this session permanently read-only.
-        // Reconnect for the user's next retry without replaying any action here.
+        if(result.reason==='replaced')stale=true;
         if(!practice && result.status==='readonly' && result.reason==='storage'){
+          // Preserve the first failed transaction across repeated failures.
+          // If it never reached our callback, use the last displayed save.
+          retry??=attempted??{raw:doc?JSON.stringify(doc):null};
           slot.close();
-          slot=openSave(options);
+          slot=connect();
         }
         throw Error(result.reason||result.status);
       }
+      retry=null;
       doc = result.doc;
       if(has('cleared'))fightingSize=null;
       else if(result.value && changes.scene){

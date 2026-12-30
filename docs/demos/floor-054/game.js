@@ -341,7 +341,11 @@ async function start(){
   function rememberParade(){
     if(welcomeWrite||journal.world.welcomeSeen)return;
     welcomeWrite=journal.record(null,{welcomeSeen:true,discovered:[...g.explored]})
-      .catch(()=>{
+      .catch(e=>{
+        if(e.message==='replaced'){
+          if(!disposed)ui.note(L('存檔已變更，請重讀最新進度。','The save has changed. Reload the latest progress.'));
+          return;
+        }
         retryWelcome=true;
         if(!disposed)ui.note(L('迎鯨紀錄待下次存檔時重試。','The procession will be saved at your next checkpoint.'));
       })
@@ -361,6 +365,10 @@ async function start(){
     }
     catch(e){
       busy=false;
+      if(e.message==='replaced'){
+        ui.say(L('存檔已變更','Save changed'),L('這個分頁的進度已過期。請重讀最新存檔，再繼續遊戲。','Progress on this tab is out of date. Reload the latest save to continue.'),
+          [[L('重讀上次存檔','Reload last save'),()=>location.reload()]],'SAVE',true);return;
+      }
       ui.say(L('進度尚未寫入','Progress not saved'),L('保留現場，請重試。','Your action is pending. Retry to save.')+'\n'+e.message,
         [[L('重試','Retry'),()=>save(key,changes,done)],[L('重讀上次存檔','Reload last save'),()=>location.reload()]],'SAVE',true);return;
     }
