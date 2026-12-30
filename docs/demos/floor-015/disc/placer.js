@@ -1,5 +1,6 @@
 // 把 place.json（聚落、道路、峽谷壁、野外小景）與四個主場景展開成批次繪製清單，並把碰撞與平台交給 field。
 // ai_assisted: true · human_reviewed: false
+import { poolSampler } from '../water-motion.js';
 import { markOf, mountFor } from './standards.js';
 import { dyes } from './regional-craft.js';
 import { abutments } from './harbor-fittings.js';
@@ -115,6 +116,7 @@ export class DiscPlacer {
       S.lib = lib; const [x, , z, ry] = o.at; matOf(x, 0, z, ry, 1, M); const base = M.clone(), items = [], far = [], props = [];
       const addLights = !(this._lightsAdded ??= new Set()).has(key); if (addLights) this._lightsAdded.add(key);
       S.cliffs = sceneCliffs(lib, o.at);
+      S.poolAt = poolSampler(lib,key,o.at);
       if (key==='saltworks') {
         this.mats.pool.userData.chart(lib.outlets,o.at);
         S.spray=outletSpray(lib.outlets,this.kitU.uTime);
