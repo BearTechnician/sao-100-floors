@@ -89,11 +89,14 @@ export async function bakeCrowdModel(gltf, {clip = 'Walk',frames = 12,neck = .84
 // The crowd. `models` is {laptop:[{name,url,neck?}], phone:[...]} (phone a subset); `routes` are built with routeFrom and fit;
 // A model may name a lighter twin, `low` (same clip): members farther than `detail` metres (a number, or a function of the level) wear it. `fine`: how many at most wear the full body, the nearest first (a number, or a function of the level); it holds only for models with a twin. `afar` ({from, most, index: geometry => index}): from `from` metres on, and all but the nearest `most` (each a number, or a function of the level), members wear a coarse copy over the same vertices, no file of its own. `seen(x, y, z)` (optional, scene metres)
 // says whether a person standing there can be in the picture; who cannot is not drawn.
+// A file that fails is asked for again after `again` milliseconds, not before; until then the people of that body stay away and leave
+// their places to the others. A missing `low` only means that the full body is worn at every distance.
 // `load(url)` returns a glTF ({scene, animations}); `ground(x,z,last)` is the height to stand on (null keeps the last one).
 export function createTownCrowd({
   scene, routes, models, load, ground = () => 0, shown = () => true, look = () => null, quality = () => 'laptop',
   caps = {laptop:30,phone:10}, pool = 110, reach = {laptop:50,phone:32}, outfits = DEFAULT_OUTFITS, hair = DEFAULT_HAIR,
-  share = crowdShare, rng = Math.random, frames = 12, clip = 'Walk', shader = null, detail = 15, fine = Infinity, afar = null, seen = () => true, onError = e => console.warn(e), walk = {}
+  share = crowdShare, rng = Math.random, frames = 12, clip = 'Walk', shader = null, detail = 15, fine = Infinity, afar = null, seen = () => true, onError = e => console.warn(e), walk = {},
+  again = 30000, now = () => performance.now()
 }) {
   const kinds = kindsFor([models.laptop.length,models.phone.length]);
   // `walk` passes options on to createCrowd (pairs, meander, vary, room). A body marked `kid` (or named child/kid) runs loops.
@@ -101,7 +104,7 @@ export function createTownCrowd({
   const young = e => e.kid ?? /child|kid/.test(e.name), me = {x:0,y:0};
   crowd.members.forEach((m,i) => { m.index = i; });
   const cloth = outfits.map(([a,b]) => [hexToLinear(a),hexToLinear(b)]), hairs = hair.map(hexToLinear);
-  const meshes = new Map(), asked = new Set(), spot = new THREE.Object3D();
+  const meshes = new Map(), asked = new Set(), lost = new Map(), spot = new THREE.Object3D();
   let drawn = [];
 
   const twin = name => name+'~low', coarse = name => name+'~afar';
@@ -113,12 +116,14 @@ export function createTownCrowd({
     scene.add(mesh);
     meshes.set(name,mesh);
   }
+  const waits = name => asked.has(name) || now() < (lost.get(name) ?? -Infinity);
   async function make(entry, name = entry.name, url = entry.url) {
     asked.add(name);
     try {
       // The coarse copy is made of the lightest body there is.
       const kit = await bakeCrowdModel(await load(url),{clip,frames,neck:entry.neck ?? .845,shader,afar:entry.low && url !== entry.low ? null : afar?.index});
       add(name,kit.geometry,kit.material);
+      lost.delete(name);
       if (kit.coarse) {
         const geometry = new THREE.BufferGeometry();
         for (const key of Object.keys(kit.geometry.attributes)) if (!kit.geometry.attributes[key].isInstancedBufferAttribute) geometry.setAttribute(key,kit.geometry.attributes[key]);
@@ -127,6 +132,7 @@ export function createTownCrowd({
       }
     } catch (e) {
       asked.delete(name);
+      lost.set(name,now()+again);
       onError(e);
     }
   }
@@ -152,7 +158,7 @@ export function createTownCrowd({
       let d = Math.hypot(m.x-player.x,m.y+player.z);
       const dx = m.x-player.x, dy = m.y+player.z, behind = heading && d > 12 && (dx*heading.x+dy*heading.y)/d < -.3;
       if ((d > far+6 || behind) && moved < 2 && crowd.recycle(m,player.x,-player.z,far*.2,far-8,heading)) { moved++; d = Math.hypot(m.x-player.x,m.y+player.z); }
-      if (d < far) near.push([d,m]);
+      if (d < far && !lost.has(names[m.kind % names.length])) near.push([d,m]);
     }
     // The nearest are drawn, whatever their body, so a thin street on the phone still shows all it may.
     for (const [d,m] of near.sort((x,y) => x[0]-y[0]).slice(0,cap)) bins[m.kind % names.length].push([d,m]);
@@ -165,9 +171,9 @@ export function createTownCrowd({
     best.forEach(([,m],i) => { m.light = i >= full; });
     list.forEach((entry,k) => {
       const mesh = meshes.get(entry.name);
-      if (!mesh) { if (!asked.has(entry.name)) make(entry); return; }
+      if (!mesh) { if (!waits(entry.name)) make(entry); return; }
       const low = entry.low && meshes.get(twin(entry.name));
-      if (entry.low && !low && !asked.has(twin(entry.name))) make(entry,twin(entry.name),entry.low);
+      if (entry.low && !low && !waits(twin(entry.name))) make(entry,twin(entry.name),entry.low);
       const close = [], away = [], last = [], shape = meshes.get(coarse(entry.name));
       for (const one of bins[k]) {
         const [d,m] = one, y = ground(m.x,-m.y,m.h) ?? m.h ?? 0;

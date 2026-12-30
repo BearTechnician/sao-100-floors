@@ -8,7 +8,9 @@ import { loadTextureArray } from './tex-array.js';
 import { loadField, field, fieldHeight, fieldControl, fieldSlope, walkHeight, deckAt, blocked, pushOut, siteAt, DISC_R, CORE_R } from './field.js';
 import { DiscTerrain, buildFieldTextures } from './terrain.js';
 import { DiscWater } from './water.js';
-import { DiscFlora, loadLeaves, treeBlocks } from './flora.js';
+import { DiscFlora, loadLeaves, treeBlocks, rockPush } from './flora.js';
+import { DiscHerd } from './herd.js';
+import { Breakables } from './breakables.js';
 import { DiscPlacer, SCENE_KEYS } from './placer.js';
 import { CoreSwap } from './core-swap.js';
 import { DiscCrowd } from './crowd.js';
@@ -16,6 +18,7 @@ import { DiscStory } from './quests.js';
 import { airUniforms } from './air.js';
 import { sight } from '../sight.js';
 import { LITE, createCrashGuard } from '../phone-lite.js';
+import { onSouthQuay } from './south-quay.js';
 import { PLACE_TEXT, SCENE_PLACES, HERO, FRONT, DECKED } from './places.js';
 import { LANDMARKS } from '../world-data.js';
 import { isEn, say, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN, trFrozen } from '../i18n-en.js';
@@ -55,10 +58,10 @@ export class DiscWorld {
     const maps = buildFieldTextures(r);
     this.terrain = new DiscTerrain(r, U, maps); this.water = new DiscWater(U, maps); this.flora = new DiscFlora(r, U, maps, leaves);
     step(0.6, '地形');
-    this.placer = await new DiscPlacer({ data: DATA, models: MODELS, kitU: U, material: createKitMaterial(U), thin: sight.patch(createKitMaterial(U), true) }).load();
+    this.placer = await new DiscPlacer({ data: DATA, models: MODELS, kitU: U, material: createKitMaterial(U), thin: sight.patch(createKitMaterial(U), true), breakables: this.breakables = new Breakables(e) }).load();
     await this.placer.registerScenes(); this.core = new CoreSwap(this.placer, e); step(0.9, '聚落');
     if (e._disposed) return null;
-    this.group.add(this.terrain.mesh, this.water.group, this.flora.group, this.placer.group);
+    this.group.add(this.terrain.mesh, this.water.group, this.flora.group, this.placer.group, this.breakables.mesh);
     this.setQuality(e.qualityMode); this._sync(0);
     for (const cinema of new Set([!!e.useCinemaPipeline, !!e.cinemaWanted])) await e.buildShaders(cinema, this.group); // 依目前畫質的繪製目標先編好著色器
     if (e._disposed) return null;
@@ -69,13 +72,14 @@ export class DiscWorld {
   /** 居民在地形就緒後才載入，失敗只是沒有路人 */
   async _people() {
     const e = this.engine; this.story = new DiscStory(this); this.story.assign(this.placer.npcs); this.group.add(this.story.group); this.marks = () => this.story.marks();
+    const h = new DiscHerd(e, DATA); h.load(this.placer.place, this.placer.farm).then(() => { if (e._disposed || !this.ready) { h.dispose(); return; } h.setQuality(e.qualityMode); this.group.add(h.group); this.herd = h; }).catch((err) => { h.dispose(); console.warn('[Floor015] livestock unavailable:', err); });
     const c = new DiscCrowd(e, this.placer.npcs, DATA, TEX.href);
     try { await c.load(); if (e._disposed || !this.ready) { c.dispose(); return; } c.setQuality(e.qualityMode); this.group.add(c.group); this.crowd = c; performance.mark('disc:居民'); } catch (err) { c.dispose(); console.warn('[Floor015] disc crowd unavailable:', err); }
   }
 
-  /** 先用 512² 紋理進場，閒下來再換成 1024² */
+  /** 先用 512² 紋理進場，僅在 cinema 畫質下才換成 1024²（避免 balanced 預設重複下載與純 JS BC3/BC5 壓縮） */
   async _sharpen() {
-    const e = this.engine; if (this._sharp || e._disposed || e.qualityMode === 'fast') return; this._sharp = true;
+    const e = this.engine; if (this._sharp || e._disposed || e.qualityMode !== 'cinema') return; this._sharp = true;
     try {
       const tx = await loadTextureArray({ renderer: e.renderer, base: TEX.href, names: KIT_LAYER_NAMES, size: 1024, threads: 3 }); if (e._disposed || !this.ready) { tx.albedo.dispose(); tx.normal.dispose(); return; }
       const old = [this.U.uKitA.value, this.U.uKitN.value]; e.renderer.initTexture(tx.albedo); e.renderer.initTexture(tx.normal); this.U.uKitA.value = tx.albedo; this.U.uKitN.value = tx.normal; this.textures.splice(0, 2, tx.albedo, tx.normal); for (const t of old) t.dispose(); performance.mark('disc:高解析'); e.menuDirty = true;
@@ -92,13 +96,60 @@ export class DiscWorld {
 
   _registerPlaces() {
     const add = (id, o) => this.places.set(id, { id, zone: `disc_${id}`, elev: Math.round(o.y), noteEn: OUTER_PLACE_NOTES_EN[id] || o.note, ...o });
-    for (const [id, s] of Object.entries(field.meta.sites)) { const [safe, note] = PLACE_TEXT[id] || [0, '']; add(id, { name: s.name, type: s.type, safe: !!safe, note, cx: s.x, cz: s.z, r: s.r, ...this._arrival(s, id) }); }
+    const pendingSites = [];
+    for (const [id, s] of Object.entries(field.meta.sites)) {
+      const [safe, note] = PLACE_TEXT[id] || [0, ''];
+      const y = fieldHeight(s.x, s.z);
+      add(id, { name: s.name, type: s.type, safe: !!safe, note, cx: s.x, cz: s.z, r: s.r, x: s.x, z: s.z, y, yaw: 0, pitch: 0.2, _arrivalPending: true });
+      pendingSites.push([id, s]);
+    }
     for (const [id, s] of Object.entries(SCENE_PLACES)) {
       const [x, , z] = field.meta.scenes[id], [px, py, pz, lx, lz] = s.arrive, st = this._standing(px, pz, py + 0.6);
       add(id, { name: s.name, type: s.type, safe: s.safe, note: s.note, r: s.r, cx: x, cz: z, ...st, yaw: Math.atan2(st.x - lx, st.z - lz), scene: true });
     }
     for (const p of this.places.values()) LANDMARKS[`disc_${p.id}`] = { id: `disc_${p.id}`, disc: true, name: p.name, zone: p.zone, x: p.x, y: p.y + 0.4, z: p.z, yaw: p.yaw, pitch: p.pitch ?? 0.2, elev: p.elev, safe: p.safe, note: p.note };
+    this._arrivalQueue = pendingSites;
+    this._scheduleArrivals();
   }
+
+  _applyArrival(id, s) {
+    const p = this.places.get(id);
+    if (!p || !p._arrivalPending) return p;
+    const arr = this._arrival(s, id);
+    Object.assign(p, arr, { elev: Math.round(arr.y), _arrivalPending: false });
+    const lm = LANDMARKS[`disc_${id}`];
+    if (lm) { lm.x = p.x; lm.y = p.y + 0.4; lm.z = p.z; lm.yaw = p.yaw; lm.pitch = p.pitch ?? 0.2; lm.elev = p.elev; }
+    return p;
+  }
+
+  /** Lazily resolve a specific site's arrival point on demand if idle slicing has not reached it yet. */
+  ensureArrival(id) {
+    const s = field.meta?.sites?.[id];
+    return s ? this._applyArrival(id, s) : this.places.get(id);
+  }
+
+  _scheduleArrivals() {
+    if (this._arrivalTimer || !this._arrivalQueue?.length || this.engine._disposed) return;
+    const run = () => {
+      this._arrivalTimer = null;
+      if (this.engine._disposed || !this.ready) return;
+      const t0 = performance.now();
+      while (this._arrivalQueue.length && (performance.now() - t0) < 6) {
+        const [id, s] = this._arrivalQueue.shift();
+        this._applyArrival(id, s);
+      }
+      if (this._arrivalQueue.length) this._scheduleArrivals();
+    };
+    this._arrivalTimer = setTimeout(run, 16);
+  }
+
+  /** 走得進去的墓室與礦坑（props.json 的 r：模型座標 x0,z0,x1,z1），雨不落進這裡 */
+  _hollowsNear(p) {
+    if (!this._hollows) { const { names, inst } = this.placer.place; this._hollows = inst.flatMap((e) => { const r = this.placer.props[names[e[0]]]?.r; return r ? [{ x: e[1], y: e[2], z: e[3], c: Math.cos(e[4]), s: Math.sin(e[4]), r }] : []; }); }
+    return this._hollows.filter((h) => Math.hypot(h.x - p.x, h.z - p.z) < 90);
+  }
+  inHollow(p) { return this.ready && this.sheltered(this._hollowsNear(p).filter((h) => Math.abs(p.y - h.y) < 4), p.x, p.z); }
+  sheltered(list, x, z) { return list.some((h) => { const dx = x - h.x, dz = z - h.z, u = dx * h.c - dz * h.s, v = dx * h.s + dz * h.c; return u > h.r[0] && u < h.r[2] && v > h.r[1] && v < h.r[3]; }); }
 
   /** 四周至少有兩個方向能走出 11 公尺，才算在屋外 */
   outdoors(x, z) { const y = walkHeight(x, z, 200); let n = 0; for (let a = 0; a < 16; a++) { let ok = true; for (let t = 1.6; t < 11 && ok; t += 0.55) ok = !pushOut(x + Math.sin(a * 0.3927) * t, z + Math.cos(a * 0.3927) * t, y, 0.12, _p); if (ok && ++n > 1) return true; } return false; }
@@ -151,6 +202,8 @@ export class DiscWorld {
   collide(x, z, y, r, out, trees) {
     let any = pushOut(x, z, y, r, _p); if (any) { x = _p[0]; z = _p[1]; }
     if (trees && y - fieldHeight(x, z) < 1.5 && treeBlocks(x, z, r)) { const p = this.engine.playerPos; if (!treeBlocks(p.x, p.z, r)) { x = p.x; z = p.z; } any = true; }
+    if (trees && y - fieldHeight(x, z) < 1.2 && rockPush(x, z, y, r, _p)) { x = _p[0]; z = _p[1]; any = true; } // 野外石塊沿邊滑過，不穿進去
+    if (trees && this.herd?.ready && this.herd.push(x, z, y, r, _p)) { x = _p[0]; z = _p[1]; any = true; }
     if (trees && this.crowd?.ready && this.crowd.push(x, z, y, r, _p)) { x = _p[0]; z = _p[1]; any = true; }
     if (any) { out.x = x; out.z = z; out.hit = true; } return any;
   }
@@ -161,7 +214,7 @@ export class DiscWorld {
     for (const s of this.placer.place.spots) if (s[0] === 'niche') near({ x: s[1], y: NICHE_Y, z: s[3] }, say('避潮石龕', 'Shelter Niche')); for (const p of this.places.values()) if (p.y > 19.5) near(p, isEn() ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : p.name); return best;
   }
 
-  siteAt(x, z) { for (const k of SCENE_KEYS) { const p = this.places.get(k); if (p && (x - p.cx) ** 2 + (z - p.cz) ** 2 < p.r * p.r) return p; } const k = siteAt(x, z); return k ? this.places.get(k) : null; }
+  siteAt(x, z) { if (onSouthQuay(x, z)) return this.places.get('market'); for (const k of SCENE_KEYS) { const p = this.places.get(k); if (p && (x - p.cx) ** 2 + (z - p.cz) ** 2 < p.r * p.r) return p; } const k = siteAt(x, z); return k ? this.places.get(k) : null; }
 
   /** 地表、摩擦與所在區域，格式與 getFloor15Surface 相同 */
   surface(x, z, y, waterY, out) {
@@ -179,7 +232,7 @@ export class DiscWorld {
   }
 
   // ---- 每幀 ----
-  setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'fast' ? 0.55 : 1; b.minPx = mode === 'fast' ? 5 : 2.6; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); }
+  setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.5; b.minPx = mode === 'fast' ? 5 : 2.6; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); this.herd?.setQuality(mode); if (mode === 'cinema' && this.ready && !this._sharp) this._sharpen().then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch(() => {}); }
 
   _sync() {
     const e = this.engine, U = this.U; U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0; const pp = e.playerPos, cv = field.meta.scenes.cave, inCave = Math.hypot(pp.x - cv[0], pp.z - cv[2]) < 48 && pp.y < 70; const L = Math.max(LAMP[e.lightingMood] ?? 0.35, inCave ? 1.5 : 0); this._lamps(pp); U.uLampPower.value += (L - U.uLampPower.value) * 0.08; U.uWindowGlow.value = 0.25 + (U.uLampPower.value - 0.35) * 0.9;
@@ -194,14 +247,25 @@ export class DiscWorld {
     for (let i = 0; i < 6; i++) { const a = A[best[i * 2 + 1]]; if (a) U[i].set(a[0], a[1], a[2], Math.min(2.2, a[3] || 1) * (1 - (best[i * 2] / 3600) ** 2)); else U[i].w = 0; }
   }
 
-  update() {
+  update(shadowDirtyOverride) {
     if (!this.ready) return; const e = this.engine, cam = e.camera; cam.updateMatrixWorld(); this._sync();
     const p = cam.position, d2 = p.x * p.x + p.z * p.z, h = e.renderer.domElement.height;
+    const isOrbit = e.camMode === 'orbit' || p.y > 160;
     this.terrain.update(cam); this.water.update(cam); this.flora.group.visible = true; this.flora.update(cam);
     for (const m of this.flora.rings) m.visible = d2 > (CORE_R - 130) ** 2 && p.y < 420; // 腳邊草環只在外圈附近出現
-    this.placer.tick(e.elapsed, e.waterY); this.core.tick(); this.placer.update(cam, h);
-    for (const k of SCENE_KEYS) if (!this.placer.scenes[k]) { const s = field.meta.scenes[k]; if ((s[0] - p.x) ** 2 + (s[2] - p.z) ** 2 < 900 ** 2) { this.placer.loadScene(k).then(() => { this.setQuality(e.qualityMode); e._shadowDirty = true; }).catch((err) => console.warn('[Floor015] scene', k, err)); break; } }
+    if (this.flora.imp) { const showImp = isOrbit || d2 >= 320 * 320; for (const m of this.flora.imp) m.visible = showImp; }
+    const shadowDirty = shadowDirtyOverride !== undefined ? Boolean(shadowDirtyOverride) : (e._shadowPass !== false && (Boolean(e._shadowDirty) || Boolean(e.renderer?.shadowMap?.needsUpdate) || (e.playerPos && Number.isFinite(e._lastShadowX) ? Math.hypot(e.playerPos.x - e._lastShadowX, e.playerPos.z - e._lastShadowZ) > 5.5 : true)));
+    this.placer.tick(e.elapsed, e.waterY, p); this.core.tick(); this.placer.update(cam, h, shadowDirty);
+    for (const k of SCENE_KEYS) {
+      const s = field.meta.scenes[k], sd2 = (s[0] - p.x) ** 2 + (s[2] - p.z) ** 2;
+      if (!this.placer.scenes[k]) {
+        if (sd2 < 900 ** 2) { this.placer.loadScene(k).then((sc) => { if (!sc || e._disposed) return; this.setQuality(e.qualityMode); e._shadowDirty = true; }).catch((err) => console.warn('[Floor015] scene', k, err)); break; }
+      } else if (sd2 > 1100 ** 2) {
+        if (this.placer.disposeScene(k)) e._shadowDirty = true;
+      }
+    }
     if (this.crowd) { const dt = Math.min(0.1, Math.max(0, e.elapsed - (this._ce ?? e.elapsed))); this._ce = e.elapsed; this.crowd.update(dt, cam); this.story.update(dt, cam); }
+    { const dt = Math.min(0.1, Math.max(0, e.elapsed - (this._he ?? e.elapsed))); this._he = e.elapsed; this.herd?.update(dt, e.elapsed, cam, e.playerPos); this.breakables.update(dt, e.elapsed, e.playerPos); this.placer.fixtures.tick(); }
     this._core(d2); this._veil();
   }
 
@@ -224,5 +288,5 @@ export class DiscWorld {
   }
 
   get stats() { return { ...this.placer.stats, nodes: this.terrain.count }; }
-  dispose() { this.story?.dispose(); this.crowd?.dispose(); this.group.removeFromParent(); field.ready = false; for (const t of this.textures || []) t.dispose(); for (const b of this.placer?.batches || []) b.dispose(); this.placer?.lib?.dispose(); this.ready = false; }
+  dispose() { if (this._arrivalTimer) { clearTimeout(this._arrivalTimer); this._arrivalTimer = null; } this._arrivalQueue = null; this.story?.dispose(); this.crowd?.dispose(); this.herd?.dispose(); this.breakables?.dispose(); this.placer?.fixtures.dispose(); this.group.removeFromParent(); field.ready = false; for (const t of this.textures || []) t.dispose(); for (const b of this.placer?.batches || []) b.dispose(); this.placer?.lib?.dispose(); this.ready = false; }
 }

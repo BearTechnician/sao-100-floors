@@ -1,15 +1,12 @@
 """The sunken old town: loads on approach, carries a walker over planks, stairs and streets, and is released again."""
 
 FIELD = "review24.scene.children.find(o => o.children[0]?.userData.shows)"
-# Draws and triangles of the place alone: in the picture, then in the shadow map.
-BUDGET = """async () => { const {renderer} = review24, town = %s, {parent} = town;
+# Draws and triangles of the place alone, picture and shadow map together. The rest of the lake moves on between two counts, and a bird or
+# a leaf that comes into the picture would count for or against the town: the middle one of three counts is taken.
+BUDGET = """async () => { const town = %s, {parent} = town, three = [];
   const count = () => new Promise(done => { window.samples = []; setTimeout(() => { const s = samples.at(-1); window.samples = null; done(s); },400); });
-  const cost = async () => { const all = await count(); parent.remove(town); const rest = await count(); parent.add(town); return [all[1]-rest[1],all[2]-rest[2]]; };
-  const both = await cost();
-  renderer.shadowMap.autoUpdate = false;
-  const view = await cost();
-  renderer.shadowMap.autoUpdate = true;
-  return [...view,both[0]-view[0],both[1]-view[1]]; }""" % FIELD
+  for (let i=0;i<3;i++) { const all = await count(); parent.remove(town); const rest = await count(); parent.add(town); three.push([all[1]-rest[1],all[2]-rest[2]]); }
+  return [0,1].map(i => three.map(c => c[i]).sort((a,b) => a-b)[1]); }""" % FIELD
 
 
 def loaded(page):
@@ -76,13 +73,13 @@ def check(session, quality, draws, triangles, **context):
         page.keyboard.up("w")
         assert page.evaluate("test24.player.x") > 1043.9, "walked through the tower"
 
-        worst = [0]*4
+        worst = [0]*2
         for x, y, height, yaw in [(1061, 1868, -.35, 0), (1021, 1866, 1.4, 3.14), (1063, 1850, -.35, -.9), (1033, 1856.6, 1.4, 3.6)]:
             put(page, x, y, height, yaw)
             page.wait_for_timeout(600)
             worst = [max(a, b) for a, b in zip(worst, page.evaluate(BUDGET))]
-        print(f"sunken {quality}: {worst[0]} draws and {worst[1]} triangles in view, shadows {worst[2]} and {worst[3]}", flush=True)
-        assert worst[0]+worst[2] <= draws and worst[1]+worst[3] <= triangles, worst
+        print(f"sunken {quality}: {worst[0]} draws and {worst[1]} triangles with shadows", flush=True)
+        assert worst[0] <= draws and worst[1] <= triangles, worst
 
         before_walls(page)
         put(page, 1040, 1857, 1.4, 1.57)
