@@ -130,6 +130,13 @@ export async function createHero(player, { low = false, prefer = 'kirito' } = {}
       const m = (sk && cur.spec.skills.find((x) => x.id === sk.move && x.path)) || (kind ? moves[moves.length - 1] : moves[combo++ % Math.min(3, moves.length)]);
       move = begin(m, cur.spec.ready); moveT = 0;
     },
+    // 出招中的劍身（握把中心到劍尖，世界座標）與走到第幾步，給 blade-light.js；沒在出招時回傳 null
+    blade(hilt, tip) {
+      if (!move || !cur.sword) return null;
+      const { grip } = cur.poser; grip.updateWorldMatrix(true, false);
+      hilt.setFromMatrixPosition(grip.matrixWorld); tip.set(0, cur.spec.drawnLength ?? cur.spec.bladeLength, 0).applyMatrix4(grip.matrixWorld);
+      return { move, step: moveT };
+    },
     stepLength: (speed) => stepLength(longRun(gaits[cur.entry.id]), speed),
     dodge() { move = null; cur.poser.prepare(); },
     // 每幀：dt 秒；走或跑看實際速度（pace.js）；fighting 是否接戰中（拔劍架勢）；

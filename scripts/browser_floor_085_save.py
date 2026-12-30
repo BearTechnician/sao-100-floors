@@ -139,6 +139,7 @@ def main():
                 context.close()
                 print("save", "phone" if phone else "desktop", "ok", flush=True)
             browser.close()
+        server.shutdown()
     print("browser_floor_085_save: OK")
 
 

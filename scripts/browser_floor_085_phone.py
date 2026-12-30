@@ -181,6 +181,7 @@ def main():
         b = p.webkit.launch() if args.browser == "webkit" else p.chromium.launch(channel="msedge", args=["--use-angle=d3d11", "--enable-gpu"])
         globals()[args.part](b, url, shots)
         b.close()
+    srv.shutdown()
     print(f"browser_floor_085_phone {args.part} {args.browser}: OK")
 
 

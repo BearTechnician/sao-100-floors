@@ -45,6 +45,48 @@ cam.removeBody(boss);
 
 `keptAt(camera, hero, point)` 與著色器同一公式，可在 CPU 端判斷某點是否被挖空；`easeStrength` 為淡入淡出計時。支援 `InstancedMesh` 與 `BatchedMesh`。
 
+打大型 Boss 時還要讓出看牠的視線：`createSeeThrough({second:true})`，每幀第四個參數傳要看見的點，`sight.update(player.position, dt, on, foe)`；傳 `null` 時淡出。這段期間，鏡頭與英雄之間的東西整件消失，通往那一點的視線管越遠越寬（`secondGrow`）。沒開 `second` 的樓層著色器不變。
+
+## 背靠牆的鏡頭（wall-view）
+
+`wall-view.js`：背後沒有空間時，主角會掉出畫面下緣，或鏡頭升到頭頂只看得到地板。這個規則讓視線最多往下 50 度，不夠的用較寬的視角補足，主角和面前的敵人都留在畫面裡；角度平均地變，不會跳。做法來自第 24 層下水道與鐘室，實例見第 85 層 `world.js`。
+
+```js
+import { createWallView } from '../../shared/camera/wall-view.js';
+const wall = createWallView();
+// 鏡頭位置定案後每幀呼叫；back、high：鏡頭在主角後方與腳底上方幾公尺
+const v = wall.step(dt, { back, high, down, own: pitch, half: fov / 2, rolling });   // 弧度
+if (v) { camera.rotation.set(-v.down, yaw, 0, 'YXZ'); camera.fov = v.half * 360 / Math.PI; }   // null：照原本的鏡頭
+```
+
+玩家自己壓低視線（`own`）時照他的。過場或別的鏡頭接手時呼叫 `reset()`。
+
+## 大型 Boss 戰的鏡頭（fight-view）
+
+`fight-view.js`：英雄和 Boss（或正在出手的部位）都留在介面沒蓋到的地方。挑角度的方法來自第 1 層 Boss 房：試一組固定的角度與距離，選缺點最少的；退不開時才放寬視角。玩家自己轉的方向優先，放開 `hold` 秒後才接手。實例見第 85 層 `docs/demos/floor-085/fight-view.js`。
+
+```js
+import { createFightView } from '../../shared/camera/fight-view.js';
+const view = createFightView({
+  shapes: { cast, capsules, bodies },  // 擋住鏡頭的形狀，同 clearDistance
+  thin: [{ a, b, radius }],            // 會變透的柱子：可以經過，但盡量不隔著看
+});
+// 每幀
+const s = view.update({ hero, foe, aspect: camera.aspect, dt,
+  groups: [                            // 越後面越優先；points 是要入鏡的點，free 是可用範圍（-1 到 1），worth 是漏掉的代價，clear 是被柱子擋住的代價
+    { points: allHeads, free, worth: 1.4 },
+    { points: attackingHead, free, worth: 3, clear: 0.5 },
+    { points: [heroHead, heroHip], free: heroFree, worth: 6, clear: 0.6 } ],
+  turned: { yaw, pitch },              // 玩家這一幀轉的量
+  holding });                          // 手指還按著
+// s.position、s.look.yaw、s.look.pitch、s.lens（視角，度）；s.yaw、s.pitch 是鏡頭繞英雄的方向，移動方向要跟著它
+```
+
+- 每幀只算一部分角度，整輪分幾幀做完；手機不會有一幀特別慢。
+- 英雄一幀內移動超過 `jump` 公尺（傳送、重生）會重新開始；離開戰鬥時呼叫 `reset()`。
+- `aimAt`、`lensFor` 可單獨用：從某個位置怎麼看、視角要多寬才裝得下。
+- 視角放寬會多畫一些東西，手機要重量整幀的面數。
+
 ## 不含
 
 - 鏡頭轉向輸入（滑鼠、觸控拖曳、鎖敵），由樓層或 S08 決定。

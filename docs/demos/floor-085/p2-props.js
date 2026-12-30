@@ -16,7 +16,7 @@ const yawTo = (fx, fy) => Math.atan2(fx, -fy);
 
 const SOLID = /curb|ledge|jetty|collar/; // 腳下踩的與貼在牆柱上的不變透
 async function kitOf(loader, name, lowSpec) {
-  const g = await loader.loadAsync(`./models/props/${name}${lowSpec ? '_low' : ''}.glb`);
+  const g = await loader.loadAsync(propFile(name, lowSpec));
   g.scene.updateMatrixWorld(true);
   const parts = [];
   if (!SOLID.test(name)) { const mats = new Set(); g.scene.traverse((o) => { if (o.isMesh) mats.add(o.material); }); mats.forEach(thinProp); }
@@ -37,10 +37,14 @@ function instance(scene, parts, mats, tag) {
 
 const place = (x, y, h, ry, s = 1) => new T.Matrix4().compose(new T.Vector3(x, h, -y), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ry), new T.Vector3(s, s, s));
 
+const PROPS = ['pillar-collar', 'bell-lampflower', 'buttress-root', 'plaza-curb', 'berry-basket', 'bounty-branch', 'thin-ledge', 'shroud-leaves', 'sluice-winch', 'hall-candle', 'street-lantern', 'maze-log', 'lake-jetty', 'corridor-lamp', 'bounty-sign'];
+const propFile = (name, lowSpec) => `./models/props/${name}${lowSpec ? '_low' : ''}.glb`;
+export const propFiles = (lowSpec) => PROPS.map((n) => propFile(n, lowSpec));
+
 export async function buildP2Props(scene, lowSpec, trees, terrain, collider = null) {
   const gy = (x, y) => meshH(terrain, x, y); // 貼地形網格（非解析高度），避免沉進粗格地表
   const loader = glb;
-  const [collar, flower, root, curb, basket, branch, ledge, leaves, winch, candle, lantern, mlog, jetty, clamp, bsign] = await Promise.all(['pillar-collar', 'bell-lampflower', 'buttress-root', 'plaza-curb', 'berry-basket', 'bounty-branch', 'thin-ledge', 'shroud-leaves', 'sluice-winch', 'hall-candle', 'street-lantern', 'maze-log', 'lake-jetty', 'corridor-lamp', 'bounty-sign'].map((n) => kitOf(loader, n, lowSpec)));
+  const [collar, flower, root, curb, basket, branch, ledge, leaves, winch, candle, lantern, mlog, jetty, clamp, bsign] = await Promise.all(PROPS.map((n) => kitOf(loader, n, lowSpec)));
   // 套環：與 cliff.js 外圈列柱同一公式（半徑 34.2、每 45°），坐在柱礎頂（hh+0.8）
   const h9 = node('hall'), hh = heightAt(h9.x, h9.y), cm = [];
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8 + 0.2; cm.push(place(h9.x + Math.cos(a) * 34.2, h9.y + Math.sin(a) * 34.2, hh + 0.8, a)); }

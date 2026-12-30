@@ -54,13 +54,18 @@ python -m http.server 3000 --bind localhost --directory docs
 
 ## 系統
 
-- **戰鬥**（`combat.js`）：HP／SP、三段連擊、兩個劍技、翻滾、格擋與彈開；異常狀態出血、暈眩、緩速、中毒、孢子。魔物攻擊前有地面紅圈預兆。
+- **戰鬥**（`combat.js`）：HP／SP、三段連擊、兩個劍技、翻滾、格擋與彈開；異常狀態出血、暈眩、緩速、中毒、孢子（計時用共用 `docs/shared/status`，HP 旁有圖示）；樹人掃中緩速、蕈菇噴孢子、毒蟹帶毒、鮮蟹只舉鉗格擋。魔物攻擊前地面有紅色預兆（`ground-mark.js`，共用 `docs/shared/ground-warn`）：蕈菇是圓，樹人與蟹是正面的扇形，三個頭是圓；畫出來的範圍就是會受傷的範圍，貼著地面、在鞋底下。
+- **街上的人**（`townsfolk.js`）：尼德拉特的廣場與往霧林道的街上有人走動，桌機最多同時畫 12 人、手機 4 人，入夜變少。只走石板與土路，遇到主角、鎮民與彼此會讓開。
+- **天氣**（`weather.js`）：和釣魚用同一個時段天氣，每 15 分鐘一段，頭尾 40 秒漸變。雨天有雨絲、天色壓暗；霧天霧變近；洞裡與圓廳不下雨。手機不畫鏡頭前的近霧。
+- **音效**（`sfx.js`）：腳步依腳下分石面、泥沙、草地與水；揮劍、命中（木、甲殼、軟的、濕的）、彈開、格擋、受傷與石泥水腳步用第 24 層的音效檔。雨天有雨聲。都不需要新的音檔。
+- **劍光**（`blade-light.js`）：揮劍的軌跡、突刺的直光與命中處的斬痕，顏色和時機同第 24 層；手機沒有火花。沒在揮劍時不佔繪製次數。
 - **翻滾**（`fight.js`、`hero.js`）：數值與姿勢取自共用模組 `docs/shared/roll`，身體由第 24 層 `poses.js` 擺，長 0.5 秒、3.6 公尺、全程無敵，冷卻 0.85 秒。偏後 100 度以上用後滾翻。旁邊有牆時劍貼身直立。長髮只在翻滾時擺動。量測與連續畫面：`python scripts/browser_floor_085_roll.py --shots 目錄`。
 - **早按補出**（`combat.js` 的 `EarlyTap`）：攻擊、翻滾、劍技早按 0.3 秒內會記住最後一次，能動就做一次；補出的翻滾往當時推的方向。進入特寫、換人、重生、開啟對話、選單或合照後作廢。檢查：`python scripts/browser_floor_085_taps.py`。
 - **大招特寫**（`burst.js`，共用 `docs/shared/burst`）：L 鍵劍技出手前停住戰鬥、鏡頭靠近臉、喊出招式名。特寫 1.2 秒，每場戰鬥每位主角只播一次，期間介面淡出、招式名在畫面下緣；同一場再放直接出招，只有主角旁的招式名小字，不停住戰鬥。沒有敵人纏鬥滿 4 秒算戰鬥結束；不在戰鬥中時只有第一次會播。傷害、SP 與冷卻不變。
 - **Boss 三頭漩渦**（依[戰術頁](../../../floors/floor-085/boss.md)）：九條血條，三個頭輪流咬擊，咬完露出破綻可打。頭可各自破壞並計時重生；右頭破壞期間封印角消失、不放「環廳捲浪」。捲浪不能格擋，要退到外圈高階。戰鬥中有旁白、階段台詞與勝利字幕（`boss-lines.js`）。
 - **對話**：對話框有立繪，表情依每句語氣切換（`portraits/`）。
-- **NPC**：禾青、岑舟、邵衡三位任務 NPC，以及商販、漁夫、孩子三位路人，都是第 85 層專屬模型，有姿勢與表情。路人依章節與早午晚換話，任務 NPC 也有各章閒聊。
+- **NPC**：禾青、岑舟、邵衡三位任務 NPC，以及商販、漁夫、孩子三位路人，都是第 85 層專屬模型，有姿勢與表情。路人依章節與早午晚換話；漁夫中午與晚上到廣場，孩子晚上在花圃前玩，商販不動。任務 NPC 也有各章閒聊。
+- **[菁英]**（`elites.js`，共用 `docs/shared/elite`，數值與第 24 層相同）：野外魔物每次出現有 8% 是「名字 [菁英]」，一區同時最多一隻，擊倒後十分鐘內不再出現，不站在傳送點旁。體型大一成、身體壓暗並描一圈骨白色的邊、名牌用金色大字；HP 2 倍、攻擊 1.25 倍、經驗 2 倍，打一隻的時間約為一般的兩倍，最常見的掉落必得、稀有掉落機率 2.5 倍；動作與出招時間不變。
 - **掉落**（`drops.js`）：四張掉落表（樹人、蕈菇、蟹、Boss），四個稀有度。魔物掉落在地上，走近 1.8 公尺自動拾取；Boss 掉落在首次擊敗時直接放進背包，列在結算畫面。
 - **日誌與圖鑑**（`journal.js`、`codex.js`、`codex-life.js`）：任務頁列主線與已接支線；背包頁；圖鑑頁分魔物、地點、物品、魚、藥草、礦石、煉金與商品，第一次擊敗、到訪或取得才解鎖。
 - **商販**（`shop.js`、`shop-data.js`）：和廣場商販說完話開店。貨架 10 種（藥水、餌、採集工具、料理材料），收購 33 種，每天收購上限 9,600 Col，玩家本地時間午夜補貨並重置額度。起始 1,620 Col。
@@ -72,7 +77,7 @@ python -m http.server 3000 --bind localhost --directory docs
 進度存在 localStorage 的 `floor-085:save`，做法是共用的 `docs/shared/aincrad-save/floor-save.js`（和第 24 層同一份），本層的名稱在 `save.js`。
 
 - 內容：經驗值（等級由它算出）、Col、背包、工具耐久、商店庫存、主線與支線、圖鑑、已發現地點、目前主角、音樂與日夜設定。改版前的 `f085.*` 鍵第一次開啟時會搬進來。
-- 不存：位置、HP、進行中的藥水效果。重新載入後從主城滿血開始。
+- 不存：確切位置、HP、進行中的藥水效果。重新載入後在最後到過的地點滿血開始；最後在圓廳的，退到流水閘門機關房。
 - 變動後約半秒寫入，離開頁面時立刻寫入。Boss 戰中不寫入，中途離開等於沒打；設定與主角除外。
 - 日誌的「存檔」分頁可以匯出、匯入、重新開始。瀏覽器不能保存、空間不足、存檔毀損、另一個分頁較新，或暫時無法確認有沒有較新的進度時會提示。
 
@@ -87,11 +92,19 @@ python -m http.server 3000 --bind localhost --directory docs
 | `docs/shared/shop/shop.js` | 商販 `createShop` |
 | `docs/shared/camera/follow-camera.js` | 鏡頭 `clearDistance` |
 | `docs/shared/link-start-login.js` | 開場 |
-| `docs/shared/minigames/` | 生活技能小遊戲（**尚未合併**，以開關控制） |
+| `docs/shared/minigames/` | 生活技能小遊戲（以開關控制） |
+| `docs/shared/ground-warn/ground-warn.js` | 攻擊預兆 `createGroundWarn` |
+| `docs/shared/elite/` | [菁英] 的倍率、出現規則與換色 `createElites`、`createEliteLook` |
+| `docs/shared/outline/outline.js` | [菁英] 的描邊 `createOutline` |
+| `docs/shared/interact/target.js` | 互動提示選哪一個 `createInteractTargets` |
+| `docs/shared/status/status.js` | 異常狀態 `createStatus` |
+| `docs/shared/sword-trail/sword-trail.js` | 劍光與斬痕 `createSwordTrail` |
+| `docs/shared/town-life/` | 街上走動的人 `createTownCrowd`；人物模型沿用第 24 層的 `crowd_*.glb` |
+| `docs/shared/near-weather/near-weather.mjs` | 鏡頭前的雨絲與近霧 `createNearWeather` |
 
 three.js 沿用第 041 層的 r170 模組，GLTFLoader 沿用第 010 層 vendor，都以相對路徑匯入。
 
-**生活技能由 `data.js` 的 `FLOOR.minigames` 開關控制**，目前為 `false`，等 `docs/shared/minigames` 合併進 main 後改成 `true`。關閉時不放採集點、也不會對 `/shared/minigames/` 發出任何請求，所以主控台零錯誤。本機測試可在網址加 `?minigames=1` 打開（模組要在才能用）。
+**生活技能由 `data.js` 的 `FLOOR.minigames` 開關控制**，目前為 `true`。關閉時不放採集點、也不會對 `/shared/minigames/` 發出任何請求，所以主控台零錯誤。本機測試可在網址加 `?minigames=1` 打開（模組要在才能用）。
 
 ## 網址參數
 
@@ -101,6 +114,8 @@ three.js 沿用第 041 層的 r170 模組，GLTFLoader 沿用第 010 層 vendor�
 | `?node=<id 或編號>` | 從指定節點開始，例如 `?node=lake` 或 `?node=5` |
 | `?all` | 解鎖全部傳送點 |
 | `?night=1` | 夜晚開始 |
+| `?elites=all`／`none` | 每一區都有一隻菁英（擊倒後照樣要等）／都不出現 |
+| `?weather=clear`／`fog`／`rain` | 固定天氣 |
 | `?low` | 強制手機規格（載入 `_low` 模型、精簡場景、關後製） |
 | `?post=0`／`?post=1` | 關閉／開啟後製 |
 | `?minigames=1` | 打開生活技能（`FLOOR.minigames` 為 `false` 時的本機測試用） |
@@ -128,6 +143,7 @@ three.js 沿用第 041 層的 r170 模組，GLTFLoader 沿用第 010 層 vendor�
 node scripts/test_floor_085.mjs          # 資料、幾何、戰鬥、任務、掉落、商販、生活技能、模型大小
 python scripts/browser_floor_085.py      # 瀏覽器測試（msedge）；加 --shots DIR 輸出截圖
 python scripts/browser_floor_085_clip.py                    # 穿模：主角走得到的每一點對照畫面上的面，三位主角實際走、跑、翻滾撞牆，任務點與採集點都到得了；--area rest 檢查石窟以外
+python scripts/browser_floor_085_play.py --part arrive      # 用真的按鍵、滑鼠與觸控玩一遍，共 19 段；--view 可選 laptop、portrait、landscape
 python scripts/browser_floor_085_sweep.py --view desktop   # 九區各轉八個方向的整幀上限；另有 portrait、landscape、message（提示訊息）、boss（Boss 戰介面不重疊），--hero 換主角，--part 1/2 分半跑
 node scripts/test_floor_085_phone.mjs    # 走跑步態、聲音啟用與背景暫停
 python scripts/browser_floor_085_phone.py --part turn      # 手機轉向；另有 panels（橫式各面板點得到）、walk（實際速度），--browser webkit|chromium
@@ -139,6 +155,14 @@ python scripts/validate_floors.py
 瀏覽器測試涵蓋：對話與跳過、立繪、湖畔選擇重選、擊倒魔物、破右頭封印捲浪、Boss 字幕與擊破結算、圖鑑解鎖、商販買賣、生活技能開關（關閉時無採集點、無 `/shared/minigames/` 請求）、建築碰撞、全層地圖傳送、手機搖桿，以及手機每個景點 ≤ 50,000 三角面。
 
 共用小遊戲還沒合併時，設定 `F085_MINIGAMES=<共用小遊戲目錄>` 再跑瀏覽器測試：測試伺服器把該目錄疊在 `/shared/minigames/` 下，並以 `?minigames=1` 開啟，測四種生活技能。
+
+## 素材來源
+
+- 模型：自製（AI 協作），由 `scripts/build_floor_085_*.py` 產生；居民的人形底模改作自 VRoid 的 CC0 模型。
+- 天空與遠景貼圖、角色頭像與大部分物品圖示：AI 影像生成工具產生，再以程式裁切與壓縮。
+- 音樂：見 `audio/README.md`。
+
+以上均以 CC BY-SA 4.0 釋出。
 
 ## 尚未實作
 

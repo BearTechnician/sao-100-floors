@@ -27,9 +27,9 @@ export class Journal {
   }
   paint() {
     const tabs = `<div class="jtabs"><button data-tab="quests" aria-pressed="${!this.tab || this.tab === 'quests'}">任務・背包</button><button data-tab="codex" aria-pressed="${this.tab === 'codex'}">圖鑑</button>${this.save ? `<button data-tab="save" aria-pressed="${this.tab === 'save'}">存檔</button>` : ''}</div>`;
-    this.list.innerHTML = tabs + (this.tab === 'save' ? this.save.html() : this.tab === 'codex' ? codexHTML((k, id) => this.quest.unlocked(k, id), iconAttrs)
+    this.list.innerHTML = tabs + (this.tab === 'save' ? this.save.html() : this.tab === 'codex' ? codexHTML((k, id) => this.quest.unlocked(k, id), iconAttrs, this.kind)
       : journalHTML(this.quest.journal()) + (this.bag ? bagHTML(this.bag.list(), itemIcon, this.extra || (() => '')) : ''));
-    for (const b of this.list.querySelectorAll('.cxchips button')) b.onclick = () => { this.list.querySelector(`#cx-${b.dataset.jump}`)?.scrollIntoView({ block: 'start' }); };
+    for (const b of this.list.querySelectorAll('.cxchips button')) b.onclick = () => { this.kind = b.dataset.jump; this.sfx?.play('click'); this.paint(); this.el.scrollTop = 0; };
     for (const b of this.list.querySelectorAll('[data-save]')) b.onclick = () => { this.save.act(b.dataset.save, this.list.querySelector('.save textarea').value); this.paint(); };
     for (const b of this.list.querySelectorAll('[data-use]')) b.onclick = () => { this.onUse?.(b.dataset.use); this.paint(); };
     for (const b of this.list.querySelectorAll('.jtabs button')) b.onclick = () => { this.tab = b.dataset.tab; this.sfx?.play('click'); this.paint(); };

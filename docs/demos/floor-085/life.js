@@ -121,16 +121,13 @@ export class Life {
       const miss = missingFor(recipe, this.bag); if (miss.length) { this.hud?.flash(`缺少 ${miss.map((id) => this.names(id)).join('、')}`); return { ok: false, reason: 'missing', miss }; }
       for (const id of recipe.order) this.bag.remove(id, 1); // 開爐即投料；失敗得失敗產物，中途離開退回材料
       this.paid = recipe.order;
-      game = mg.createMinigame('alchemy', { recipe, seed });
+      game = mg.createMinigame('alchemy', { recipe, seed, names: this.names });
     }
     if (!game) return { ok: false, reason: 'unavailable' };
     this.game = game; this.kind = s.kind;
     this.el.classList.add('on'); this.el.querySelector('h2').textContent = this.label(s);
     const host = this.el.querySelector('.mg-host'); host.innerHTML = '';
     this.panel = mg.mountMinigamePanel(host, game, { icons: false, names: Object.fromEntries((LIFE_DATA.alchemy.find((r) => r.id === game.state?.recipe?.id)?.order || []).map((id) => [id, this.names(id)])), onDone: (r) => this.finish(r) });
-    // 共用面板的煉金提示直接列材料 ID：換成物品名稱
-    const msg = host.querySelector('.mg-msg'), ids = s.kind === 'alchemy' ? game.state.recipe.order : [];
-    if (msg && ids.length) { this.mo = new MutationObserver(() => { let t = msg.textContent, c = t; for (const id of ids) c = c.split(id).join(this.names(id)); if (c !== t) msg.textContent = c; }); this.mo.observe(msg, { childList: true, characterData: true, subtree: true }); }
     this.sfx?.play('click');
     return { ok: true, game };
   }
@@ -148,7 +145,6 @@ export class Life {
     this.paid = null; this.close(); return got;
   }
   close() {
-    this.mo?.disconnect(); this.mo = null;
     if (this.panel) { this.panel.destroy?.(); this.panel = null; }
     if (this.game && this.game.result().status === 'playing') { this.game.abort(); for (const id of this.paid || []) this.bag.add(id, 1); }
     this.paid = null;

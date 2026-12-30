@@ -20,6 +20,8 @@ MG_DIR = os.environ.get("F085_MINIGAMES")
 
 
 class Handler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".mjs": "text/javascript"}  # Windows 的預設是 text/plain，瀏覽器不收
+
     def log_message(self, *a):
         pass
 
@@ -55,11 +57,13 @@ SHOTS = [
 ]
 
 
-def wait_ready(page, url=None):
-    """等遊戲設 __f085.ready；冷啟動給 90 秒，逾時重新載入再等一次。"""
+def wait_ready(page, url=None, entrance=False):
+    """entrance：首領的進場特寫照常播；預設當作看過，不擋住其他檢查。等遊戲設 __f085.ready；冷啟動給 90 秒，逾時重新載入再等一次。"""
     for attempt in (0, 1):
         try:
             page.wait_for_function("window.__f085 && window.__f085.ready", timeout=90000)
+            if not entrance:
+                page.evaluate("__f085.entrance.known()")
             return
         except Exception:
             if attempt:
@@ -123,10 +127,11 @@ def phase3(page, out):
     assert ev("Math.hypot(__hm.x - __f085.state.x, __hm.y - __f085.state.y) < 3"), "target drifted out of range"
     ev("window.__fl = 0; (function w() { if (window.__hm.flash > 0) window.__fl = 1; if (!window.__fl) requestAnimationFrame(w); })()")
     page.keyboard.press("KeyJ")
-    wait_game(page, 1.5, "window.__fl === 1 && __hm.hp < __hm.max && !!(__hm.flashMats && __hm.flashMats.length)")
-    fb = ev("[!!(__hm.flashMats && __hm.flashMats.length), window.__fl === 1, __hm.hp < __hm.max]")
+    wait_game(page, 1.5, "window.__fl === 1 && __hm.hp < __hm.max && !!(__hm.white && __hm.white.materials.length)")
+    fb = ev("[!!(__hm.white && __hm.white.materials.length), window.__fl === 1, __hm.hp < __hm.max]")
     assert all(fb), f"no hit feedback {fb}"
-    for _ in range(16):
+    for _ in range(40):  # 一般魔物改為約十下倒（原本五、六下），每一下還會被打退一點：給足時間，離遠了就走回去
+        ev("(() => { const f = __f085, o = window.__hm; if (Math.hypot(o.x - f.state.x, o.y - f.state.y) > 2.6) { f.place(o.x, o.y - 2.2, 0); f.state.camYaw = 0; } })()")
         page.keyboard.press("KeyJ"); wait_game(page, 0.25, f"__f085.fight.kills > {k0}")
         if ev("__f085.fight.kills") > k0:
             break
@@ -234,6 +239,13 @@ def main():
         assert page.evaluate("__f085.boss.hidden.R && __f085.fight.tri.sealed"), "right head not broken/sealed"
         if out:
             page.screenshot(path=str(out / "15-hall-boss-righthead-off.png"))
+        # 斷過的頭長回來要看得見（三顆都量骨頭的大小，時間用遊戲自己的步進）
+        sizes = page.evaluate("""() => { const b = __f085.boss, off = Object.keys(b.hidden).filter((k) => b.hidden[k]), out = {};
+          for (const k of ['L', 'M', 'R']) { b.setHead(k, false); b.update(1 / 60, b.x, b.y - 20, __f085.camera.position); b.setHead(k, true); }
+          for (let i = 0; i < 300; i++) b.update(1 / 60, b.x, b.y - 20, __f085.camera.position);
+          for (const k of ['L', 'M', 'R']) out[k] = b.head[k].scale.x;
+          for (const k of off) b.setHead(k, false); return out; }""")
+        assert all(abs(v - 1) < 0.01 for v in sizes.values()), f"regrown heads are not shown {sizes}"
         page.evaluate("__f085.travel('nidrat')")
         page.wait_for_timeout(600)
         assert not page.evaluate("__f085.fight.tri.engaged || __f085.boss.hidden.R"), "boss not reset after leaving"
@@ -280,8 +292,9 @@ def main():
         if out:
             page.screenshot(path=str(out / "25-journal.png"))
         page.locator('#journal .jtabs button[data-tab="codex"]').click(); page.wait_for_timeout(150)
-        cx = page.evaluate("[document.querySelectorAll('#journal ul.codex li').length, document.querySelectorAll('#journal ul.codex li:not(.locked)').length]")
-        assert cx[1] >= 3 and cx[0] - cx[1] == 8, f"codex entries {cx}"
+        assert page.locator("#journal ul.codex li").first.get_attribute("data-codex"), "codex must open on a discovered entry"
+        cx = page.evaluate("""[...document.querySelectorAll('#journal .cxchips button')].map((b) => b.dataset.jump).map((k) => { document.querySelector(`#journal [data-jump=${k}]`).click(); return [document.querySelectorAll('#journal ul.codex li').length, document.querySelectorAll('#journal ul.codex li:not(.locked)').length]; })""")
+        assert len(cx) == 8 and sum(c[1] for c in cx) >= 3 and all(c[0] - c[1] <= 1 for c in cx), f"codex entries {cx}"
         jump = page.evaluate("(() => { const b = document.querySelector('#journal .cxchips button[data-jump=\"goods\"]'); b.click(); const h = document.getElementById('cx-goods').getBoundingClientRect(), l = document.getElementById('journal').getBoundingClientRect(); return [h.top - l.top, l.bottom - h.bottom]; })()")
         assert jump[0] >= 0 and jump[1] >= 0, f"codex chip did not bring heading into view {jump}"
         if out:
@@ -304,7 +317,7 @@ def main():
               s.skip(); await raf(); out.after = f.pose; return out; }})()""")
             assert r["near"] == fid and r["open"] and r["pose"] == "Talk" and r["who"], f"local {fid} not talkable {r}"
             assert r["pic"] and f"/portraits/{fid}_" in r["pic"], f"portrait missing for {fid} {r}"
-            assert r["after"] == ("Walk" if fid == "child" else "Idle"), f"local {fid} pose after talk {r}"
+            assert r["after"] == "Idle", f"local {fid} pose after talk {r}"
         # 商販：聊完開店；點購買扣 Col、進背包、換台詞；關店後收到告別句
         r = page.evaluate("""(() => { const f = __f085, u = f.shopUI, open = u.open, c0 = f.wallet.col(), n0 = f.bag.count('f085_vendor_salt');
           document.querySelector('#shoplist li[data-buy="f085_vendor_salt"] button').click();

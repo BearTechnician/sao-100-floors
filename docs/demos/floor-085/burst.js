@@ -22,9 +22,16 @@ export const TURNS = [0.6, -0.6, 1.1, -1.1, 0.2, 1.7, -1.7];
 /** free(角度) 回傳該角度是否看得到臉；都不行時用第一個 */
 export const pickTurn = (free) => TURNS.find(free) ?? TURNS[0];
 
-export function createHeroBurst({ fight, hero, foes, boss, state, collider, heightAt, canvas = null, overlay = createBurstOverlay({ zIndex: 0, foot: true, hide: 'body>:not(#stage)' }), calm = prefersReducedMotion() }) {
+/** 特寫與閃光的畫面層，疊在畫布上、介面下，和第 24 層相同；特寫期間收起介面 */
+function createFloorOverlay(canvas) {
+  const overlay = createBurstOverlay({ zIndex: 0, foot: true, hide: 'body>:not(#stage)' });
+  canvas?.after(overlay.root);
+  return overlay;
+}
+
+/** chief 是守層首領的進場特寫（entrance.js），和大招用同一個畫面層，兩者不會同時播 */
+export function createHeroBurst({ fight, hero, foes, boss, state, collider, heightAt, canvas = null, chief = null, overlay = createFloorOverlay(canvas), calm = prefersReducedMotion() }) {
   const reading = (s) => { const [r] = notes[s.move] ?? []; return r && r !== '—' ? r : ''; };
-  canvas?.after(overlay.root); // 疊在畫布上、介面下，和第 24 層相同
   const cinema = createCinema({ calm, reading, ...FINAL }), ever = new Set(), seen = new Set();
   const own = { skill: fight.skill.bind(fight), swing: fight.resolveSwing.bind(fight) };
   let owed = 0, peace = PEACE, turn = 0, casting = false, who = null, first = false;
@@ -75,8 +82,9 @@ export function createHeroBurst({ fight, hero, foes, boss, state, collider, heig
         if (cinema.step()) { casting = own.skill(KIND); if (!casting) cinema.end(); }
       }
       if (casting && fight.swing?.kind !== KIND) { casting = false; cinema.end(); }
-      overlay.render(paused ? null : cinema.view());
     },
+    /** 每幀畫面；paused 時收起 */
+    draw(paused = false) { overlay.render(paused ? null : chief?.view() ?? cinema.view()); },
     /** 特寫鏡頭：站在主角正面偏一側，慢慢靠近；看的點比臉略低，臉在畫面中央偏上、招式名在下。feet 是腳底高度 */
     aim(camera, feet) {
       const chin = feet + CHIN[hero.id], [x, y] = at(turn, far(cinema.view()?.share ?? 0));

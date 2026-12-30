@@ -13,6 +13,12 @@ export const DEFAULTS = {
   alongEnd: 0.93,   // stop the tube just before the hero
   fadeIn: 0.15,     // seconds to turn the effect on
   fadeOut: 0.35,    // seconds to turn it off
+  second: false,    // also clear the way to a second target (a boss): the free tube widens toward it, and whatever stands nearer to the
+                    // camera than the hero goes. Only while a target is given. Costs a few more shader operations
+  secondBase: 0.3,  // its radius at the camera
+  secondGrow: 4,    // extra radius at the target
+  secondSoft: 0.3,
+  secondFront: 1.2, // whole again from this share of the way to the hero's depth on, gone below 0.85 of it
   above: null,      // only parts at least this high over the hero's feet dissolve (keeps the floor of a merged room); null: all
 };
 
@@ -54,6 +60,17 @@ const glsl = n => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 export function createSeeThrough(options = {}) {
   const o = { ...DEFAULTS, ...options };
   const sightHero = { value: { x: 0, y: -1000, z: 0 } }, sightStrength = { value: 1 };
+  const sightFoe = { value: { x: 0, y: -1000, z: 0 } }, sightFoeStrength = { value: 0 };
+  const other = o.second ? `
+  if (vThin > .5 && sightFoeStrength > 0.) {
+    vec3 way = sightFoe-cameraPosition, off = vSight-cameraPosition;
+    float along = dot(off,way)/max(dot(way,way),1e-6), tube = ${glsl(o.secondBase)}+${glsl(o.secondGrow)}*along;
+    vec3 near = sightHero-cameraPosition;
+    float kept = smoothstep(${glsl(o.secondFront * 0.85)},${glsl(o.secondFront)},dot(off,near)/max(dot(near,near),1e-6));
+    if (along > 0. && along < .9) kept = min(kept,smoothstep(tube*${glsl(1 - o.secondSoft)},tube*${glsl(1 + o.secondSoft)},length(off-way*along)));
+    kept = 1.-(1.-kept)*sightFoeStrength;
+    if (kept < fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*.996+.004) discard;
+  }` : '';
   const place = `
   #include <fog_vertex>
   vec4 sightAt = vec4(transformed,1.);
@@ -77,7 +94,7 @@ export function createSeeThrough(options = {}) {
     kept = 1.-(1.-kept)*sightStrength;
     // Threshold spans [.004,1): fully kept pixels never drop, fully gone ones always do.
     if (kept < fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*.996+.004) discard;
-  }`;
+  }${other}`;
   const tag = `see-through ${JSON.stringify(o)}`;
 
   // Opt in one material. With marked=true only vertices whose `thin` attribute is 1 dissolve.
@@ -90,9 +107,10 @@ export function createSeeThrough(options = {}) {
       if (before) before.call(material, shader, renderer);
       shader.uniforms.sightHero = sightHero;
       shader.uniforms.sightStrength = sightStrength;
+      if (o.second) { shader.uniforms.sightFoe = sightFoe; shader.uniforms.sightFoeStrength = sightFoeStrength; }
       shader.vertexShader = `${marked ? 'attribute float thin;\n' : ''}varying vec3 vSight; varying float vThin;\n`
         + shader.vertexShader.replace('#include <fog_vertex>', `${place}\nvThin = ${marked ? 'thin' : '1.'};`);
-      shader.fragmentShader = 'uniform vec3 sightHero; uniform float sightStrength; varying vec3 vSight; varying float vThin;\n'
+      shader.fragmentShader = `${o.second ? 'uniform vec3 sightFoe; uniform float sightFoeStrength; ' : ''}uniform vec3 sightHero; uniform float sightStrength; varying vec3 vSight; varying float vThin;\n`
         + shader.fragmentShader.replace('#include <clipping_planes_fragment>', dissolve);
     };
     material.customProgramCacheKey = () => `${tag} ${marked} ${own ?? (key ? key.call(material) : '')}`;
@@ -125,13 +143,15 @@ export function createSeeThrough(options = {}) {
     return material;
   }
 
-  // Each frame: hero feet position; `on` false (cutscene, menu) fades the effect out.
-  function update(hero, dt = 0, on = true) {
+  // Each frame: hero feet position; `on` false (cutscene, menu) fades the effect out. foe: point to keep in sight as well, or null.
+  function update(hero, dt = 0, on = true, foe = null) {
+    if (foe) { sightFoe.value.x = foe.x; sightFoe.value.y = foe.y; sightFoe.value.z = foe.z; }
+    sightFoeStrength.value = easeStrength(sightFoeStrength.value, on && !!foe, dt, o);
     sightHero.value.x = hero.x; sightHero.value.y = hero.y + o.heroLift; sightHero.value.z = hero.z;
     sightStrength.value = easeStrength(sightStrength.value, on, dt, o);
   }
 
-  return { patch, patchFigure, update, options: o, uniforms: { sightHero, sightStrength },
+  return { patch, patchFigure, update, options: o, uniforms: { sightHero, sightStrength, sightFoe, sightFoeStrength },
     kept: (camera, point) => keptAt(camera, sightHero.value, point, o, sightStrength.value) };
 }
 

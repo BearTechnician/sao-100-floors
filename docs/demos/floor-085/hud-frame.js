@@ -6,7 +6,9 @@ import { createHudFrame } from '../../shared/status-hud/frame.js';
 import { createStatusHud } from '../../shared/status-hud/status-hud.js';
 import { createMenuFrame } from '../../shared/status-hud/menu-frame.js';
 import { byDevice } from '../../shared/status-hud/keys.js';
-import { PLAYER, FOE_STATS, SKILLS, PLAYER_LEVEL, growthAt } from './combat.js';
+import { ELITE, FIELD } from '../../shared/elite/elite.js';
+import { statsOf } from './elites.js';
+import { PLAYER, SKILLS, PLAYER_LEVEL, growthAt } from './combat.js';
 import { POTIONS } from './potions.js';
 
 // 技能鍵：K、L 兩個劍技，按住 Q 格擋；本層沒有突進鍵。
@@ -99,10 +101,10 @@ export function attachFrame(act, { fight, story, hud, state, hero, journal, bag,
         if (f.st === 'dead' || !f.g.visible) continue;
         const d = Math.hypot(f.x - state.x, f.y - state.y);
         if (f.st !== 'idle' || d < 9) near = near || d < 24;
-        if (f.st === 'idle') continue;
-        fight.screen(v.copy(f.g.position).setY(f.g.position.y + 2.6), out);
+        if (f.st === 'idle' && !(f.elite && d < FIELD.notice)) continue; // 菁英走近就看得到名牌
+        fight.screen(v.copy(f.g.position).setY(f.g.position.y + 2.6 * f.size), out);
         if (!out.ok) continue;
-        foes.push({ id: f.id ?? f.g.id, name: FOE_STATS[f.kind]?.name ?? f.kind, level: PLAYER_LEVEL, share: f.hp / f.max, named: true, x: out.x / innerWidth, y: out.y / innerHeight });
+        foes.push({ id: f.id ?? f.g.id, name: statsOf(f).name, level: PLAYER_LEVEL, share: f.hp / f.max, named: true, x: out.x / innerWidth, y: out.y / innerHeight });
       }
       const ready = near || (fight.tri.engaged && !fight.tri.dead);
       const names = { arc: hero?.skillName('arc') ?? SKILLS.arc.name, leap: hero?.skillName('leap') ?? SKILLS.leap.name };
@@ -120,10 +122,11 @@ export function attachFrame(act, { fight, story, hud, state, hero, journal, bag,
       status.render({
         place: hud.lastZone ?? '尼德拉特', objective: step?.goal, message: step?.where, ready: true, hints: hints(names),
         hp: { now: Math.max(0, Math.round(pc.hp)), max: PLAYER.hp },
-        growth: growthAt(fight.exp),
+        growth: growthAt(fight.exp), effects: pc.fx.view(),
         quick, wallet: wallet.col(),
         combat: { foes, ready },
       });
+      for (const n of ui.nodes.status.foes.children) n.classList.toggle('elite', n.textContent.endsWith(ELITE.suffix)); // 菁英的名字用金色大字
       menu();
     },
   };

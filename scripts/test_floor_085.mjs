@@ -200,7 +200,7 @@ await test('早按的攻擊與閃避會在能動時補出一次；太早的閃�
   k = make(); k.tap('dodge'); step(k.p, k.e, 0.6); assert.equal(k.tap('dodge'), ''); step(k.p, k.e, 0.15); assert.equal(k.done.length, 0, '冷卻沒有縮短');
   step(k.p, k.e, 0.1); assert.deepEqual(k.done, ['dodge']); step(k.p, k.e, 2); assert.equal(k.done.length, 1, '只補一次');
   k = make(); k.tap('dodge'); step(k.p, k.e, 0.8 - EARLY - 0.1); assert.equal(k.tap('dodge'), '閃避冷卻中'); step(k.p, k.e, 1); assert.equal(k.done.length, 0);
-  k = make(); k.p.status.stun = 1; assert.equal(k.tap('attack'), '暈眩中，無法行動'); step(k.p, k.e, 2); assert.equal(k.done.length, 0);
+  k = make(); k.p.fx.apply('stun'); assert.equal(k.tap('attack'), '暈眩中，無法行動'); step(k.p, k.e, 2); assert.equal(k.done.length, 0);
   k = make(); k.tap('attack'); step(k.p, k.e, 0.2); k.tap('attack'); k.p.hurt(9999); step(k.p, k.e, 1); assert.equal(k.done.length, 0, '倒下就作廢');
 });
 await test('格擋三成傷害且免異常；0.35 秒內起防或 0.2 秒內出刀為彈開；翻滾全程無敵', () => {
@@ -236,8 +236,8 @@ await test('異常：出血與中毒持續扣血、緩速與孢子降速、暈�
   const p = new PlayerCombat();
   p.incoming({ dmg: 0, status: 'bleed' }); p.tick(1);
   assert.ok(Math.abs(p.hp - (PLAYER.hp - STATUS.bleed.dps)) < 1e-6);
-  p.status.slow = 2; p.status.spore = 2; assert.ok(Math.abs(p.speedMul() - STATUS.slow.mul * STATUS.spore.mul) < 1e-9);
-  p.status.stun = 1; assert.ok(!p.canAct()); assert.equal(p.attack(), null);
+  p.fx.apply('slow'); p.fx.apply('spore'); assert.ok(Math.abs(p.speedMul() - STATUS.slow.mul * STATUS.spore.mul) < 1e-9);
+  p.fx.apply('stun'); assert.ok(!p.canAct()); assert.equal(p.attack(), null);
   p.incoming({ dmg: 99999 }); assert.ok(p.dead); p.reset(); assert.ok(!p.dead && p.hp === PLAYER.hp);
 });
 await test('魔物：毒蟹正面格擋、側背弱點；樹人慢而重、蕈菇範圍附加中毒與孢子', () => {
@@ -245,7 +245,7 @@ await test('魔物：毒蟹正面格擋、側背弱點；樹人慢而重、蕈�
   assert.equal(foeDamageMul('crab', Math.PI / 2), 1.5);
   assert.equal(foeDamageMul('crab', Math.PI), 1.5);
   assert.equal(foeDamageMul('crab', 0.2, true), 1, '出招中正面不擋');
-  assert.equal(foeDamageMul('treefolk', 0), 1);
+  assert.equal(foeDamageMul('treefolk', 0), 1); assert.equal(FOE_STATS.treefolk.exp, FOE_STATS.crab.exp, '樹人的經驗和蟹一樣多');
   const { treefolk: t, mushroom: m, crab: c } = FOE_STATS;
   assert.ok(t.atk > c.atk && t.atk > m.atk && t.tele > c.tele && t.chase < c.chase && !t.stagger);
   assert.ok(m.aoe && m.status.includes('poison') && m.status.includes('spore'));
@@ -398,7 +398,7 @@ await test('任務日誌：主線與已接支線列出步驟；進行中排前�
 });
 await test('音效：地面種類對應區域與涉水', () => {
   assert.equal(stepSurface('nidrat', false), 'step-stone'); assert.equal(stepSurface('shroud', false), 'step-grass');
-  assert.equal(stepSurface('lake', true), 'step-water'); assert.equal(SFX_KINDS.length, 9);
+  assert.equal(stepSurface('lake', true), 'step-water'); assert.equal(SFX_KINDS.length, 10); // 多了土路的腳步 step-mud
 });
 await test('NPC：第 85 層專屬模型與手機低模都在，單檔 ≤ 3MB，不再借第 24 層村民', async () => {
   const { NPCS, FOLK } = await import('../docs/demos/floor-085/quest.js');
@@ -449,7 +449,8 @@ await test('掉落：四種掉落表皆有稀有度與說明；擲骰依機率�
   const boss = rollDrops('boss', () => 0.5); assert.deepEqual(boss.map((d) => d.item), ['trihead_scale', 'clearflow_crystal']); assert.equal(boss[0].n, 3);
   let seq = 0; const lcg = () => (seq = (seq * 1103515245 + 12345) % 2147483648) / 2147483648; let rare = 0, common = 0;
   for (let i = 0; i < 4000; i++) for (const d of rollDrops('mushroom', lcg)) { if (d.item === 'glade_gold') rare++; if (d.item === 'frenzy_spore') common++; }
-  assert.ok(rare > 120 && rare < 300 && common > 2800 && common < 3200, `rare ${rare} common ${common}`);
+  // 掉落表寫幾成就掉幾成（誤差 3 個百分點內）；蕈菇打得比原本久，機率與份數照體力的比例放大
+  const p = Object.fromEntries(DROPS.mushroom); assert.ok(Math.abs(rare / 4000 - p.glade_gold) < 0.03 && Math.abs(common / 4000 - p.frenzy_spore) < 0.03, `rare ${rare} common ${common}`);
   const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
   const bag = createBag(store); assert.ok(bag.add('wet_leaf', 2)); assert.ok(bag.add('clearflow_crystal')); assert.ok(!bag.add('nope')); assert.ok(!bag.add('wet_leaf', 0));
   assert.equal(createBag(store).count('wet_leaf'), 2, '讀檔保留'); assert.equal(bag.list()[0].id, 'clearflow_crystal', '稀有度高者在前');
@@ -497,8 +498,13 @@ await test('圖鑑：4 魔物、9 區域、12 物品對應遊戲資料；首次�
   const q = new Quest(store); assert.ok(!q.unlocked('monsters', 'crab'));
   assert.ok(q.unlock('monsters', 'crab')); assert.ok(!q.unlock('monsters', 'crab'), '只解鎖一次'); q.unlock('zones', 'lake'); q.unlock('drops', 'wet_leaf');
   const q2 = new Quest(store); assert.ok(q2.unlocked('monsters', 'crab') && q2.unlocked('zones', 'lake') && q2.unlocked('drops', 'wet_leaf'), '讀檔保留');
-  const html = codexHTML((k, id) => q2.unlocked(k, id));
-  assert.ok(html.includes('毒蟹') && !html.includes('霧樹人</b>')); assert.equal((html.match(/class="locked"/g) || []).length, 8, '每類一列尚未發現'); assert.ok(html.includes('尚未發現 5 項') && html.includes('尚未發現 8 項') && !html.includes('???'));
+  const page = (want, has = (k, id) => q2.unlocked(k, id)) => codexHTML(has, undefined, want), html = page(), shown = (h) => /id="cx-(\w+)"/.exec(h)[1];
+  assert.ok(html.includes('毒蟹') && !html.includes('霧樹人</b>')); assert.ok(html.includes('尚未發現 5 項') && page('zones').includes('尚未發現 8 項') && !html.includes('???'));
+  for (const k of Object.keys(CODEX)) assert.equal((page(k).match(/class="locked"/g) || []).length, 1, '每類一列尚未發現');
+  // 打開時就看得到第一個發現的東西，不是一片空白；選過的那一類優先
+  const only = (kind, id) => (k, e) => k === kind && e === id;
+  assert.equal(shown(html), 'monsters'); assert.equal(shown(page(undefined, only('zones', 'nidrat'))), 'zones'); assert.equal(shown(page('fish')), 'fish'); assert.equal(shown(page('nope')), 'monsters'); assert.equal(shown(page(undefined, () => false)), 'monsters');
+  assert.equal((page('fish').match(/aria-pressed="true"/g) || []).length, 1); assert.match(page('fish'), /data-jump="fish" aria-pressed="true"/);
   assert.equal((html.match(/data-jump=/g) || []).length, 8);
   assert.ok(html.includes('1 / 6'));
   const bad = parseSave(JSON.stringify({ v: SAVE_VERSION, codex: { monsters: { crab: true, 'x<y': true, mushroom: 1 }, zones: [1] } }));
@@ -569,12 +575,12 @@ await test('生活與商品圖鑑：41 項涵蓋全部生活物品與商品；�
   const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
   const q = new Quest(store);
   assert.equal(q.unlocked('fish', 'f085_fish_01'), false);
-  assert.ok(!cxHTML((k, id) => q.unlocked(k, id)).includes('fish:f085_fish_01'));
+  assert.ok(!cxHTML((k, id) => q.unlocked(k, id), undefined, 'fish').includes('fish:f085_fish_01'));
   assert.equal(q.unlock('fish', 'f085_fish_01'), true); assert.equal(q.unlock('fish', 'f085_fish_01'), false);
   q.unlock('goods', 'f085_vendor_dew');
   const q2 = new Quest(store); assert.ok(q2.unlocked('fish', 'f085_fish_01') && q2.unlocked('goods', 'f085_vendor_dew'));
-  const html = cxHTML((k, id) => q2.unlocked(k, id), (id) => `src="./icons/${id}.webp"`);
-  assert.match(html, /<h3 id="cx-fish">魚<small>1 \/ 9<\/small>/); assert.match(html, /<h3 id="cx-goods">商品<small>1 \/ 10<\/small>/); assert.match(html, /src="\.\/icons\/f085_fish_01\.webp"/);
+  const page = (kind) => cxHTML((k, id) => q2.unlocked(k, id), (id) => `src="./icons/${id}.webp"`, kind), html = page('fish');
+  assert.match(html, /<h3 id="cx-fish">魚<small>1 \/ 9<\/small>/); assert.match(page('goods'), /<h3 id="cx-goods">商品<small>1 \/ 10<\/small>/); assert.match(html, /src="\.\/icons\/f085_fish_01\.webp"/);
 });
 const memStore = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 await test('藥水：1,000→1,300（12 秒）、共用 30 秒冷卻、用不了時不扣不進冷卻、倒下停止回復、手機鍵先晨露', () => {
