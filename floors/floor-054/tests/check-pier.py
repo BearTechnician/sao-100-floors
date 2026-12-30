@@ -1,4 +1,4 @@
-# MIT · ai_assisted: true · human_reviewed: false
+# MIT · ai_assisted: true · human_reviewed: true
 """Run the actual pier component on two fresh Chromium tabs, without a scene.
 Uses Python Playwright and a local Chromium executable. No player save is touched.
 """
