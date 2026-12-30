@@ -6,6 +6,7 @@ import { box, terrain, shore, pool, reeds, litter, pieces, arms, boat, lanterns,
 import { markThin, seeThrough } from './see-through.js';
 import { leafPaint } from './shade-lift.js';
 import { distant, shadowIndex } from './fewer.js';
+import { later } from './files.js';
 
 const moonlit = new T.Color(), load = 400, release = 450, centre = {x:-16,z:-1461}, grid = .5;
 // Metres at which a group of reed changes to its light model (every blade, with fewer bends), its middle and its far one. In the thick of the belt
@@ -516,7 +517,7 @@ function build(kit) {
 }
 
 export function makeReed(scene) {
-  let state = 'away', shown = null, waiting = null, kit = null;
+  let state = 'away', shown = null, waiting = null, kit = null, kept = false;
   async function fetchKit() {
     const { getSmartGltfLoader } = await import('../floor-001/glb-rig-loader.js');
     kit = (await getSmartGltfLoader().loadAsync('./reed.glb')).scene;
@@ -528,7 +529,7 @@ export function makeReed(scene) {
     if (state === 'here') return Promise.resolve();
     if (state !== 'loading') {
       state = 'loading';
-      waiting = fetchKit().catch(error => { state = 'failed'; throw error; });
+      waiting = fetchKit().catch(error => { state = 'failed'; later(() => { if (state === 'failed') state = 'away'; }); throw error; });
     }
     return waiting;
   }
@@ -545,14 +546,21 @@ export function makeReed(scene) {
     state = 'away';
   }
   return {
+    get loaded() { return state === 'here'; },
     // For quick travel: settles when the ground can be shown.
-    prepare:id => id === field.id ? prepare() : null,
+    prepare(id) {
+      if (id !== field.id) return null;
+      kept = true;
+      return prepare();
+    },
     // `lamp` is the one light that all lanterns of the floor share.
     update(player, eye, {level,time,hours,evening,wind,wet,fog,sun,lamp}) {
       const away = Math.hypot(player.x-centre.x,player.z-centre.z);
       if (state === 'away' && away < load) prepare().catch(error => console.error('蘆葦淺灘載入失敗',error));
+      // A trip asks for the ground while the player is still far away; it is kept until he has arrived.
+      if (away < load) kept = false;
       if (state !== 'here') return;
-      if (away > release) { leave(); return; }
+      if (away > release && !kept) { leave(); return; }
       uniforms.reedTime.value = time;
       uniforms.reedWind.value = wind;
       uniforms.reedWet.value = wet;

@@ -7,6 +7,7 @@ import { field, scenery, climbers, barriers, mirrors, bedArea, bedDepth, fromStr
 import { seeThrough } from './see-through.js';
 import { distant, shadowIndex } from './fewer.js';
 import { onlySeen } from './only-seen.js';
+import { later } from './files.js';
 
 const loadAt = 400, dropAt = 450;   // metres
 const [cx,cy] = field.center;
@@ -307,7 +308,7 @@ export function createSunken(scene, sun = null) {
   const uniforms = {uTime:{value:0},uWind:{value:6},uWet:{value:0},uDay:{value:1},uLamps:{value:lanterns.map(([x,y,h]) => new T.Vector3(x,h,-y))}};
   const barrier = barrierMesh();
   scene.add(barrier);
-  let town = null, loading = null, phone = false, before = false;
+  let town = null, loading = null, phone = false, before = false, kept = false;
 
   async function load() {
     const simple = phone, old = before, model = (await getSmartGltfLoader().loadAsync(simple ? './sunken_low.glb' : './sunken.glb')).scene, kit = {};
@@ -375,9 +376,12 @@ export function createSunken(scene, sun = null) {
     for (const resource of town.resources) resource.dispose();
     town = null;
   }
+  let resting = false; // after a failure the next try of its own accord waits half a minute; a trip tries at once
   // For a trip to `id`: settles when the place can be shown.
   function prepare(id = field.id) {
-    if (town || id !== field.id) return null;
+    if (id !== field.id) return null;
+    kept = true;
+    if (town) return null;
     loading ??= load().then(made => {
       town = made;
       scene.add(town.group);
@@ -396,9 +400,11 @@ export function createSunken(scene, sun = null) {
     update(player, level, {time,wind,wet,day}) {
       const away = Math.hypot(player.x-cx,player.z+cy);
       phone = level !== 'laptop';
-      if (!town && !loading && away < loadAt) prepare().catch(error => console.error('沉沒舊城載入失敗',error));
+      if (!town && !loading && !resting && away < loadAt) prepare().catch(error => { console.error('沉沒舊城載入失敗',error); resting = true; later(() => { resting = false; }); });
+      // A trip asks for the place while the player is still far away; it is kept until he has arrived.
+      if (away < loadAt) kept = false;
       if (!town) return;
-      if (away > dropAt || town.simple !== phone || town.old !== before) return drop();
+      if (away > dropAt && !kept || town.simple !== phone || town.old !== before) return drop();
       uniforms.uTime.value = time;
       uniforms.uWind.value = wind;
       uniforms.uWet.value = wet;

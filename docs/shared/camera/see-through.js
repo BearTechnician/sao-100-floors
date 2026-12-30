@@ -40,6 +40,15 @@ export function easeStrength(current, on, dt, o = DEFAULTS) {
   return on ? Math.min(1, current + step) : Math.max(0, current - step);
 }
 
+// For people who walk about: a whole figure thins out as it comes close to the camera, instead of a hole in a body. Metres.
+export const FIGURE = { tall: 1.8, gone: 0.9, whole: 1.9 };
+
+// How much of a figure standing at `root` (its feet) stays visible. Same formula as the shader.
+export function figureKept(camera, root, o = FIGURE, strength = 1) {
+  const up = Math.max(0, camera.y - root.y - o.tall, root.y - camera.y);
+  return 1 - (1 - smooth(o.gone, o.whole, Math.hypot(camera.x - root.x, up, camera.z - root.z))) * strength;
+}
+
 const glsl = n => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 
 export function createSeeThrough(options = {}) {
@@ -91,13 +100,38 @@ export function createSeeThrough(options = {}) {
     return material;
   }
 
+  // Opt in the material of a walking figure (skinned or instanced), whose own origin lies at its feet.
+  function patchFigure(material, f = FIGURE) {
+    const before = material.onBeforeCompile, key = material.customProgramCacheKey;
+    const own = key && !Object.hasOwn(material, 'customProgramCacheKey') ? key.call(material) : null;
+    material.onBeforeCompile = (shader, renderer) => {
+      if (before) before.call(material, shader, renderer);
+      shader.uniforms.sightStrength = sightStrength;
+      shader.vertexShader = 'uniform float sightStrength;\nvarying float vFigure;\n' + shader.vertexShader.replace('#include <fog_vertex>', `
+  #include <fog_vertex>
+  vec4 figureRoot = vec4(0.,0.,0.,1.);
+  #ifdef USE_INSTANCING
+    figureRoot = instanceMatrix*figureRoot;
+  #endif
+  vec3 figureGap = cameraPosition-(modelMatrix*figureRoot).xyz;
+  figureGap.y = max(0.,max(figureGap.y-${glsl(f.tall)},-figureGap.y));
+  vFigure = 1.-(1.-smoothstep(${glsl(f.gone)},${glsl(f.whole)},length(figureGap)))*sightStrength;`);
+      shader.fragmentShader = 'varying float vFigure;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
+  #include <clipping_planes_fragment>
+  if (vFigure < fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*.996+.004) discard;`);
+    };
+    material.customProgramCacheKey = () => `see-through figure ${JSON.stringify(f)} ${own ?? (key ? key.call(material) : '')}`;
+    material.needsUpdate = true;
+    return material;
+  }
+
   // Each frame: hero feet position; `on` false (cutscene, menu) fades the effect out.
   function update(hero, dt = 0, on = true) {
     sightHero.value.x = hero.x; sightHero.value.y = hero.y + o.heroLift; sightHero.value.z = hero.z;
     sightStrength.value = easeStrength(sightStrength.value, on, dt, o);
   }
 
-  return { patch, update, options: o, uniforms: { sightHero, sightStrength },
+  return { patch, patchFigure, update, options: o, uniforms: { sightHero, sightStrength },
     kept: (camera, point) => keptAt(camera, sightHero.value, point, o, sightStrength.value) };
 }
 

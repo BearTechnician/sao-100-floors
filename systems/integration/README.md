@@ -40,7 +40,7 @@ status: integration_guide
 |S18|任務或生活技能的解謎小遊戲（1A2B、燈陣、順序記憶、時機條、撬鎖）|可用|docs/shared/puzzles/README.md docs/shared/puzzles/puzzles.js#createPuzzle,loadPuzzle,createBullsCows,createLightsOut,createSequence,createTimingBar,createLockpick,LOCK_TIERS,qualityOf docs/shared/puzzles/puzzle-panel.js#mountPuzzlePanel|
 |S19|NPC 商店買賣、庫存補貨、報價與收購|可用|docs/shared/shop/README.md docs/shared/shop/shop.js#createShop,DEFAULT_SELL_RATIO|
 |S20|鍛造配方、裝備實例、強化、耐久與修理|可用|docs/shared/forge/README.md docs/shared/forge/forge.js#createForge,FORGE_VERSION|
-|S21|第三人稱鏡頭不穿牆、不穿進 Boss，擋住英雄的物件變透|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor docs/shared/camera/see-through.js#createSeeThrough,markThin,keptAt,easeStrength|
+|S21|第三人稱鏡頭不穿牆、不穿進 Boss，擋住英雄的物件變透|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor docs/shared/camera/see-through.js#createSeeThrough,markThin,keptAt,easeStrength,figureKept|
 |S22|Demo 驗收：固定機位截圖、每視角三角面與繪製次數上限、手機觸控視窗|可用|docs/shared/acceptance/README.md docs/shared/acceptance/example.json docs/shared/acceptance/probe.js scripts/demo_acceptance.py|
 |S23|模型面數過高、要做遠距或手機版模型|可用|scripts/reduce_glb/README.md scripts/reduce_glb/reduce_glb.py scripts/reduce_glb/batch.py scripts/reduce_glb/glbtools.py scripts/reduce_glb/compare_views.py scripts/reduce_glb/test_reduce_glb.py|
 |S24|採集與製作的小遊戲（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲、伐木）|可用|docs/shared/minigames/README.md docs/shared/minigames/index.js#createMinigame docs/shared/minigames/core.js#grantToInventory,craftWithOutcome docs/shared/minigames/fishing.js#createFishing docs/shared/minigames/herbs.js#createHerbGathering docs/shared/minigames/alchemy.js#createBrew docs/shared/minigames/mining.js#createMining docs/shared/minigames/smithing.js#createSmithing,smithingBonus docs/shared/minigames/cooking.js#createCooking docs/shared/minigames/bugs.js#createBugCatching docs/shared/minigames/woodcutting.js#createWoodcutting docs/shared/minigames/panel.js#mountMinigamePanel docs/shared/minigames/scenes.js#createScenes docs/shared/minigames/sfx.js#createMinigameSfx docs/shared/minigames/sample-data.js#FISH,ORES,SMITH_RECIPES,DISHES,HERBS,BREWS,BUGS,TREES docs/shared/minigames/tests/helpers.mjs#run|
@@ -65,6 +65,8 @@ status: integration_guide
 |S44|單層大檔超過 15 MiB、要把模型貼圖音檔放到主倉外、重複下載大檔、找不到現成素材或不知道誰在用|可用|docs/shared/assets/README.md docs/shared/assets/NAMING.md docs/shared/assets/MAINTENANCE.md docs/shared/assets/assets.js#createAssets,clearAssetCache,manifestProblems,mirrorUrl,rateLimitSeconds,ASSET_BASE_URL,CACHE_NAME,DEFAULTS scripts/asset_manifest.mjs#checkFolder,checkMirror,notOnMain,fetchFiles,addFiles,findManifests,duplicatePaths,manifestsAt,changedEntries,changesTable,prefixOf,nameProblems,nameHints,NAME docs/shared/assets/asset-search.js#searchAssets,areaOf,KINDS docs/shared/assets/model-view.js#showModel,hideModel scripts/asset_index.mjs#buildIndex,knownFacts scripts/demo_size_budget.py|
 |S45|全塔天氣排程和節日日曆（草案）：天氣、季節、節日的純函式，只算資料不畫畫面|原型|docs/shared/almanac/README.md docs/shared/almanac/weather.js#weatherAt,weatherSpells,lightningBetween,climateAt,seasonAt,seedFor docs/shared/almanac/calendar.js#holidaysAt,holidaysBetween,checkHolidays,towerDay docs/shared/almanac/lunar-table.js#lunarDateOf docs/shared/almanac/compose.js#composeSnapshot,forecast,checkConfig docs/shared/almanac/cycle.js#WEATHER_KINDS,hashU32,floorSeedOf,slotOf,slotStartMs,shuffleSlotOf,seasonMixAt,effectiveWeights,pickIndex,cycleWeatherAt,cycleSpells,shuffleIndex docs/shared/almanac/floor-weather.js#FLOOR_WEATHER docs/shared/almanac/tests/parity-cases.mjs#runCases|
 |S46|玩家閃避用的翻滾：距離、無敵時間、方向、全身姿勢（骨頭用名稱指定）與塵土|可用|docs/shared/roll/README.md docs/shared/roll/example.html docs/shared/roll/roll.js#createRoll,ROLL,rollShare,rollStep,rollWay,rollAt,foldSword,rollPose docs/shared/roll/roll-body.js#createRollBody,SKELETONS docs/shared/roll/roll-dust.js#createRollDust docs/shared/roll/skin-hull.js#measureSkin,lowest|
+|S47|3D 畫面上的目標標記：名稱、距離，畫面外停在邊緣指方向，會避開主角與按鈕|可用|docs/shared/goal-marker/README.md docs/shared/goal-marker/goal-marker.js#createGoalMark,placeMark,markStrength,wayText,RULE|
+|S51|下載失敗、停住或很慢時的處理：必要的檔案再試一次後問玩家，可以沒有的檔案不擋遊戲|可用|docs/shared/steady-load/README.md docs/shared/steady-load/steady-load.js#createRetry,createDownloads,WORDS,AGAIN|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -353,6 +355,14 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S46　翻滾
 
 適用：樓層要讓玩家翻滾閃避。來源：第 24 層與第 85 層。先讀 `docs/shared/roll/README.md`。`createRoll()` 管時間、距離、無敵與冷卻：`start(方向,面向)`、每幀 `step(dt)`、受擊時看 `safe`。`createRollBody(T,{root,bones,sword,after})` 在樓層動畫之後把姿勢疊到人形骨架，`T` 為樓層的 three.js；每幀先 `release()`、更新動畫，再 `apply()`。已有自己姿勢程式的樓層可只用 `rollAt`、`foldSword`、`rollPose`。塵土選用 `createRollDust(T,scene)`，離場 `dispose()`。裙襬、長髮、傷害、碰撞與鏡頭由樓層負責。替代路徑：樓層自己的閃避動作。驗每個方向都走完全程、身體貼地、劍尖不入地、起身後原動畫恢復，執行 `node --test docs/shared/roll/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S47　目標標記
+
+適用：玩家要走一段路才到目標。來源：第 24 層。先讀 `docs/shared/goal-marker/README.md`。`createGoalMark({avoid})` 建立標記，每幀在鏡頭更新後呼叫 `update(目標,dt,{quiet,keep})`，離場 `dispose()`。樓層負責投影、選出目標、列出要避開的矩形，並在戰鬥、對話與面板開啟時傳 `quiet`。替代路徑：只用小地圖與任務列。驗目標在前方、側面與背後時的位置，靠近後消失，標記不蓋主角、提示與按鈕，執行 `node --test docs/shared/goal-marker/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S51　穩定載入
+
+適用：樓層要下載模型、貼圖或資料檔。來源：第 85 層與第 24 層。先讀 `docs/shared/steady-load/README.md`。`createDownloads({root,onState})` 下載並放棄停住的檔案；`createRetry()` 的 `need` 等到必要的檔案為止，`onStuck` 指定怎麼問玩家，`retry()` 只重抓失敗的；`patient` 在背景每 30 秒試一次；`twice` 給遊戲開始之後用。樓層負責分出哪些檔案必要、面板、替代品與暫停。替代路徑：只用 S26 的 `createAssets`，自己處理失敗。驗擋掉一個必要的檔案時出現訊息、只重抓那一個、存檔不變，擋掉裝飾時照常開始且不會連續重抓，執行 `node --test docs/shared/steady-load/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 

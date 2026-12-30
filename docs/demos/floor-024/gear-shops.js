@@ -1,8 +1,8 @@
 // The two workshops of the plaza quay: the modeled shops (smithy.glb, tailor.glb with their _low twins) and the keepers at the counter.
 // Where each stands comes from gear-data.js; the models' own extras say where the keeper stands.
 import * as T from 'three';
-import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { loadNpc, lodFile } from './npcs.js';
+import { later, must } from './files.js';
 import { dropDecks } from './texture-budget.js';
 import { houseShadow, partsWhere, smallCoarse } from './fewer.js';
 
@@ -13,9 +13,9 @@ const keepers = {smithy:'./npc_daiheng.glb',tailor:'./npc_qianxu.glb'};
 
 /** `shops` is gear-data.js's table; `height(x, z)` the ground; `deck(id)` says whether the back of the shop stands on water. */
 export async function placeGearShops(scene, shops, {height, deck = () => false, seen:inPicture = () => true}) {
-  const loader = getSmartGltfLoader(), placed = [];
+  const placed = [];
   for (const [id,shop] of Object.entries(shops)) {
-    const [near,far] = await Promise.all([loader.loadAsync(`./${id}.glb`),loader.loadAsync(`./${id}_low.glb`)]);
+    const [near,far] = await Promise.all([must(`./${id}.glb`),must(`./${id}_low.glb`)]);
     const [x,y] = shop.model.at, ground = height(x,-y) ?? .8, group = new T.Group();
     group.position.set(x,ground,-y);
     for (const model of [near.scene,far.scene]) {
@@ -52,7 +52,7 @@ export async function placeGearShops(scene, shops, {height, deck = () => false, 
         // The keeper's textures are only loaded once the quay is near.
         if (seen && !s.keeper && !s.loading) {
           s.loading = true;
-          loadNpc(lodFile(keepers[s.id],q),s.at,0).then(keeper => { s.keeper = keeper; scene.add(keeper.model); });
+          loadNpc(lodFile(keepers[s.id],q),s.at,0).then(keeper => { s.keeper = keeper; scene.add(keeper.model); }).catch(error => { console.warn('店主載入失敗 '+s.id,error); later(() => { s.loading = false; }); });
         }
         if (!s.keeper) continue;
         s.keeper.model.visible = seen && away < 2 && inPicture(...s.at);

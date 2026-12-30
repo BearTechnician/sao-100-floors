@@ -41,6 +41,8 @@ cam.removeBody(boss);
 2. 逐材質選用：`sight.patch(material)`。整併或批次網格共用一個材質時用 `sight.patch(material, true)`，並對每個幾何呼叫 `markThin(geometry, 是否可變透, THREE.BufferAttribute)`，只有標記的部分會挖空。牆、地板等大型物件不建議選用；牆與地板合成一個網格的室內，可用 `createSeeThrough({above:.4})` 只挖空高過英雄腳底 0.4 公尺的部分。
 3. 每幀在鏡頭更新後：`sight.update(player.position, dt, on)`。`on` 為 `false`（過場、選單）時效果在 `fadeOut` 秒內淡出。不配置新物件。
 
+走動的人（路人、NPC）用 `sight.patchFigure(material)`：整個人離鏡頭 1.9 公尺起變淡，0.9 公尺內消失，不會在身上挖洞，也不會讓衣服貼滿畫面。材質的模型原點要在腳底；英雄自己的材質不要選用。CPU 端用 `figureKept(camera, root)` 判斷，距離見 `FIGURE`。
+
 `keptAt(camera, hero, point)` 與著色器同一公式，可在 CPU 端判斷某點是否被挖空；`easeStrength` 為淡入淡出計時。支援 `InstancedMesh` 與 `BatchedMesh`。
 
 ## 不含

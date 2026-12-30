@@ -24,6 +24,20 @@ LOOK = """() => {
 }"""
 
 
+# The HUD fades by CSS, in real time, from the next drawn frame on, and here the game steps by itself: a busy machine drew that frame late, and
+# after a fixed wait the HUD was still half there. So wait until its fades are over, and check how long they are meant to take (milliseconds).
+FADED = """async () => {
+  const own = document.querySelector('#burst-cinema'), hud = [...document.body.children].filter(e => e !== own && e.tagName !== 'CANVAS');
+  const fades = () => document.getAnimations().filter(a => hud.includes(a.effect.target) && a.playState !== 'finished' && a.effect.getComputedTiming().endTime < Infinity);
+  let longest = 0;
+  for (let now = fades(); now.length; now = fades()) {
+    longest = Math.max(longest,...now.map(a => a.effect.getComputedTiming().endTime));
+    await Promise.all(now.map(a => a.finished.catch(() => {})));
+  }
+  return longest;
+}"""
+
+
 def shot(page, name):
     if SHOTS:
         Path(SHOTS).mkdir(parents=True,exist_ok=True)
@@ -45,13 +59,13 @@ def bursts(page, name, hero):
     before = page.evaluate(LOOK)
     assert page.evaluate("send('burst')") == "accepted"
     page.evaluate("tick(40,() => {},true)")
-    page.wait_for_timeout(350)
+    away = page.evaluate(FADED)
     cut = page.evaluate(LOOK)
     what = f"{name} {hero}: {cut}"
     shot(page,f"{name}-{hero}-1-cut")
     assert cut["phase"] == "cut" and cut["display"] == "block" and cut["skill"] is None and cut["name"] == NAMES[hero], what
     assert cut["far"] < 2.2 and .2 < cut["face"] < .7, what
-    assert not cut["seen"] and not cut["live"], what
+    assert not cut["seen"] and not cut["live"] and away <= 350, (away,what)
     left, right, top, bottom, width = cut["box"]
     assert left >= 0 and right <= width and top >= .75 and bottom <= 1, what
     row = page.evaluate("""() => {
@@ -69,9 +83,9 @@ def bursts(page, name, hero):
     assert 20 <= row["waited"] <= 45 and row["flash"] >= .3 and row["hits"] >= 1, (what,row)
     shot(page,f"{name}-{hero}-1-blow")
     page.evaluate("() => { for (let k = 0; k < 400 && test24.fight.probe().skill; k++) tick(1); tick(120,() => {},true); ready(); tick(2,() => {},true); }")
-    page.wait_for_timeout(450)
+    back = page.evaluate(FADED)
     rest = page.evaluate(LOOK)
-    assert rest["phase"] is None and rest["display"] == "none" and rest["seen"], rest
+    assert rest["phase"] is None and rest["display"] == "none" and rest["seen"] and back <= 450, (back,rest)
     assert page.evaluate("send('burst')") == "accepted"
     page.evaluate("tick(2,() => {},true)")
     again = page.evaluate(LOOK)

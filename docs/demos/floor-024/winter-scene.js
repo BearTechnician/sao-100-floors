@@ -1,19 +1,22 @@
 // What the year-end event puts into the scene: the sail tree with its lanterns, lanterns along the harbour boat and the snow near the camera.
 // The rules are in winter.js and winter-data.js; the crab is a foe (foe-data.js `frostcrab`) and is drawn by the foe view.
 import * as T from 'three';
-import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { mast, lit, coldZones } from './winter-data.js';
 import { terrain } from './reed-ground.js';
 import { distant, lightShadow, smallCoarse } from './fewer.js';
+import { seeThroughAll } from './see-through.js';
+import { spare } from './files.js';
 
 // Metres from which the lanterns of the tree are drawn coarser (the small parts of the mast too), coarser still, and only in outline.
 const coarser = {laptop:20,phone:11}, plainer = {laptop:45,phone:20}, outline = {laptop:80,phone:22};
 const nearRange = {laptop:24,phone:18};
 
 // `height(x, z)` is the ground under a point of the scene; `open` tells whether the event is on.
+// Without its files the game starts all the same: no tree, no lanterns, and `missing` says that nothing stands in the way.
 export async function placeWinter(scene, {height, open}) {
-  const loader = getSmartGltfLoader();
-  const [near,far,lamp] = await Promise.all(['winter_mast','winter_mast_low','winter_lantern'].map(n => loader.loadAsync(`./${n}.glb`)));
+  const files = await Promise.all(['winter_mast','winter_mast_low','winter_lantern'].map(n => spare(`./${n}.glb`))).catch(error => { console.warn('冬夜佈置載入失敗',error); return null; });
+  if (!files) return {missing:true,group:new T.Group(),body:new T.Group(),snow:0,lit:0,lantern:null,hang() {},update() {},dispose() {}};
+  const [near,far,lamp] = files;
   const group = new T.Group(), body = new T.Group(), [cx,cy] = mast.center, x = cx, z = -cy;
   group.position.set(x,height(x,z) ?? 0,z);
   group.add(body);
@@ -68,6 +71,8 @@ export async function placeWinter(scene, {height, open}) {
     small.push([o,o.geometry,less,least.index.count < less.index.count*.8 ? least : less]);
   });
   near.scene.traverse(o => { if (o.isMesh && o.geometry.index?.count > 900) lightShadow(T,o,.08); });
+  // Whoever talks to the two at its foot has the post, the pennants or a lantern right before the camera.
+  seeThroughAll(body);
   const glow = new T.PointLight(0xffb060,0,16,1.6);
   glow.position.set(0,2.6,0);
   group.add(glow);

@@ -108,6 +108,8 @@ void main() {
     color=color*(1.+.22*noon+.22*side-.07*collar)+.4*glow*max(side,0.);
     // The far pillars sink into the haze, and every foot into the mist over the lake.
     cover=.92*exp(-away*away/6.e7)*mix(.6,1.,smoothstep(0.,260.,at.y));
+    // Under a low sun they are shapes in the haze. Solid and red they looked like a fault of the picture.
+    cover*=mix(mix(.5,1.,noon),1.,night);
   }
   color+=glow*(.10*pow(toward,5.)+.5*pow(toward,90.));
   // The projected sun and moon shine through.
@@ -155,7 +157,7 @@ export function makeCeiling(scene) {
     mesh.renderOrder = i ? -49.9 : -50; // after the sky and its stars, before the lake
     scene.add(mesh);
   });
-  const day = new T.Color(.43,.515,.60), dusk = new T.Color(.19,.07,.042), dark = new T.Color(.42,.42,.46), mix = new T.Color();
+  const day = new T.Color(.43,.515,.60), dusk = new T.Color(.165,.105,.09), dark = new T.Color(.42,.42,.46), mix = new T.Color();
   // `lighting` is AincradSky.lighting: the underside is a fixed share of the sky's own horizon colour.
   return (lighting,density) => {
     const {sunDir,keyDir,keyColor,keyIntensity,fogColor} = lighting;

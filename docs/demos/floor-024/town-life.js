@@ -1,16 +1,20 @@
 import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
-import { compile as peopleShader, lightPeople } from './people-light.js';
+import { compile, lightTownsfolk, seeThroughFigure } from './people-light.js';
 import { joined } from './joined.js';
 import { lighten, lodFile } from './npcs.js';
 import { talking, talkingPhone } from './far-view.js';
 import { chat, createTownCrowd, createWalker, crowdShare, fit, routeFrom, stopsFor } from '../../shared/town-life/index.js';
 import { fir } from './xmas-data.js';
 import { shadowIndex } from './fewer.js';
+import { later, spare } from './files.js';
 import { crowdCap, crowdEntry, crowdHair, crowdModels, crowdOutfits, crowdPool, crowdRoutes, walkers as walkerData } from './town-life-data.js';
 
 // The crowd itself is the shared S28 town-life module; this floor passes its bodies, clothes, lighting and limits,
 // and keeps here only the named walkers (full models that talk, wave and blink).
+
+// The crowd's light, and the thinning out close to the camera. The shared crowd puts its own clothes and walk on top.
+const passer = seeThroughFigure({onBeforeCompile:compile,customProgramCacheKey:() => ''}), peopleShader = shader => passer.onBeforeCompile(shader);
 
 // Walking townspeople and the crowd between them. `ground(x,z)` is the height of the ground there (null over water),
 // `free(x,y)` the same test in map metres, `shown` lets a rule from outside (a cutscene, a shop) hide them all.
@@ -33,7 +37,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
   const town = createTownCrowd({
     scene, routes, shown, look, seen, quality,
     models: {laptop:crowdModels.laptop.map(crowdEntry),phone:crowdModels.phone.map(crowdEntry)},
-    load: url => getSmartGltfLoader().loadAsync(url),
+    load: spare,
     ground: (x,z,last) => ground(x,z) ?? last ?? .8,
     detail: level => level === 'laptop' ? talking : talkingPhone+1.5,
     // On a laptop the nearest four of the crowd wear the full body, two beside the guard. On a phone it is one, and none while a walker or a guard is beside the player.
@@ -57,7 +61,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
       p.body = joined(model);
       p.model = model;
       p.current = null;
-      lightPeople(model);
+      lightTownsfolk(model);
       lighten(p.body,lodFile(p.file,level));
       model.visible = false;
       scene.add(model);
@@ -91,7 +95,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
         if (far > 25 || !p.out) p.here = w.rank <= share && (!phone || i === 0);
         w.update(dt,far < 30 ? here : null,free,walkersOnly);
         w.h = ground(w.x,-w.y) ?? w.h ?? .8;
-        if (!p.asked && !loading && far < 60 && p.here) load(p);
+        if (!p.asked && !loading && far < 60 && p.here) load(p).catch(error => { console.warn('居民載入失敗 '+p.file,error); later(() => { p.asked = false; }); });
         if (!p.model) return;
         p.out = p.here && shown() && far < (phone ? 30 : 45);
         p.model.visible = p.out && seen(w.x,w.h,-w.y);

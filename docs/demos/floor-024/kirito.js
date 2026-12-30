@@ -49,9 +49,9 @@ export function tuckSeat(T,{geometry,skeleton}) {
 }
 
 export async function loadKirito() {
-  const T = await import('three'), {getSmartGltfLoader} = await import('../floor-001/glb-rig-loader.js');
+  const T = await import('three'), {heroFile} = await import('./files.js');
   const small = matchMedia('(pointer: coarse)').matches;
-  const model = await loadHero(T,file => getSmartGltfLoader().loadAsync(file),'kirito',small), group = new T.Group();
+  const model = await loadHero(T,heroFile,'kirito',small), group = new T.Group();
   let face;
   model.traverse(n => { if (n.isSkinnedMesh) { n.frustumCulled = false; n.customDepthMaterial = clearFace(T,chin); face = n; } });
   group.add(model);

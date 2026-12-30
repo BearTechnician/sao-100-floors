@@ -731,7 +731,7 @@ await test('合照（S37）：共用模組與第 24 層相同、姿勢 A/C/D、�
   assert.ok(w.includes(`floorName: '第 85 層 ${name}'`), '浮水印用樓層名');
   assert.match(watermarkText({ floor: `第 85 層 ${name}`, date: false }), /^SAO 100 Floors · 第 85 層 尼德拉特與清流石窟/);
   assert.equal(readiness({ busy: false, canShoot: () => true, budget: () => 'solo' }).solo, true);
-  assert.match(w, /photo\.button\(\{ className: 'round gp-desk', title: '合照（P）' \}\)/);
+  assert.match(w, /photo\.button\(\{ className: 'round gp-desk', title: byDevice\('合照（P）', '合照'\) \}\)/);
   assert.match(w, /頭目戰中無法合照/); assert.match(w, /戰鬥中無法合照/); assert.match(w, /d < 15\) near = true/);
   assert.match(w, /PHONE_TRIS = 50000/); assert.match(w, /'solo'/);
   assert.match(w, /const photoTrim = /); assert.match(w, /photoTrim\.update\(\)/); assert.match(w, /function countView\(cam\)/);

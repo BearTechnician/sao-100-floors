@@ -1,6 +1,7 @@
 // The monsters of the open grounds. Their rules and files are fetched when the player comes near and put away behind him.
 import { guardian, packs, mistPack } from './wild-places.js';
 import { periodAt } from './ecology.js';
+import { later } from './files.js';
 
 const load = 200, release = 250, none = []; // metres from the travel stone
 
@@ -33,6 +34,7 @@ export function createWilds({scene, ground, chamber, store, line, won, down, due
     waiting = fetchPack(pack).catch(error => {
       console.error('怪物載入失敗',error);
       failed = pack;
+      later(() => { if (failed === pack) failed = null; });
       leave();
     });
     return waiting;

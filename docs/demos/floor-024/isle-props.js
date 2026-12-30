@@ -4,6 +4,7 @@
 import { inside, distanceToLine } from './map-state.js';
 import { lightShadow, ownDepth } from './fewer.js';
 import { leafPaint } from './shade-lift.js';
+import { later } from './files.js';
 
 const fract = v => v-Math.floor(v);
 const random = (i,salt) => fract(Math.sin(i*127.1+salt*311.7)*43758.5453);
@@ -181,7 +182,7 @@ export function placeIsle(scene, land) {
     if (state === 'here') return Promise.resolve();
     if (state !== 'loading') {
       state = 'loading';
-      waiting = fetchKit().catch(error => { state = 'failed'; throw error; });
+      waiting = fetchKit().catch(error => { state = 'failed'; later(() => { if (state === 'failed') state = 'away'; }); throw error; });
     }
     return waiting;
   }
