@@ -156,6 +156,14 @@ python scripts/validate_floors.py
 
 共用小遊戲還沒合併時，設定 `F085_MINIGAMES=<共用小遊戲目錄>` 再跑瀏覽器測試：測試伺服器把該目錄疊在 `/shared/minigames/` 下，並以 `?minigames=1` 開啟，測四種生活技能。
 
+## 素材來源
+
+- 模型：自製（AI 協作），由 `scripts/build_floor_085_*.py` 產生；居民的人形底模改作自 VRoid 的 CC0 模型。
+- 天空與遠景貼圖、角色頭像與大部分物品圖示：AI 影像生成工具產生，再以程式裁切與壓縮。
+- 音樂：見 `audio/README.md`。
+
+以上均以 CC BY-SA 4.0 釋出。
+
 ## 尚未實作
 
 - Last Attack 獎勵（結算畫面顯示「待定」）；Boss 經驗與 Col 為暫定值。
