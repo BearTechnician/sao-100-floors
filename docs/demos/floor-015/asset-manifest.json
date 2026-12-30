@@ -182,6 +182,42 @@
       "author": "Lun8211",
       "note": "第 15 層港口與鹽田道具，Blender 製作"
     },
+    "models/boss/crassus_body.glb": {
+      "revision": "c6769043e2c50183f68197f41a8eddd2e64f6e10",
+      "bytes": 1038572,
+      "sha256": "8d84c03cc6c53b65b831cc72a0c6a5d052ffd8fd468ff20971af6e136d6f4766",
+      "blob": "76ba35ef6df867ca75513ed6f1b68680aad65db5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層 BOSS 克萊斯與巨像，本層自製"
+    },
+    "models/boss/crassus_claws.glb": {
+      "revision": "c6769043e2c50183f68197f41a8eddd2e64f6e10",
+      "bytes": 1140272,
+      "sha256": "33bfdfc38abd7e5842694cf71b5709c9fb6537c2d8007e1c08a61acc956efd1a",
+      "blob": "d8c029aeed68db0c618020b3baa41bd4a4e112a8",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層 BOSS 克萊斯與巨像，本層自製"
+    },
+    "models/boss/crassus_shell.glb": {
+      "revision": "c6769043e2c50183f68197f41a8eddd2e64f6e10",
+      "bytes": 1913188,
+      "sha256": "9f318db3b7979f38fee57ba9cd88982fcf17c5465331c33a38a87580d92a02ea",
+      "blob": "5bfe79231fddbb24f1661092ce0fa9c917894459",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層 BOSS 克萊斯與巨像，本層自製"
+    },
+    "models/boss/warden.glb": {
+      "revision": "c6769043e2c50183f68197f41a8eddd2e64f6e10",
+      "bytes": 675404,
+      "sha256": "19a996b518e4116778958312f3fbb969d74fa10192265243426f10f624ffbf05",
+      "blob": "700a5e4d74960c2a5651d62b5bcf2f5fa87aa7c5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層 BOSS 克萊斯與巨像，本層自製"
+    },
     "models/boss_crassus.glb": {
       "revision": "7aad92305dc66cbd37263c186090970ba6e614f6",
       "bytes": 1351700,

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // What Crassus can do, as data: how long each blow is announced, how hard it lands, and what it may lead into.
 // Every blow that hurts, follow-ups included, is announced for at least 0.9 s. How he moves is in crassus/poses.js, what breaks in crassus/fight.js.
 

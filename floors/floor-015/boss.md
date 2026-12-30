@@ -9,7 +9,7 @@ recommended_raid_size: 30
 weaknesses: ["胸甲鹽晶剝落後的腹縫", "雙螯內側關節", "背甲接縫", "眼柄"]
 last_attack_bonus: "碎潮曲刃（Tide-Cleaver Falchion）"
 ai_assisted: true
-human_reviewed: false
+human_reviewed: true
 human_curator: "@Lun8211"
 ---
 
@@ -86,7 +86,7 @@ HP 跌破 25% 時，克萊斯憤怒撞崩北壁中層海閘，廳內響起長達
 
 ### 實機版（Demo 3D BOSS 廳，2026-12-31 重做）
 
-> **ai_assisted: true · human_reviewed: false**｜對照 [`docs/demos/floor-015/boss-moves.js`](../../docs/demos/floor-015/boss-moves.js) 與 [`docs/demos/floor-015/crassus/`](../../docs/demos/floor-015/crassus/)。前三節是本層設定原稿；實機為了演出與多人站位，尺寸、廳體與部分招式和原稿不同，差異列在這裡。**難度只用自動操作程式測過，尚未經真人試玩。**
+> **ai_assisted: true · human_reviewed: true**｜對照 [`docs/demos/floor-015/boss-moves.js`](../../docs/demos/floor-015/boss-moves.js) 與 [`docs/demos/floor-015/crassus/`](../../docs/demos/floor-015/crassus/)。前三節是本層設定原稿；實機為了演出與多人站位，尺寸、廳體與部分招式和原稿不同，差異列在這裡。**難度只用自動操作程式測過，尚未經真人試玩。**
 
 **與原稿的主要差異**
 
