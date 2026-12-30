@@ -2172,11 +2172,11 @@ export class Floor015WorldEngine {
     if (id === 'squall_showers') { type = 'rain'; intensity = 0.68; }
     else if (id === 'brine_valley_fog') { type = 'fog'; intensity = 0.72; }
     else if (id === 'gale_overcast') { type = 'rain'; intensity = 0.25; }
-    if (type === 'rain' && this.disc?.inHollow?.(this.playerPos)) { type = 'clear'; intensity = 0; } // 墓室與礦坑裡不下雨
+    const roof = !!this.disc?.inHollow?.(this.playerPos); // 屋頂下的雨滴由 disc/shelter.js 逐顆擋掉，這裡只收起鏡頭上的水珠
     const firstPerson = this.camMode === 'first';
     const reduceMotion = document.body.classList.contains('still');
     const windSpeed = w?.wind ?? 6;
-    const key = `${type}|${intensity}|${windSpeed}|${firstPerson}|${reduceMotion}`;
+    const key = `${type}|${intensity}|${windSpeed}|${firstPerson}|${reduceMotion}|${roof}`;
     if (key === this._lastNearWeatherKey) return;
     this._lastNearWeatherKey = key;
     this.nearWeather.setOptions({
@@ -2185,7 +2185,7 @@ export class Floor015WorldEngine {
       windDeg: 270,
       windSpeed,
       firstPerson,
-      droplets: true,
+      droplets: !roof,
       reduceMotion
     });
   }
@@ -4598,14 +4598,15 @@ export class Floor015WorldEngine {
     this.rainLines.visible = w.rain;
     if (w.rain) {
       const posArr = this.rainLines.geometry.attributes.position.array;
-      const hollows = this.disc?.ready ? this.disc._hollowsNear(this.playerPos) : null;
+      const dry = this.disc?.ready ? this.disc.dryTest(this.playerPos) : null;
       for (let i = 0; i < this._rainPts.length; i++) {
         const pt = this._rainPts[i];
         pt.y -= dt * 36;
         if (pt.y < -4) pt.y = 36;
         const bx = this.playerPos.x + pt.x;
         const bz = this.playerPos.z + pt.z;
-        const by = hollows?.length && this.disc.sheltered(hollows, bx, bz) ? -500 : this.playerPos.y + pt.y - 6;
+        let by = this.playerPos.y + pt.y - 6;
+        if (dry && (dry(bx, by, bz) || dry(bx + 0.55, by - 2.2, bz))) by = -500;
         posArr[i * 6] = bx; posArr[i * 6 + 1] = by; posArr[i * 6 + 2] = bz;
         posArr[i * 6 + 3] = bx + 0.55; posArr[i * 6 + 4] = by - 2.2; posArr[i * 6 + 5] = bz;
       }

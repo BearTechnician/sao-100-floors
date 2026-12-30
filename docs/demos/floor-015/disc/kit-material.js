@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { KIT_LAYERS, KIT_INDEX, KIT_CLASS } from './kit-layers.js';
 import { applyAir } from './air.js';
+import { SHELTER_GLSL, shelterUniforms } from './shelter.js';
 export const KIT_UV_RANGE = 64;
 export function createKitUniforms() {
   return {
@@ -36,10 +37,12 @@ vec3 kPerturb(vec3 eye, vec3 n, vec2 st, vec3 t) {
   vec3 q0 = dFdx(eye), q1 = dFdy(eye); vec2 s0 = dFdx(st), s1 = dFdy(st); vec3 a = cross(q1, n), b = cross(n, q0); vec3 T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float d = max(dot(T, T), dot(B, B)); float k = d == 0.0 ? 0.0 : inversesqrt(d);
   return normalize(T * (t.x * k) + B * (t.y * k) + n * t.z);
 }
+${SHELTER_GLSL}float kRain = 0.0;
 vec4 kAlb; vec3 kTn; float kPool = 0.0, kNap = 0.0, kSalt, kWet, kThin = 0.0, kOxide = 0.0; vec3 kGlowC = vec3(0.0); vec2 kInst = vec2(1.0, 0.0); // 逐實例：環境遮蔽、燈光
 `;
 const FRAG_MAP = /* glsl */`
 {
+  kRain = uWet * (1. - roofed(vKPos)); // 屋頂下的石板與木板不被雨打濕
   float kl = floor(vKLayer + 0.5); kAlb = texture(uKitA, vec3(vKUv, kl)); vec2 nxy = texture(uKitN, vec3(vKUv, kl)).rg * 2.0 - 1.0; kTn = vec3(nxy.x, -nxy.y, sqrt(max(0.04, 1.0 - dot(nxy, nxy))));
   vec4 kp = uKitP[int(kl)]; float kr = mix(kp.x, kp.y, kAlb.a); vec3 c = kAlb.rgb * vKTint.rgb;
   float kd = distance(cameraPosition, vKPos), kcl = kp.w; vec3 kN = normalize(vKNrm); vec2 kws = abs(kN.y) > 0.6 ? vKPos.xz : vec2(vKPos.x + vKPos.z, vKPos.y); vec2 kdx = dFdx(vKUv), kdy = dFdy(vKUv);
@@ -49,8 +52,8 @@ const FRAG_MAP = /* glsl */`
     patina = kNoise(kws * 0.11 + 3.7) * 0.6 + kNoise(kws * 0.47 + 11.0) * 0.4 - 0.5; float big = patina; c *= 1.0 + big * (kcl < 1.5 ? 0.62 : 0.42); kr = clamp(kr - big * 0.16, 0.05, 1.0); c *= mix(vec3(0.60, 0.57, 0.53), vec3(1.0), smoothstep(0.10, 0.75, vKTint.a));
     if (kcl < 1.5) {
       float side = 1.0 - smoothstep(0.25, 0.65, abs(kN.y)), run = kNoise(vec2((vKPos.x + vKPos.z) * 1.7, vKPos.y * 0.085)) * 0.6 + kNoise(vec2((vKPos.x + vKPos.z) * 4.9, vKPos.y * 0.21)) * 0.4; float rivulet = side * smoothstep(.48,.76,run + .13*patina);
-      c *= 1. - rivulet*(.27+.21*uWet);
-      kr = mix(kr,.33,rivulet*uWet*.82);
+      c *= 1. - rivulet*(.27+.21*kRain);
+      kr = mix(kr,.33,rivulet*kRain*.82);
       float mn = kNoise(kws * 1.15 + 7.0) * 0.5 + kNoise(kws * 4.7) * 0.3 + kNoise(kws * 17.0) * 0.2, ms = smoothstep(0.50, 0.74, mn + (1.0 - vKTint.a) * 0.22 + (kN.y - 0.55) * 0.12) * smoothstep(0.15, 0.85, kN.y) * smoothstep(17.8, 20.0, vKPos.y); c = mix(c, vec3(0.062, 0.070, 0.030) * (0.55 + 0.9 * mn), ms * 0.62); kr = mix(kr, 0.95, ms * 0.7); c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.86);
     }
   }
@@ -63,8 +66,8 @@ const FRAG_MAP = /* glsl */`
     float height = pavement ? kAlb.a : 1.-kAlb.a;
     float catchment = (.5-height)*.49 + (1.-vKTint.a)*.26 - patina;
     float flatness = smoothstep(.76,.99,kN.y);
-    float damp = smoothstep(-.27,.22,catchment)*flatness*(.19+.81*uWet);
-    kPool = smoothstep(.13,.21,catchment+.13*uWet) * flatness * uWet * (1.-smoothstep(32.,83.,kd));
+    float damp = smoothstep(-.27,.22,catchment)*flatness*(.19+.81*kRain);
+    kPool = smoothstep(.13,.21,catchment+.13*kRain) * flatness * kRain * (1.-smoothstep(32.,83.,kd));
     c *= mix(vec3(1.),vec3(.53,.59,.64),damp);
     kr = mix(kr,.33,damp);
     kTn.xy *= 1.14;
@@ -77,7 +80,7 @@ const FRAG_MAP = /* glsl */`
       float stain = smoothstep(.22,.69,grain - patina + .18*(1.-vKTint.a));
       c *= mix(vec3(1.11,1.05,.97),vec3(.69,.59,.51),stain);
       kTn.xy *= 1.+.32*stain;
-      kr = mix(kr,.27,stain*smoothstep(.2,.95,kN.y)*uWet);
+      kr = mix(kr,.27,stain*smoothstep(.2,.95,kN.y)*kRain);
     }
   } else if (kcl == 3.0) {
     // 鏽蝕區失去金屬反射，拋光面仍能接到天光。
@@ -151,7 +154,7 @@ const FRAG_MAP = /* glsl */`
   float up = smoothstep(-0.2, 0.75, kN.y); kSalt = 0.0;
   if (vKMix.x > 0.004) { vec2 sp = abs(vKNrm.y) > 0.6 ? vKPos.xz : vec2(vKPos.x + vKPos.z, vKPos.y); float sn = kNoise(sp * 2.3) * 0.55 + kNoise(sp * 7.1) * 0.3 + kNoise(sp * 19.0) * 0.15; kSalt = smoothstep(1.0 - vKMix.x * 1.15, 1.12 - vKMix.x * 0.95, sn * 0.72 + up * 0.28); vec4 s = texture(uKitA, vec3(sp * 0.42, ${KIT_INDEX.salt_granular.toFixed(1)})); c = mix(c, s.rgb * 0.94, kSalt * 0.92); kr = mix(kr, 0.78, kSalt); kTn = mix(kTn, vec3(0.0, 0.0, 1.0), kSalt * 0.6); }
   // 潮間帶：目前水位以下及飛濺帶變深變亮，18 m 高潮線以下有藻痕
-  float wl = uTide + 0.35 + (kNoise(vKPos.xz * 0.9 + vKPos.y) - 0.5) * 0.5; kWet = 1.0 - smoothstep(wl - 0.15, wl + 0.75, vKPos.y); float zone = 1.0 - smoothstep(17.4, 18.9, vKPos.y + (kNoise(vKPos.xz * 1.7) - 0.5) * 0.9); c = mix(c, c * vec3(0.50, 0.55, 0.42), zone * 0.72); kWet = max(kWet, uWet * up * 0.8); c *= mix(1.0, 0.62, kWet); kr = mix(kr, 0.26, kWet * 0.75);
+  float wl = uTide + 0.35 + (kNoise(vKPos.xz * 0.9 + vKPos.y) - 0.5) * 0.5; kWet = 1.0 - smoothstep(wl - 0.15, wl + 0.75, vKPos.y); float zone = 1.0 - smoothstep(17.4, 18.9, vKPos.y + (kNoise(vKPos.xz * 1.7) - 0.5) * 0.9); c = mix(c, c * vec3(0.50, 0.55, 0.42), zone * 0.72); kWet = max(kWet, kRain * up * 0.8); c *= mix(1.0, 0.62, kWet); kr = mix(kr, 0.26, kWet * 0.75);
   // Wet patches flatten relief and sharpen reflected light together.
   kPool *= 1.-kSalt;
   kr = mix(kr,.105,kPool);
@@ -162,7 +165,7 @@ const FRAG_MAP = /* glsl */`
 export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.FrontSide } = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side }); m.name = name;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms); applyAir(s, 'vKPos');
+    Object.assign(s.uniforms, uniforms, shelterUniforms); applyAir(s, 'vKPos');
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <project_vertex>', `${VERT_MAIN}\n#include <project_vertex>`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_PARS}`).replace('#include <map_fragment>', FRAG_MAP)
       .replace('#include <color_fragment>', `#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR ) || defined( USE_BATCHING_COLOR )\n kInst = vColor.rg;\n#endif`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = kAlb.a;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uKitP[int(floor(vKLayer + 0.5))].z * (1.0 - kSalt) * (1.0 - kOxide);')
@@ -254,7 +257,7 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'f015-disc-kit-14'; return m;
+  m.customProgramCacheKey = () => 'f015-disc-kit-15'; return m;
 }
 /** 將 kit GLB 的一個 mesh 轉成執行期幾何：位置還原成 float32，其餘維持壓縮格式。 */
 export function toKitGeometry(mesh) {

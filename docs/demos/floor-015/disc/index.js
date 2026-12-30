@@ -16,6 +16,7 @@ import { CoreSwap } from './core-swap.js';
 import { DiscCrowd } from './crowd.js';
 import { DiscStory } from './quests.js';
 import { airUniforms } from './air.js';
+import { listShelters, nearestShelter, roofed, aimShelter, keepRainOut } from './shelter.js';
 import { sight } from '../sight.js';
 import { LITE, createCrashGuard } from '../phone-lite.js';
 import { onSouthQuay } from './south-quay.js';
@@ -143,13 +144,11 @@ export class DiscWorld {
     this._arrivalTimer = setTimeout(run, 16);
   }
 
-  /** 走得進去的墓室與礦坑（props.json 的 r：模型座標 x0,z0,x1,z1），雨不落進這裡 */
-  _hollowsNear(p) {
-    if (!this._hollows) { const { names, inst } = this.placer.place; this._hollows = inst.flatMap((e) => { const r = this.placer.props[names[e[0]]]?.r; return r ? [{ x: e[1], y: e[2], z: e[3], c: Math.cos(e[4]), s: Math.sin(e[4]), r }] : []; }); }
-    return this._hollows.filter((h) => Math.hypot(h.x - p.x, h.z - p.z) < 90);
-  }
-  inHollow(p) { return this.ready && this.sheltered(this._hollowsNear(p).filter((h) => Math.abs(p.y - h.y) < 4), p.x, p.z); }
-  sheltered(list, x, z) { return list.some((h) => { const dx = x - h.x, dz = z - h.z, u = dx * h.c - dz * h.s, v = dx * h.s + dz * h.c; return u > h.r[0] && u < h.r[2] && v > h.r[1] && v < h.r[3]; }); }
+  /** 玩家是不是在墓室、礦坑或鹽窟的屋頂下 */
+  inHollow(p) { return this.ready && this._shelters().some((h) => roofed(h, p)); }
+  /** 給長雨絲用：附近有遮蔽處時，回傳判斷某點是否在屋頂下的函式 */
+  dryTest(p) { const h = nearestShelter(this._shelters(), p), q = {}; return h && ((x, y, z) => { q.x = x; q.y = y; q.z = z; return roofed(h, q); }); }
+  _shelters() { return this._roofs ??= listShelters(this.placer.place, this.placer.props); }
 
   /** 四周至少有兩個方向能走出 11 公尺，才算在屋外 */
   outdoors(x, z) { const y = walkHeight(x, z, 200); let n = 0; for (let a = 0; a < 16; a++) { let ok = true; for (let t = 1.6; t < 11 && ok; t += 0.55) ok = !pushOut(x + Math.sin(a * 0.3927) * t, z + Math.cos(a * 0.3927) * t, y, 0.12, _p); if (ok && ++n > 1) return true; } return false; }
@@ -235,7 +234,7 @@ export class DiscWorld {
   setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.5; b.minPx = mode === 'fast' ? 5 : 2.6; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); this.herd?.setQuality(mode); if (mode === 'cinema' && this.ready && !this._sharp) this._sharpen().then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch(() => {}); }
 
   _sync() {
-    const e = this.engine, U = this.U; U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0; const pp = e.playerPos, cv = field.meta.scenes.cave, inCave = Math.hypot(pp.x - cv[0], pp.z - cv[2]) < 48 && pp.y < 70; const L = Math.max(LAMP[e.lightingMood] ?? 0.35, inCave ? 1.5 : 0); this._lamps(pp); U.uLampPower.value += (L - U.uLampPower.value) * 0.08; U.uWindowGlow.value = 0.25 + (U.uLampPower.value - 0.35) * 0.9;
+    const e = this.engine, U = this.U; U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0; const pp = e.playerPos; aimShelter(nearestShelter(this._shelters(), e.camera.position)); keepRainOut(e.nearWeather?.group); const cv = field.meta.scenes.cave, inCave = Math.hypot(pp.x - cv[0], pp.z - cv[2]) < 48 && pp.y < 70; const L = Math.max(LAMP[e.lightingMood] ?? 0.35, inCave ? 1.5 : 0); this._lamps(pp); U.uLampPower.value += (L - U.uLampPower.value) * 0.08; U.uWindowGlow.value = 0.25 + (U.uLampPower.value - 0.35) * 0.9;
     airUniforms.uAirSun.value.copy(e.sun.position).sub(e.sun.target.position).normalize(); airUniforms.uCloudT.value = e.elapsed * 0.0052; airUniforms.uCloudK.value = e.lightingMood === 'afternoon' ? 1 : 0.5;
   }
 
