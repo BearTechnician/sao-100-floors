@@ -100,7 +100,7 @@ async function start() {
     if (fixed) { camera.position.set(...fixed.from); camera.lookAt(...fixed.to); }
     if (hollows.shake && !still.matches) { const s = hollows.shake * .035; camera.position.x += s * Math.sin(time * 61); camera.position.y += s * Math.sin(time * 73 + 1); }
     camera.updateMatrixWorld();
-    day.tick(dt); sky.update(clock.tick(dt), dt);
+    const now = clock.tick(dt); day.tick(dt); sky.update(now, dt); // the tower clock first, so both agree on the date at midnight
     // Shadows follow you, moving in whole steps so their edges don't shimmer.
     const snap = 92 / 2048 * 8; sun.target.position.set(Math.round(player.at.x / snap) * snap, player.at.y, Math.round(player.at.z / snap) * snap);
     sky.applyLighting({ sun, hemi, fog: scene.fog, scene, distance: 260 });
