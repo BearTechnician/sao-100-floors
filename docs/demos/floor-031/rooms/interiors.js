@@ -13,6 +13,7 @@ import { createRockMaterial } from '../assets/materials/rock.js';
 import { archDoor, archPanel, balustrade, bars, brazier, chain, chest, drum, move, rib, torch, voussoirs, weaponRack } from '../assets/architecture/stonework.js';
 import { createVillagers } from '../villagers.js';
 import { HOUSE_ROOMS } from './house-rooms.js';
+import { LODGING_ROOMS, vistaTexture } from './lodgings.js';
 import { TRAP_CORRIDOR } from './trap-corridor.js';
 import { DRAIN_TUNNEL } from './drain-tunnel.js';
 import { IRON_STORE, strongDoor } from './iron-store.js';
@@ -497,6 +498,7 @@ const between = (v, a, b) => Math.min(b, Math.max(a, v));
 // { x, y, z, yaw, to }, `hidden`: no prompt of its own, a quest leads through it. `steps`: places where a quest has something to do, { step, x, z, face: whom one speaks to there, reach: how near, else as for doors }. `autos`: stairs, whoever walks there goes on without a key, { x, z, r, to }. `water`: { x, y, half, from, to }.
 const ROOMS = {
   ...HOUSE_ROOMS,
+  ...LODGING_ROOMS,
   'guest-room': GUEST_ROOM,
   'inn-upstairs': INN_LANDING,
   'trap-corridor': TRAP_CORRIDOR,
@@ -537,6 +539,8 @@ const ROOMS = {
     people: MARKET_PEOPLE,
   },
 };
+const DAY_LAMP = 0xcfe0ee;       // the lamps that stand for daylight, see day() in house-rooms.js
+const NIGHT_GLASS = new THREE.Color();
 export const hasInterior = (id) => id in ROOMS;
 
 /** Build a room. `material`: the town's material set; `combat`: blockout.json combat; `variant`: house number. Returns { scene, view, door, clamp, measure, update, dispose }. */
@@ -554,6 +558,7 @@ export function createInterior(id, material, combat, variant = 0) {
     chart: () => std({ map: keep(chartTexture()), roughness: 0.95 }),
     daylight: () => new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.62, 1.72), fog: false }),
     leaded: () => new THREE.MeshBasicMaterial({ map: keep(leadedTexture()), color: new THREE.Color(1.5, 1.55, 1.6), fog: false }),
+    vista: () => new THREE.MeshBasicMaterial({ map: keep(vistaTexture()), color: new THREE.Color(1.25, 1.22, 1.18), fog: false }),
     copper: () => std({ color: 0x5d4434, roughness: 0.55, metalness: 0.35 }),
     stone: () => { const m = material('stone').clone(); m.color.setHex(room.stone); m.side = THREE.DoubleSide; return m; },
     vault: () => make.stone(),
@@ -563,7 +568,7 @@ export function createInterior(id, material, combat, variant = 0) {
   room.draw(kit, combat, variant);
   const group = kit.build(`room_${id}`, mats);
   scene.add(group);
-  for (const mesh of group.children) if (['daylight', 'leaded', 'vault'].some((name) => mesh.name.endsWith(name))) mesh.castShadow = false;   // sunlight comes in from outside
+  for (const mesh of group.children) if (['daylight', 'leaded', 'vista', 'vault'].some((name) => mesh.name.endsWith(name))) mesh.castShadow = false;   // sunlight comes in from outside
   scene.add(new THREE.HemisphereLight(...room.sky));
   room.light?.(scene);
   for (const { at, ...options } of room.lamps?.(variant) ?? []) scene.add(warmLight(at, options));
@@ -590,11 +595,18 @@ export function createInterior(id, material, combat, variant = 0) {
   const flicker = []; scene.traverse((object) => { if (object.isPointLight) flicker.push({ light: object, base: object.intensity, phase: flicker.length * 2.1 }); });
   return {
     id, scene, view: room.view, door: room.door, closed: !!room.closed, ways: room.ways ?? [], steps: room.steps ?? [], autos: room.autos ?? [], machine,
+    /** Night outside: the windows go dark, and so does the light that falls in by them. `dark`: 0 to 1. */
+    setNight(dark) {
+      for (const name of ['daylight', 'leaded', 'vista']) { const m = own.get(name); if (!m) continue; m.userData.day ??= m.color.clone(); m.color.copy(m.userData.day).multiply(NIGHT_GLASS.setRGB(1 - dark * 0.93, 1 - dark * 0.9, 1 - dark * 0.8)); }
+      for (const one of flicker) if (one.light.color.getHex() === DAY_LAMP) one.dim = 1 - dark * 0.9;
+      if (room.light) return;   // made for one hour only, as the guest room of the inn
+      scene.traverse((object) => { if (object.isHemisphereLight) object.intensity = room.sky[2] * (1 - dark * 0.5); });
+    },
     /** Round things that stand in the way, for the ground's setPeople(). */
     obstacles: () => [...people.map(({ x, y, z }) => ({ x, y, z, radius: 0.28 })), ...(machine?.blockers?.() ?? [])],
     /** The floor of this room for a walking player, see walk-ground.js. */
     measure() {
-      const box = new THREE.Box3().setFromObject(group); const soft = /_(cloth|crestcloth|flame|rope|potion|rug|chart|soot|leaded|daylight)$/;
+      const box = new THREE.Box3().setFromObject(group); const soft = /_(cloth|crestcloth|flame|rope|potion|rug|chart|soot|leaded|vista|daylight)$/;
       const each = (add) => group.traverse((mesh) => {
         if (!mesh.isMesh || soft.test(mesh.name)) return;
         const p = mesh.geometry.attributes.position.array; for (let i = 0; i < p.length; i += 9) add(p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8], false);
@@ -607,7 +619,7 @@ export function createInterior(id, material, combat, variant = 0) {
     /** `focus`: what the camera of a player looks at, or null; nobody stands in between. */
     update(camera, dt, focus = null) {
       clock += dt;
-      for (const { light, base, phase } of flicker) light.intensity = base * (0.93 + 0.05 * Math.sin(clock * 9 + phase) + 0.04 * Math.sin(clock * 23 + phase * 3));
+      for (const { light, base, phase, dim = 1 } of flicker) light.intensity = base * dim * (0.93 + 0.05 * Math.sin(clock * 9 + phase) + 0.04 * Math.sin(clock * 23 + phase * 3));
       crowd?.update(camera, dt, focus);
       machine?.update(dt, camera, focus);
     },

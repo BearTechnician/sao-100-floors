@@ -308,6 +308,9 @@ function startInn(scene) {
   return { ...board, guests, ready: guests.ready, visit: guests.visit, blockers: guests.blockers, update(dt, camera, focus) { board.update(dt); guests.update(dt, camera, focus); }, keepIn: (p) => { p.z = Math.min(p.z, INN.d / 2 - 0.25); }, dispose() { board.dispose(); guests.dispose(); } };
 }
 
+// For lodgings.js, which furnishes two more rooms with the same things.
+export { chest, day, fire, hearth, lamp, lampLight, lathe, move, person, plate, pot, room, sack, window };
+
 export const HOUSE_ROOMS = {
   // night-visit.js: the bar and the notices beside the stairs. Whoever walks up the stairs gets to inn-landing.js.
   'greystone-inn': room(INN, drawInn, { seed: 31141, ways: [{ x: 3.9, y: 0, z: 3.5, yaw: -Math.PI / 2, to: 'inn-upstairs', hidden: true }], autos: [{ x: 4.6, z: 1.35, r: 0.55, to: 'inn-upstairs' }], start: startInn, steps: [{ step: 'bar', x: -2.2, z: -0.9, face: { x: -4.35, z: -0.9 } }, { step: 'board', x: 4.3, z: 3.5, face: { x: 5.2, z: 3.4 } }], lamps: () => [fire(1.2, -3.5, 34), lampLight(0.6, 2.3, 0.4, 18), lampLight(-2.6, 2.3, -1.2, 16), day(-3, 3.8), day(3, 3.8), day(-1.6, -3.9), day(0.6, INN.d / 2 + 1.2, 2.1, 14)],

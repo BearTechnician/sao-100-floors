@@ -37,6 +37,8 @@ import { BEHIND_WALL, createMist, kilnSmoke, OPEN_GRATE, waysideWorks } from './
 import { createIslandRock, createLand, createWater, islandPines, rimAt } from './assets/landscape/citadel-island.js';
 import { createSteelRim, rimRailings } from './assets/architecture/steel-rim.js';
 import { drawBridge, riverCourse } from './assets/landscape/forest-river.js';
+import { NIGHT_CAMP, nightCamp } from './assets/landscape/night-camp.js';
+import { GUARDS } from './quests/castle-gate.js';
 import { createMineGround, drawMine, inMine, MINE, minePines } from './assets/landscape/mithril-mine.js';
 
 const MODEL_URL = new URL('./models/greystone_village_twin_crest_citadel.glb', import.meta.url);
@@ -80,7 +82,7 @@ const BUILDINGS = {
 };
 
 // Where each door leads: room of interiors.js and house-rooms.js, name. Houses without a sign are homes.
-const DOOR_NAMES = { 'greystone-inn': 0, 'black-iron-smithy': 0, 'twin-scales': 0, 'black-market': 0, 'garrison-hall': 0, 'boss-sanctum': 0, home: ['民宅', 'House'], 'fighters-room': ['鬥技者備戰室', "Fighters' Room"], shack: ['貧民窟小屋', 'Slum house'], barracks: ['守秩軍營房', 'Barracks'], 'iron-store': ['黑市外圍鐵料庫房', 'Iron Storeroom', '鑽進舊排水格柵', 'Climb down the old grate'] };
+const DOOR_NAMES = { 'greystone-inn': 0, 'black-iron-smithy': 0, 'twin-scales': 0, 'black-market': 0, 'garrison-hall': 0, 'boss-sanctum': 0, home: ['民宅', 'House'], 'fighters-room': ['鬥技者備戰室', "Fighters' Room"], shack: ['貧民窟小屋', 'Slum house'], barracks: ['守秩軍營房', 'Barracks'], 'slum-bunk': ['貧民窟通鋪', 'Slum Bunkhouse'], 'castle-view-room': ['要塞景觀上房', 'Castle View Room'], 'iron-store': ['黑市外圍鐵料庫房', 'Iron Storeroom', '鑽進舊排水格柵', 'Climb down the old grate'] };
 
 // Baked house parts end this far beyond the walls (roof edges, awnings, barrels).
 const HOUSE_PLOT = { side: 0.95, back: 1, front: 2.2 };
@@ -190,6 +192,7 @@ function placeBuildings(townRoot, scene, contract) {
   // Round the town: roofs for its towers, the forecourt in the south instead of the white one of the model, slum edge, landing, camp.
   clearBakedBox(townRoot, new THREE.Box3(new THREE.Vector3(-16.5, -0.6, FORECOURT.z), new THREE.Vector3(16.5, 0.12, 97)), ['limestone']);
   for (const [name, draw, matrix, centre, nearDistance, tint] of [...outskirtWorks(contract.data), ...waysideWorks(contract.data), ...rimRailings(rimAt)]) addWork(name, 31105, draw, matrix, centre, nearDistance, { stone: { paving: new THREE.Color(0.6, 0.62, 0.66), dark: new THREE.Color(0.47, 0.52, 0.62) }[tint] ?? granite, plaster: { earth: new THREE.Color(0.27, 0.26, 0.235), field: new THREE.Color(0.3, 0.3, 0.285), burnt: new THREE.Color(0.105, 0.09, 0.075) }[tint] ?? boulder });
+  addWork('night-camp', 31106, nightCamp, new THREE.Matrix4().makeRotationY(NIGHT_CAMP.yaw).setPosition(NIGHT_CAMP.x, -0.1, NIGHT_CAMP.z), new THREE.Vector3(NIGHT_CAMP.x, 1, NIGHT_CAMP.z), 40, { stone: granite });
   addWork('citadel-banners', 31100, drawCitadelBanners, new THREE.Matrix4().setPosition(0, -17.4, -12.2), new THREE.Vector3(0, 14, -122), 60);
   for (const door of citadelDoors(citadel)) doors.push(door);
   addWork('town-market', 31101, drawMarket, new THREE.Matrix4().setPosition(market.center[0], 0, market.center[1]), new THREE.Vector3(market.center[0], 1, market.center[1]), 44, { stone: granite });
@@ -220,6 +223,11 @@ function placeBuildings(townRoot, scene, contract) {
   const shacks = createSlumHouses(slum);
   for (const [spot, out, index] of homes.doors) doors.push([spot, out, 'home', index]);
   for (const [spot, out, index] of shacks.doors) doors.push([spot, out, 'shack', index]);
+  // Two of these houses let beds (quests/lodging.js): the one by the way into the black market, and one by the north gate, with the citadel in its upper windows.
+  for (const [room, kind, x, z] of [['slum-bunk', 'shack', -89.1, -56.3], ['castle-view-room', 'home', 21.5, -57.7]]) {
+    const far = ([spot]) => Math.hypot(spot.x - x, spot.z - z); const door = doors.filter((one) => one[2] === kind).sort((a, b) => far(a) - far(b))[0];
+    if (door && far(door) < 6) { door[2] = room; door[3] = 0; } else console.warn(`Floor 31: no door for ${room}.`);
+  }
   const buildings = batchBuildings(placed, {
     models: new Map([...homes.models, ...shacks.models, ...works.models]),
     placements: [...homes.placements, ...shacks.placements, ...works.placements],
@@ -298,6 +306,7 @@ function townPeople(contract) {
   const people = contract.data.town.people ?? [];
   const plots = [];
   const extra = GATE_GUARDS.map(([x, z, yaw]) => ({ kind: 'guard', zone: 'gate', x, y: 0, z, yaw }));
+  extra.push(...GUARDS.map((at) => ({ kind: 'guard', zone: 'citadel-gate', ...at })));
   extra.push(...marketPeople(contract.data.town.market.center));
   extra.push({ kind: 'traveller', zone: 'linmo', ...LIN_MO }, ...RUIN_PEOPLE, ...ringside(people));
   const point = new THREE.Vector3();
@@ -492,9 +501,9 @@ export function startFloor31Viewer(canvas, ui = {}) {
     if (buildings && within !== walledIn) { walledIn = within; buildings.setZoneVisible('outside', !within); renderer.shadowMap.needsUpdate = true; }
     const slack = (name) => (sunSpot === name ? 7 : 0);
     const spot = y > 74 - slack('all') ? 'all' : z < -101 + slack('citadel') && Math.abs(x) < 104 ? 'citadel' : x > 112 - slack('mine') && z < -86 + slack('mine') ? 'mine' : x > 128 - slack('forest') ? 'forest' : 'town';
+    if (villagers) villagers.group.visible = spot === 'town' || spot === 'all' || Math.hypot(camera.position.x, camera.position.z - GUARDS[0].z) < 45;   // too far away to be seen from the citadel and the wood, but for the guards at its gate
     if (spot === sunSpot) return;
     sunSpot = spot;
-    if (villagers) villagers.group.visible = spot === 'town' || spot === 'all';   // too far away to be seen from the citadel and the wood
     const { at, half, near, far } = SUN_SPOTS[spot]; const lens = sun.shadow.camera;
     for (const rock of [mineRock, islandRock]) if (rock) rock.castShadow = spot !== 'town';   // nothing of their shadows shows in the town
     sun.target.position.fromArray(at);
@@ -520,7 +529,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
   function openRoom(id, variant = 0) {
     if (!modelRoot || !hasInterior(id)) return null;
     leaveInterior();
-    interior = createInterior(id, townMaterial, blockout.data.combat, variant);
+    interior = createInterior(id, townMaterial, blockout.data.combat, variant); if (story === 'night') interior.setNight(1);
     interior.scene.environment = roomLight.texture;
     renderer.shadowMap.needsUpdate = true;
     warming = interior; rain.leaveOutdoors();
@@ -829,7 +838,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
     /** Another time of day for the view from above: a key of SKY_TIMES. */
     setTime(time) { floorSky.preview(walking || time === 'live' ? null : time); },
     /** The hour of the story for the sky over the floor: 'morning', 'night' or null = the tower clock, which itself never changes. */
-    setStoryTime(part) { if (part !== story) { story = part; floorSky.setStory(part); } },
+    setStoryTime(part) { if (part !== story) { story = part; floorSky.setStory(part); interior?.setNight(part === 'night' ? 1 : 0); } },
     getStoryTime: () => story,
     getClock: () => floorSky.clock,
     getSky: () => floorSky.sky,
