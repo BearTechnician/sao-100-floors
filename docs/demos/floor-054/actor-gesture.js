@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // Clip curves from S03 and expression timing from S30, retargeted to the
 // original floor rig. Faces use brow, lip and lash bones in a single draw.
 import * as T from 'three';

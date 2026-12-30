@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // 花冠門北側。把桂葉嵌回路緣，繞過花庭甲的東側，不增加障礙物。
 // The gate and the road share +X east, -Z north, measured in metres.
 export const archBeetle={x:-1.2,z:-56};

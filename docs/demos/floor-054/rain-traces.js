@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // 月桂城雨後。靜止的落葉、花瓣、細砂及背風處的石縫草，不加入碰撞或互動清單。
 import * as T from 'three';
 

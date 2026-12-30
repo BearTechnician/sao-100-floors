@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 import {createActor} from './actors.js';
 import {createFootwork,crossing} from './rescue.js';
 import {L} from './hud.js';

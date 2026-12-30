@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {southView} from '../../../docs/demos/floor-054/south-camera.js';

@@ -1,4 +1,4 @@
-# MIT · ai_assisted: true · human_reviewed: false
+# MIT · ai_assisted: true · human_reviewed: true
 """F054 整合回歸：T2 鄰店攤亭、T3 北門、F1 花徑、Q3 交班桌接進原入口之後，
 入口、兩店出入、兩種長衣結局與整條主線是否仍走得通。Requires Playwright and Chromium, not used in production.
 
@@ -99,7 +99,7 @@ def wiring(docs):
         body = (floor / module).read_text(encoding="utf-8")
         for word in ("localStorage", "sessionStorage", "indexedDB", "fetch(", "XMLHttpRequest", "journey.js", "creel-store.js", "album.js"):
             assert word not in body, f"{module} 不該出現 {word}：接進來的造景模組只讀不寫"
-        assert "human_reviewed: false" in body[:400], f"{module} 檔頭要保留 human_reviewed: false"
+        assert "human_reviewed: true" in body[:400], f"{module} 檔頭應與本次作者審校確認一致（human_reviewed: true）"
     # 兩種長衣結局與互斥規則仍由 journey.js 決定；接線沒有另寫一份。
     journey = (floor / "journey.js").read_text(encoding="utf-8")
     for flag in ("shared", "split", "receipt"):

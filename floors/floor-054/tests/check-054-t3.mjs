@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // T3 北門分件的離線驗收。以記錄用繪圖函式取樣，不開瀏覽器、不載入 outside.js。
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -138,7 +138,7 @@ test('T3.1 模組常數與 outside.js 的北門本體一致，本體只有一座
   assert.deepEqual([...northGate.wreath],[6.97,7,2.36,1.08]);
   assert.deepEqual([...northGate.lamp],[4.84,3.02,1.52]);
   assert.equal(wall,2.21/2);
-  assert.match(source,/^\/\/ MIT · ai_assisted: true · human_reviewed: false\n/);
+  assert.match(source,/^\/\/ MIT · ai_assisted: true · human_reviewed: true\n/);
   assert.doesNotMatch(source,/\bimport\b|Math\.random|\bglow\b|\blights\b|\bsolid\b|colliders|fetch\(|PointLight|SpotLight/);
 });
 

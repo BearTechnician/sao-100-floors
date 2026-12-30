@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { openSave, getFlag, memoryAdapter, devFromURL } from '../../shared/aincrad-save/save.js';
 
 const flag = key => 'flag_f054_' + key;

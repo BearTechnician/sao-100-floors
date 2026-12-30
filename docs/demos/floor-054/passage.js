@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // The hall owns the visible document while the expedition is paused. The
 // caller keeps the original save session, including its in-memory adapter.
 import {start as ballroom} from './ball.js';

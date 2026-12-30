@@ -1,6 +1,6 @@
 """Run python check-1097.py GAME OUTPUT during after on an RTX 5080. Uses the existing check-demo walk and isolated tabs.
 Reads summary fields from a fresh test database. No writes to saves by the probe.
-MIT · ai_assisted: true · human_reviewed: false
+MIT · ai_assisted: true · human_reviewed: true
 """
 import argparse,importlib.util,sys
 from functools import partial

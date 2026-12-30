@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // Starfin Waltz · original instrumental · 130 quarter notes/min, 32 bars, 3/4.
 import {BgmCrossfader} from '../../shared/audio/bgm-player.js';
 const rate=130/60;

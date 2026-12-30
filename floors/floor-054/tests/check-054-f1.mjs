@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // F1 雲崖花徑的岔路與地形線索。用記錄用 face 跑 cliff-signs.js 與 garden-verge.js，不啟動瀏覽器。
 // 這裡只驗可計算的座標條件。線索是否讀得出來、有無穿模，見 results/F1 的前後圖。
 import {register} from 'node:module';

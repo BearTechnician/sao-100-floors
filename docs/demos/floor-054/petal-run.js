@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // 雲崖花徑西側。+Z 為下坡，花團在鬆爪後只沿坡向推進。
 import * as T from 'three'
 import {L} from './hud.js'

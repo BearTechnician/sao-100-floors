@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // 星降湖只讀 S04 的月相、方位與共用曆法。取景時的晴夜不寫回世界時鐘。
 import * as T from 'three';
 import {sunState,moonState} from '../../shared/sky/sky-core.js';

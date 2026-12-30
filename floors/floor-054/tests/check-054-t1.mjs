@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // T1 餘溫旅店的窗景與行裝細修。只量幾何，不開瀏覽器。畫面證據另見工作包報告。
 import {test} from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // 王街的三道哨門。北為 -Z，沿用關卡介面的 wet 表示門扉已落定。
 import * as T from 'three';
 const stone=0xa5999f, azure=0x17334a, jade=0x136254, gold=0xd6a462, ivory=0xf1d6a5;

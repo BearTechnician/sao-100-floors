@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // 月桂城南門。正面朝 -Z，所有構件在南界外，共用街屋的材質、風場和陰影。
 // 扇窗、拱腳與門板都從同一條起拱線量起。part 只供離線拆件驗收。
 export const gateLamp=Object.freeze([4.055,2.929,18.064]);

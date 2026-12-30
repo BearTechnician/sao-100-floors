@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // L3 全境步道：路段檢視表、遠處南門、兩間店的左右、路緣造型、護欄收頭與路口負載。
 // 在 Node 建出真實的串流環境。不涵蓋著色器、霧、遮蔽與實際幀率。
 import {register} from 'node:module';

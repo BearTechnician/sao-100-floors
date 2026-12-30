@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // D4 旅店相簿與旅途合照。這裡全是時間模擬與測試資料：角色站位、時間、視窗比例都是手設，
 // IndexedDB 是測試替身，不是玩家實走，也不是瀏覽器畫面。實走與原圖證據在 results/D4。
 // 構圖一律用共用 group-photo-core 的 placeParty／frameShot 算，再拿真正的角色頂點量餘裕。

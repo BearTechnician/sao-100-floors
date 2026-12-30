@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // Floor 054 • The party shares one sword lane. All positions are in room metres.
 import * as T from 'three';
 import {L} from './hud.js';

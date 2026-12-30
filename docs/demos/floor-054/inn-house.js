@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // 餘溫旅店，臨街面向西。u 沿街往南，d 由牆往主街，單位公尺。
 const {PI:pi,sin,cos}=Math, tau=pi*2, sides=[-1,1];
 const oak=0x8a4b32, wood=0x57322b, nut=0x3a2626, blue=0x184b5a, ink=0x182e43;

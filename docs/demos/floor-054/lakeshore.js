@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // 星降湖・觀潮廊。岸邊、廊橋和倒影與街上共用材質，時段由玩家存檔決定。
 import * as T from 'three';
 import {moonlight,lakeLight} from './moonlight.js';

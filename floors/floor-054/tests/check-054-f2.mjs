@@ -1,4 +1,4 @@
-// AI-assisted · human_reviewed: false
+// AI-assisted · human_reviewed: true
 // F2 王冠迴廊：門楣記號、地面踏片、捲軸指針、木擋桿、同伴轉身與花壇路標。
 // 沿用 Demo 自己的 Three.js 與模組，不算圖。座標、時間與旗標都由測試直接給，
 // 與瀏覽器實走驗收互相獨立。斷言只讀形狀與位置，不讀顏色。

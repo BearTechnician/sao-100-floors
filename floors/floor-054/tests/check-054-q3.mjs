@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // Q3 十七號長衣的交班盤。用記錄用繪圖函式跑 counter-tickets.js，不啟動瀏覽器。
 // 旗標一律是測試注入。對白用真的 story.js 加假介面，帳本用真的 journey.js 練習檔。
 // 這裡只驗可計算的條件。是否好認、是否遮擋，見 results/Q3 的前後圖。venues.js 的接線一行由整合者寫入。
@@ -369,7 +369,7 @@ test('Q3.6 掛載一次，之後換狀態只切顯示，不長節點與材質，
   alone.dispose();assert.equal(room.children.length,0);
   for(const word of ['colliders','solid(','Light','random','setFlag','record(','addCol','document','window.','localStorage','fetch(','ui.'])
     assert.ok(!own.includes(word),'counter-tickets.js mentions '+word);
-  assert.match(own.split('\n')[0],/MIT · ai_assisted: true · human_reviewed: false/);
+  assert.match(own.split('\n')[0],/MIT · ai_assisted: true · human_reviewed: true/);
 });
 
 test('Q3.6 接線錨點在 venues.js 各出現一次，更新鉤子的參數順序沒變', ()=>{

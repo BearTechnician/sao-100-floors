@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // Floor 054. Formal wear for the three local player roles from actors.js.
 // Metres, +Z forward. The ballroom uses the same named joints and sockets,
 // with separate cloth bones for a waltz rather than the game's attack poses.

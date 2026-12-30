@@ -1,4 +1,4 @@
-# MIT · ai_assisted: true · human_reviewed: false
+# MIT · ai_assisted: true · human_reviewed: true
 """F054 舊檔、失敗重試與兩分頁搶寫（工作包 I1）。需 Playwright 與 Chromium，僅供本機驗收。
 
 每個情境用全新的暫存瀏覽器資料夾，重讀＝關閉瀏覽器再由同一資料夾開啟。遊戲內動作一律是鍵盤或

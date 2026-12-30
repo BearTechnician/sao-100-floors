@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // 旅客晾在樓上的披肩與窗花、準備出發的行裝。沿用街道的織物風場和靜態合批。
 const {PI,sin,cos}=Math,tau=2*PI;
 // Each party marks its gear with one sign. The north bench carries the straw hat's sprig, two

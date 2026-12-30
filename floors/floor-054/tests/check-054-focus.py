@@ -1,4 +1,4 @@
-# MIT · ai_assisted: true · human_reviewed: false
+# MIT · ai_assisted: true · human_reviewed: true
 """F054 桌面鍵盤、焦點與中英文提示（工作包 I2）。需 Playwright 與 Chromium，僅供本機驗收。
 
 每個情境用一個全新的瀏覽器資料夾。遊戲內的動作都是真實鍵盤或滑鼠事件，

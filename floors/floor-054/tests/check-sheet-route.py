@@ -1,4 +1,4 @@
-# MIT · ai_assisted: true · human_reviewed: false
+# MIT · ai_assisted: true · human_reviewed: true
 """F054「先收床單」實走路線。需 Playwright 與 Chromium，僅供本機驗收。
 
 每一步都是鍵盤或滑鼠事件。只讀 ?diagnostics=1 公布的座標、互動目標與存檔摘要，以及

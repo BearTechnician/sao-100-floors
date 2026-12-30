@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // D3 街上人物的視線、招呼和停步。固定步長 1/60 s 的模擬量測：座標、時間與主角位置都是手設，
 // 不是玩家實走。NPC 的 root 朝向照 game.js 的規則寫入（3.8 m 內指向主角）。
 import {test} from 'node:test';

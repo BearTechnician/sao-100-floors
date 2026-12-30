@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // Read-only notes for the optional errands drawn on the atlas. Every string is
 // a [中文, English] pair so that the notes can be checked without a page.
 // Nothing here writes a flag, a save key or a reward. The only inputs are the

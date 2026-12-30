@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // 月桂城、星降湖、雲崖花徑與王冠迴廊入口。單位為公尺，向北為 -Z。使用 F001 的 Poly Haven CC0 貼圖。
 import * as T from 'three';
 import {LAKE_TURN,lanternPavilion} from './lake-landmarks.js';

@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // L1　真月、花窗和鯨尾各有輪廓。純計算與原始碼不變量。畫面證據在 results/L1（攝影測試，另列）。
 import {register} from 'node:module';
 import {readFileSync} from 'node:fs';

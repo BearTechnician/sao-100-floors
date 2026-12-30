@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // F054. All screen passes use the real camera depth and linear scene light.
 // Dry scenes skip both the mirror pass and its animated actors.
 import * as T from 'three';

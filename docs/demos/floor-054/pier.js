@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 import {cast,lakeFish,creel} from './angling.js';
 import {L,$} from './hud.js';
 

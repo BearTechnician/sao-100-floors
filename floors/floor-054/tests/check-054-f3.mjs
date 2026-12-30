@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // F3　花庭甲三種變體的預備動作取樣。不開 WebGL，直接跑 combat.js、charge.js、petal-run.js 的
 // 真實狀態機，主角座標由測試給定（手設座標、固定 1/60 秒步進）。玩家實走另見 results/F3。
 import {register} from 'node:module';

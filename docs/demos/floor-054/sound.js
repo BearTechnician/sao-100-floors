@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 import {scores} from './scores.js';
 import {createSceneMusic} from '../../shared/audio/synth/scene-music.mjs';
 import {createSharedSfx} from '../../shared/audio/sfx-player.js';

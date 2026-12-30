@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // 054 · 十七號長衣的交班盤。擺在花冠鋪東側工作檯的東南角，斜面朝門口。
 // 只讀 has('receipt'|'short'|'long'|'shared'|'split')，不寫旗標、不加碰撞、互動點、光源或材質，不取亂數。
 // 接線（venues.js，由整合者）：updates.push(paperStand(group)); 之後

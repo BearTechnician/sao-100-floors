@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // Mirror only the lit stage and the moving silhouettes. The lower-resolution
 // reflection is softened again by the grain of the stone. No second sky pass.
 import * as T from 'three';

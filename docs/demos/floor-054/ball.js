@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 import {createPortrait} from './photo.js';
 import {stageLight} from './ball-light.js';
 import {waltz} from './ball-music.js';

@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // Read-only pantry for the Afterglow kitchen. It reads the basket view that
 // life-core.js opened and never writes: no storage, no DOM, no tickets.
 // Names stay in life.js, so each row carries ids only.

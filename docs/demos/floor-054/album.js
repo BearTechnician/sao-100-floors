@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // The inn's album is deliberately separate from the tower save. Whole PNGs
 // are stored only on request. Never rotate out an older picture silently.
 const limit=12;

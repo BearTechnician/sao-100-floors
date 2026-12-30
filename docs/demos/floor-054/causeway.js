@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // The full-scale walk uses the existing batched primitives. Local x is to
 // the traveller's left, local z follows the outbound tangent (+s).
 import {links,pose,places} from './country.js';

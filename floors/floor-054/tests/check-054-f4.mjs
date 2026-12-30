@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // F4 王街槍騎與攻略隊的攻防訊號。只驗顯示層：肩甲與披風、柱上鉤痕、槍托抵地、
 // 頭頂雙輪廓、三種盾姿，以及三種隊形的戰鬥序列與動工前逐筆相同。
 // 座標、按鍵、HP 與時間都是直接給的（模擬數值），與瀏覽器實走分開。

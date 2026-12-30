@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // D2　舞廳宴桌、燭影與窗邊遠景。只建場景資料，不開瀏覽器；畫面與顯示卡記憶體另由 results/D2 的拍攝腳本驗。
 import {test} from 'node:test';
 import assert from 'node:assert/strict';

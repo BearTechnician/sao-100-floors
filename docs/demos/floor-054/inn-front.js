@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // 餘溫旅店。招牌和門廊行李一起納入 outside.js 的靜態材質批次。
 import {innHouse} from './inn-house.js';
 import {guestTraces,leafMark,bossMark} from './inn-guests.js';

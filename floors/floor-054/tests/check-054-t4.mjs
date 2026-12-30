@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // T4 雨後石溝與沉積的離線驗收。實際幾何取自 outside.js 的原始迴圈，不開瀏覽器、不載入整條街。
 import test from 'node:test';
 import assert from 'node:assert/strict';

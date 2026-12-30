@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 import {starlight} from './starlight.js';
 import {streetLightStudy} from './light-study.js';
 import {firstStep} from './tribute.js';
@@ -15,7 +15,7 @@ import {forecast} from './weather.js';
 import {streetCamera,streetPivot} from './street-camera.js';
 import {southView} from './south-camera.js';
 import {wayfinder} from './signpost.js';
-// ai_assisted: true · human_reviewed: false · vertical slice, F054
+// ai_assisted: true · human_reviewed: true · vertical slice, F054
 import * as T from 'three';
 import {createSeeThrough} from '../../shared/camera/see-through.js';
 import {createFollowCamera} from '../../shared/camera/follow-camera.js';

@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // L2 釣台：畫面讀數與 S24 可輸入時刻、鬆緊線型、本竿名單、失敗建議、按住殘留與結算顯示。
 // 用真的 S24 釣魚與真的魚簍（練習記憶體）。DOM 是最小替身，只驗屬性、文字與呼叫次數。
 // 不涵蓋實際繪圖、灰階辨識、真實鍵盤重複與 IndexedDB，那些在瀏覽器驗收。

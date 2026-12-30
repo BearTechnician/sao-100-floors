@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // One mesh. Roots stay planted. The flowerheads react to a travelling gust
 // and to the poised shell, independently from the combat telegraph.
 import * as T from 'three';

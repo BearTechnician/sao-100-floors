@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // The clocks in the town journal drive the street, never the other way around.
 // Three draws for the entire route: moving garlands, shop lights, and raised silk.
 import * as T from 'three';

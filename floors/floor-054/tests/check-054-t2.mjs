@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // T2 迎賓街鄰店與攤亭。用記錄用繪圖函式跑 market-fronts.js，不啟動瀏覽器。
 // 這裡只驗可計算的幾何條件。輪廓是否好認、是否遮擋，見 results/T2 的前後圖。
 import test from 'node:test';

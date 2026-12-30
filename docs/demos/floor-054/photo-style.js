@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 export const portraitStyle=`
 dialog.portrait54{
   --paper:#fff6dc;--rim:#f6ce83;--line:#f3ce893d;

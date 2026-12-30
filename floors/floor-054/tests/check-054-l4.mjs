@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // L4　旅店、花徑與舞廳的提示聲。只驗觸發、優先序、清理與按鈕狀態，沒有人耳。
 // F054_DOCS 可指向另一份 docs（例如動工前的基準），用同一組斷言重現原版行為。
 import {test} from 'node:test';

@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // S37 runs the camera, entrance, shutter, poses, image preview and download.
 // Only photo doubles move. The live actors, save and combat rig keep their state.
 import * as THREE from 'three';

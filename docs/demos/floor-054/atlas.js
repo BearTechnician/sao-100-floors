@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 import {trailLabel} from './terrain.js';
 import {L,$} from './hud.js';
 import {errandNotes,errandSpots,KINDS} from './errand-notes.js';

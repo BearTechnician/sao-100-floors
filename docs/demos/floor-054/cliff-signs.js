@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // 054 · 雲崖花徑的地形線索。殘柱的舊擦痕與碎石、岔路的鞋印與石面、西坡雙石的花屑、花冠門前的枯花冠。
 // 只用 outside.js 傳入的 face 併進街景既有的材質批次。種子固定在本檔，
 // 不取街景亂數，不加碰撞、光源、互動點，也不畫箭頭、文字或發光面。

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // Original F054 characters. Garment patterns and the skeleton share bind-space
 // coordinates (metres, forward +Z). Bind-space grain follows the skin.
 import * as T from 'three';

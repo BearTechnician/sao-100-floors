@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // 054 · 迎賓街五間鄰店的輪廓記號與三座攤亭的陳列。
 // 只用 outside.js 傳入的 box、drum、strut、face 併進街景既有的材質批次，
 // 不取亂數、不加光源、不加碰撞，也不畫金菱形、花環或月牙床牌。

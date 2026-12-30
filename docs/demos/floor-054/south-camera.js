@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // The south portal projects into the arena from z=20. Keep the eye on
 // the room side of its relief without moving the player or the collision box.
 export function southView(eye, target){

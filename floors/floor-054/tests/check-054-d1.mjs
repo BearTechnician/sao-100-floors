@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // D1　六對舞客的步伐與主舞讓位。只建骨架、依拍點取世界座標，不開瀏覽器；
 // 拍點與秒數由測試給（時間模擬），畫面另由 results/D1 的拍攝腳本驗。
 import {test} from 'node:test';
@@ -436,5 +436,5 @@ test('拍點來源與檔頭',()=>{
   const music=readFileSync(new URL('ball-music.js',demo),'utf8');
   assert.match(music,/const rate=130\/60;/,'the score still runs at 130 beats a minute');
   for(const name of ['ball-dance.js','ball-guests.js'])
-    assert.match(readFileSync(new URL(name,demo),'utf8').split('\n')[0],/ai_assisted: true · human_reviewed: false/);
+    assert.match(readFileSync(new URL(name,demo),'utf8').split('\n')[0],/ai_assisted: true · human_reviewed: true/);
 });

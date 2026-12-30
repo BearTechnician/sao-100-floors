@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../../../docs/demos/floor-041/three.module.min.js';

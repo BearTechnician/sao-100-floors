@@ -1,4 +1,4 @@
-# MIT · ai_assisted: true · human_reviewed: false
+# MIT · ai_assisted: true · human_reviewed: true
 """F054 渲染成本與回收：可重跑的異常清單。Requires Playwright and Chromium, not used in production.
 
 門檻沿用 check-demo.py 的 shot()：一般場景每幀繪製 < 120 次、王房 < 150 次、三角面 < 1,200,000。本檔沒有新門檻。

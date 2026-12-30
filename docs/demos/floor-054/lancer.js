@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // 054 王街槍騎・阿斯特。腳底原點，+Z 向前，單位 m。所有幾何為本層原創。
 // 由戰鬥端提供動作與進度，本模組不控制傷害、位移及開門判定。
 import * as T from 'three'

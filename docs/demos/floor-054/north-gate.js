@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // 月桂城北門的分件細部。塔身、四道拱圈、花環、門燈與徽記仍由 outside.js 建立，
 // 這裡只補石工、托座與固定件，沿用街景的 stone、iron、roof、paint 批次。
 // 不取亂數，不加光源、發光面或碰撞。拱心在 (0, spring, gate)，+Z 朝城內。

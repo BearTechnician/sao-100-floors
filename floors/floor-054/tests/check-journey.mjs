@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Node 22.7+ · node --test floors/floor-054/tests/check-journey.mjs
 // 直接呼叫遊戲的任務事件。模擬瀏覽器儲存，未測實機 IndexedDB、對話操作或戰鬥平衡。
 import assert from 'node:assert/strict';

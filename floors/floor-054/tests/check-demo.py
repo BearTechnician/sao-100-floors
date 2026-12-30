@@ -1,4 +1,4 @@
-# MIT · ai_assisted: true · human_reviewed: false
+# MIT · ai_assisted: true · human_reviewed: true
 """F054 local WebGL smoke test. Requires Playwright and Chromium, not used in production.
 Reads only the diagnostics published by the renderer. Every in-game action is a keyboard or pointer event.
 """

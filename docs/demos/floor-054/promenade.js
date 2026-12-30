@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 import * as T from 'three';
 import {routeFrom,createWalker,sampleInto} from '../../shared/town-life/walk.js';
 import {createActor} from './actors.js';

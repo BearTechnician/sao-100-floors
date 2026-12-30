@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // Q2 餘溫廚房：唯讀菜單、先留著、這一鍋的預覽，以及選料失效時不換魚。
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -95,7 +95,7 @@ test('Q2.3 Q2.6 The kitchen view owns no storage of its own',()=>{
   for(const file of ['inn-menu.js','life.js']){
     const source=readFileSync(new URL(file,demo),'utf8');
     assert.doesNotMatch(source,/localStorage|sessionStorage|indexedDB|document\.cookie/,file);
-    assert.match(source,/ai_assisted: true · human_reviewed: false/);
+    assert.match(source,/ai_assisted: true · human_reviewed: true/);
   }
   const life=readFileSync(new URL('life.js',demo),'utf8');
   assert.match(life,/held\.clear\(\)/,'kept fish end with the visit');

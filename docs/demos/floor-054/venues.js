@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // Shuo's workshop and the Afterglow inn. Static joinery is batched by finish;
 // the shutters, cloth rack and still-life details keep their own state.
 import * as T from 'three';

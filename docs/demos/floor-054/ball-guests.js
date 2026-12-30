@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 import {createCouple} from './ball-dance.js';
 
 // Leave clear approaches to both invitees and both tables. The swept

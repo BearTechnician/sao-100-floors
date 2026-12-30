@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // Q4 atlas errands. errand-notes.js is read as plain data. atlas.js is run with
 // the same Three.js file as the browser and with test doubles for the dialog only.
 import {test} from 'node:test';
@@ -48,7 +48,7 @@ const dance={invitation:true,firstDance:'rain'};
 test('Q4.1 errand-notes.js 是唯讀資料：無匯入、無存檔、無網路，各語言成對',()=>{
   const text=source('errand-notes.js');
   assert.doesNotMatch(text,/\bimport\b|\brecord\s*\(|localStorage|sessionStorage|indexedDB|fetch\s*\(|document\.|window\./);
-  assert.match(text,/ai_assisted: true · human_reviewed: false/);
+  assert.match(text,/ai_assisted: true · human_reviewed: true/);
   for(const [id,s] of Object.entries(SPOTS)){
     assert.ok(Object.isFrozen(s)&&KINDS[s.kind],id);
     assert.ok(cjk.test(s.name[0])&&s.name[1]&&!cjk.test(s.name[1]),id+' name pair');

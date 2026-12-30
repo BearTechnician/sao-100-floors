@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · One Step Back. Town errands and the raid can proceed in either order.
+// ai_assisted: true · human_reviewed: true · One Step Back. Town errands and the raid can proceed in either order.
 import {LAKE_TURN,BLUFF} from './lake-landmarks.js';
 import {hamper,net,pegs} from './linen-rail.js';
 import {createActor} from './actors.js';

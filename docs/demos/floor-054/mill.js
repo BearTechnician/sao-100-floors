@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // 月桂王街、月桂宮正殿、花庭甲。座標為公尺，生物面向 +Z。
 import * as T from 'three'
 
