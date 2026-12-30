@@ -42,7 +42,7 @@ import { HOLIDAY_NAMES, SEASON_NAMES } from './almanac.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, WEATHERS, NPC_DEFS,
   QUEST_CATALOG, TAVERN_RUMORS, SWORD_SKILLS, SWORD_SKILL_MAP, DEFAULT_EQUIPPED_SKILLS,
-  getPrice, persistState
+  getPrice, payReward, persistState
 } from './world-data.js';
 import {
   isEn, say, TABS_EN, EXTRAS_EN, trTitle, WEAPON_EN, MATERIAL_EN, SHOP_ITEM_EN,
@@ -152,6 +152,7 @@ let npcHandlers = [];
 let afterYes = null;
 let lastFocus = null;
 let bannerTimer = null;
+let placeTimer = null;
 let latestHud = null;
 const stack = [];
 
@@ -216,20 +217,21 @@ function applyWorldLang(l) {
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant';
   const C = UI_COPY[lang];
   document.title = C.docTitle;
-  const ht = titleOverlay.querySelector('.hero-title');
-  const hd = titleOverlay.querySelector('.hero-desc');
-  const htag = titleOverlay.querySelector('.hero-tag');
+  const ht = titleOverlay?.querySelector?.('.hero-title');
+  const hd = titleOverlay?.querySelector?.('.hero-desc');
+  const htag = titleOverlay?.querySelector?.('.hero-tag');
   if (ht) ht.textContent = C.heroTitle;
   if (hd) hd.innerHTML = C.heroDesc;
   if (htag) htag.textContent = lang === 'en' ? 'AINCRAD ACT II · FLOOR 15 · 8.6 KM WALKABLE DISC' : 'AINCRAD ACT II · FLOOR 15 · 直徑 8.6 公里全域可走';
-  $('enter-world-label').textContent = C.enterWorld;
-  $('enter-orbit-label').textContent = C.enterOrbit;
-  $('hero-boss-label').textContent = C.enterBoss;
-  $('hero-settings-label').textContent = C.heroSettings;
-  $('hero-home-label').textContent = C.heroHome;
-  $('btn-lang-top').textContent = C.langPill;
-  $('btn-hero-lang').textContent = C.langPill;
-  $('controls-hint').innerHTML = C.controlsHtml;
+  const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  setText('enter-world-label', C.enterWorld);
+  setText('enter-orbit-label', C.enterOrbit);
+  setText('hero-boss-label', C.enterBoss);
+  setText('hero-settings-label', C.heroSettings);
+  setText('hero-home-label', C.heroHome);
+  setText('btn-lang-top', C.langPill);
+  setText('btn-hero-lang', C.langPill);
+  if ($('controls-hint')) $('controls-hint').innerHTML = C.controlsHtml;
   const tideMetrics = document.querySelectorAll('.tide-bar .tide-metric');
   const tidePrefixes = lang === 'en' ? ['Tide ', 'Pillar ', 'Surge ', 'Sluice '] : ['水位 ', '鋼柱共鳴 ', '距急漲 ', '海閘提前 '];
   tideMetrics.forEach((m, i) => { if (m.firstChild?.nodeType === 3 && tidePrefixes[i]) m.firstChild.nodeValue = tidePrefixes[i]; });
@@ -259,9 +261,10 @@ function applyWorldLang(l) {
   if ($('t-skill')) $('t-skill').textContent = C.touch.skill;
   if ($('t-atk')) $('t-atk').textContent = C.touch.atk;
   const suffix = floorQuery(lang);
-  $('link-hero-boss').href = `./boss.html${suffix}`;
-  $('link-hero-home').href = lang === 'en' ? '../../en/' : '../../';
+  if ($('link-hero-boss')) $('link-hero-boss').href = `./boss.html${suffix}`;
+  if ($('link-hero-home')) $('link-hero-home').href = lang === 'en' ? '../../en/' : '../../';
   syncRadarMode?.();
+  if (typeof _resetHudCache === 'function') _resetHudCache();
   if (engine) {
     engine.cb.onCameraMode?.(engine.camMode);
     engine._lastPromptLabel = '';
@@ -409,17 +412,52 @@ function makeRadarBase(flooded) {
 radarCtx.canvas.width = radarCtx.canvas.height = 304; // drawn in 152 units, twice as sharp
 radarCtx.scale(2, 2);
 loadPlaceNames();
-const radarBaseLow = makeRadarBase(false);
-const radarBaseHigh = makeRadarBase(true);
+let radarBaseLow = null;
+let radarBaseHigh = null;
+function getRadarBase(flooded) {
+  if (flooded) return radarBaseHigh || (radarBaseHigh = makeRadarBase(true));
+  return radarBaseLow || (radarBaseLow = makeRadarBase(false));
+}
 
-function drawRadar(data) {
+const _radarState = {
+  x: 1e9, z: 1e9, yaw: 1e9, flooded: null, near: null, isOut: null, discReady: null, at: -1e9, dirty: true
+};
+
+function drawRadar(data, force = false) {
   if (!prefs.radar) return;
+  const now = performance.now();
+  const flooded = data.waterY > 2.2;
+  const isOut = outside(data.pos.x, data.pos.z);
+  const discReady = !!engine.disc?.ready;
+  if (!force && !_radarState.dirty) {
+    const dx = data.pos.x - _radarState.x;
+    const dz = data.pos.z - _radarState.z;
+    const dyaw = Math.abs(data.yaw - _radarState.yaw);
+    if ((dx * dx + dz * dz) <= 0.25 && dyaw <= 0.03
+      && flooded === _radarState.flooded
+      && prefs.radarNear === _radarState.near
+      && isOut === _radarState.isOut
+      && discReady === _radarState.discReady
+      && (now - _radarState.at) < 2000) {
+      return;
+    }
+  }
+  _radarState.x = data.pos.x;
+  _radarState.z = data.pos.z;
+  _radarState.yaw = data.yaw;
+  _radarState.flooded = flooded;
+  _radarState.near = prefs.radarNear;
+  _radarState.isOut = isOut;
+  _radarState.discReady = discReady;
+  _radarState.at = now;
+  _radarState.dirty = false;
+
   const ctx = radarCtx;
   if (!prefs.radarNear) { drawDiscOverview(ctx, data, engine.disc); return; }
-  if (outside(data.pos.x, data.pos.z)) { drawDiscRadar(ctx, data, engine.disc); return; }
+  if (isOut) { drawDiscRadar(ctx, data, engine.disc); return; }
   const w = 152, h = 152, cx = 76, cy = 76, scale = RADAR_SCALE;
   ctx.clearRect(0, 0, w, h);
-  ctx.drawImage(data.waterY > 2.2 ? radarBaseHigh : radarBaseLow, 0, 0);
+  ctx.drawImage(getRadarBase(flooded), 0, 0);
 
   data.npcs.forEach((n) => {
     const nx = cx + n.def.x * scale;
@@ -520,46 +558,93 @@ function showSkillCallout(name, color = '#5ab8ff') {
   clearTimeout(skillCalloutTimer);
   skillCalloutTimer = setTimeout(() => el.classList.remove('show'), 1750);
 }
+const SKILL_HUD = {
+  dashLbl: $('sk-dash-lbl'),
+  dashCd: $('sk-dash-cd'),
+  dashBtn: $('sk-dash'),
+  mainLbl: $('sk-main-lbl'),
+  mainCd: $('sk-main-cd'),
+  mainBtn: $('sk-main'),
+  guardCd: $('sk-guard-cd'),
+  guardBtn: $('sk-guard'),
+  burstLbl: $('sk-burst-lbl'),
+  burstBtn: $('sk-burst'),
+  burstPct: $('sk-burst-pct'),
+  burstRing: $('sk-burst-ring'),
+  comboHud: $('combo-hud'),
+  comboHits: $('combo-hits'),
+  comboDmg: $('combo-dmg')
+};
+const _hudCache = Object.create(null);
+function _resetHudCache() {
+  for (const k in _hudCache) delete _hudCache[k];
+  _radarState.dirty = true;
+}
+function _setHudText(key, el, val) {
+  if (el && _hudCache[key] !== val) {
+    _hudCache[key] = val;
+    el.textContent = val;
+  }
+}
+
 function updateSkillClusterHud(sk) {
   if (!sk) return;
   const eq = sk.equipped || DEFAULT_EQUIPPED_SKILLS;
   const cds = sk.cooldowns || {};
-  const setSlot = (slot, lblId, cdId, btnId) => {
+  const setSlot = (slot, lbl, cdEl, btn) => {
     const def = SWORD_SKILL_MAP[eq[slot]];
-    const lbl = $(lblId);
-    if (lbl && def) lbl.textContent = slot === 'burst'
-      ? `[T] ${(lang === 'en' ? BURST_SHORT_LABELS_EN[def.id] : BURST_SHORT_LABELS[def.id]) || (lang === 'en' ? def.en : def.name.slice(-3))}`
-      : (lang === 'en' ? def.en : def.name);
+    if (lbl && def) {
+      const txt = slot === 'burst'
+        ? `[T] ${(lang === 'en' ? BURST_SHORT_LABELS_EN[def.id] : BURST_SHORT_LABELS[def.id]) || (lang === 'en' ? def.en : def.name.slice(-3))}`
+        : (lang === 'en' ? def.en : def.name);
+      _setHudText(`sk_lbl_${slot}`, lbl, txt);
+    }
     const cdVal = cds[slot] || 0;
-    const cdEl = $(cdId);
-    const btn = $(btnId);
+    const cooling = cdVal > 0.05;
+    const cdInt = cooling ? Math.ceil(cdVal) : 0;
     if (cdEl) {
-      if (cdVal > 0.05) { cdEl.hidden = false; cdEl.textContent = Math.ceil(cdVal); btn?.classList.add('cooling'); }
-      else { cdEl.hidden = true; btn?.classList.remove('cooling'); }
+      const kHid = `sk_hid_${slot}`;
+      if (_hudCache[kHid] !== !cooling) {
+        _hudCache[kHid] = !cooling;
+        cdEl.hidden = !cooling;
+        btn?.classList.toggle('cooling', cooling);
+      }
+      if (cooling) _setHudText(`sk_cd_${slot}`, cdEl, String(cdInt));
     }
   };
-  setSlot('dash', 'sk-dash-lbl', 'sk-dash-cd', 'sk-dash');
-  setSlot('main', 'sk-main-lbl', 'sk-main-cd', 'sk-main');
-  setSlot('guard', null, 'sk-guard-cd', 'sk-guard');
-  setSlot('burst', 'sk-burst-lbl', null, 'sk-burst');
-  $('sk-guard')?.classList.toggle('active-guard', !!sk.guardActive);
+  setSlot('dash', SKILL_HUD.dashLbl, SKILL_HUD.dashCd, SKILL_HUD.dashBtn);
+  setSlot('main', SKILL_HUD.mainLbl, SKILL_HUD.mainCd, SKILL_HUD.mainBtn);
+  setSlot('guard', null, SKILL_HUD.guardCd, SKILL_HUD.guardBtn);
+  setSlot('burst', SKILL_HUD.burstLbl, null, SKILL_HUD.burstBtn);
+  const guardOn = !!sk.guardActive;
+  if (_hudCache.skGuard !== guardOn) {
+    _hudCache.skGuard = guardOn;
+    SKILL_HUD.guardBtn?.classList.toggle('active-guard', guardOn);
+  }
 
   const pct = Math.max(0, Math.min(100, sk.burstPct || 0));
-  const pctEl = $('sk-burst-pct');
-  const ring = $('sk-burst-ring');
-  const bBtn = $('sk-burst');
-  if (pctEl) pctEl.textContent = `${pct}%`;
-  if (ring) ring.style.strokeDashoffset = (SKILL_BURST_CIRC * (1 - pct / 100)).toFixed(2);
-  if (bBtn) bBtn.classList.toggle('ready', pct >= 100 && (cds.burst || 0) <= 0.05);
+  if (_hudCache.burstPct !== pct) {
+    _hudCache.burstPct = pct;
+    if (SKILL_HUD.burstPct) SKILL_HUD.burstPct.textContent = `${pct}%`;
+    if (SKILL_HUD.burstRing) SKILL_HUD.burstRing.style.strokeDashoffset = (SKILL_BURST_CIRC * (1 - pct / 100)).toFixed(2);
+  }
+  const burstReady = pct >= 100 && (cds.burst || 0) <= 0.05;
+  if (_hudCache.burstReady !== burstReady) {
+    _hudCache.burstReady = burstReady;
+    SKILL_HUD.burstBtn?.classList.toggle('ready', burstReady);
+  }
 
-  const cHud = $('combo-hud');
+  const cHud = SKILL_HUD.comboHud;
   if (cHud) {
-    if ((sk.comboHits || 0) > 0) {
-      cHud.hidden = false;
-      $('combo-hits').textContent = String(sk.comboHits);
-      $('combo-dmg').textContent = `${(sk.comboTotalDmg || 0).toLocaleString()} DMG`;
-    } else {
-      cHud.hidden = true;
+    const hits = sk.comboHits || 0;
+    const showCombo = hits > 0;
+    if (_hudCache.comboShow !== showCombo) {
+      _hudCache.comboShow = showCombo;
+      cHud.hidden = !showCombo;
+    }
+    if (showCombo) {
+      _setHudText('comboHits', SKILL_HUD.comboHits, String(hits));
+      _setHudText('comboDmg', SKILL_HUD.comboDmg, `${(sk.comboTotalDmg || 0).toLocaleString()} DMG`);
     }
   }
 }
@@ -599,6 +684,22 @@ try {
       $('zone-banner').classList.add('show');
       clearTimeout(bannerTimer);
       bannerTimer = setTimeout(() => $('zone-banner').classList.remove('show'), 3200);
+    },
+    /** Arriving somewhere: the name rises over the view. Held back while a panel covers it. */
+    onPlaceTitle(title, line) {
+      const box = $('place-title');
+      let waits = 0;
+      const rise = () => {
+        if (document.querySelector('dialog[open]') && waits++ < 60) { placeTimer = setTimeout(rise, 250); return; }
+        $('pt-name').textContent = title;
+        $('pt-line').textContent = line || '';
+        box.classList.add('show');
+        placeTimer = setTimeout(() => box.classList.remove('show'), 4200);
+      };
+      clearTimeout(placeTimer);
+      if (!box.classList.contains('show')) { rise(); return; }
+      box.classList.remove('show'); // let the last name go before the next one comes
+      placeTimer = setTimeout(rise, 700);
     },
     onInteractPrompt(txt, picked) {
       const near = txt ? talkTarget() : null;
@@ -674,8 +775,8 @@ try {
     onHudUpdate(d) {
       latestHud = d;
       const st = d.state;
-      HUD.title.textContent = trTitle(st.title);
-      HUD.lvCol.textContent = `LV ${st.lv} · ${st.col.toLocaleString()} Col`;
+      _setHudText('title', HUD.title, trTitle(st.title));
+      _setHudText('lvCol', HUD.lvCol, `LV ${st.lv} · ${st.col.toLocaleString()} Col`);
       // Pure GPU-composited scaleX() dual-buffer skewed HP bar (0ms Layout reflow, crisp edge at 5% HP!)
       const ratio = Math.max(0, Math.min(1, st.hp / Math.max(1, st.hpMax)));
       if (Math.abs(ratio - _lastHpRatio) > 0.0004) {
@@ -687,30 +788,42 @@ try {
         if (HUD.hpTrack && HUD.hpTrack.dataset.zone !== zone) HUD.hpTrack.dataset.zone = zone;
       }
       const hpInt = Math.round(st.hp);
-      if (hpInt !== _lastHpInt) {
+      if (hpInt !== _lastHpInt || _hudCache.hpMax !== st.hpMax) {
         _lastHpInt = hpInt;
+        _hudCache.hpMax = st.hpMax;
         HUD.hpText.textContent = `HP ${hpInt} / ${st.hpMax}`;
       }
 
       const oilTag = st.oilTimerMin > 0
         ? say(` · 防鏽 ${Math.ceil(st.oilTimerMin / 60)}h`, ` · Oiled ${Math.ceil(st.oilTimerMin / 60)}h`)
         : (WEAPONS[st.weaponId]?.antiRust ? say(' · 抗鹽氧化膜', ' · Rust-Proof') : say(' · 易鏽', ' · Uncoated'));
-      HUD.durText.textContent = say(`耐久 ${Math.round(st.durability)}%${oilTag}`, `DUR ${Math.round(st.durability)}%${oilTag}`);
+      _setHudText('dur', HUD.durText, say(`耐久 ${Math.round(st.durability)}%${oilTag}`, `DUR ${Math.round(st.durability)}%${oilTag}`));
       if (d.stamina && HUD.spFill && HUD.spText) {
-        const spRatio = Math.max(0, Math.min(1, d.stamina.sp / Math.max(1, d.stamina.max)));
-        HUD.spFill.style.transform = `scaleX(${spRatio.toFixed(3)})`;
-        HUD.spFill.classList.toggle('exhausted', !!d.stamina.exhausted);
+        const spRatioStr = `scaleX(${Math.max(0, Math.min(1, d.stamina.sp / Math.max(1, d.stamina.max))).toFixed(3)})`;
+        if (_hudCache.spScale !== spRatioStr) {
+          _hudCache.spScale = spRatioStr;
+          HUD.spFill.style.transform = spRatioStr;
+        }
+        const spEx = !!d.stamina.exhausted;
+        if (_hudCache.spEx !== spEx) {
+          _hudCache.spEx = spEx;
+          HUD.spFill.classList.toggle('exhausted', spEx);
+        }
         const loadStr = d.loadTier ? ` · ${d.loadTier.toUpperCase()}` : '';
-        HUD.spText.textContent = `SP ${d.stamina.sp}/${d.stamina.max}${loadStr}`;
+        _setHudText('spText', HUD.spText, `SP ${d.stamina.sp}/${d.stamina.max}${loadStr}`);
       }
 
-      HUD.zDot.className = `zone-dot ${d.surface.safe ? '' : (d.surface.zone === 'labyrinth' ? 'danger' : 'field')}`;
-      HUD.zText.textContent = trFrozen(d.surface.zoneZh);
+      const zDotCls = `zone-dot ${d.surface.safe ? '' : (d.surface.zone === 'labyrinth' ? 'danger' : 'field')}`;
+      if (_hudCache.zDot !== zDotCls) {
+        _hudCache.zDot = zDotCls;
+        HUD.zDot.className = zDotCls;
+      }
+      _setHudText('zText', HUD.zText, trFrozen(d.surface.zoneZh));
       const wName = isEn() ? (WEATHER_EN[d.weather.id]?.name || d.weather.zh) : d.weather.zh;
-      HUD.surfText.textContent = say(
+      _setHudText('surf', HUD.surfText, say(
         `地表：${d.surface.surfaceZh} · μ=${(d.surface.effFriction || d.surface.friction).toFixed(2)} · ${d.weather.zh}`,
         `Surface: ${trFrozen(d.surface.surfaceZh)} · μ=${(d.surface.effFriction || d.surface.friction).toFixed(2)} · ${wName}`
-      );
+      ));
       const q = engine.disc?.story?.tracked();
       const qTxt = q ? `${q.title}${q.more ? say(`（另有 ${q.more} 項）`, ` (+${q.more} more)`) : ''}|${q.text} · ${q.where}` : '';
       if (HUD.quest.dataset.txt !== qTxt) {
@@ -722,23 +835,37 @@ try {
         HUD.quest.replaceChildren(strong, body);
       }
 
-      HUD.tideBadge.textContent = (UI_COPY[lang].phases && UI_COPY[lang].phases[d.tidePhase.id]) || d.tidePhase.zh;
-      HUD.tideBadge.style.color = d.tidePhase.color;
-      HUD.tideBadge.style.borderColor = d.tidePhase.color;
-      HUD.waterY.textContent = `${d.waterY.toFixed(1)} m`;
-      HUD.hz.textContent = `${Math.round(d.pillarHz)} Hz`;
-      HUD.surgeMin.textContent = d.tidePhase.id === 'low_tide'
+      _setHudText('tideBadge', HUD.tideBadge, (UI_COPY[lang].phases && UI_COPY[lang].phases[d.tidePhase.id]) || d.tidePhase.zh);
+      if (_hudCache.tideCol !== d.tidePhase.color) {
+        _hudCache.tideCol = d.tidePhase.color;
+        HUD.tideBadge.style.color = d.tidePhase.color;
+        HUD.tideBadge.style.borderColor = d.tidePhase.color;
+      }
+      _setHudText('waterY', HUD.waterY, `${d.waterY.toFixed(1)} m`);
+      _setHudText('hz', HUD.hz, `${Math.round(d.pillarHz)} Hz`);
+      _setHudText('surgeMin', HUD.surgeMin, d.tidePhase.id === 'low_tide'
         ? say(`${d.minToSurge} 分`, `${d.minToSurge}m`)
-        : (d.tidePhase.id === 'rising_surge' ? say('湧潮中!', 'SURGE!') : say('高潮期', 'High Tide'));
+        : (d.tidePhase.id === 'rising_surge' ? say('湧潮中!', 'SURGE!') : say('高潮期', 'High Tide')));
       const showDial = st.hasDial || st.world_flags.flag_f015_resonance_pipes_calibrated;
-      HUD.labWrap.hidden = !showDial || d.tidePhase.id !== 'low_tide';
-      if (showDial) HUD.labMin.textContent = say(`${d.labMinToSurge} 分`, `${d.labMinToSurge}m`);
+      const labHide = !showDial || d.tidePhase.id !== 'low_tide';
+      if (_hudCache.labHide !== labHide) {
+        _hudCache.labHide = labHide;
+        HUD.labWrap.hidden = labHide;
+      }
+      if (showDial) _setHudText('labMin', HUD.labMin, say(`${d.labMinToSurge} 分`, `${d.labMinToSurge}m`));
 
-      HUD.coords.textContent = `X ${Math.round(d.pos.x)} · Y ${d.pos.y.toFixed(1)}m · Z ${Math.round(d.pos.z)} · ${d.fps || 60} FPS`;
-      HUD.filletCnt.textContent = `×${st.items['item-f015-smoked-fjord-fillet'] || 0}`;
-      HUD.oilCnt.textContent = `×${st.items['item-f015-salt-bath-oil'] || 0}`;
-      HUD.falchion.disabled = !st.hasFalchion;
-      wepButtons.forEach((b) => b.classList.toggle('active', b.dataset.wep === st.weaponId));
+      _setHudText('coords', HUD.coords, `X ${Math.round(d.pos.x)} · Y ${d.pos.y.toFixed(1)}m · Z ${Math.round(d.pos.z)} · ${d.fps || 60} FPS`);
+      _setHudText('fillet', HUD.filletCnt, `×${st.items['item-f015-smoked-fjord-fillet'] || 0}`);
+      _setHudText('oil', HUD.oilCnt, `×${st.items['item-f015-salt-bath-oil'] || 0}`);
+      const falDis = !st.hasFalchion;
+      if (_hudCache.falDis !== falDis) {
+        _hudCache.falDis = falDis;
+        HUD.falchion.disabled = falDis;
+      }
+      if (_hudCache.wepId !== st.weaponId) {
+        _hudCache.wepId = st.weaponId;
+        wepButtons.forEach((b) => b.classList.toggle('active', b.dataset.wep === st.weaponId));
+      }
       updateSkillClusterHud(d.skills);
       drawRadar(d);
     }
@@ -784,7 +911,7 @@ function syncPrefs({ applyQuality = true } = {}) {
   engine._syncNearWeather?.();
   engine.setStill?.(still);
   if (radarWrap) radarWrap.hidden = !prefs.radar;
-  if (prefs.radar && latestHud) drawRadar(latestHud);
+  if (prefs.radar && latestHud) drawRadar(latestHud, true);
   engine.audio.setMuted(prefs.muted);
   engine.audio.setLevels(prefs.effects / 100, prefs.ambient / 100);
   if (applyQuality) engine.setQualityPreference(prefs.quality, true);
@@ -1561,6 +1688,8 @@ function openPuzzleModal({ kind, title, onSolved } = {}) {
         setTimeout(() => { if (d.open) d.close(); }, res.status === 'solved' ? 520 : 120);
       } else if (res?.status === 'failed') {
         addToast(say('⚠ 機關校準失敗，再試一次吧！', '⚠ Calibration failed—give it another try!'), 'warn');
+        // 燈陣用完步數後留在原盤面重試；換新局會讓失敗次數歸零，提示與略過永遠不出現。
+        if (game.retry?.().ok) { activePuzzlePanel?.refresh?.(); return; }
         setTimeout(() => { if (d.open) d.close(); }, 650);
       }
     }
@@ -2119,9 +2248,12 @@ function renderNpc() {
           q.status = 'completed';
           f.flag_f015_resonance_pipes_calibrated = true;
           st.hasDial = true;
-          st.col += 1800;
+          const paid = payReward(st, 'quest.bell_listener', () => {
+            st.col += 1800;
+          });
           engine.celebrate();
-          addToast(say(
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '🧭 任務完成！獲得《校準懷錶型潮汐刻度尺》與 1,800 Col，HUD 已解鎖迷宮提前 9m15s 精準倒數！',
             '🧭 Quest Complete! Earned Calibrated Tide-Gauge Pocket Dial + 1,800 Col. Your HUD now tracks the 9m 15s early labyrinth surge!'
           ), 'good');
@@ -2184,16 +2316,19 @@ function renderNpc() {
           en ? 'Deliver Ore ×2 + Fen Leather ×2 · Re-Strand Cables' : '交付精鋼×2 ＋ 韌革×2 · 重絞主鋼索',
           en ? '+25% cage speed, lifetime free pass, 1,600 Col & Fillets ×4' : '吊籠永久提速 25%、終身免票、1,600 Col 與魚排×4',
           () => {
-            st.materials.weathered_steel_ore -= 2;
-            st.materials.fen_leather -= 2;
+            const paid = payReward(st, 'quest.salt_convoy', () => {
+              st.materials.weathered_steel_ore -= 2;
+              st.materials.fen_leather -= 2;
+              st.col += 1600;
+              st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
+            });
             q.status = 'completed';
             q.choice = 'B';
             f.flag_f015_cableway_reinforced = true;
             st.freeCablePass = true;
-            st.col += 1600;
-            st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
             engine.celebrate();
-            addToast(say(
+            if (!paid) engine.cb.onRewardRepeat();
+            else addToast(say(
               '🚠 主懸索渡口全面升級！獲得終身免費通行牌、1,600 Col、魚排 ×4，強風紅旗門檻放寬至 16 m/s！',
               '🚠 Main Triple Cableway upgraded! Earned lifetime free pass, 1,600 Col, Fillets ×4, and 16 m/s wind tolerance!'
             ), 'good');
@@ -2236,11 +2371,14 @@ function renderNpc() {
             q.status = 'completed';
             f.flag_f015_salt_convoy_canyon_route = true;
             const bonus = f.flag_f015_south_niche_prioritized ? 2000 : 1600;
-            st.col += bonus;
-            st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
-            st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+            const paid = payReward(st, 'quest.salt_convoy', () => {
+              st.col += bonus;
+              st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
+              st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+            });
             engine.celebrate();
-            addToast(say(
+            if (!paid) engine.cb.onRewardRepeat();
+            else addToast(say(
               `🎉 商隊搶運成功！獲得 ${bonus} Col、魚排 ×4、防鏽油 ×3，全城油料與料理永久 85 折！`,
               `🎉 Convoy delivered! Gained ${bonus} Col, Fillets ×4, Anti-Rust Oil ×3, and permanent -15% on oil & food!`
             ), 'good');
@@ -2353,11 +2491,14 @@ function renderNpc() {
         () => {
           q.status = 'completed';
           f.flag_f015_salt_bath_tempering_unlocked = true;
-          st.col += 1200;
-          st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+          const paid = payReward(st, 'quest.quench_seal', () => {
+            st.col += 1200;
+            st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+          });
           if (q.choice === 'B') st.oilTimerMin = 24 * 60;
           engine.celebrate();
-          addToast(say(
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '🔥 克勞斯右槽燃起紅焰！解鎖 24 小時鹽浴回火防鏽工藝，獲得防鏽油 ×3 與 1,200 Col！',
             '🔥 Klaus fires up the right tank! Unlocked 24h Salt-Bath Tempering, plus Anti-Rust Oil ×3 and 1,200 Col!'
           ), 'good');
@@ -2436,8 +2577,11 @@ function renderNpc() {
         en ? 'Lotti mails back Fen Leather ×2' : '換取洛緹回寄《沼澤韌革 ×2》',
         () => {
           q.leftSupply = true;
-          st.materials.fen_leather = (st.materials.fen_leather || 0) + 2;
-          addToast(say(
+          const paid = payReward(st, 'gift.lotti_supply', () => {
+            st.materials.fen_leather = (st.materials.fen_leather || 0) + 2;
+          });
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '📜 洛緹回寄《沼澤韌革 ×2》與字條：「你的結晶救了採鹽人的腳踝。謝那個留退路的人。」',
             '📜 Lotti sent Fen Leather ×2 with a note: "Your crystal saved a salter’s ankle. Thanks to whoever left a way back."'
           ), 'good');
@@ -2465,11 +2609,14 @@ function renderNpc() {
           q.priority = 'north';
           f.flag_f015_tide_niches_inspected = true;
           f.flag_f015_north_niche_prioritized = true;
-          st.col += 1400;
+          const paid = payReward(st, 'quest.tide_niche_keeper', () => {
+            st.col += 1400;
+          });
           st.title = '退路守望者';
           if (q.centralResolved === 'relocated') st.hasBoots = true;
           engine.celebrate();
-          addToast(say(
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '🪜 任務完成！獲得稱號「退路守望者」、1,400 Col' + (q.centralResolved === 'relocated' ? ' 與洛緹親手綁的《粗麻防滑縛鞋》！' : '！'),
             '🪜 Quest Complete! Earned Title "Watcher of the Way Back", 1,400 Col' + (q.centralResolved === 'relocated' ? ', and Lotti’s hand-lashed Hemp-Cleat Salt Boots!' : '!')
           ), 'good');
@@ -2483,11 +2630,14 @@ function renderNpc() {
           q.priority = 'south';
           f.flag_f015_tide_niches_inspected = true;
           f.flag_f015_south_niche_prioritized = true;
-          st.col += 1400;
+          const paid = payReward(st, 'quest.tide_niche_keeper', () => {
+            st.col += 1400;
+          });
           st.title = '退路守望者';
           if (q.centralResolved === 'relocated') st.hasBoots = true;
           engine.celebrate();
-          addToast(say(
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '🪜 任務完成！獲得稱號「退路守望者」、1,400 Col' + (q.centralResolved === 'relocated' ? ' 與洛緹親手綁的《粗麻防滑縛鞋》！' : '！'),
             '🪜 Quest Complete! Earned Title "Watcher of the Way Back", 1,400 Col' + (q.centralResolved === 'relocated' ? ', and Lotti’s hand-lashed Hemp-Cleat Salt Boots!' : '!')
           ), 'good');
@@ -2515,10 +2665,13 @@ function renderNpc() {
         en ? 'Claim 650 Col + Salt-Bath Anti-Rust Oil ×2' : '領取 650 Col ＋ 鹽浴防鏽油 ×2',
         () => {
           q.status = 'completed';
-          st.col += 650;
-          st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 2;
+          const paid = payReward(st, 'quest.bazaar_delivery', () => {
+            st.col += 650;
+            st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 2;
+          });
           engine.celebrate();
-          addToast(say('🎉 《西崖市集的急件鹽箱》完成！獲得 650 Col 與防鏽油 ×2！', '🎉 "Express Salt Cargo" Complete! Gained 650 Col and Anti-Rust Oil ×2!'), 'good');
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say('🎉 《西崖市集的急件鹽箱》完成！獲得 650 Col 與防鏽油 ×2！', '🎉 "Express Salt Cargo" Complete! Gained 650 Col and Anti-Rust Oil ×2!'), 'good');
         }, true
       );
     }
@@ -2673,6 +2826,7 @@ function renderSaveTools() {
 
 const SAVE_FAIL = {
   'too large': ['檔案太大', 'the file is too large'], unusable: ['檔案不是可用的存檔', 'the file is not a usable save'],
+  memory: ['瀏覽器現在無法保存，重新載入後不會留下', 'the browser cannot store it now, so it would be lost after a reload'],
   readonly: ['檔案來自較新的版本', 'the file comes from a newer version'], empty: ['目前還沒有存檔', 'there is no save yet']
 };
 function saveResult(r, doneZh, doneEn) {
@@ -3359,7 +3513,7 @@ radarMode.addEventListener('click', () => {
   prefs.radarNear = !prefs.radarNear;
   savePrefs();
   syncRadarMode();
-  if (latestHud) drawRadar(latestHud);
+  if (latestHud) drawRadar(latestHud, true);
   radarMode.blur(); // Space and Enter belong to the game again
 });
 syncRadarMode();
@@ -3399,7 +3553,7 @@ bridge = createActionBridge({
       return 'accepted';
     }
     if (e.id === 'move.sprint') {
-      if (e.phase === 'tap') return engine.triggerDodge() ? 'accepted' : 'rejected'; // on the press; held on, it becomes a run
+      if (e.phase === 'tap') return engine.triggerDodge() ? 'accepted' : 'rejected';
       if (e.phase === 'hold') { engine.bridgeSprint = true; return 'accepted'; }
       if (e.phase === 'stop') { engine.bridgeSprint = false; return 'accepted'; }
       return 'rejected';
@@ -3438,7 +3592,7 @@ bridge = createActionBridge({
   reset() {
     engine.resetInput();
   }
-}, { scheme: 'b', deadzone: 0.18 });
+}, { scheme: 'a', deadzone: 0.18 }); // a short press dodges on release; held, it goes straight into the run
 
 touchHud = createTouchHud({
   bridge,
@@ -3482,4 +3636,4 @@ reduced.addEventListener('change', () => syncPrefs({ applyQuality: false }));
 // Initial bootstrap
 applyWorldLang(lang);
 syncPrefs({ applyQuality: true });
-if (latestHud) drawRadar(latestHud);
+if (latestHud) drawRadar(latestHud, true);
