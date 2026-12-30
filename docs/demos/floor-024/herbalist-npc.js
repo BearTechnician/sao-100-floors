@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { later } from './files.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { lightTownsfolk } from './people-light.js';
@@ -30,10 +31,10 @@ export function createHerbalist(scene, {height = () => .8, quality = () => 'lapt
   // Bunches and pots of the cart get coarser from some metres on.
   const coarse = [], coarser = {laptop:23,phone:10};
   let away = false;
-  let model = null, mixer = null, body = null, asked = false, time = 0, open = false, cart = null, seen = 1;
-  async function load() {
-    asked = true;
-    const loader = getSmartGltfLoader();
+  let model = null, mixer = null, body = null, asked = false, cartAsked = false, time = 0, open = false, cart = null, seen = 1;
+  const loader = getSmartGltfLoader();
+  function fetchCart() {
+    cartAsked = true;
     loader.loadAsync(herbalist.cart.file).then(({scene:source}) => {
       cart = clone(source);
       cart.position.x = herbalist.cart.shift;
@@ -41,7 +42,11 @@ export function createHerbalist(scene, {height = () => .8, quality = () => 'lapt
       cart.traverse(o => { const plain = o.isMesh && smallCoarse(T,o.geometry); if (plain) coarse.push([o,o.geometry,plain]); });
       away = false;
       group.remove(boxes);
-    }).catch(error => { console.warn(error); });
+    }).catch(error => { console.warn(error); later(fetchCart); });
+  }
+  async function load() {
+    asked = true;
+    if (!cartAsked) fetchCart();
     const {scene:source,animations} = await loader.loadAsync(lodFile(herbalist.keeper.file,quality()));
     const clip = animations.find(a => a.name === 'Idle');
     if (!clip) throw Error(herbalist.keeper.file+' 缺少動作 Idle');
@@ -74,7 +79,7 @@ export function createHerbalist(scene, {height = () => .8, quality = () => 'lapt
       if (coarse.length && now !== away) { away = now; for (const [mesh,full,plain] of coarse) mesh.geometry = away ? plain : full; }
       open = root.visible && hours >= from && hours < to;
       if (model) model.visible = open;
-      if (!asked && root.visible && needed(distance)) load().catch(error => { console.warn(error); });
+      if (!asked && root.visible && needed(distance)) load().catch(error => { console.warn(error); later(() => { asked = false; }); });
       if (!model || !open) return;
       body.castShadow = shaded(distance);
       mixer.update(dt);

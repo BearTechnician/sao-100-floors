@@ -273,7 +273,11 @@ def failures(browser,url):
     expect(page.locator("#summary")).to_contain_text("東北步橋")
     page.route("**/world/data.json", lambda route: route.fulfill(status=503,body="unavailable"))
     page.goto(url)
-    expect(page.locator("output")).to_contain_text("地圖資料讀取失敗 503",timeout=90000)  # a whole page load, as in ready()
+    # A server error is a file that did not arrive: the player is asked and can try again (more in browser_floor_024_load.py).
+    expect(page.locator("#loadAsk")).to_contain_text("有 1 個檔案沒有下載完",timeout=90000)  # a whole page load, as in ready()
+    page.unroute("**/world/data.json")
+    page.locator("#loadAsk [data-load=again]").click()
+    page.wait_for_function("window.test24 && document.querySelector('output').textContent.includes('WASD')",timeout=90000)
     page.close()
     print("PASS quota and HTTP 503",flush=True)
 

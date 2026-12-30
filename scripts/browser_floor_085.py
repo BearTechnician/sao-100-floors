@@ -239,6 +239,13 @@ def main():
         assert page.evaluate("__f085.boss.hidden.R && __f085.fight.tri.sealed"), "right head not broken/sealed"
         if out:
             page.screenshot(path=str(out / "15-hall-boss-righthead-off.png"))
+        # 斷過的頭長回來要看得見（三顆都量骨頭的大小，時間用遊戲自己的步進）
+        sizes = page.evaluate("""() => { const b = __f085.boss, off = Object.keys(b.hidden).filter((k) => b.hidden[k]), out = {};
+          for (const k of ['L', 'M', 'R']) { b.setHead(k, false); b.update(1 / 60, b.x, b.y - 20, __f085.camera.position); b.setHead(k, true); }
+          for (let i = 0; i < 300; i++) b.update(1 / 60, b.x, b.y - 20, __f085.camera.position);
+          for (const k of ['L', 'M', 'R']) out[k] = b.head[k].scale.x;
+          for (const k of off) b.setHead(k, false); return out; }""")
+        assert all(abs(v - 1) < 0.01 for v in sizes.values()), f"regrown heads are not shown {sizes}"
         page.evaluate("__f085.travel('nidrat')")
         page.wait_for_timeout(600)
         assert not page.evaluate("__f085.fight.tri.engaged || __f085.boss.hidden.R"), "boss not reset after leaving"

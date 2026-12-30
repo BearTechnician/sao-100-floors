@@ -3,6 +3,7 @@
 // stone and timber 8 m pieces with rails on both sides, a mooring platform half way, drawn as instances by distance.
 import { ribbon } from './land.js';
 import { onlyInView } from './in-view.js';
+import { later } from './files.js';
 
 const step = 10, plainStep = 30, parapet = .9, skirt = 1.6, lift = .015, bare = 8; // metres; `plainStep` is for the gray box, seen from over 400 m; `bare` keeps the ends free of parapet
 
@@ -118,7 +119,7 @@ export function makeCauseway(T, scene, land) {
     const x = player.x, y = -player.z;
     if (!asked && near(x,y)) {
       asked = true;
-      buildKit(T,scene,rails).then(made => { kit = made; group.userData.refresh(); }).catch(error => console.error('堤道模組載入失敗',error));
+      buildKit(T,scene,rails).then(made => { kit = made; group.userData.refresh(); }).catch(error => { console.error('堤道模組載入失敗',error); later(() => { asked = false; }); });
     }
     if (!kit) return;
     if (away === near(x,y,away ? 400 : 450)) { away = !away; kit.group.visible = !away; group.userData.refresh(); }

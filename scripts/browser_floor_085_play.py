@@ -303,7 +303,8 @@ def ore(r):
     me.spot("mining", ore="f085_ores_01")
     r.shot("ore-spot")
     me.start_life()
-    got = me.play(lambda n: r.shot(f"mine-{n}"))
+    # 礦石隨機反轉，這種礦約一成的場次要等超過 60 秒裂縫才轉到頂端
+    got = me.play(lambda n: r.shot(f"mine-{n}"), limit=180)
     assert got["status"] == "success" and got["item"] == "f085_ores_01", got
     r.p.wait_for_timeout(700)
     me.travel("passage")
