@@ -289,6 +289,32 @@
   #guideArrow .ga-arrow{display:inline-block;color:#ffd166;font-size:18px;line-height:1;transition:transform .12s linear}
   body.clean #guideArrow,body.ui-collapsed #guideArrow{display:none!important}
   body.ui-collapsed #odds,body.ui-collapsed .bar,body.ui-collapsed #status,body.ui-collapsed #lightingBadge{display:none!important}
+
+  /* HUD entry fixes：進場前（主選單／登入未完成）不露 HUD 與賭場面板；
+     登入完成、免登入 SKIP 或共用登入載入失敗時由 JS 加 .f007-entered 顯示，
+     proof／?menu=off 自動化路徑直接視為已進場。 */
+  body:not(.f007-entered) #topCapsule,body:not(.f007-entered) #capCasino,
+  body:not(.f007-entered) .views,body:not(.f007-entered) .bar,
+  body:not(.f007-entered) #odds,body:not(.f007-entered) #status,
+  body:not(.f007-entered) #saoHud,body:not(.f007-entered) #bossHud,
+  body:not(.f007-entered) #interactPrompt,body:not(.f007-entered) #guideArrow,
+  body:not(.f007-entered) #joystick,body:not(.f007-entered) #jumpBtn,
+  body:not(.f007-entered) #interactBtn,body:not(.f007-entered) #perfHud,
+  body:not(.f007-entered) #bagToast,body:not(.f007-entered) #intelPanel{display:none!important}
+  /* 免登入入口放大：共用登入 SKIP 覆寫為 >=48px 觸控目標（特異性高於共用樣式） */
+  .sao-ls-overlay .sao-ls-skip{min-height:48px;padding:12px 22px;font-size:14px;font-weight:700;
+    bottom:calc(24px + env(safe-area-inset-bottom));right:calc(24px + env(safe-area-inset-right))}
+  .sao-ls-overlay .sao-ls-skip:focus-visible,.sao-ls-overlay .sao-ls-login-input:focus-visible,
+  .sao-ls-overlay .sao-ls-login-btn:focus-visible{outline:3px solid #d9a441;outline-offset:2px}
+  .sao-ls-overlay .sao-ls-login-input::placeholder{color:#94a3b8;font-weight:600}
+  /* 底部提示深色底襯：亮場景上維持對比，不只靠文字陰影 */
+  #interactPrompt,#guideArrow{background:rgba(8,28,42,.92)}
+  #status{background:rgba(8,28,42,.9)}
+  /* 賠率面板可收合：只留標題列，下注區收起不壓畫面 */
+  #odds .odds-head{display:flex;padding-left:6px;align-items:center;justify-content:space-between;gap:8px}
+  #odds .odds-head h2{margin:0}
+  #oddsToggle{min-height:44px;padding:8px 14px;font-size:13px}
+  body.odds-collapsed #odds .odds-body{display:none}
 </style>
 <!-- three 本地 floor-041 為 r170，與 addons r170 同版，非混版本 -->
 <script type="importmap">
@@ -508,7 +534,7 @@
     }, true);
     apply();
     document.addEventListener('DOMContentLoaded', apply);
-    if (params.has('proof') || params.get('menu') === 'off') { started = true; menu.remove(); resolveReady(lang); }
+    if (params.has('proof') || params.get('menu') === 'off') { started = true; document.body.classList.add('f007-entered'); menu.remove(); resolveReady(lang); }
     else { const first = menu.querySelector(`[data-lang="${lang}"]`); if (first) first.focus(); }
   })();
 </script>
@@ -540,7 +566,8 @@
 <div id="bossBanner" role="status"><div class="big" id="bossBannerBig">CONGRATULATIONS</div><div class="sub" id="bossBannerSub"></div></div>
 <div id="combatBtns"><button id="btnAttack">⚔️ 揮劍</button><button id="btnDodge">💨 閃避</button><button id="btnParry">🛡️ 彈反</button><button id="btnSwitch">🔄 Switch</button></div>
 <aside id="odds" aria-label="即時賠率牌">
-  <h2>🎲 賠率即情報</h2>
+  <div class="odds-head"><h2>🎲 賠率即情報</h2><button type="button" id="oddsToggle" aria-expanded="true" aria-controls="oddsBody">收合 ▾</button></div>
+  <div class="odds-body" id="oddsBody">
   <p id="matchup">沙灘巨蟹（重甲） vs 熱浪鬣犬（高速）</p>
   <div class="oddsrow"><button id="betCrab">🦀 押巨蟹 <span id="oddsCrab">1.80x</span></button><button id="betHound">🐕 押鬣犬 <span id="oddsHound">1.80x</span></button></div>
   <p>體驗籌碼：<strong id="chips">500</strong> VC　<span id="betInfo">未下注</span></p>
@@ -548,7 +575,15 @@
   <p id="oddsIntel">情報判讀：機關全關，雙方五五波。</p>
   <p id="oddsForecast">下一場機關預告：中央鐵盤升降（絞盤組已就位）</p>
   <p id="oddsNote">讀機關狀態，再下注；彩池抽成 10%。</p>
+  </div>
 </aside>
+<script>
+  // 賠率收合：獨立小腳本，不等 3D module；收合狀態只影響面板顯示，不改賠率數值。
+  (() => { const btn = document.getElementById('oddsToggle'); if (!btn) return;
+    btn.addEventListener('click', () => { const on = document.body.classList.toggle('odds-collapsed');
+      btn.setAttribute('aria-expanded', String(!on));
+      btn.textContent = window.__F007_MENU__?.lang === 'en' ? (on ? 'Expand ▸' : 'Collapse ▾') : (on ? '展開 ▸' : '收合 ▾'); }); })();
+</script>
 <div id="casinoEnter" role="dialog" aria-label="進入賭場"><h2>🎰 進入賭場</h2><div class="row"><button id="casinoEnterHall" class="primary">🚪 進入賭場大廳</button><button id="casinoEnterPanel">🎲 賭場面板</button><button id="casinoEnterCancel">取消</button></div></div>
 <div id="bossEnter" role="dialog" aria-label="龍戰選戰場"><h2>🐉 龍戰</h2><p id="bossEnterNote">選戰場：看台有觀眾助威，塔頂無觀眾、水霧噴發、水溝燙腳。</p><div class="row"><button id="bossEnterEasy" class="primary">🏟️ 看台・EASY</button><button id="bossEnterHard">🗼 塔頂・HARD</button><button id="bossEnterCancel">取消</button></div></div>
 <nav class="bar" aria-label="鬥技場機關">
@@ -3163,8 +3198,28 @@ async function bootShared() {
   const en = lang === 'en';
   try {
     const { launchLinkStartLogin } = await import(SHARED.linkStartLogin);
-    launchLinkStartLogin({ floorNumber: 7, floorTitle: en ? 'Eternal-Summer Casino & Monster Colosseum' : '常夏賭場與怪物鬥技場', allowCustomId: true, onComplete: ({ playerId }) => setStatus(en ? `LINK START complete: ${playerId}` : `LINK START 完成：${playerId}`) });
-  } catch (err) { console.warn('[floor-007] LINK START 未載入', err); setStatus(en ? 'Local draft mode: shared LINK START not loaded' : '本地草稿模式：共用 LINK START 未載入'); }
+    const loginDone = launchLinkStartLogin({ floorNumber: 7, floorTitle: en ? 'Eternal-Summer Casino & Monster Colosseum' : '常夏賭場與怪物鬥技場', allowCustomId: true, onComplete: ({ playerId }) => { document.body.classList.add('f007-entered'); setStatus(en ? `LINK START complete: ${playerId}` : `LINK START 完成：${playerId}`); } });
+    // 本層入口 polish（不改共用模組）：ID 不預填 KIRITO 改 placeholder；
+    // SKIP 明示為免登入進入（放大樣式見上方 CSS）。overlay 由共用模組同步掛上。
+    const lsInput = document.querySelector('.sao-ls-overlay #sao-ls-id-input');
+    if (lsInput) { if (lsInput.value.trim().toUpperCase() === 'KIRITO') lsInput.value = '';
+      lsInput.placeholder = en ? 'Player ID (e.g. KIRITO)' : '玩家 ID（例：KIRITO）';
+      lsInput.setAttribute('aria-label', en ? 'Player ID' : '玩家 ID'); }
+    const lsSkip = document.querySelector('.sao-ls-overlay .sao-ls-skip');
+    if (lsSkip) { lsSkip.textContent = en ? 'Enter without login SKIP ▸' : '免登入進入 SKIP ▸';
+      lsSkip.setAttribute('aria-label', en ? 'Enter without login' : '免登入進入'); }
+    // 登入失敗涵蓋不只 import：Promise reject、overlay 未掛上、或 overlay
+    // 未完成就被移除（模組內部錯誤）都進場，不困住玩家；正常登入中不觸發。
+    const enterOnLoginFail = (err) => { if (document.body.classList.contains('f007-entered')) return;
+      document.body.classList.add('f007-entered'); console.warn('[floor-007] LINK START 失敗，本地模式進場', err);
+      setStatus(en ? 'Local draft mode: LINK START failed' : '本地草稿模式：LINK START 失敗'); };
+    loginDone?.catch?.(enterOnLoginFail);
+    const lsOverlay = document.querySelector('.sao-ls-overlay');
+    if (!lsOverlay) enterOnLoginFail(new Error('login overlay missing'));
+    else new MutationObserver((_, obs) => { if (!lsOverlay.isConnected) { obs.disconnect();
+      if (!document.body.classList.contains('f007-entered')) enterOnLoginFail(new Error('login overlay removed before complete')); } })
+      .observe(document.body, { childList: true });
+  } catch (err) { document.body.classList.add('f007-entered'); console.warn('[floor-007] LINK START 未載入', err); setStatus(en ? 'Local draft mode: shared LINK START not loaded' : '本地草稿模式：共用 LINK START 未載入'); }
   try {
     const vfx = await import(SHARED.saoVfx);
     if (typeof vfx.initSaoVfx === 'function') vfx.initSaoVfx();
@@ -3703,6 +3758,31 @@ if (proofView) {
     if (PROOF.night && !state.night) document.querySelector('[data-gimmick="daynight"]')?.click();
   }
 }
+// Demo 驗收口（docs/shared/acceptance）：場景建好後掛 __demo，probe 以 ready() 等待、
+// setView 固定機位量 draw_calls。setView 同步 controls.target，否則 OrbitControls
+// 每幀 update 會把鏡頭拉回舊目標；步行模式先退出，避免跟隨鏡頭覆寫機位。
+window.__demo = {
+  renderer, scene, camera,
+  setView(view) {
+    if (explore.on) setExplore(false);
+    document.body.classList.add('clean', 'f007-entered');
+    // 驗收截圖不留登入／loading 遮罩（menu=off 仍會 launch 登入 overlay）。
+    document.querySelector('.sao-ls-overlay')?.remove();
+    document.getElementById('f007Loading')?.remove();
+    const p = view?.camera?.position, t = view?.camera?.target;
+    const place = () => {
+      if (p) camera.position.set(p[0], p[1], p[2]);
+      if (t) controls.target.set(t[0], t[1], t[2]);
+    };
+    // 阻尼殘量會在 update 時再推鏡頭：先關阻尼 update 清殘量，再重定位一次定案。
+    const damping = controls.enableDamping;
+    controls.enableDamping = false;
+    place(); controls.update();
+    place(); controls.update();
+    controls.enableDamping = damping;
+    camera.updateMatrixWorld();
+  },
+};
 window.__F007_LOADING__?.stage('scene', '場景就緒，準備第一幀…');
 // 第一幀前定案光影管線（loading 畫面撐住，逾時 2.5 秒放行不無限等）並預編譯 shader，
 // 避免 coast 就緒後切色調映射全場景重編譯、或首幀現編譯造成進場卡頓。
