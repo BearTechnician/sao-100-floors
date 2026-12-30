@@ -9,7 +9,7 @@ diameter_km: 7.5
 recommended_level: "40-43"
 biome: "Open rolling grassland, a giant tree on the central hill, flock trails, three working villages, hollow ground under the turf, and a labyrinth crossed by tapping the floor"
 ai_assisted: true
-ai_role: "The floor keeper proposed the hilltop tree and its view, the flocks, the cottage-and-stone-wall town, the villages, the sensory mood and the characters of the shepherd and the scout, chose the collapsing ground and the day-night cycle, and picked the main tune for the music; AI proposed and wrote the story, boss, numbers, both language editions, the music and the sounds; the keeper has read all of it in English and listened to all the music and sounds; @HentaiP proofread the Chinese of the three characters (smoothed it with AI and read all of it), and the rest of the Chinese still needs a person to check it"
+ai_role: "The floor keeper proposed the hilltop tree and its view, the flocks, the cottage-and-stone-wall town, the villages, the sensory mood and the characters of the shepherd and the scout, chose the collapsing ground and the day-night cycle, and picked the main tune for the music; AI proposed and wrote the story, boss, numbers, both language editions, the music and the sounds; the keeper has read all of it in English and listened to all the music and sounds; @HentaiP proofread the Chinese of the three characters, the main story and the three side quests (with help from AI, reading all of it), and the rest of the Chinese still needs a person to check it"
 human_curator: "@justatipfromthedeadsequoiatree"
 human_reviewed: false
 ---
@@ -26,7 +26,7 @@ This edition follows the Chinese README section by section, and adds a short bos
 
 **Act:** Act III, "Hearth & First Tragedy" (F021–F030). 7.5 km across, recommended level 40–43, about 25% steel visibility. The story follows the Floor 25 disaster (2023-03-31), and the first people up the stairs are the ones who survived it. `lore/STRATA_BIBLE.md` places Floor 26 among the transition floors, so it starts by letting them catch their breath. **No magic:** the ground collapses because the roots under the turf have rotted, and the goats give warning because their hooves feel it first.
 
-**Status:** v0.5, a written spec plus original music and sounds. The theme, the map, the direction of the boss, the main characters, the main story, three side quests, the special items and [`map.yaml`](./map.yaml) are all written, and [seven pieces of music and 64 sounds](./audio.md) are finished. @HentaiP has proofread the Chinese for the three characters, smoothing it with AI and reading all of it. Nobody has checked the rest yet, and the 3D scenes haven't been made. Numbers marked **[provisional]** have no upstream source and still need tuning.
+**Status:** v0.5, a written spec plus original music and sounds. The theme, the map, the direction of the boss, the main characters, the main story, three side quests, the special items and [`map.yaml`](./map.yaml) are all written, and [seven pieces of music and 64 sounds](./audio.md) are finished. @HentaiP has proofread the Chinese for the three characters, the main story and the three side quests, with help from AI and reading all of it. Nobody has checked the rest yet, and the 3D scenes haven't been made. Numbers marked **[provisional]** have no upstream source and still need tuning.
 
 **Original work:** the project index lists this floor as free original space. A public search on 2026-12-24 found no named description of Floor 26 in the original story, but the books and the full SAO Wiki tables were not checked. Everything here is original to this project. If a conflict turns up later, the original work takes priority and this floor will be revised.
 
@@ -35,7 +35,7 @@ This edition follows the Chinese README section by section, and adds a short bos
 The floor is rolling grassland that rises toward the middle. The Great Tree stands on the central hilltop. The stairs from Floor 25 are to the north; the main town, the builders' village and the labyrinth lie to the south; the shepherds' village is to the west and the farmers' village to the east. The town and all three villages sit low in the folds of the hills, so you see them all at once only when you reach the top.
 
 - **Bellwether**: the main town, with the Teleport Gate. A few dozen wooden cottages with low stone walls winding between them, their corners polished by passing sheep. The gate square faces north, straight at the Great Tree. The first settlers built where the flocks chose to sleep. They thought it was luck, but it was the most solid ground in the hills. The town is named after the bellwether, the animal that wears a bell and walks at the head of a flock. Here, that animal is a goat. An inn room costs 380 Col a night [provisional].
-- **The Great Tree**: 86 m tall, with a crown 120 m wide and a trunk 14 m across at the base. It takes twenty-eight people holding hands to circle it [provisional]. The hilltop is 110 m above Bellwether. On the east slope, most of the roots lie above the ground.
+- **The Great Tree**: 86 m tall, with a crown 120 m wide and a trunk 14 m across at the base. It takes twenty-eight people holding hands to circle it [provisional]. It is covered in pink blossom, except on the east side. The hilltop is 110 m above Bellwether. On the east slope, most of the roots lie above the ground.
 - **Longfold**: the shepherds' village, to the west. The flocks leave at dawn and come home into the setting sun.
 - **Eastfallow**: the farmers' village, to the east, ringed by wheat. From the hilltop you can see several round, dark patches in the fields. They look like ponds.
 - **Beamwright**: the builders' village, to the south. Every morning it sends people out to fill the holes that opened the day before.
@@ -148,6 +148,7 @@ This is a daytime visit while the flocks are still here. At night there is only 
 |:---|:---|
 | Goats stand in the branches, and everyone wants a picture with them | They are eating the bark |
 | Birds nest only on the west side | The branches on the east side are dead |
+| The hilltop is pink with flowers and fallen petals | Only the living side of the tree still blooms |
 | Burr refuses to walk on the east slope, however hard you pull | The ground there is the most hollow |
 | The dark patches in Eastfallow's fields look like ponds | They are holes that were filled and sank again |
 | The lead goat looks back once before it sets off | So does the Old Ram at the top of the tower. It means "keep up" |
@@ -296,7 +297,7 @@ The most comforting sounds on this floor are also its safety signal.
 
 ## 9. Open Questions and Declarations
 
-- **AI proposals, Chinese not fully checked yet:** the village names, Edda, Bram, the creatures, the boss mechanics, the quest details, the cost of each choice and all the numbers are AI proposals. The keeper has read all of it in English. @HentaiP has proofread the Chinese for the three characters. The rest still needs a person to check it, and `human_reviewed` stays `false` there until then.
+- **AI proposals, Chinese not fully checked yet:** the village names, Edda, Bram, the creatures, the boss mechanics, the quest details, the cost of each choice and all the numbers are AI proposals. The keeper has read all of it in English. @HentaiP has proofread the Chinese for the three characters, the main story and the three side quests. The rest still needs a person to check it, and `human_reviewed` stays `false` there until then.
 - **Added in v0.2:** `npcs/` (Halden, Wren, Edda), `quests/` (the main story and three side quests), `items/` (the seed, the crook and the hammer) and `map.yaml`.
 - **Added in v0.3:** seven pieces of original music, listed in [`audio.md`](./audio.md).
 - **Added in v0.4:** 37 ambient sounds, listed in [`audio.md`](./audio.md).

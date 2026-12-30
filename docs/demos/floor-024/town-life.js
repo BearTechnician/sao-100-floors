@@ -7,6 +7,7 @@ import { talking, talkingPhone } from './far-view.js';
 import { chat, createTownCrowd, createWalker, crowdShare, fit, routeFrom, stopsFor } from '../../shared/town-life/index.js';
 import { fir } from './xmas-data.js';
 import { shadowIndex } from './fewer.js';
+import { later, spare } from './files.js';
 import { crowdCap, crowdEntry, crowdHair, crowdModels, crowdOutfits, crowdPool, crowdRoutes, walkers as walkerData } from './town-life-data.js';
 
 // The crowd itself is the shared S28 town-life module; this floor passes its bodies, clothes, lighting and limits,
@@ -36,7 +37,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
   const town = createTownCrowd({
     scene, routes, shown, look, seen, quality,
     models: {laptop:crowdModels.laptop.map(crowdEntry),phone:crowdModels.phone.map(crowdEntry)},
-    load: url => getSmartGltfLoader().loadAsync(url),
+    load: spare,
     ground: (x,z,last) => ground(x,z) ?? last ?? .8,
     detail: level => level === 'laptop' ? talking : talkingPhone+1.5,
     // On a laptop the nearest four of the crowd wear the full body, two beside the guard. On a phone it is one, and none while a walker or a guard is beside the player.
@@ -94,7 +95,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
         if (far > 25 || !p.out) p.here = w.rank <= share && (!phone || i === 0);
         w.update(dt,far < 30 ? here : null,free,walkersOnly);
         w.h = ground(w.x,-w.y) ?? w.h ?? .8;
-        if (!p.asked && !loading && far < 60 && p.here) load(p);
+        if (!p.asked && !loading && far < 60 && p.here) load(p).catch(error => { console.warn('居民載入失敗 '+p.file,error); later(() => { p.asked = false; }); });
         if (!p.model) return;
         p.out = p.here && shown() && far < (phone ? 30 : 45);
         p.model.visible = p.out && seen(w.x,w.h,-w.y);

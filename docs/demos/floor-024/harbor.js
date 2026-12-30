@@ -79,10 +79,10 @@ function glint(T) {
 
 export async function loadHarbor(scene, land) {
   const T = await import('three');
-  const { getSmartGltfLoader } = await import('../floor-001/glb-rig-loader.js');
+  const { must, spare } = await import('./files.js');
   const { seeThrough } = await import('./see-through.js');
   const { brightenShade } = await import('./shade-lift.js');
-  const kit = (await getSmartGltfLoader().loadAsync('./harbor.glb')).scene;
+  const kit = (await must('./harbor.glb')).scene;
   // The file names no material, and the glTF default is bare metal: without a reflection picture it is black wherever the sun does not hit it.
   kit.traverse(o => { if (o.isMesh) o.material.metalness = 0; });
   function put(name,x,y,z,parent=scene,turn=0) {
@@ -105,8 +105,7 @@ export async function loadHarbor(scene, land) {
   // Rails, lamps and piles of every road share one mesh each and only the ones near the player are filled in, so a long road costs
   // three draws and never the whole floor's triangles. Thin posts: no shadow of their own.
   const windows = {Rail:[],Lamp:[],Beacon:[],HeadLamp:[],Blob:[],Glint:[],Casks:[],FishRack:[],Shore:[]};
-  const loader = getSmartGltfLoader();
-  const near = await Promise.all(['bridge-knot','bridge-knot_low','fish-basket','fish-basket_low'].map(name => loader.loadAsync('./'+name+'.glb').then(g => g.scene)));
+  const near = await Promise.all(['bridge-knot','bridge-knot_low','fish-basket','fish-basket_low'].map(name => spare('./'+name+'.glb').then(g => g.scene,error => { console.warn('小道具載入失敗 '+name,error); return new T.Group(); })));
   const parts = model => { const out = []; model.updateMatrixWorld(true); model.traverse(o => { if (o.isMesh) out.push(o); }); return out; };
   const props = [{name:'Knot',models:near.slice(0,2),list:[]},{name:'Basket',models:near.slice(2),list:[]}];
   // Metres to which the pieces are drawn, and from which a rail, a lamp and a pile are plain boxes.

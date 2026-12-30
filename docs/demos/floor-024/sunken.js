@@ -7,6 +7,7 @@ import { field, scenery, climbers, barriers, mirrors, bedArea, bedDepth, fromStr
 import { seeThrough } from './see-through.js';
 import { distant, shadowIndex } from './fewer.js';
 import { onlySeen } from './only-seen.js';
+import { later } from './files.js';
 
 const loadAt = 400, dropAt = 450;   // metres
 const [cx,cy] = field.center;
@@ -375,6 +376,7 @@ export function createSunken(scene, sun = null) {
     for (const resource of town.resources) resource.dispose();
     town = null;
   }
+  let resting = false; // after a failure the next try of its own accord waits half a minute; a trip tries at once
   // For a trip to `id`: settles when the place can be shown.
   function prepare(id = field.id) {
     if (id !== field.id) return null;
@@ -398,7 +400,7 @@ export function createSunken(scene, sun = null) {
     update(player, level, {time,wind,wet,day}) {
       const away = Math.hypot(player.x-cx,player.z+cy);
       phone = level !== 'laptop';
-      if (!town && !loading && away < loadAt) prepare().catch(error => console.error('沉沒舊城載入失敗',error));
+      if (!town && !loading && !resting && away < loadAt) prepare().catch(error => { console.error('沉沒舊城載入失敗',error); resting = true; later(() => { resting = false; }); });
       // A trip asks for the place while the player is still far away; it is kept until he has arrived.
       if (away < loadAt) kept = false;
       if (!town) return;
