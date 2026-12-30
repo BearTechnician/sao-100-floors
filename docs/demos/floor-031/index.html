@@ -549,7 +549,8 @@
     import { NOTICE, readingTime } from './quests/arrival.js';
     import { blowHorn } from './quests/horn.js';
     import { knock } from './quests/knock.js';
-    import { inCol, nightNote, sideFlags, SIDES } from './quests/night-visit.js';
+    import { nightNote } from './quests/night-visit.js';
+    import { inCol, sideFlags, SIDES } from './quests/factions.js';
     import { BOARD_TITLE, NOTICES, turnTo } from './quests/notices.js';
     import { bracket, ENTRANTS, LIST_LINES, nameOf, ROUNDS, TIPS } from './quests/tournament.js';
     import { crowdSound } from './quests/crowd-sound.js';
@@ -637,7 +638,11 @@
       goals: [],
       night: 'idle',
       side: null,
-      termsWon: false,
+      terms: 'basic',
+      joined: null,
+      considering: [],
+      lodging: null,
+      boughtNews: false,
       goal: '',
       linmoSeen: false,
       quest: 'available',
@@ -645,7 +650,7 @@
       lastAction: 'Awaiting Lin Mo',
     };
 
-    const travelState = () => ({ visitor: visitor || !DOOR_LOCKS, karma: sliceState.morality, flags: new Set([...trialFlags(sliceState.outcome), ...questFlags(sliceState.quest), ...ironFlags(sliceState.ironworks), ...sideFlags(sliceState.side, sliceState.termsWon)]) });
+    const travelState = () => ({ visitor: visitor || !DOOR_LOCKS, karma: sliceState.morality, flags: new Set([...trialFlags(sliceState.outcome), ...questFlags(sliceState.quest), ...ironFlags(sliceState.ironworks), ...sideFlags(sliceState.side, sliceState.terms === 'better')]) });
     const doorStatus = (id) => { const door = doorInto(links, id); return door ? linkStatus(door, id, travelState()) : 'open'; };
 
     // Places with a room of their own get a button to go in and out.
@@ -871,9 +876,9 @@
         <p>${TRIAL_NOTES[sliceState.outcome ?? 'open']}</p>${sliceState.outcome ? '' : `${sliceState.round === 'final' ? '<p><b>你已經進決賽。</b></p>' : ''}${followButton('main')}`}
         ${sliceState.outcome ? '' : `<p>點擊揮劍　右鍵彈反（地上的橘色填滿時按下，紅色斜線擋不住）　空白鍵閃避　1 2 3 劍技（傷害加倍，但收招前不能走也不能彈反）<br>血量降到 30% 或踏出白線就算輸，輸了可以再比。</p>
         <p><b>正大光明</b>　靠彈反與劍技打到他剩 30%。<br><b>巧用規則</b>　閃開讓他撲空，等他喘不過氣，再把他逼出白線。<br><b>下三濫手段</b>　靠近時按 G 或點提示，踢起黃土。只要踢過一次，贏了也算這一種。</p>`}
-        <div class="label">晚上的訪客　/　${nightNote(sliceState)[0]}</div>
+        <div class="label">晚上的訪客　/　${nightNote({ ...sliceState, thinking: sliceState.considering.length })[0]}</div>
         <h3>敲門的人</h3>
-        <p>${nightNote(sliceState)[1]}</p>${sliceState.night === 'rested' && !sliceState.side ? sliceState.goals.filter(({ id }) => id.startsWith('main')).map(({ id, text }) => `<p>${text}</p>${followButton(id)}`).join('') : sliceState.outcome ? followButton('main') : ''}
+        <p>${nightNote({ ...sliceState, thinking: sliceState.considering.length })[1]}</p>${sliceState.night === 'rested' && !sliceState.side ? sliceState.goals.filter(({ id }) => id.startsWith('main')).map(({ id, text }) => `<p>${text}</p>${followButton(id)}`).join('') : sliceState.outcome ? followButton('main') : ''}
         <div class="label">黑市委託　/　${QUEST_NOTES[sliceState.quest][0]}</div>
         <h3>排水道深處的暗門鑰匙</h3>
         <p>${QUEST_NOTES[sliceState.quest][1]}<br>${QUEST_NOTES[sliceState.quest][2]}</p>${followButton('drain')}

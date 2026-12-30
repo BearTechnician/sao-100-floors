@@ -60,7 +60,7 @@ persona:
     - {condition: "morality_f031 in [-49, -20] (灰名灰色傾向)", reaction: "神色冷峻，下令城門與要塞吊橋衛兵對玩家進行嚴格盤查，拒絕授與守秩軍職務"}
     - {condition: "morality_f031 ≤ -50 (橘名犯罪代碼)", reaction: "立刻拔劍警戒並通報全城衛兵追捕，要塞武庫與駐軍廳徹底封鎖拒絕服務"}
   dialogue_hooks:
-    - "試劍會正大光明取勝（flag_f031_trial_honorable_win）後於當晚會面，邀請加入守秩軍並談判待遇；只登門一次，之後玩家要到駐軍大廳找他，只有基礎待遇"
+    - "試劍會正大光明取勝（flag_f031_trial_honorable_win）後於當晚會面，邀請加入守秩軍並談判待遇；只登門一次，之後玩家要到要塞正門求見，由衛兵帶到駐軍大廳，當晚談好的待遇不變"
     - "加入守秩軍且善惡值 ≥ +10 時對話，承接陣營專屬支線《北門哨塔的肅清令》"
     - "提交通用支線《偽造的雙徽通行證》（flag_f031_sq_crest_garrison）或《暗影黑市的懸賞令》缺頁帳冊（flag_f031_sq_bounty_reported）"
   world_flags:

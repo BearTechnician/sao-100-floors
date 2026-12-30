@@ -36,13 +36,14 @@ export function nextRoom(from, to) {
  */
 export function goalsOf({ guide, met, outcome, round, night, iron, drain, spots }) {
   const list = []; const add = (id, sign, title, text, target, more = {}) => list.push({ id, sign, title, text, room: null, step: null, at: null, head: null, secret: false, ...target, ...more });
-  const toward = ({ room, step }) => { const at = room === null ? spots.find((one) => one.step === step) : null; return { room, step, at, head: HEADS[step] ?? (PEOPLE_OUTDOORS.has(step) ? at : null) }; };
+  const toward = ({ room, step, at: spot = null }) => { const at = room === null ? spot ?? spots.find((one) => one.step === step) : null; return { room, step, at, head: HEADS[step] ?? (PEOPLE_OUTDOORS.has(step) ? at : null) }; };
   const him = { at: guide, head: guide }; const TRIAL = '一年一度試劍會';
   if (!outcome) {
     const fresh = ['idle', 'come', 'talk', 'ask'].includes(guide.mode);
     if (fresh) add('main', '!', TRIAL, '去找廣場旁邊的林默。', him);
     else add('main', '?', TRIAL, guide.mode !== 'host' ? '跟著林默到中央演武場。' : !met ? '在中央演武場向林默報名。' : round === 'final' ? '跟林默說一聲，開始決賽。' : '跟林默說一聲，開始四強賽。', him);
   } else if (night.offers.length) night.offers.forEach(({ side, room, step, goal }, n) => add(n ? `main-${side}` : 'main', '?', '加入哪一邊', goal, toward({ room, step })));   // nobody comes again: one goes to them
+  else if (night.target?.step === 'linmo') add('main', '!', '今晚住哪裡', night.goal, him);   // four places to sleep, and he knows them
   else if (night.target) add('main', '?', '晚上的訪客', night.goal, toward(night.target));
   if (outcome && iron.offered) add('iron', '!', '灰燼下的鐵器鋪', '', toward({ room: null, step: 'zhou' }));
   else if (iron.target) add('iron', '?', '灰燼下的鐵器鋪', iron.goal, toward(iron.target));

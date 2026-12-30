@@ -131,11 +131,11 @@ function armchair(kit, cloth) {
   drape(kit, cloth, (u, v) => [(u - 0.5) * 0.54, 1.08 - v * 0.6, -0.28 + v * 0.03 + 0.07 * (1 - (2 * u - 1) ** 6) * (1 - (2 * v - 1) ** 6)], 10, 10);
 }
 
-/** For interiors.js. `rest`: where one goes to bed. */
+/** For interiors.js. The steps are those of quests/night-visit.js. */
 export const LODGING_ROOMS = {
-  'slum-bunk': room(BUNK, drawBunk, { seed: 31149, fog: [0x12100d, 0.02], sky: [0xb4bcc2, 0x4a3d30, 0.85], rest: { x: 1.7, z: 1.15 },
+  'slum-bunk': room(BUNK, drawBunk, { seed: 31149, fog: [0x12100d, 0.02], sky: [0xb4bcc2, 0x4a3d30, 0.85], steps: [{ step: 'bed', x: 1.7, z: 1.15 }, { step: 'door', x: 0, z: BUNK.d / 2 - 1.5 }],
     lamps: () => [fire(0, -2.2, 14, 0.7), lampLight(0, 2, -0.7, 13), lampLight(2.6, 1.15, 2.4, 8), day(-2.6, -2.6, 1.7, 5), day(2.6, -2.6, 1.7, 5), { at: [-0.95, 0.35, 2.55], intensity: 2.6, distance: 3, colour: 0x8fd0c4 }],
     people: () => [person('townswoman', 3.25, 1.95, -1.1), person('ranger', -0.55, -1.75, 2.7)] }),
-  'castle-view-room': room(SUITE, drawSuite, { seed: 31150, stone: 0xb9b3a8, rest: { x: -2.05, z: -1.7 },
+  'castle-view-room': room(SUITE, drawSuite, { seed: 31150, stone: 0xb9b3a8, steps: [{ step: 'bed', x: -2.05, z: -1.7 }, { step: 'door', x: 0, z: SUITE.d / 2 - 1.5 }],
     lamps: () => [fire(3.6, -0.4, 34), lampLight(0, 2.6, 0.3, 24), lampLight(-3.9, 1.3, 1.5, 7), { at: [1.75, 1.9, -2.7], intensity: 26, distance: 9, colour: 0xffdfb4 }] }),
 };

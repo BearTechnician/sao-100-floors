@@ -7,10 +7,16 @@ import { log } from './outskirts.js';
 import { rock } from './farm-models.js';
 import { brazier, move } from '../architecture/stonework.js';
 
-/** Where it lies, and where one lies down (the bedroll in front of the tent). */
-export const NIGHT_CAMP = { x: 13, z: 119, yaw: -0.35 };
-const at = (x, z) => ({ x: NIGHT_CAMP.x + x * Math.cos(NIGHT_CAMP.yaw) + z * Math.sin(NIGHT_CAMP.yaw), z: NIGHT_CAMP.z - x * Math.sin(NIGHT_CAMP.yaw) + z * Math.cos(NIGHT_CAMP.yaw) });
-export const CAMP_REST = { ...at(1.15, -1.35), y: 0 };
+import { NIGHT_CAMP } from '../../quests/lodging.js';
+
+export { NIGHT_CAMP };
+/** Firelight on the grass while somebody sleeps here. Painted, not a lamp: one more lamp would mean new shaders for the whole town. */
+export function createFireGlow() {
+  const material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    vertexShader: 'varying vec2 at; void main() { at = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'varying vec2 at; void main() { float k = max(0., 1. - length(at)); gl_FragColor = vec4(vec3(1., .46, .14) * k * k * .34, 1.); }' });
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), material); glow.position.set(NIGHT_CAMP.x, 0.03, NIGHT_CAMP.z); glow.name = 'camp_glow'; return glow;
+}
 
 /** Two-pole tent, ridge along z, open at +z. */
 function tent(kit) {

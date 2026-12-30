@@ -25,7 +25,11 @@ import { searchPath, smoothPath } from './walk-path.js';
 import { createGuide, FILM_TIME, filmAt, GUIDE_LINES, INN_AT, innShotAt, MEET, readingTime, wordsOf } from './quests/arrival.js';
 import { createFootShadow, createWalker } from './quests/walker.js';
 import { strideOf, walkPose } from './quests/moves.js';
-import { createNight, PRIZE, SIDES, TO_THE_INN } from './quests/night-visit.js';
+import { createNight, PRIZE } from './quests/night-visit.js';
+import { LIKED_BY, SIDES } from './quests/factions.js';
+import { CAMP_REACH, CAMP_REST, lodgingOfRoom, MEETING } from './quests/lodging.js';
+import { BACK, GATE_LINES, gateFor, goesIn, GUARDS, HOST, PASS, visitPrompt } from './quests/castle-gate.js';
+import { createFireGlow } from './assets/landscape/night-camp.js';
 import { NOTICES, turnTo } from './quests/notices.js';
 import { BOARD } from './rooms/notice-board.js';
 import { PLACES } from './rooms/guest-room.js';
@@ -77,9 +81,11 @@ const PERSON_RADIUS = 0.3;
 const BESIDE = 0.42;             // how far the camera stands to the side while two people talk or fight, radians
 const CLOSE = 0.3;               // so much more in a duel when they are within reach, else the player hides the opponent
 const DOOR_REACH = 1.7;          // metres from the spot in front of a door
+const CALLS_FROM = 6;            // metres: from there Lin Mo asks the winner by himself
 const TALK_REACH = 2.4;
 const INDOORS = new Set(['black-market', 'boss-sanctum', 'trap-corridor']);   // markers of places one is not in while standing outside
 const PLACE_REACH = 30;          // the name of the nearest landmark is shown within this distance
+const ASK_THERE = { x: 0, y: GUARDS[0].y, z: GUARDS[0].z + 1.1 };   // before the two guards
 
 /**
  * Callbacks: onStateChange(state), onDialogue(text), onAction(label), onMenu(page), onPrompt({ kind, zh, en, press } | null),
@@ -120,13 +126,15 @@ export async function startFloor31Game(viewer, {
   const plaza = contract.map.markers.find((mark) => mark.id === 'teleport-plaza').world;
 
   // `round`: 'semi' or 'final', which bout of the trial comes next; `goals`: what quests/goals.js says, for the map and the journal
-  // `faction`: the side one has joined, null until the night after the trial
+  // `faction`: the side that likes how the player has won; `joined`: the one they have joined, 'Order', 'Neutral', 'Black Market' or null; `considering`: those they think about
   // `col`: the player's money; `earned`: has there ever been any?
-  const state = { morality: 0, col: 0, earned: false, faction: null, outcome: null, round: 'semi', goals: [], night: 'idle', side: null, termsWon: false, goal: '', linmoSeen: false, lastAction: 'Arrived', quest: 'available', ironworks: 'available' };
+  const state = { morality: 0, col: 0, earned: false, faction: null, outcome: null, round: 'semi', goals: [], night: 'idle', side: null, terms: 'basic', joined: null, considering: [], lodging: null, goal: '', linmoSeen: false, lastAction: 'Arrived', quest: 'available', ironworks: 'available' };
   const drain = createDrainQuest({ locked: () => !!doorLocks?.(), mayTake: () => state.morality <= -20 || state.outcome === 'dirty' });
 
   const iron = createIronQuest({ locked: () => !!doorLocks?.(), mentored: () => !!hasFlag?.(MENTORED), karma: () => state.morality });
-  const night = createNight({ outcome: () => state.outcome, karma: () => state.morality, caseOpen: () => iron.stage === 'truth', tunnel: () => drain.stage !== 'available', purse: () => state.col });
+  const night = createNight({ outcome: () => state.outcome, karma: () => state.morality, caseOpen: () => iron.stage === 'truth', tunnel: () => drain.stage !== 'available', purse: () => state.col, where: whereToSleep });
+  /** The place to sleep in which the player is now, see quests/lodging.js. */
+  function whereToSleep() { if (room) return lodgingOfRoom(room.door.room); return Math.hypot(position.x - CAMP_REST.x, position.z - CAMP_REST.z) < (night.dark ? CAMP_REACH : TALK_REACH) && Math.abs(position.y - CAMP_REST.y) < 1.5 ? 'camp' : null; }
   const questOf = (step) => (night.has(step) ? night : iron.has(step) ? iron : drain);
   let duel = null;               // the trial while it is fought, see quests/duel.js
   let stage = firstStage;        // what one sees of it; loaded for the film or the first bout
@@ -183,7 +191,7 @@ export async function startFloor31Game(viewer, {
   let place = null;
   let nextLook = 0;
 
-  const emitState = () => { findGoals(); listBoard.show(state.round, !!state.outcome, playerName); Object.assign(state, { night: night.stage, side: night.side, termsWon: night.won, goal: aimed?.text ?? '' }); onStateChange?.({ ...state }); };
+  const emitState = () => { findGoals(); listBoard.show(state.round, !!state.outcome, playerName); Object.assign(state, { night: night.stage, side: night.side, terms: night.side ? night.sides.termsOf(night.side) : 'basic', joined: night.sides.code, considering: night.sides.codes, lodging: night.lodging, boughtNews: night.bought, goal: aimed?.text ?? '' }); onStateChange?.({ ...state }); };
   function setAction(label) {
     state.lastAction = label;
     onAction?.(label);
@@ -261,7 +269,8 @@ export async function startFloor31Game(viewer, {
 
   let asked = 0;                 // how often the winner has spoken to him
   function talkToLinMo() {
-    const more = state.outcome && !state.side && night.stage === 'idle' && asked++ % 2 === 0 ? TO_THE_INN : state.linmoSeen && iron.linMo();   // the way to the inn first, then his other news
+    if (night.free && (!night.lodging || asked++ % 2 === 0)) { runNight(night.use('linmo')); return; }   // where to sleep first, then his other news
+    const more = state.linmoSeen && iron.linMo();
     state.linmoSeen = true;
     setAction('Lin Mo dialogue');
     onDialogue?.(more || (state.outcome ? DUEL_LINES[state.outcome] : state.round === 'final' ? lineOf('won', 'semi') : DUEL_LINES.offer));
@@ -341,7 +350,7 @@ export async function startFloor31Game(viewer, {
     };
     if (disposed || state.outcome || !Object.hasOwn(choices, outcome)) return false;
     const { morality } = choices[outcome];
-    Object.assign(state, { outcome, col: state.col + PRIZE, earned: true, morality: THREE.MathUtils.clamp(state.morality + morality, -100, 100) });   // on top of what the quests did
+    Object.assign(state, { outcome, faction: LIKED_BY[outcome], col: state.col + PRIZE, earned: true, morality: THREE.MathUtils.clamp(state.morality + morality, -100, 100) });   // on top of what the quests did
     setAction(`${outcome} trial outcome`);
     return true;
   }
@@ -386,7 +395,7 @@ export async function startFloor31Game(viewer, {
     onFilm?.(null); crowned(outcome);
   }
   /** The champion: the prize, then what the winner hears, then the way to the inn. */
-  function crowned(outcome) { if (!settleTrial(outcome)) return; const words = DUEL_LINES[outcome]; said(words); later = outcome === 'tactical' ? null : { text: TO_THE_INN, left: readingTime(words) + 0.2 }; nextLook = 0; }
+  function crowned(outcome) { if (!settleTrial(outcome)) return; const words = DUEL_LINES[outcome]; said(words); later = { left: readingTime(words) + 0.2 }; nextLook = 0; }
 
   // ---------- who has something for the player, and where to go: quests/goals.js ----------
 
@@ -404,13 +413,14 @@ export async function startFloor31Game(viewer, {
   }
   const doorTo = (id) => doors.filter((door) => door.room === id && !door.inner).sort((a, b) => Math.hypot(a.x - position.x, a.z - position.z) - Math.hypot(b.x - position.x, b.z - position.z))[0];
   /** For the map: rooms are where their outdoor door is. */
-  function outdoorsAt({ room: id, at: spot }) { if (id === null) return { x: spot.x, z: spot.z }; const door = doorTo(nextRoom(null, id)); return door ? { x: door.spot.x, z: door.spot.z } : { x: null, z: null }; }
+  const byGuard = (id) => id === HOST.room && !atGate().open && position.z > GUARDS[0].z;   // one does not get to that door on one's own
+  function outdoorsAt({ room: id, at: spot }) { if (!room && byGuard(id)) return ASK_THERE; if (id === null) return { x: spot.x, z: spot.z }; const door = doorTo(nextRoom(null, id)); return door ? { x: door.spot.x, z: door.spot.z } : { x: null, z: null }; }
   /** Where the player has to go next for this goal, in the place they are in: { x, y, z, head } or null. */
   function spotOf(goal) {
     const here = room ? room.door.room : null; const next = nextRoom(here, goal.room); const { steps = [], autos = [], ways = [], door: way, closed } = room?.interior ?? {};
     const step = (name) => steps.find((one) => one.step === name); const on = (spot) => spot && { x: spot.x, y: spot.y ?? (room ? position.y : 0), z: spot.z, head: false };
     if (next === undefined) return goal.head ? { ...goal.head, head: true } : on(goal.at ?? step(goal.step));
-    if (!room) { const to = doorTo(next); return to ? on(to.spot) : null; }
+    if (!room) { if (byGuard(next)) return { ...ASK_THERE, head: false }; const to = doorTo(next); return to ? on(to.spot) : null; }
     return on(next === 'guest-room' ? step('room-3') : closed ? step('door') : autos.find(({ to }) => to === next) ?? (next === null ? way : ways.find(({ to }) => to === next)));
   }
   const onView = new THREE.Vector3(); const onBody = guideBody.group.position;   // where he is drawn: on steps that is softer than guide.me
@@ -483,7 +493,7 @@ export async function startFloor31Game(viewer, {
     if (!spot) throw new Error(`No floor behind the door of ${door.room}.`);
     Object.assign(position, spot);
     heading = entry.yaw; look.yaw = heading + Math.PI; look.pitch = 0.2; look.distance = CAMERA.room;
-    interior.machine?.setIntel(state.faction === 'Order');
+    interior.machine?.setIntel(state.joined === 'Order');
     if (interior.machine && 'onSlam' in interior.machine) interior.machine.onSlam = ({ z, light }) => { const far = Math.abs(z - position.z); feel.setReducedMotion(!!calm?.()); if (far < 11 && !calm?.()) feel.emit(far < 5 && !light ? 'slam' : 'guard'); };
     if (interior.machine?.setSluice) {
       interior.machine.setSluice(drain.open, true); interior.machine.setStage(drain.stage);
@@ -502,7 +512,8 @@ export async function startFloor31Game(viewer, {
     viewer.closeRoom(); placeZhou();
     play.clear(); viewer.getScene().add(player, play.stage, marks.group);
     room = null; ground = town;
-    if (door) {
+    const led = guest && !atGate().open && town.near(BACK.x, BACK.z, BACK.y, 1.5); guest = false;   // whoever has joined the Order meanwhile walks out into the citadel
+    if (led) { Object.assign(position, led); heading = 0; look.yaw = Math.PI; onDialogue?.(GATE_LINES.back); } else if (door) {
       Object.assign(position, { x: door.spot.x, y: door.spot.y, z: door.spot.z });
       heading = Math.atan2(door.out[0], door.out[1]); look.yaw = heading + Math.PI;
     }
@@ -517,6 +528,15 @@ export async function startFloor31Game(viewer, {
     load(side) { if (!this.ready.has(side)) this.ready.set(side, createWalker(SIDES[side].who)); return this.ready.get(side); },
     clear() { this.now = null; for (const made of this.ready.values()) made.then(({ group }) => { group.removeFromParent(); disposeObjectResources(group); }, () => {}); this.ready.clear(); },
   };
+  /** The sky of the story changes in the dark: at the camp one would see it jump. */
+  function setHour(next) {
+    hour = next; const apply = () => { viewer.setStoryTime(hour); fireGlow.visible = hour === 'night' && night.lodging === 'camp'; glowOf(fireGlow.visible ? 0.16 : 0); };
+    if (room || busy) apply(); else goThrough(apply);
+  }
+  const fireGlow = createFireGlow(); fireGlow.visible = false; viewer.getScene().add(fireGlow);
+  /** Rest where one sleeps until it is dark; those who will come are made meanwhile. */
+  function lieDown() { guests.clear(); for (const side of night.expected) guests.load(side).catch(() => {}); runNight(night.enterRoom()); }
+  const meeting = (at) => (night.lodging === 'inn' ? PLACES[at] : MEETING[night.lodging]);
   const toRoom = (door, from, then) => goThrough(async () => { guests.clear(); await goInside(door, from); then?.(); });
   /** Do what the rules say. */
   function runNight(events) {
@@ -525,48 +545,53 @@ export async function startFloor31Game(viewer, {
       else if (e.type === 'ask') { onChoice?.({ text: e.text, options: e.options }); play.clear(); }
       else if (e.type === 'answered') onChoice?.(null);
       else if (e.type === 'knock') onKnock?.(e.at);
-      else if (e.type === 'joined') { state.faction = SIDES[e.side].faction; setAction(`Joined: ${state.faction}`); }
-      else if (e.type === 'time') { hour = e.hour; viewer.setStoryTime(hour); }
+      else if (e.type === 'joined') setAction(`Joined: ${SIDES[e.side].faction}`);
+      else if (e.type === 'time') setHour(e.hour);
       else if (e.type === 'pay') state.col -= e.col;
       else if (e.type === 'work') doStep('messenger', drain);
       else if (e.type === 'board') openBoard();
-      else if (e.type === 'upstairs') toRoom(upstairs, 'inn-upstairs', () => { for (const side of night.expected) guests.load(side).catch(() => {}); runNight(night.enterRoom()); });
+      else if (e.type === 'upstairs') toRoom(upstairs, 'inn-upstairs', lieDown);
+      else if (e.type === 'bed') goThrough(lieDown);
+      else if (e.type === 'outside') { const { door } = room; goThrough(() => goOutside(door)); }
+      else if (e.type === 'wake') { if (room) goThrough(() => guests.clear()); else guests.clear(); }
       else if (e.type === 'landing') toRoom(landing, 'guest-room', emitState);
       else if (e.type === 'downstairs') toRoom(inn, 'inn-upstairs', emitState);
       else if (e.type === 'open') letIn(e);
-      else if (e.type === 'leave' && guests.now) { guests.now.way = guests.now.at === 'door' ? [...PLACES.door.way].reverse() : undefined; if (guests.now.way) room.interior.machine.open('door', true); else goThrough(() => { guests.now?.body.group.removeFromParent(); guests.now = null; runNight(night.gone()); }); }
+      else if (e.type === 'leave' && guests.now) { const inn = night.lodging === 'inn'; guests.now.way = (inn && guests.now.at === 'door') || !room ? [...meeting('door').way].reverse() : undefined; if (guests.now.way) machineOf()?.open?.('door', true); else goThrough(() => { guests.now?.body.group.removeFromParent(); guests.now = null; runNight(night.gone()); }); }
     }
     if (!events.length) return;
     emitState(); nextLook = 0;
   }
   /** A cut, as in a film: the player stands in the middle of the room and looks at the door that opens. */
+  const machineOf = () => room?.interior.machine;
   function letIn({ side, at }) {
     goThrough(async () => {
-      const body = await guests.load(side); if (disposed || room?.door.room !== 'guest-room') return;
-      const { player: spot, way } = PLACES[at]; const { machine } = room.interior; const end = way.at(-1);
-      Object.assign(position, ground.near(spot.x, spot.z, 0, 0.8) ?? spot); player.position.set(position.x, position.y, position.z);
+      const body = await guests.load(side); if (disposed || whereToSleep() !== night.lodging) return;
+      const { player: spot, way } = meeting(at); const end = way.at(-1); const scene = room ? room.interior.scene : viewer.getScene();
+      Object.assign(position, ground.near(spot.x, spot.z, position.y, 0.8) ?? spot); player.position.set(position.x, position.y, position.z);
       heading = Math.atan2(end.x - position.x, end.z - position.z); look.yaw = heading + Math.PI + BESIDE; look.pitch = 0.12; look.distance = CAMERA.room; turnedAt = -Infinity;
-      guests.now = { body, at, x: way[0].x, z: way[0].z, yaw: heading + Math.PI, pace: 0, steps: 0, way: way.slice(1) };
-      machine.open(at, true); if (at === 'window') machine.dark(true);
-      room.interior.scene.add(body.group); moveGuest(0);
-      await viewer.getRenderer().compileAsync(room.interior.scene, camera).catch(() => {});
+      guests.now = { body, at, x: way[0].x, y: position.y, z: way[0].z, yaw: heading + Math.PI, pace: 0, steps: 0, way: way.slice(1) };
+      machineOf()?.open?.(at, true); if (at === 'window') machineOf().dark(true);
+      body.fill.value = room ? 0 : 0.24; if (room) scene.add(body.group); else await viewer.prepare(body.group); scene.add(body.group); moveGuest(0);
+      if (room) await viewer.getRenderer().compileAsync(scene, camera).catch(() => {});
     });
   }
   function moveGuest(dt) {
-    const guest = guests.now; if (!guest || !room) return;
+    const guest = guests.now; if (!guest) return;
+    if (!room) guest.y = town.near(guest.x, guest.z, guest.y, 0.6)?.y ?? guest.y;
     const turn = (yaw) => { const d = yaw - guest.yaw; guest.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 7); };
     guest.pace = 0;
-    if (busy) { guest.body.group.position.set(guest.x, 0, guest.z); guest.body.group.rotation.y = guest.yaw; return; }   // still dark: only put them there
+    if (busy) { guest.body.group.position.set(guest.x, guest.y, guest.z); guest.body.group.rotation.y = guest.yaw; return; }   // still dark: only put them there
     if (guest.way?.length) {
       const [to] = guest.way; const dx = to.x - guest.x; const dz = to.z - guest.z; const d = Math.hypot(dx, dz); const far = Math.min(d, 1.5 * dt);
       if (d > 1e-3) { guest.x += (dx / d) * far; guest.z += (dz / d) * far; turn(Math.atan2(dx, dz)); guest.pace = 1.5; }
       if (d - far < 0.04) guest.way.shift();
     } else if (guest.way) {
-      if (night.stage === 'visit' && !guest.came) { guest.way = undefined; guest.came = true; room.interior.machine.open('door', false); runNight(night.arrived()); }
-      else { guest.body.group.removeFromParent(); guests.now = null; room.interior.machine.open('door', false); runNight(night.gone()); return; }
+      if (night.stage === 'visit' && !guest.came) { guest.way = undefined; guest.came = true; machineOf()?.open?.('door', false); runNight(night.arrived()); }
+      else { guest.body.group.removeFromParent(); guests.now = null; machineOf()?.open?.('door', false); runNight(night.gone()); return; }
     } else turn(Math.atan2(position.x - guest.x, position.z - guest.z));
     guest.steps += guest.pace * dt * strideOf(guest.pace);
-    guest.body.group.position.set(guest.x, 0, guest.z); guest.body.group.rotation.y = guest.yaw;
+    guest.body.group.position.set(guest.x, guest.y, guest.z); guest.body.group.rotation.y = guest.yaw;
     guest.shown = (guest.shown ?? 0) + (guest.pace - (guest.shown ?? 0)) * Math.min(1, dt * 9); walkPose(guest.body, { pace: guest.shown, phase: guest.steps, time: timer.getElapsed() });
     // whoever is in the way steps aside; whoever stands still looks at the visitor
     const dx = position.x - guest.x; const dz = position.z - guest.z; const d = Math.hypot(dx, dz);
@@ -612,10 +637,12 @@ export async function startFloor31Game(viewer, {
       const yaw = Math.atan2(talkTo.x - position.x, talkTo.z - position.z); const ease = (from, to) => { const d = to - from; return from + Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 7); };
       heading = ease(heading, yaw); if (!drag) look.yaw = ease(look.yaw, yaw + Math.PI + BESIDE); if ((talkTo.left -= dt) <= 0 || movement.size) talkTo = null;
     }
-    if (later && !duel && (later.left -= dt) <= 0) { said(later.text); later = null; }
+    if (later && !duel && !busy && (later.left -= dt) <= 0) { later = null; if (night.free && Math.hypot(position.x - guide.me.x, position.z - guide.me.z) < CALLS_FROM) { asked = 1; runNight(night.use('linmo')); } }   // Lin Mo asks where the winner wants to sleep
     if (busy) return;
     const { spot } = night;      // a talk downstairs ends when the player walks off
-    if (spot && night.stage !== 'visit') { const at = room?.interior.steps.find((one) => one.step === spot); if (!at || Math.hypot(position.x - at.x, position.z - at.z) > TALK_REACH + 0.8) runNight(night.walkOff()); }
+    if (spot && night.stage !== 'visit') { const at = spot === 'linmo' ? guide.me : spot === 'bed' && !room ? CAMP_REST : room?.interior.steps.find((one) => one.step === spot); if (!at || Math.hypot(position.x - at.x, position.z - at.z) > (spot === 'linmo' ? CALLS_FROM + 1 : TALK_REACH + 0.8)) runNight(night.walkOff()); }
+    if (!room && guests.now?.came && night.stage === 'visit') { const { x, z } = guests.now; const d = Math.hypot(position.x - x, position.z - z); if (d > 4) ground.move(position, ((x - position.x) / d) * (d - 4), ((z - position.z) / d) * (d - 4)); }   // no door to keep one in: nobody walks off in the middle of a visit
+    if (!room && night.dark && !guests.now && whereToSleep() !== 'camp') runNight(night.leaveRoom());   // walked away from the camp
     runNight(night.tick(dt)); if (!busy) moveGuest(dt);
     if (room?.interior.machine?.visit?.(position, ground)) ground.setPeople(room.interior.obstacles());   // a guest of the inn has sat down or got up
   }
@@ -630,6 +657,8 @@ export async function startFloor31Game(viewer, {
     if (kind === 'sand') return throwSand();
     if (kind === 'duel') { openList(); return true; }
     if (kind === 'guide') { guideSays(guide.use()); return true; }
+    if (kind === 'gate') { onDialogue?.(GATE_LINES[atGate().why]); return true; }
+    if (kind === 'visit') { visitHost(); return true; }
     if (kind === 'talk') talkToLinMo();
     else if (kind === 'exit') goThrough(() => goOutside(room.door));
     else if (!mayEnter || mayEnter(door, room?.door.room)) { const from = room?.door.room; goThrough(() => goInside(door, from)); }
@@ -651,7 +680,7 @@ export async function startFloor31Game(viewer, {
   }
   // A step of the tunnel quest, see drain-quest.js.
   function doStep(step, quest = questOf(step)) {
-    if (quest === night) { const { face } = room.interior.steps.find((one) => one.step === step); talkTo = face ? { ...face, left: 0.9 } : null; runNight(night.use(step)); setTarget(null); nextLook = performance.now() + 500; return; }
+    if (quest === night) { const { face } = room?.interior.steps.find((one) => one.step === step) ?? {}; talkTo = face ? { ...face, left: 0.9 } : null; runNight(night.use(step)); setTarget(null); nextLook = performance.now() + 500; return; }
     const { text, karma, action, passing, fire } = quest.use(step);
     state.morality += karma; state.quest = drain.stage;
     if (state.ironworks !== iron.stage) { state.ironworks = iron.stage; if (!room) placeZhou(); }
@@ -675,17 +704,20 @@ export async function startFloor31Game(viewer, {
   function findTarget() {
     if (night.asking) return null;
     if (night.speaking) return { key: 'night', kind: 'night', zh: '繼續' };
+    if (night.stage === 'visit') return null;
     if (duel) return duel.sandReady ? { key: 'sand', kind: 'sand', press: 'G', zh: '踢起黃土遮他的眼（下三濫）' } : null;
     if (room) {
       const { door, ways, steps, closed, machine } = room.interior; const close = (spot) => Math.hypot(position.x - spot.x, position.z - spot.z) < (spot.reach ?? DOOR_REACH);
       const thing = machine?.things.find(close);
       if (thing) { const label = thing.label(); return { key: label.en, kind: 'use', thing, ...label }; }
       const far = (spot) => Math.hypot(position.x - spot.x, position.z - spot.z);
-      for (const { step } of steps.filter((spot) => close(spot) && (closed || far(spot) < far(door))).sort((a, b) => far(a) - far(b))) { const label = questOf(step).label(step); if (label) return { key: label.en, kind: 'step', step, ...label }; }
+      for (const { step } of steps.filter((spot) => close(spot) && (closed || far(spot) < far(door) || spot.step === 'door')).sort((a, b) => far(a) - far(b))) { const label = questOf(step).label(step); if (label) return { key: label.en, kind: 'step', step, ...label }; }
       if (!closed && close(door)) return { key: 'exit', kind: 'exit', zh: '離開', en: 'Leave' };
       const next = ways.find((way) => !way.hidden && close(way)); const to = next && doors.find((one) => one.room === next.to);
       return to ? { key: to, kind: 'door', door: to, zh: `進入${to.name_zh}`, en: `Enter ${to.name_en}` } : null;
     }
+    if (whereToSleep() === 'camp' && night.has('bed') && Math.hypot(position.x - CAMP_REST.x, position.z - CAMP_REST.z) < TALK_REACH) { const label = night.label('bed'); if (label) return { key: label.en, kind: 'step', step: 'bed', ...label }; }
+    if (GUARDS.some((at) => Math.hypot(position.x - at.x, position.z - at.z) < TALK_REACH && Math.abs(position.y - at.y) < 1.5)) return atGate().guest ? { key: 'citadel-visit', kind: 'visit', zh: visitPrompt } : { key: 'citadel-gate', kind: 'gate', zh: '與守門衛兵交談' };
     const { me } = guide; const beside = Math.hypot(position.x - me.x, position.z - me.z) < TALK_REACH && Math.abs(position.y - me.y) < 1.5;
     if (beside && guide.prompt) return { key: `guide-${guide.prompt}`, kind: 'guide', zh: guide.prompt };
     if (beside && me.mode === 'host') return state.linmoSeen && !state.outcome ? { key: `duel-${state.round}`, kind: 'duel', zh: `準備${ROUNDS[state.round].zh}` } : { key: 'linmo', kind: 'talk', zh: '與林默交談', en: 'Talk to Lin Mo' };
@@ -718,7 +750,19 @@ export async function startFloor31Game(viewer, {
     spear: '牆後竄出刺客！聽見石牆滑動就側移、閃避，或在槍尖刺到時彈反。 An assassin behind the wall. Step aside, dodge, or parry as the spear comes.',
   };
   // A fallen blade bars the way until it is wound up again.
-  function bounceOff(z0) { if (room?.interior.machine?.barred?.(z0, position.z)) position.z = z0; }
+  function bounceOff(z0) {
+    if (room?.interior.machine?.barred?.(z0, position.z)) position.z = z0;
+    if (room || !goesIn(z0, position)) return;
+    const { open, why } = atGate(); const now = performance.now(); if (!open) position.z = z0;
+    if (now > gateSaid) { gateSaid = now + (open ? 60000 : 7000); onDialogue?.(GATE_LINES[why]); if (!open) setAction('Stopped at the citadel gate'); }
+  }
+  // ---------- the two guards at the gate of the citadel, see quests/castle-gate.js ----------
+  let gateSaid = 0; let guest = false;   // guest: led to the host by a guard, and back again; between the two they see nothing of the place
+  function atGate() { return gateFor({ karma: state.morality, joined: night.sides.code, invited: night.sides.considering.includes('order') || night.sides.hasLeft('order'), pass: !!hasFlag?.(PASS), errand: iron.stage === 'truth' }); }
+  function visitHost() {
+    const door = doors.find((one) => one.room === HOST.room); if (!door || !atGate().guest) return;
+    goThrough(async () => { await goInside(door); guest = true; onDialogue?.(GATE_LINES.lead); }); setAction('Led to the garrison hall');
+  }
   // A trap got the player: back to the last safe bay they stood in. A dodge gets them through.
   function meetTraps(now) {
     const hit = room?.interior.machine?.track(position);
@@ -1000,7 +1044,7 @@ export async function startFloor31Game(viewer, {
     guideBody.group.removeFromParent(); disposeObjectResources(guideBody.group); guests.clear(); onChoice?.(null);
     if (film !== null || hero !== null || award) onFilm?.(null);
     if (award) { award.made.group.removeFromParent(); viewer.cheer(0); } awardStage?.then((made) => made.own.forEach(disposeObjectResources), () => {}); if (list) onList?.(null); onWay?.(null);
-    for (const thing of [marks.group, listBoard.group]) { thing.removeFromParent(); disposeObjectResources(thing); }
+    for (const thing of [marks.group, listBoard.group, fireGlow]) { thing.removeFromParent(); disposeObjectResources(thing); }
     if (board) { onBoard?.(null); endBoard(); }
     disposeObjectResources(player);
     timer.dispose();

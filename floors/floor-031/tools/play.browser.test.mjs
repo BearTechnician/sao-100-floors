@@ -59,7 +59,7 @@ async function until(expression, what, seconds = 10) {
   if (faults.length) throw new Error(`errors on the page while waiting for: ${what}\n${faults.join('\n')}`);
   throw new Error(`waited ${seconds} s for: ${what}`);
 }
-const KEYS = { KeyW: ['w', 87], KeyS: ['s', 83], KeyF: ['f', 70], KeyJ: ['j', 74], Digit1: ['1', 49], ShiftLeft: ['Shift', 16], Escape: ['Escape', 27], ArrowRight: ['ArrowRight', 39], KeyT: ['t', 84] };
+const KEYS = { KeyW: ['w', 87], KeyS: ['s', 83], KeyF: ['f', 70], KeyJ: ['j', 74], Digit1: ['1', 49], Digit2: ['2', 50], Digit3: ['3', 51], ShiftLeft: ['Shift', 16], Escape: ['Escape', 27], ArrowRight: ['ArrowRight', 39], KeyT: ['t', 84] };
 const key = (type, code) => send('Input.dispatchKeyEvent', { type, code, key: KEYS[code][0], windowsVirtualKeyCode: KEYS[code][1] });
 async function press(code) { await key('keyDown', code); await wait(60); await key('keyUp', code); }
 // A click with the mouse in the middle of the element. Fails when something else lies on top of it.
@@ -209,10 +209,11 @@ try {
     // 2026-12-29: the winner first gets the trophy before the whole arena (quests/award.js); the prize is counted when that film ends or is skipped.
     await until('window.__FLOOR31_GAME__.debug.award()?.shot === "cup"', 'the film of the trophy', 40); assert.equal((await game('getState()')).outcome, null);
     assert.ok(await page(`document.querySelector('#film p').textContent.startsWith('陸衡山：')`)); await press('KeyF'); await until(`window.__FLOOR31_GAME__.debug.award() === null && document.getElementById('film').hidden`, 'F to end the film');
-    // 2026-12-29: a win used to put the player into a side at once. By the story (quest-main-twin-crest.md) it only draws their attention, and the player
-    // decides at night (quests/night-visit.js), so `faction` has to be null here; the last step of this test joins one.
-    const { outcome, morality, faction } = await game('getState()'); assert.deepEqual([outcome, morality, faction], last.over.by === 'out' ? ['tactical', 0, null] : ['honorable', 20, null]);
+    // 2026-12-30, by the floor keeper: `faction` is the side that likes the way the player has won; `joined` is the one they have joined, and at night only (the last step of this test).
+    const { outcome, morality, faction, joined } = await game('getState()'); assert.deepEqual([outcome, morality, faction, joined], last.over.by === 'out' ? ['tactical', 0, 'Neutral', null] : ['honorable', 20, 'Order', null]);
     assert.equal(await page(`window.__FLOOR31_GAME__.debug.settleTrial('dirty')`), false, 'a second result must change nothing');
+    // 2026-12-30: Lin Mo asks where the winner wants to sleep; here the inn, by its key.
+    await until(`!document.getElementById('choice').hidden`, 'Lin Mo to ask about the night', 20); assert.match(await page(`document.getElementById('choice').textContent`), /灰石旅宿.*要塞景觀上房.*貧民窟通鋪.*城外營地/); await wait(150); await press('Digit1'); await until(`document.getElementById('choice').hidden`, 'the inn to be taken'); assert.equal((await game('getState()')).lodging, 'inn');
     await press('KeyJ'); await until(`document.querySelector('dialog[open]')?.textContent.includes('已完成')`, 'the journal to say it is done');
     await press('Escape'); await until(`!document.querySelector('dialog[open]')`, 'the journal to close');
   });
@@ -230,9 +231,11 @@ try {
   });
   await step('a room for the winner, a knock at night, and a side joined 贏家住一晚，有人敲門，加入勢力', async () => {
     const say = async (words, what) => { await until(`${prompt}.includes('${words}')`, what, 15); await press('KeyF'); };
-    const answer = async () => { await until(`!document.getElementById('choice').hidden`, 'the answers', 20); await wait(150); await press('Digit1'); await until(`document.getElementById('choice').hidden`, 'the answer to be taken'); };
+    const answer = async () => { await until(`!document.getElementById('choice').hidden`, 'the answers', 20); await wait(150);
+      const no = (await game('getState()')).joined ? await page(`[...document.querySelectorAll('#choice button')].findIndex((one) => one.textContent.includes('拒絕'))`) : -1;   // 2026-12-30: the merchants still ask whoever has joined the Order; here they are turned down
+      const before = await page(`document.getElementById('choice').textContent`); await press(`Digit${no < 0 ? 1 : no + 1}`); await until(`document.getElementById('choice').hidden || document.getElementById('choice').textContent !== ${JSON.stringify(before)}`, 'the answer to be taken'); };
     const stage = () => page('window.__FLOOR31_GAME__.debug.night.stage'); const room = (id) => until(`window.__FLOOR31_GAME__.getPosition().room === '${id}'`, `the room ${id}`, 20);
-    const { outcome } = await game('getState()'); const side = outcome === 'honorable' ? 'Order' : 'Merchants';
+    const { outcome } = await game('getState()'); const side = outcome === 'honorable' ? 'Order' : 'Neutral';
     await say('進入', 'the prompt to enter'); await room('greystone-inn');
     await walkTo({ x: -2.2, z: -0.9 }, 'the bar', { run: false, reach: 0.8 }); await say('白小滿', 'the prompt to talk to Bai Xiaoman'); await answer(); assert.equal(await stage(), 'booked'); assert.equal((await game('getState()')).col, 2400);
     // 2026-12-29: the floor keeper wants a board one can leaf through, a paid room, and to walk upstairs without a key; before, F at the stairs led straight into the room.
@@ -245,7 +248,7 @@ try {
       await walkTo({ x: -1.35, z: 2.6 }, 'the door of the room', { run: false, reach: 0.8 }); await say('開門', 'the prompt to open');
       for (const end = Date.now() + 40000; Date.now() < end && ['knock', 'visit'].includes(await stage()); await wait(120)) { if (await page('window.__FLOOR31_GAME__.debug.night.asking')) await answer(); else if ((await page(prompt)).includes('繼續')) await press('KeyF'); }
     }
-    assert.equal(await stage(), 'quiet'); assert.equal((await game('getState()')).faction, side);
+    assert.equal(await stage(), 'quiet'); assert.equal((await game('getState()')).joined, side);
     await walkTo({ x: 1.4, z: -1.6 }, 'the bed', { run: false, reach: 0.9 }); await say('睡覺', 'the prompt to sleep'); await room('greystone-inn'); assert.equal(await stage(), 'done'); assert.equal(await page('window.__FLOOR31_VIEWER__.getStoryTime()'), 'morning');
     await press('KeyJ'); await until(`document.querySelector('dialog[open]')?.textContent.includes('你加入了')`, 'the journal to name the side');
   });
