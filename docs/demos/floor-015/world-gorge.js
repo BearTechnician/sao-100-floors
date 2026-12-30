@@ -353,12 +353,77 @@ if (heightField) {
 }
 
 /**
+ * The marsh was modelled right below Brinehold and now lies further south, so the west cliff has to be tall where it
+ * was a low bank and the other way round. `was` / `now` give the plateau height at a place before and after. Points of
+ * the rock face keep their share of the height, points on top keep their distance to the plateau.
+ */
+export const movedWest = (x, z) => x < -34 && x > -150 && z > 48 && z < 240;
+export function restack(y, was, now) {
+  if (y <= 0.4 || Math.abs(now - was) < 0.05) return y;
+  const f = Math.min(1, (y - 0.4) / Math.max(1, was - 0.4));
+  return y + (now - was) * f;
+}
+let restacked = null;
+export function restackGround(was, now) {
+  if (!heightField || restacked) return;
+  restacked = { was, now };
+  const { x0, z0, step, w, h } = FIELD_GRID;
+  for (let j = Math.ceil((48 - z0) / step); j <= Math.min(h - 1, (240 - z0) / step); j++) for (let i = 0; i <= (-34 - x0) / step; i++) {
+    const k = j * w + i, x = x0 + i * step, z = z0 + j * step;
+    if (heightField[k] !== FIELD_NONE && movedWest(x, z)) heightField[k] = Math.round(restack(heightField[k] / 100, was(x, z), now(x, z)) * 100);
+  }
+}
+/** One section of the cliff meshes, restacked. Rows of the old low bank are split first, so that the tall face keeps its detail. */
+export function restackMesh(geometry) {
+  if (!restacked) return geometry;
+  const { was, now } = restacked, names = Object.keys(geometry.attributes), data = {}, size = {};
+  for (const n of names) { data[n] = Array.from(geometry.attributes[n].array); size[n] = geometry.attributes[n].itemSize; }
+  const p = data.position, height = (i) => { const x = p[i * 3], z = p[i * 3 + 2]; return movedWest(x, z) ? restack(p[i * 3 + 1], was(x, z), now(x, z)) : p[i * 3 + 1]; };
+  let index = Array.from(geometry.index.array), touched = false;
+  for (let i = 0; i < p.length / 3 && !touched; i++) touched = Math.abs(height(i) - p[i * 3 + 1]) > 0.02;
+  if (!touched) return geometry;
+  for (let pass = 0; pass < 5; pass++) {
+    const mid = new Map(), next = [];
+    const split = (a, b) => {
+      if (Math.hypot(p[a * 3] - p[b * 3], height(a) - height(b), p[a * 3 + 2] - p[b * 3 + 2]) < 3.4 || Math.abs((height(a) - height(b)) - (p[a * 3 + 1] - p[b * 3 + 1])) < 0.6) return -1;
+      const key = a < b ? `${a},${b}` : `${b},${a}`; let m = mid.get(key);
+      if (m === undefined) { m = p.length / 3; for (const n of names) for (let c = 0; c < size[n]; c++) data[n].push((data[n][a * size[n] + c] + data[n][b * size[n] + c]) / 2); mid.set(key, m); }
+      return m;
+    };
+    for (let t = 0; t < index.length; t += 3) {
+      const [a, b, c] = [index[t], index[t + 1], index[t + 2]], ab = split(a, b), bc = split(b, c), ca = split(c, a), hit = (ab >= 0) + (bc >= 0) + (ca >= 0);
+      if (!hit) next.push(a, b, c);
+      else if (hit === 3) next.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
+      else if (hit === 1) { if (ab >= 0) next.push(a, ab, c, ab, b, c); else if (bc >= 0) next.push(a, b, bc, a, bc, c); else next.push(a, b, ca, ca, b, c); }
+      else if (ab < 0) next.push(c, ca, bc, a, b, bc, a, bc, ca);
+      else if (bc < 0) next.push(a, ab, ca, ab, b, c, ab, c, ca);
+      else next.push(b, bc, ab, a, ab, bc, a, bc, c);
+    }
+    if (!mid.size) break;
+    index = next;
+  }
+  const n = p.length / 3, moved = new Float32Array(n);
+  for (let i = 0; i < n; i++) moved[i] = height(i) - p[i * 3 + 1];
+  for (let i = 0; i < n; i++) {
+    const x = p[i * 3], z = p[i * 3 + 2], y = p[i * 3 + 1] + moved[i], k = movedWest(x, z) ? Math.min(1, Math.abs(moved[i]) / 6) * ss(1.5, 5, y) * ss(0, 2.5, now(x, z) - y) : 0;
+    // beds and joints: ledges 3-4 m apart, blocks 5 m wide
+    if (k > 0) { const bed = noise2(y * 0.33, Math.floor(z / 5.2) * 3.1), block = hash2(Math.floor(z / 5.2 + noise2(y * 0.2, 7)), Math.floor(y / 4.1)); p[i * 3] = x + k * ((bed - 0.5) * 1.5 + (block - 0.5) * 1.7); p[i * 3 + 2] = z + k * (noise2(y * 0.5, z * 0.4) - 0.5) * 1.1; }
+    p[i * 3 + 1] = y;
+  }
+  for (const a of names) geometry.setAttribute(a, new geometry.attributes[a].constructor(new Float32Array(data[a]), size[a]));
+  geometry.setIndex(index);
+  const own = data.normal; geometry.computeVertexNormals(); const nor = geometry.attributes.normal.array;
+  for (let i = 0; i < n; i++) if (Math.abs(moved[i]) < 0.3) for (let c = 0; c < 3; c++) nor[i * 3 + c] = own[i * 3 + c];
+  return geometry;
+}
+
+/**
  * True where drawn geometry (rock bulges, posts, rails, piles, props) fills the space a standing body
  * needs. Two bit planes on a 0.25 m grid: 0 = ground, 1 = walkers on a deck. Measured from the models,
  * already widened by a shoulder width.
  */
 export function maskedSolid(plane, x, z) {
-  if (!solidMask) return false;
+  if (!solidMask || (restacked && movedWest(x, z) && Math.abs(restacked.now(x, z) - restacked.was(x, z)) > 2)) return false;
   const { x0, z0, step, w, h } = MASK_GRID;
   const i = Math.floor((x - x0) / step), j = Math.floor((z - z0) / step);
   if (i < 0 || j < 0 || i >= w || j >= h) return false;
@@ -482,7 +547,7 @@ export const DECKS = [
   { id: 'west_jetty_ramp', kind: 'plank', half: 1.3, pts: [[-11.4, 1.5, -14.5], [-14.6, 0.52, -15.4]] },
   { id: 'fore_jetty_steps', kind: 'plank', half: 1.3, pts: [[-32.9, 3.0, 53.4], [-37.9, 0.24, 56.0]] },
   { id: 'fore_jetty_ramp', kind: 'plank', half: 1.3, pts: [[-14.6, 2.1, 43.6], [-10.6, 0.54, 41.5]] },
-  { id: 'fen_steps', kind: 'plank', half: 1.4, pts: [[-46.0, 3.96, 104.0], [-40.6, 1.66, 104.0]] }, // salt flat -> brine-mist fen
+  { id: 'fen_steps', kind: 'plank', half: 1.4, pts: [[-46.0, 3.96, 160.0], [-40.6, 1.66, 160.0]] }, // salt flat -> brine-mist fen
   { id: 'trestle_house_gang', kind: 'plank', half: 1.1, rails: 0, pts: [[45.5, 23.86, -89.8], [43.6, 24.0, -90.4]] },
   // Wall walk of the sea gate: level with the anchor platform, through both towers, to the portal in the west cliff.
   { id: 'gate_walk', kind: 'wall', half: 2.6, pts: [[35.4, 22.0, -118], [-40.1, 22.0, -118]] }
@@ -619,11 +684,10 @@ export const CART_TRACKS = [
  * clear of houses and trees. The two rim roads end where the roads of the outer disc begin.
  */
 export const TOWN_ROADS = [
-  [[-136, 0], [-135, 10], [-143, 17], [-150, 14], [-158, 7], [-174, 1]], // Brinehold -> West Bazaar
-  [[-221, -6], [-233, -8], [-246, -3], [-262, 3], [-273, 5], [-286, -5], [-301, -23], [-319, -33], [-345, -37], [-372, -40]], // West Bazaar -> rim
-  [[-199, -25], [-189, -28], [-182, -41], [-159, -65]], // West Bazaar -> upper pasture
-  [[-159, -65], [-166, -72], [-171, -85], [-171, -111]], // upper pasture -> Timber Ridge
-  [[-203, 27], [-198, 39], [-193, 47], [-190, 60], [-187, 76], [-192, 92], [-196, 108], [-198, 124], [-189, 143]], // West Bazaar -> Reef Cove
+  [[-83, 44], [-84, 60], [-92, 74], [-98, 90], [-101, 103]], // harbour -> south farms and the fen lookout
+  [[-279, 0], [-288, -5], [-301, -23], [-319, -33], [-345, -37], [-372, -40]], // west gate -> rim
+  [[-160, -90], [-162, -96], [-168, -103], [-171, -111]], // north gate -> Timber Ridge
+  [[-186, 92], [-187, 98], [-193, 108], [-198, 124], [-189, 143]], // south gate -> Reef Cove
   [[109, 5], [117, 16], [131, 22], [150, 14], [173, 4], [191, 9]], // Saltledge -> windmill village
   [[242, 13], [243, 1], [254, -6], [267, 1], [283, 11], [298, 22], [312, 37], [333, 48], [352, 56], [372, 60]], // windmill village -> rim
   [[193, 1], [178, 5], [165, 4], [156, -6], [157, -28], [150, -49]], // windmill village -> upper pasture

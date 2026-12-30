@@ -333,14 +333,14 @@ function makeRadarBase(flooded) {
   // Outer circular district soft pads
   ctx.fillStyle = 'rgba(214, 168, 90, 0.22)';
   [
-    [-198, 0, 32], [-115, -212, 26], [-195, 165, 28],
+    [-208, 0, 88], [-115, -212, 26], [-195, 165, 28],
     [216, 10, 34], [225, 212, 24], [166, -140, 22], [0, 212, 22]
   ].forEach(([dx, dz, dr]) => {
     ctx.beginPath(); ctx.arc(rx(dx), ry(dz), dr * scale, 0, Math.PI * 2); ctx.fill();
   });
   // Brine-Mist Fen
   ctx.fillStyle = 'rgba(38, 118, 102, 0.56)';
-  ctx.beginPath(); ctx.arc(rx(-96), ry(102), 14, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(rx(-96), ry(158), 14, 0, Math.PI * 2); ctx.fill();
   // Subtle inner concentric ring (r=160m)
   ctx.strokeStyle = 'rgba(226, 200, 148, 0.16)';
   ctx.lineWidth = 0.8;
@@ -1278,7 +1278,7 @@ function gorgeChartSvg() {
   const names = [
     ['布萊恩港', -94, 2], ['鍛造街', -98, -30], ['潮鐘樓', -88, 24], ['西渡口', -66, 9], ['東渡口', 66, 14],
     ['索爾特崖採鹽村', 88, -6], ['高架木橋', 61, -72], ['錨石站', 58, -124], ['海門要塞', 0, -124],
-    ['沉潮海閘塔', 0, -170], ['鋼柱潮穴', 0, 82], ['淬火窖', -50, 50], ['鹽沼', -100, 92],
+    ['沉潮海閘塔', 0, -170], ['鋼柱潮穴', 0, 82], ['淬火窖', -50, 50], ['鹽沼', -100, 122], ['北崖上城', -92, -112], ['東岸街區', 160, 92], ['潮燈騎士團', 96, 192],
     ['西崖棧道', -62, -58], ['東崖棧道', 62, 24], ['低潮堤道', -4, 26]
   ].map(([t, x, z]) => mapLabel(mapX(x), mapY(z), en ? (GORGE_LABEL_EN[t] || t) : t, en ? 7.6 : 8.4)).join('');
   return `<svg class="fjord-chart fjord-chart-gorge" viewBox="0 0 ${W} ${H + 40}" role="img" aria-label="${en ? 'Core gorge roads and landmarks chart' : '峽灣核心區道路與據點詳圖'}">
@@ -1286,7 +1286,7 @@ function gorgeChartSvg() {
     <g clip-path="url(#f15-gorge-clip)">
       <rect width="${W}" height="${H}" fill="#3a4f45"/>
       ${L.gorge}
-      <ellipse cx="${mapX(-96)}" cy="${mapY(102)}" rx="44" ry="32" fill="#2c7a72" opacity=".5"/>
+      <ellipse cx="${mapX(-96)}" cy="${mapY(158)}" rx="44" ry="32" fill="#2c7a72" opacity=".5"/>
       ${L.roads}
       <rect x="${mapX(-42)}" y="${mapY(-121.2)}" width="${74 * k}" height="${6.4 * k}" fill="#a8a294" stroke="#2b2f33" stroke-width=".8"/>
       <rect x="${mapX(-15.1)}" y="${mapY(-122.5)}" width="${8.2 * k}" height="${9 * k}" fill="#c4beae" stroke="#2b2f33" stroke-width=".8"/>

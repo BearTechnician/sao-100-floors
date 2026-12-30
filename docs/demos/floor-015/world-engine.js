@@ -14,6 +14,7 @@ import { createFloor15PostPipeline, BLOOM_LAYER } from './world-post.js';
 import { buildFloor15Ecology } from './world-ecology.js';
 import { createTownKit, createFlames } from './world-town.js';
 import { CORE_SOLIDS } from './core-solids.js';
+import { SPAWN, arrivalSpot } from './town-plan.js';
 import { createFlora } from './world-flora.js';
 import { installFloor15Grade, setGradeMood, updateGrade } from './world-grade.js';
 import { loadSharedGlb } from './shared-rig-loader.js';
@@ -377,7 +378,7 @@ export class Floor015WorldEngine {
       cast: (origin, dir, far) => this._castCameraRay(origin, dir, far)
     });
     this._camIdle = { px: 1e9, py: 1e9, pz: 1e9, yaw: 1e9, pitch: 1e9, dist: 1e9, h: 1e9, cut: false, discReady: false, lastArm: -1, at: -1e9 };
-    this.playerPos = new THREE.Vector3(-98.5, 32.10, 0.0);
+    this.playerPos = new THREE.Vector3(SPAWN.x, 32.10, SPAWN.z);
     this.playerVel = new THREE.Vector3();
     this.playerYaw = Math.PI * 0.5;
     this.playerRadius = 0.48;
@@ -1783,9 +1784,9 @@ export class Floor015WorldEngine {
       { type: 'brine_hermit', x: -24,   z: -62, patrol: [[-30, -58], [-16, -64], [-26, -74]] },
       { type: 'brine_hermit', x: -18, z: -88, patrol: [[-24, -80], [-10, -90], [-18, -102]] },
       // Southwest Brine-Mist Fen: Reef-Mist Monitors (Lv.27)
-      { type: 'reef_monitor', x: -84,  z: 92, patrol: [[-88, 86], [-78, 94], [-86, 104]] },
-      { type: 'reef_monitor', x: -108, z: 112, patrol: [[-112, 106], [-102, 114], [-110, 120]] },
-      { type: 'reef_monitor', x: -78,  z: 124, patrol: [[-84, 120], [-72, 124], [-78, 130]] },
+      { type: 'reef_monitor', x: -84,  z: 148, patrol: [[-88, 142], [-78, 150], [-86, 160]] },
+      { type: 'reef_monitor', x: -108, z: 168, patrol: [[-112, 162], [-102, 170], [-110, 176]] },
+      { type: 'reef_monitor', x: -78,  z: 180, patrol: [[-84, 176], [-72, 180], [-78, 186]] },
       // East cliff tops: Cable-Ospreys (one over the village rim, two over the +48 m pasture)
       { type: 'cable_osprey', x: 72, z: -38, patrol: [[64, -34], [84, -42], [74, -32]] },
       { type: 'cable_osprey', x: 78, z: -78, patrol: [[74, -72], [90, -78], [80, -90]] },
@@ -1800,13 +1801,13 @@ export class Floor015WorldEngine {
       // Expanded Outer Circular Disc Ecology (distance-culled >125m for 60 FPS!)
       { type: 'fjord_perch', x: -12, z: 206, patrol: [[-18, 202], [-6, 210], [-14, 218]] },
       { type: 'fjord_perch', x: 18,  z: 222, patrol: [[12, 218], [24, 224], [18, 232]] },
-      { type: 'fjord_perch', x: -86, z: 120, patrol: [[-92, 114], [-80, 124], [-88, 128]] },
+      { type: 'fjord_perch', x: -86, z: 176, patrol: [[-92, 170], [-80, 180], [-88, 184]] },
       { type: 'sluice_scavenger', x: -108, z: -196, patrol: [[-116, -192], [-102, -198], [-112, -206]] },
       { type: 'sluice_scavenger', x: -126, z: -214, patrol: [[-132, -208], [-120, -218], [-128, -224]] },
-      { type: 'highland_wolf', x: 142, z: 86, patrol: [[134, 80], [150, 88], [142, 98]] },
-      { type: 'highland_wolf', x: 208, z: 178, patrol: [[200, 170], [216, 178], [208, 188]] },
-      { type: 'highland_wolf', x: -166, z: -78, patrol: [[-174, -72], [-158, -80], [-168, -90]] },
-      { type: 'highland_wolf', x: 176, z: -96, patrol: [[168, -90], [184, -98], [176, -108]] },
+      { type: 'highland_wolf', x: -70, z: 196, patrol: [[-78, 200], [-64, 190], [-72, 184]] },
+      { type: 'highland_wolf', x: -112, z: 194, patrol: [[-118, 188], [-104, 198], [-96, 190]] },
+      { type: 'highland_wolf', x: -112, z: 140, patrol: [[-118, 146], [-106, 136], [-100, 144]] },
+      { type: 'highland_wolf', x: -64, z: 128, patrol: [[-70, 134], [-58, 126], [-60, 140]] },
       { type: 'ruin_sentinel', x: -115, z: -200, patrol: [[-118, -198], [-112, -204]] }
     ];
     spawns.forEach((sp, idx) => this._spawnMonster(sp, idx));
@@ -1820,10 +1821,10 @@ export class Floor015WorldEngine {
       { txt: '白殼鹽灘', sub: 'CRUSTFLAT 0m', x: 0, y: 12, z: -16, col: '#e2e8f0' },
       { txt: '鋼柱潮穴 (6×8m 鋼柱)', sub: '68Hz -> 132Hz', x: HOLLOW.x, y: 39, z: HOLLOW.z, col: '#f87171' },
       { txt: '隱藏：沉鐵淬火室', sub: 'LOW TIDE < 1.2m', x: -46, y: 11, z: 56, col: '#f59e0b' },
-      { txt: '海霧鹽沼', sub: 'BRINE-MIST FEN', x: -96, y: 16, z: 108, col: '#34e0a1' },
+      { txt: '海霧鹽沼', sub: 'BRINE-MIST FEN', x: -96, y: 16, z: 164, col: '#34e0a1' },
       { txt: '北岬前哨・錨石站', sub: 'ANCHORPOST +22m', x: 44, y: 35, z: -124, col: '#fde68a' },
       { txt: '沉潮海閘塔 / BOSS 廳', sub: 'SUNKEN SLUICE', x: 0, y: 36, z: -166, col: '#fb7185' },
-      { txt: '海風市集・西崖貿易廣場', sub: 'WEST BAZAAR +32m', x: -198, y: 54, z: 0, col: '#fde68a' },
+      { txt: '布萊恩港・轉移門廣場', sub: 'BRINEHOLD +32m', x: -186, y: 62, z: 0, col: '#fde68a' },
       { txt: '東台風車鹽田鎮', sub: 'WINDMILL TOWN +30m', x: 216, y: 56, z: 10, col: '#34e0a1' },
       { txt: '北西古閘遺跡群', sub: 'NW RUINS +19m', x: -115, y: 42, z: -212, col: '#c4b5fd' },
       { txt: '礁灣漁村碼頭', sub: 'REEF COVE +18m', x: -195, y: 40, z: 165, col: '#7dd3fc' },
@@ -2552,7 +2553,7 @@ export class Floor015WorldEngine {
     this.ridingCage = null;
     this.waitingForCage = null;
     this.onNiche = null;
-    let tx = lm.x, tz = lm.z;
+    let { x: tx, z: tz } = landmarkId === 'plaza' ? arrivalSpot(Math.floor(Math.random() * 12)) : lm;
     let y = getFloor15WalkableHeight(tx, tz, lm.y);
     // Push cleanly out of any nearby building/pillar/NPC collider on arrival
     const res = this._resolveHorizontalColliders(tx, tz, y, this.playerRadius, true);
@@ -4579,7 +4580,7 @@ export class Floor015WorldEngine {
     const px = this.playerPos.x;
     const py = this.playerPos.y;
     const pz = this.playerPos.z;
-    const fenDist = Math.hypot((px + 96) * 0.90, (pz - 104) * 0.84);
+    const fenDist = Math.hypot((px + 96) * 0.90, (pz - 160) * 0.84);
     const fenRadial = 1.0 - THREE.MathUtils.smoothstep(fenDist, 26.0, 88.0);
     const fenElev = 1.0 - THREE.MathUtils.smoothstep(py, 5.5, 26.0);
     const fenFactor = THREE.MathUtils.clamp(
@@ -6081,8 +6082,8 @@ export class Floor015WorldEngine {
     const presets = {
       orbit_disc:     { pos: [-310, 275, 340],  lookAt: [0, 14, 0] },
       training_grounds: { pos: [-114.2, 35.1, 4.9], lookAt: [-120.6, 33.4, -0.3] },
-      brinehold_plaza:{ pos: [-106, 38.8, 16],  lookAt: [-88, 34.8, -2] },
-      west_bazaar:    { pos: [-178, 39.5, 16],  lookAt: [-202, 34.5, -2] },
+      brinehold_plaza:{ pos: [-206, 41, 17],    lookAt: [-168, 38, -6] },
+      west_bazaar:    { pos: [-189, 38, 33],    lookAt: [-185, 35, 64] },
       east_saltledge: { pos: [62, 35.0, 20],    lookAt: [82, 30.0, -4] },
       windmill_town:  { pos: [176, 44.5, 32],   lookAt: [222, 34.0, 10] },
       nw_ruins:       { pos: [-106, 26.5, -192],lookAt: [-115, 22.0, -212] },
@@ -6090,7 +6091,7 @@ export class Floor015WorldEngine {
       se_lighthouse:  { pos: [184, 52.0, 182],  lookAt: [225, 44.0, 212] },
       boss_gate:      { pos: [4.5, 11.5, -124], lookAt: [0, 10.0, -162] },
       dusk_vista:     { pos: [-152, 54.0, 48],  lookAt: [40, 22.0, -20] },
-      hero_spawn:     { pos: [-112, 40.5, 34],  lookAt: [-70, 37.0, 12] },
+      hero_spawn:     { pos: [-184, 36, 3],     lookAt: [-150, 42, 0] },
       ground_contact: { pos: [-96, 33.4, 3.5],  lookAt: [-104, 32.6, 2.0] },
       boss_vista:     { pos: [6.2, 9.2, -121],  lookAt: [0, 9.2, -154] },
       hud_ring_menu:  { pos: [-82, 42.0, -28],  lookAt: [-78, 36.0, 26] },

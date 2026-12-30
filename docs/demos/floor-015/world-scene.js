@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   NICHES, NICHE_FLOOR_Y,
-  gorgeWestX, gorgeEastX, westUpperZ, eastUpperZ, noise2, ANCHOR, DECKS, GORGE_MESH_Z, SALT_PILLARS, stairY, filledShore, setDrawnGround
+  gorgeWestX, gorgeEastX, westUpperZ, eastUpperZ, noise2, ANCHOR, DECKS, GORGE_MESH_Z, SALT_PILLARS, stairY, filledShore, setDrawnGround, restackMesh
 } from './world-gorge.js';
 import { coreSwap } from './disc/core-swap.js';
 import { readBytes, withFileUrl } from './disc/files.js';
@@ -957,8 +957,8 @@ export function buildFloor15Scene({
         g.scene.updateMatrixWorld(true);
         g.scene.traverse((o) => {
           if (!o.isMesh) return;
-          if (o.material.name.startsWith('gorge_shore')) shoreParts.push(bakeMesh(o, true));
-          else rockParts.push(bakeMesh(o, true));
+          if (o.material.name.startsWith('gorge_shore')) shoreParts.push(restackMesh(bakeMesh(o, true)));
+          else rockParts.push(restackMesh(bakeMesh(o, true)));
         });
       }
       // Dispose temporary GLB source geometries and unused embedded textures once baked into BatchedMeshes

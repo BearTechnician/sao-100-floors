@@ -13,6 +13,7 @@ import { getFloor15ModelLoader, BLOOM_LAYER, makeFloatingLabel, extractFloor15In
 import { loadNpcModel } from './npc-loader.js';
 import { npcUrl } from './phone-lite.js';
 import { decimateHeavyRig } from './npc-core.js';
+import { wardStreets } from './town-wards.js';
 import { NICHES, DECKS, CAUSEWAY, CART_TRACKS, TOWN_ROADS, SALT_PILLARS } from './world-gorge.js';
 import { dressAsGorgeRock } from './world-scene.js';
 import { coreSwap, coreSwapInstances } from './disc/core-swap.js';
@@ -313,6 +314,8 @@ export const MAP_ROADS = [
   // Loess cart tracks on the cliff tops
   ...CART_TRACKS.map(([ax, az, bx, bz]) => ({ kind: 'track', pts: [[ax, az], [bx, bz]] })),
   ...TOWN_ROADS.map((pts) => ({ kind: 'track', pts })),
+  // The wards that fill the inner circle on both banks
+  ...wardStreets.map(([, ...p]) => ({ kind: 'street', pts: Array.from({ length: p.length / 2 }, (_, k) => [p[k * 2], p[k * 2 + 1]]) })),
   // Stone stairs
   { kind: 'stairs', pts: [[-66, -34], [-32, -24]] },
   { kind: 'stairs', pts: [[58, 32], [32, 42]] },
@@ -330,7 +333,7 @@ export const MAP_ROADS = [
   // Ferry
   { kind: 'cable', pts: [[-58, 0], [58, 0]] },
   // Fen spur boardwalk
-  { kind: 'deck', pts: [[-84, 82], [-96, 102]] }
+  { kind: 'deck', pts: [[-84, 138], [-96, 158]] }
 ];
 
 export const MAP_POIS = {
@@ -339,7 +342,7 @@ export const MAP_POIS = {
     { id: 'chest_village', x: 76, z: -18, name: '鹽市後巷補給箱', col: 320, mat: 'salt_shell_shard', matQty: 2, item: 'item-f015-smoked-fjord-fillet', itemQty: 2 },
     { id: 'chest_boardwalk', x: 61, z: -40.5, name: '棧橋頭轉角鐵箱', col: 420, mat: 'osprey_tendon', matQty: 2, item: 'item-f015-salt-bath-oil', itemQty: 1 },
     { id: 'chest_east_north', x: 92, z: -84, name: '斷崖北端鹽蝕寶箱', col: 500, mat: 'weathered_steel_ore', matQty: 2, item: 'item-f015-salt-bath-oil', itemQty: 1 },
-    { id: 'chest_south_niche', x: -62, z: 86, name: '鹽沼岸邊遺箱', col: 360, mat: 'fen_leather', matQty: 2, item: 'item-f015-smoked-fjord-fillet', itemQty: 2 },
+    { id: 'chest_south_niche', x: -62, z: 142, name: '鹽沼岸邊遺箱', col: 360, mat: 'fen_leather', matQty: 2, item: 'item-f015-smoked-fjord-fillet', itemQty: 2 },
     { id: 'chest_north_ruin', x: -68, z: -86, name: '舊潮閘殘跡暗箱', col: 540, mat: 'weathered_steel_ore', matQty: 2, item: 'item-f015-salt-bath-oil', itemQty: 2 },
     { id: 'chest_boss_front', x: 17, z: -159.5, name: '海閘前哨補給箱', col: 460, mat: 'sluice_gear_core', matQty: 1, item: 'item-f015-smoked-fjord-fillet', itemQty: 3 }
   ],
@@ -357,8 +360,8 @@ export const MAP_POIS = {
     { id: 'node_bw_4', x: 89, z: -88, kind: 'salt', label: '霜白鹽晶簇' },
     { id: 'node_niche_n', x: -34, z: -124, kind: 'iron_ore', label: '石龕旁鐵鹽礦' },
     { id: 'node_niche_s', x: -35, z: 92, kind: 'shell', label: '南龕潮間貝群' },
-    { id: 'node_fen_herb', x: -88, z: 88, kind: 'herb', label: '鹹霧驅寒藥草' },
-    { id: 'node_fen_herb2', x: -102, z: 98, kind: 'herb', label: '海沼苦鹽草' }
+    { id: 'node_fen_herb', x: -88, z: 144, kind: 'herb', label: '鹹霧驅寒藥草' },
+    { id: 'node_fen_herb2', x: -102, z: 154, kind: 'herb', label: '海沼苦鹽草' }
   ],
   stories: [
     { id: 'story_n_sluice', x: -74, z: -78, kind: 'old_sluice_gate', title: '荒廢舊潮閘', text: '生鏽的青銅閘門卡在岩縫中，上面刻著舊時代的水位警線——這裡比現在的峽灣高出足足三公尺。' },
@@ -550,16 +553,16 @@ export function buildFloor15MapFill(scene, mats, {
   }
   // Fen marsh boardwalk (flat across Brine-Mist Fen y≈4m — zero cliff overhang!)
   const fenBridgeItems = [];
-  const fenYaw = Math.atan2(-98 - (-84), 112 - 82);
+  const fenYaw = Math.atan2(-98 - (-84), 168 - 138);
   // Split logs laid across two bearers: every plank a little off, so the track reads as hand-laid
   const fenRun = Math.hypot(14, 30), fenPlanks = Math.floor(fenRun / 0.46);
   for (let k = 0; k <= fenPlanks; k++) {
-    const t = k / fenPlanks, bx = -84 - t * 14, bz = 82 + t * 30, r1 = Math.sin(k * 12.9) * 43758.5, j = r1 - Math.floor(r1), r2 = j * 97.3, j2 = r2 - Math.floor(r2);
+    const t = k / fenPlanks, bx = -84 - t * 14, bz = 138 + t * 30, r1 = Math.sin(k * 12.9) * 43758.5, j = r1 - Math.floor(r1), r2 = j * 97.3, j2 = r2 - Math.floor(r2);
     fenBridgeItems.push({ x: bx + (j - 0.5) * 0.16, y: yOf(bx, bz) + 0.15 + j2 * 0.03, z: bz, ry: fenYaw + (j2 - 0.5) * 0.07, sx: 2.35 + j * 0.5, sy: 0.09, sz: 0.40 });
   }
   const fenBearers = [];
   for (let k = 0; k < 11; k++) {
-    const t = (k + 0.5) / 11, bx = -84 - t * 14, bz = 82 + t * 30;
+    const t = (k + 0.5) / 11, bx = -84 - t * 14, bz = 138 + t * 30;
     for (const side of [-0.85, 0.85]) fenBearers.push({ x: bx + Math.cos(fenYaw) * side, y: yOf(bx, bz) + 0.02, z: bz - Math.sin(fenYaw) * side, ry: fenYaw, sx: 0.2, sy: 0.2, sz: fenRun / 11 + 0.1 });
   }
   for (const c of curbItems) {
@@ -567,7 +570,7 @@ export function buildFloor15MapFill(scene, mats, {
     fillItems.push({ n: 'kerb', x: c.x, y: c.y - 0.06, z: c.z, ry: along ? Math.PI / 2 : 0, s: [Math.max(c.sx, c.sz) / 3.2, 1, 0.85] });
   }
   for (let k = 0; k < 17; k++) {
-    const p = (t) => { const x = -84 - t * 14, z = 82 + t * 30; return [x, yOf(x, z) + 0.17, z]; };
+    const p = (t) => { const x = -84 - t * 14, z = 138 + t * 30; return [x, yOf(x, z) + 0.17, z]; };
     const a = p(k / 17), b = p((k + 1) / 17), run = Math.hypot(b[0] - a[0], b[2] - a[2]);
     for (let i = 0; i < 2; i++) fillItems.push({ n: 'plank_ramp', x: a[0] + (b[0] - a[0]) * i / 2, y: a[1] + (b[1] - a[1]) * i / 2, z: a[2] + (b[2] - a[2]) * i / 2, ry: fenYaw + Math.sin(k * 5 + i) * 0.03, rx: -Math.atan2(b[1] - a[1], run), s: [1.2 + 0.08 * Math.sin(k * 3 + i * 2), 1, run / 2] });
   }
@@ -582,7 +585,7 @@ export function buildFloor15MapFill(scene, mats, {
     { x: 59.8, z: -34.2, msg: '方向牌：↑ 高架木橋往錨石站 88m / 海閘塔 130m ｜ ↓ 索爾特崖 36m（橋上注意強側風）' },
     { x: 49.5, z: -109.5, msg: '方向牌：↑ 錨石站 11m ｜ ← 海門城牆步道（穿過兩座城樓往西崖牧道；塔內旋梯可下到低潮堤道）' },
     { x: -12, z: -30, msg: '里程碑：白殼鹽灘中段｜↑ 沉潮海閘塔 120m ｜ ↓ 鋼柱潮穴 118m' },
-    { x: -78, z: 43.0, msg: '方向牌：↓ 俯瞰海霧鹽沼（由東北方斷崖階梯經白殼鹽灘可抵達鹽沼藥草區）' },
+    { x: -78, z: 43.0, msg: '方向牌：↓ 城南農莊與鹽沼觀景臺（由東北方斷崖階梯經白殼鹽灘可抵達鹽沼藥草區）' },
     { x: -8, z: -109, msg: '方向牌：↑ 穿過海門拱道往沉潮海閘塔前庭（Boss 巢穴警告：斷潮重螯・克萊斯）' }
   ];
   const msPostItems = milestoneSpecs.map((s) => ({ x: s.x, y: yOf(s.x, s.z) + 0.65, z: s.z }));

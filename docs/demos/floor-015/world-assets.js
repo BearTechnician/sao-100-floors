@@ -19,10 +19,13 @@ import { loadEnvGlb } from '../floor-001/env-model-loader.js?v=2';
 import { getSharedGltfLoader } from './shared-rig-loader.js';
 import {
   gorgeProfile, deckHeightAt, noise2, gorgeWestX, gorgeEastX, causewayDistance, whiteWaterAt, openWaterAt,
-  measuredHeight, onDrawnGround, maskedSolid, CLIFF_STAIRS, stairY, cliffStairHeight, trackDistanceMap, CAUSEWAY, NICHES, NICHE_FLOOR_Y, HOLLOW, PILLARS, DECKS
+  measuredHeight, restackGround, onDrawnGround, maskedSolid, CLIFF_STAIRS, stairY, cliffStairHeight, trackDistanceMap, CAUSEWAY, NICHES, NICHE_FLOOR_Y, HOLLOW, PILLARS, DECKS
 } from './world-gorge.js';
 import { getLayoutPlacements } from './world-scene.js';
 import { coreSwap, coreSwapInstances } from './disc/core-swap.js';
+import { wardPave, inWards, onWardStreet, wardFlat, wardStep, GUILD_FORT } from './town-wards.js';
+import { TOWN, inTown, inMarketStreet, townFlat, townStep } from './town-plan.js';
+import { buildBrinehold } from './world-brinehold.js';
 import { outside, fieldHeight, walkHeight, deckAt } from './disc/field.js';
 
 export const BLOOM_LAYER = 1;
@@ -1209,9 +1212,9 @@ export const WALKABLE_RAMPS = CLIFF_STAIRS;
 
 /** Outer district connecting walkable ramps & highland roads (shared by terrain & cliff guard) */
 export const OUTER_WALKABLE_RAMPS = [
-  [-190, 48, -195, 138, 32.0, 18.0, 8.5],     // West Bazaar -> SW Reef-Cove Hamlet
-  [-156, 132, -112, 108, 18.0, 4.2, 8.5],     // SW Reef-Cove -> Brine-Mist Fen
-  [-170, -45, -170, -115, 32.0, 28.0, 8.5],   // West Bazaar -> NW Timber-Ridge Hamlet
+  [-186, 96, -195, 138, 32.0, 18.0, 8.5],     // Brinehold south gate -> SW Reef-Cove Hamlet
+  [-160, 164, -114, 164, 18.0, 4.2, 8.5],     // SW Reef-Cove -> Brine-Mist Fen
+  [-161, -95, -170, -115, 32.0, 28.0, 8.5],   // Brinehold north gate -> NW Timber-Ridge Hamlet
   [-145, -155, -115, -200, 28.0, 19.0, 8.5],  // NW Timber-Ridge -> NW Ancient Sluice Ruins
   [82, 40, 166, 144, 28.0, 31.0, 8.5],        // Saltledge -> SE Highland Pine Village
   [166, 144, 225, 212, 31.0, 38.0, 8.0],      // SE Pine Village -> SE Cape Grand Lighthouse
@@ -1258,7 +1261,9 @@ let discSurface = null;
 export function setOuterSurface(fn) { discSurface = fn; }
 
 function trackMapTexture() {
-  const m = trackDistanceMap(), t = new THREE.DataTexture(m.data, m.size, m.size, THREE.RedFormat);
+  const m = trackDistanceMap(), pave = wardPave(), rg = new Uint8Array(m.data.length * 2); // r: distance to a track, g: paved ward street
+  for (let i = 0; i < m.data.length; i++) { rg[i * 2] = m.data[i]; rg[i * 2 + 1] = pave[i]; }
+  const t = new THREE.DataTexture(rg, m.size, m.size, THREE.RGFormat);
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
@@ -1281,18 +1286,16 @@ export function coveMask(x, z) {
   return e > 1.16 || dx > 25 ? 0 : (1 - ss(0.74, 1.14, e)) * (1 - ss(20.5, 25, dx));
 }
 
-/** Terrain formula: source of the disc terrain mesh and of the Blender cliff meshes. */
-export function analyticFloor15Height(x, z) {
-  // Plateau targets are authored here; world-gorge.js turns them into the final cliffs, tidal
-  // channel and foreshore (the same functions the Blender cliff meshes were built from).
-  let westTarget = 32.0, eastTarget = 28.0;
-
+/** Plateau height west of the gorge. */
+function westPlateau(x, z, modelled = false) {
+  let westTarget = 32.0;
   // 1. WEST CLIFF PLATEAU: Brinehold (+32m), Sea-Breeze Bazaar (+32m), Timber-Ridge NW (+28m), Reef-Cove SW (+18m)
   if (x < 0) {
-    // Inner Brinehold (+32m) stepping south to Southwest Brine-Mist Fen (+4m)
-    const fenBand = ss(52, 76, z) * (1 - ss(148, 174, z)) * (1 - ss(-128, -162, x));
+    // Brinehold and its southern fields (+32m), then the Southwest Brine-Mist Fen (+4m).
+    // `modelled` is the place the marsh had when the cliff meshes were made: 56 m further north.
+    const fenBand = modelled ? ss(52, 76, z) * (1 - ss(148, 174, z)) * (1 - ss(-128, -162, x)) : ss(108, 131, z) * (1 - ss(204, 228, z)) * (1 - ss(-122, -150, x));
     const townH = 32.0;
-    const fenH = 4.0 + Math.sin(x * 0.09) * Math.cos(z * 0.08) * 0.55;
+    const fenH = 4.0 + Math.sin(x * 0.09) * Math.cos((modelled ? z : z - 56) * 0.08) * 0.55;
     westTarget = townH * (1 - fenBand) + fenH * fenBand;
 
     // Gentle rolling NW coastal timber ridge (z < -50)
@@ -1329,20 +1332,30 @@ export function analyticFloor15Height(x, z) {
       westTarget = westTarget * (1 - nwHamletMask) + 28.0 * nwHamletMask;
     }
     // West-Rim Lighthouse bluff (-285, 34, +34m) & Tide-Memorial Chapel (-258, -36, +34m)
-    const wBazaarFlat = 1 - ss(28, 52, Math.hypot(x + 198, z));
-    if (wBazaarFlat > 0) westTarget = westTarget * (1 - wBazaarFlat) + 32.0 * wBazaarFlat;
     const wChapelFlat = 1 - ss(18, 36, Math.hypot(x + 258, z + 36));
     if (wChapelFlat > 0) westTarget = westTarget * (1 - wChapelFlat) + 34.0 * wChapelFlat;
+    const wTown = modelled ? 0 : townFlat(x, z); // 布萊恩港主城整平在 +32m
+    if (wTown > 0) westTarget = westTarget * (1 - wTown) + 32.0 * wTown;
     const wLightFlat = 1 - ss(14, 30, Math.hypot(x + 285, z - 34));
     if (wLightFlat > 0) westTarget = westTarget * (1 - wLightFlat) + 34.5 * wLightFlat;
 
     // Gentle SW outer rim rise behind the Fen (z > 160)
-    const swHigh = ss(158, 210, z) * (1 - ss(12, 40, Math.hypot(x + 195, z - 165)));
+    const swHigh = (modelled ? 1 : 1 - fenBand) * ss(158, 210, z) * (1 - ss(12, 40, Math.hypot(x + 195, z - 165)));
     if (swHigh > 0) {
       const targetSW = 24.0 + Math.sin(x * 0.03 + z * 0.025) * 3.0;
       westTarget = westTarget * (1 - swHigh * 0.65) + targetSW * (swHigh * 0.65);
     }
   }
+  return westTarget;
+}
+restackGround((x, z) => westPlateau(x, z, true), westPlateau);
+
+/** Terrain formula: source of the disc terrain mesh and of the Blender cliff meshes. */
+export function analyticFloor15Height(x, z) {
+  // Plateau targets are authored here; world-gorge.js turns them into the final cliffs, tidal
+  // channel and foreshore (the same functions the Blender cliff meshes were built from).
+  const westTarget = x < 0 ? westPlateau(x, z) : 32.0;
+  let eastTarget = 28.0;
 
   // 2. EAST CLIFF PLATEAU: Saltledge (+28m), Windmill Town (+30m), NE Camp (+25m), SE Pine Village (+31m)
   if (x >= 0) {
@@ -1375,7 +1388,7 @@ export function analyticFloor15Height(x, z) {
 
   }
 
-  let h = gorgeProfile(x, z, westTarget, eastTarget);
+  let h = wardFlat(x, z, gorgeProfile(x, z, westTarget, eastTarget));
 
   // 3. SUNKEN SLUICE LABYRINTH TERRACE (North z = -142..-192)
   if (z < -138 && z > -212 && Math.abs(x) < 38) {
@@ -1462,12 +1475,9 @@ export function getFloor15WalkableHeight(x, z, refY) {
     const stepT = 1 - ss(5.2, 7.2, daisDist);
     h = Math.max(h, 32.10 + 0.36 * stepT);
   }
-  // West Sea-Breeze Bazaar paved square (-198, 0; smoothly beveled rim r=30.5..33.0m -> top = 32.15m)
-  const bazaarDist = Math.hypot(x + 198, z);
-  if (bazaarDist < 33.0 && h > 29.0) {
-    const t = 1 - ss(30.5, 33.0, bazaarDist);
-    h = Math.max(h, h * (1 - t) + 32.15 * t);
-  }
+  // Brinehold town: paved streets, the teleport gate's steps and the guild hall's stairs (town-plan.js)
+  if (h > 29.0 && inTown(x, z)) h = Math.max(h, TOWN.y + townStep(x, z));
+  const fort = wardStep(x, z); if (fort) h = Math.max(h, GUILD_FORT.at.y + fort);
   // East Windmill Town paved terrace (216, 10; smoothly beveled rim r=30.5..33.0m -> top = 29.65m)
   const wmDist = Math.hypot(x - 216, z - 10);
   if (wmDist < 33.0 && h > 26.0) {
@@ -1557,8 +1567,9 @@ export function getFloor15Surface(x, z, y, waterY, out = null) {
     return _fillSurface(out, 'anchorpost', '北岬避潮前哨・錨石站（+22m 安全圈）', true, 'basalt', '岩窟石台', 0.74);
   }
   // Outer Circular Disc Districts (R <= 320m)
-  if (Math.hypot(x + 198, z) < 52 && y > 24) {
-    return _fillSurface(out, 'west_bazaar', '海風市集・西崖貿易廣場（+32m 安全圈）', true, 'basalt', '玄武岩市集石板', 0.75);
+  if (inTown(x, z, 4) && y > 26) {
+    if (!inMarketStreet(x, z)) return _fillSurface(out, 'brinehold', '主城：索橋鎮・布萊恩港（+32m 安全圈）', true, 'basalt', '防滑玄武岩板', 0.76);
+    return _fillSurface(out, 'west_bazaar', '海風市集・南門市集街（+32m 安全圈）', true, 'basalt', '玄武岩市集石板', 0.75);
   }
   if (Math.hypot(x + 258, z + 36) < 34 && y > 26) {
     return _fillSurface(out, 'west_bazaar', '西崖潮鐘禮拜堂（+34m 安全圈）', true, 'basalt', '防滑石磚', 0.76);
@@ -1593,7 +1604,7 @@ export function getFloor15Surface(x, z, y, waterY, out = null) {
   if (x > 50 && z <= -34 && z >= -126 && y > 18) {
     return _fillSurface(out, 'cliffline', '東岸高崖獵場（+48m）', false, 'basalt', '崖頂草皮與風化岩', 0.68);
   }
-  if (x < -52 && z >= 60 && z < 168 && y < 14) {
+  if (x < -52 && z >= 112 && z < 226 && y < 14) {
     return _fillSurface(out, 'fen', '海霧鹽沼（西南濕地）', false, 'salt_mud', '鹹濕沼澤泥地', 0.36);
   }
   if (x < -38 && z > 46 && z < 66 && y < 6) {
@@ -1620,6 +1631,8 @@ export function getFloor15Surface(x, z, y, waterY, out = null) {
       isMud ? 0.34 : 0.68
     );
   }
+  if (y > 15 && Math.hypot(x - GUILD_FORT.at.x, z - GUILD_FORT.at.z) < 32) return _fillSurface(out, 'brinehold', '潮燈騎士團據點（安全圈）', true, 'basalt', '據點石砌台基', 0.75);
+  if (y > 15 && inWards(x, z)) return _fillSurface(out, 'brinehold', x < 0 ? '布萊恩港・西岸街區（安全圈）' : '布萊恩港・東岸街區（安全圈）', true, 'basalt', onWardStreet(x, z) ? '玄武岩石板街' : '街區草地', 0.75);
   return _fillSurface(out, 'crustflat', '潮汐鹽峽崖道', false, 'basalt', '玄武岩坡道', 0.66);
 }
 
@@ -1862,18 +1875,19 @@ export function buildFloor15Terrain(mats) {
                              * smoothstep( 23.0, 27.0, f15Y );
         float f15InAnchor = ( 1.0 - smoothstep( 16.0, 25.0, length( f15Wp.xz - vec2( 48.0, -122.0 ) ) ) )
                           * smoothstep( 17.0, 21.0, f15Y );
-        float f15InWestBazaar = ( 1.0 - smoothstep( 26.0, 40.0, length( f15Wp.xz - vec2( -198.0, 0.0 ) ) ) ) * smoothstep( 27.0, 31.0, f15Y );
+        float f15InWestBazaar = ( 1.0 - smoothstep( -2.0, 6.0, length( max( abs( f15Wp.xz - vec2( -208.0, -1.0 ) ) - vec2( 40.0, 60.0 ), 0.0 ) ) - 32.0 ) ) * smoothstep( 27.0, 31.0, f15Y );
         float f15InWindmill = ( 1.0 - smoothstep( 26.0, 42.0, length( f15Wp.xz - vec2( 216.0, 10.0 ) ) ) ) * smoothstep( 25.0, 29.0, f15Y );
         float f15InReefCove = ( 1.0 - smoothstep( 22.0, 34.0, length( f15Wp.xz - vec2( -195.0, 165.0 ) ) ) ) * smoothstep( 14.0, 17.5, f15Y );
         float f15InNwHamlet = ( 1.0 - smoothstep( 20.0, 32.0, length( f15Wp.xz - vec2( -170.0, -135.0 ) ) ) ) * smoothstep( 23.0, 27.0, f15Y );
         float f15InNeCamp = ( 1.0 - smoothstep( 18.0, 30.0, length( f15Wp.xz - vec2( 166.0, -144.0 ) ) ) ) * smoothstep( 20.0, 24.0, f15Y );
         float f15InSeVill = ( 1.0 - smoothstep( 20.0, 32.0, length( f15Wp.xz - vec2( 166.0, 144.0 ) ) ) ) * smoothstep( 26.0, 30.0, f15Y );
-        float f15TownMask = clamp( max( max( max( f15InBrinehold, f15InSaltledge ), max( f15InAnchor, f15InWestBazaar ) ), max( max( f15InWindmill, f15InReefCove ), max( f15InNwHamlet, max( f15InNeCamp, f15InSeVill ) ) ) ), 0.0, 1.0 ) * ( 1.0 - f15SteepMask );
+        float f15TownMask = clamp( max( max( max( f15InBrinehold, f15InSaltledge ), max( f15InAnchor, f15InWestBazaar ) ), max( max( f15InWindmill, f15InReefCove ), max( f15InNwHamlet, max( f15InNeCamp, f15InSeVill ) ) ) ), 0.0, 1.0 );
+        f15TownMask = max( f15TownMask, smoothstep( 0.35, 0.75, texture2D( uTrackMap, f15Wp.xz / ${(trackDistanceMap().half * 2).toFixed(1)} + 0.5 ).g + ( f15Fine - 0.5 ) * 0.3 ) ) * ( 1.0 - f15SteepMask );
 
         float f15FenMask = ( 1.0 - smoothstep( -58.0, -44.0, f15Wp.x ) )
-                         * smoothstep( -162.0, -128.0, f15Wp.x )
-                         * smoothstep( 52.0, 74.0, f15Wp.z )
-                         * ( 1.0 - smoothstep( 148.0, 172.0, f15Wp.z ) )
+                         * smoothstep( -150.0, -122.0, f15Wp.x )
+                         * smoothstep( 108.0, 130.0, f15Wp.z )
+                         * ( 1.0 - smoothstep( 204.0, 228.0, f15Wp.z ) )
                          * ( 1.0 - smoothstep( 10.0, 18.0, f15Y ) );
 
         // Low-tide Crustflat masks (Salt Crust, Wet Salt Mud & Ancient Mossy Causeway across full fjord!)
@@ -2561,7 +2575,6 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     ].forEach(([lx, lz]) => pool(lx, lz, 6.2, 0.58, true));
     pool(-91.5, -21, 9.5, 0.85, true);  // Forge molten salt glow
     pool(-95, 22, 8.5, 0.62, true);     // Tidemark Inn doorway
-    pool(-108, 0, 10.5, 0.58, false);   // Teleport Gate cyan radiance
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.NoColorSpace;
     return tex;
@@ -2614,25 +2627,11 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     })
   );
   sealMesh.rotation.x = -Math.PI / 2;
-  sealMesh.position.set(-108, 32.435, 0);
+  sealMesh.position.set(TOWN.x, TOWN.y + 0.62, TOWN.z);
   sealMesh.layers.enable(BLOOM_LAYER);
   scene.add(sealMesh);
   anim.sealMesh = sealMesh;
-  // Wind-shielding basalt colonnade behind teleport gate (individual column colliders so Training Grounds is walkable!)
-  const windScreen = new THREE.Group();
-  scene.add(windScreen);
-  for (let i = -2; i <= 2; i++) {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.72, 6.2, 10), mats.basalt);
-    col.position.set(-120, 35.1, i * 4.5);
-    col.castShadow = true;
-    windScreen.add(col);
-    addCircleCollider(-120, i * 4.5, 0.82, 31, 41);
-  }
-  const archBeam = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.1, 20.5), mats.basalt);
-  archBeam.position.set(-120, 38.4, 0);
-  windScreen.add(archBeam);
-  coreSwap({ items: [{ n: 's_gatescreen', x: -120, y: 32, z: 0 }], old: [windScreen] });
-
+  buildBrinehold({ scene, addBoxCollider, addCircleCollider, bloomLayer: BLOOM_LAYER });
   // +32m BRINEHOLD PERIMETER SAFE-ZONE BOUNDARY MARKERS (clean perimeter corners only — never overlapping East Quay iron railing!)
   const safeMarkerCoords = [
     [-68, 44], [-86, 44], [-104, 44], [-122, 44],
@@ -2740,7 +2739,7 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     kind: 'hall',
     height: 12.6,
     x: -96, y: 32.1, z: 18,
-    rotY: Math.PI * 0.08,
+    rotY: 0,
     fallbackMesh: makeHarborHouse(mats, 12, 8.6, 9.5, true)
   });
 
@@ -2780,7 +2779,7 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     kind: 'cottage',
     height: 8.9,
     x: -72, y: 32.1, z: 41,
-    rotY: -0.35,
+    rotY: 0,
     fallbackMesh: makeHarborHouse(mats, 7.2, 5.6, 6.4, false)
   });
   // Brass Status Tag Rack outside Lotti's Hut
@@ -2801,9 +2800,9 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
 
   // Supporting Brinehold Town Houses framing the harbor cliff street
   [
-    { x: -116, z: -20, ry: 0.4, w: 9.5, h: 8.2, d: 8.2, kind: 'hall', height: 11.6 },
-    { x: -118, z: 22, ry: 1.2, w: 9.0, h: 7.4, d: 7.8, kind: 'longhouse', height: 9.8 },
-    { x: -80, z: -24, ry: -0.2, w: 8.6, h: 7.2, d: 7.4, kind: 'townhouse', height: 11.4 }
+    { x: -116, z: -20, ry: 0, w: 9.5, h: 8.2, d: 8.2, kind: 'hall', height: 11.6 },
+    { x: -118, z: 22, ry: Math.PI, w: 9.0, h: 7.4, d: 7.8, kind: 'longhouse', height: 9.8 },
+    { x: -80, z: -24, ry: 0, w: 8.6, h: 7.2, d: 7.4, kind: 'townhouse', height: 11.4 }
   ].forEach((c) => {
     addSwappableBuilding({
       kind: c.kind, height: c.height, x: c.x, y: 32.1, z: c.z, rotY: c.ry,
@@ -2843,7 +2842,7 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     kind: 'cottage',
     height: 9.6,
     x: 72, y: 28, z: -14,
-    rotY: -Math.PI * 0.42,
+    rotY: -Math.PI * 0.5,
     fallbackMesh: makeHarborHouse(mats, 8.5, 6.2, 7.5, false)
   });
   // Salt-Evaporation Drying Pans upgraded with Blender PBR salt_evaporation_pan.glb (graceful procedural fallback!)

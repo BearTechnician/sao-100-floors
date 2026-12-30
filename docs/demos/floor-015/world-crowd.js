@@ -6,15 +6,18 @@ import { routeFrom, fit, createTownCrowd } from '../../shared/town-life/index.js
 import { getFloor15WalkableHeight, getFloor15ModelLoader } from './world-assets.js';
 import { PRIO, NERYS_RADIUS, FLOOR_SEP_Y, createSeededRng } from './npc-walk.js';
 import { followStep } from './crowd-follow.js';
+import { townWalks } from './town-plan.js';
+import { wardWalks } from './town-wards.js';
 
 const BODY = new URL('../floor-024/', import.meta.url);
 const body = (name, more) => ({ name, url: new URL(`${name}.glb`, BODY).href, ...more });
-const TOWN = { x: -82, z: 0, r: 78, y: 26 };
+const TOWN = { x: 0, z: 0, r: 328, y: 17 };
 // Scene [x, z] along wide open streets clear of stalls, houses, lanterns, and standing core NPCs (including Nerys at -86.5, 19.5)
 const STREETS = [
   { id: 'gate-loop', points: [[-92, -13.5], [-76, -13.5], [-76, 8.2], [-92, 8.2]], loop: true, weight: 50, dense: true },
   { id: 'south-loop', points: [[-82.0, 12.5], [-71.0, 12.5], [-71.0, 29.0], [-65.5, 29.0], [-65.5, 11.5], [-76.0, 11.5]], loop: true, weight: 40 },
-  { id: 'north-lane', points: [[-75.5, -15.0], [-69.0, -16.5], [-69.0, -32.0], [-104.0, -32.0]], weight: 35 }
+  { id: 'north-lane', points: [[-75.5, -15.0], [-69.0, -16.5], [-69.0, -32.0], [-104.0, -32.0]], weight: 35 },
+  ...townWalks, ...wardWalks
 ];
 // [light cloth, dark cloth]: salt-washed linen, oilskin and wool
 const OUTFITS = [['D9D0BC', '3C4A58'], ['C9B28F', '4A3B2E'], ['B9C4C6', '2F3D46'], ['D8C6A8', '5A4632'], ['A9B5A0', '37433A'], ['CDB9A6', '6A3E36'], ['BFC7D0', '3A3F55']];

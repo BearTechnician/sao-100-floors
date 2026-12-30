@@ -3,6 +3,8 @@ import { markThin } from '../../shared/camera/see-through.js';
 import { sight } from './sight.js';
 import { buildTree, loadLeaves } from './disc/flora.js';
 import { trackDistance } from './world-gorge.js';
+import { onWard } from './town-wards.js';
+import { townSd, onFarm } from './town-plan.js';
 import { getFloor15Height, getFloor15WalkableHeight, isOnWalkableRamp } from './world-assets.js';
 
 /**
@@ -166,7 +168,6 @@ export function createFlora(scene, ground) {
     return v;
   };
   const TOWNS = [
-    [-198, 0, 34, 34 * 34, 43 * 43],
     [216, 10, 34, 34 * 34, 43 * 43],
     [-195, 165, 28, 28 * 28, 37 * 37],
     [-243, 160, 24, 24 * 24, 33 * 33],
@@ -183,6 +184,9 @@ export function createFlora(scene, ground) {
     if (x > -138 && x < -70 && z > -49 && z < 52) return 0;
     if (x > 66 && x < 112 && z > -36 && z < 44) return 0;
     let d = 1;
+    if (onWard(x, z)) return 0;
+    if (z > 48 && z < 100 && x < -60 && x > -140 && onFarm(x, z)) return 0;
+    if (x < -124 && x > -290 && z > -106 && z < 103) { const s = townSd(x, z); if (s < 3) return 0; if (s < 12) d = (s - 3) / 9; }
     for (let t = 0; t < TOWNS.length; t++) {
       const tw = TOWNS[t];
       const dx = x - tw[0], dz = z - tw[1], d2 = dx * dx + dz * dz;
