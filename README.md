@@ -95,16 +95,17 @@
 
 ---
 
-## 🎬 10 秒 Boss 戰概念預告（Floor 1 → 74 → 75 → 100）
+## 🎬 36 秒實機綜合預告（F026 → 041 → 043 → 061 → 015 → 090）
 
 <p align="center">
   <a href="https://github.com/waterdolphinkiller/sao-100-floors/raw/main/.github/sao-100-floors-trailer.mp4">
-    <img src="./.github/sao-100-floors-trailer.webp" alt="SAO 100 Floors 10s Boss Battle Trailer" width="100%" />
+    <img src="./.github/sao-100-floors-trailer.webp" alt="SAO 100 Floors 36s Official 3D Showcase Trailer" width="100%" />
   </a>
 </p>
 
 <p align="center">
-  ▶️ <a href="https://github.com/waterdolphinkiller/sao-100-floors/raw/main/.github/sao-100-floors-trailer.mp4"><b>觀看／下載 720p 有聲完整版 10 秒 MP4（sao-100-floors-trailer.mp4）</b></a>
+  ▶️ <a href="https://github.com/waterdolphinkiller/sao-100-floors/raw/main/.github/sao-100-floors-trailer.mp4"><b>觀看／下載 720p 有聲完整版 36 秒 MP4（sao-100-floors-trailer.mp4）</b></a><br/>
+  <sub>Music: "Strength of the Titans" — Kevin MacLeod (<a href="https://incompetech.com/">incompetech.com</a>) · CC BY 4.0</sub>
 </p>
 
 ---
