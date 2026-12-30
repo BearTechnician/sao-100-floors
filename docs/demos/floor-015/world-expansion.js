@@ -498,7 +498,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
   };
   const hareSpots = [
     { name: 'f15_bud_hares_nw', x: -154.9, z: -116, yaw: 0.6, herd: null },
-    { name: 'f15_bud_hares_se', x: 142, z: 118, yaw: -0.9, herd: null }
+    { name: 'f15_bud_hares_se', x: 142, z: 118, yaw: 2.24, herd: null }
   ];
 
   const saltHousePalette = [0xe2ded6, 0xd4d0c8, 0xc9d1d8, 0xddd4c5, 0xd6d4ce];

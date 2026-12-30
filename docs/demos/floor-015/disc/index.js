@@ -294,5 +294,5 @@ export class DiscWorld {
   }
 
   get stats() { return { ...this.placer.stats, nodes: this.terrain.count }; }
-  dispose() { if (this._arrivalTimer) { clearTimeout(this._arrivalTimer); this._arrivalTimer = null; } this._arrivalQueue = null; this.story?.dispose(); this.crowd?.dispose(); this.herd?.dispose(); this.breakables?.dispose(); this.placer?.fixtures.dispose(); this.group.removeFromParent(); field.ready = false; for (const t of this.textures || []) t.dispose(); for (const b of this.placer?.batches || []) b.dispose(); this.placer?.lib?.dispose(); this.ready = false; }
+  dispose() { if (this._arrivalTimer) { clearTimeout(this._arrivalTimer); this._arrivalTimer = null; } this._arrivalQueue = null; this.story?.dispose(); this.crowd?.dispose(); this.herd?.dispose(); this.breakables?.dispose(); this.placer?.fixtures.dispose(); this.placer?.disposeScene('saltworks'); for (const mat of Object.values(this.placer?.mats || {})) mat.dispose(); this.group.removeFromParent(); field.ready = false; for (const t of this.textures || []) t.dispose(); for (const b of this.placer?.batches || []) b.dispose(); this.placer?.lib?.dispose(); this.ready = false; }
 }

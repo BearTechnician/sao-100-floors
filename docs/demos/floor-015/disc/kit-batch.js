@@ -10,6 +10,8 @@ import * as THREE from 'three';
 import { loadPacks } from './pack.js';
 import { THIN_PROPS } from '../sight.js';
 import { snuffCones } from './fixtures.js';
+import { chartFlows, poolContacts } from './brine.js';
+import { stoneRanges, emitStoneRanges } from './stone-ranges.js';
 const MAXD = 8192;
 
 // The shipwright's awning already carries UVs measured along each bent spar.
@@ -30,6 +32,7 @@ export class KitLibrary {
     if (packs.some(p=>p.items.some(m=>m.label==='lamp_post'))) packs = [...packs,standardsPack()];
     let nv = 0, ni = 0; for (const p of packs) { nv += p.views[1].length / 4; ni += p.views[5].length; }
     // 額外頂點放在所有封包之後，索引則緊接各自的 LOD，保留一次繪製。
+    this.outlets=[];
     const details = new Map();
     let tail = nv;
     for (const p of packs) for (const m of p.items) {
@@ -52,6 +55,9 @@ export class KitLibrary {
         if (m.label==='s_hullhouse') dressHull(m,v+m.v0,P,U,K);
         const a = v + m.v0, s = q, src = p.views[5], see = THIN_PROPS.has(m.label);
         for (let k = 0; k < m.ni; k++) { const w = I[q++] = src[m.i0 + k] + a; if (see) thin[w] = 1; } snuffCones(m.label, I, s, q, K);
+        if (m.label==='saltworks' && m.cls.startsWith('waterfall')) {
+          chartFlows(m,P,U,K,I,s,q,this.outlets);
+        }
         const part = details.get(m);
         if (part) {
           for (const i of part.indices) I[q++] = tail + i;
@@ -107,6 +113,7 @@ export class KitLibrary {
         }
       }
     }
+    if(this.outlets.length) this.outlets=poolContacts(this.outlets,this.models.get('saltworks'),P,I);
     let idxBuf = I;
     if (extraI.length) {
       idxBuf = new Uint32Array(idxTail); idxBuf.set(I, 0);
@@ -143,7 +150,28 @@ export class KitBatch extends THREE.Mesh {
     const n = this.count = items.length, S = texSize(Math.max(1, n)), M = new Float32Array(S * S * 4), cs = Math.ceil(Math.sqrt(Math.max(1, n))), col = new Float32Array(cs * cs * 4);
     this._matricesTexture = new THREE.DataTexture(M, S, S, THREE.RGBAFormat, THREE.FloatType); this._colorsTexture = new THREE.DataTexture(col, cs, cs, THREE.RGBAFormat, THREE.FloatType); this._colorsTexture.colorSpace = THREE.ColorManagement.workingColorSpace;
     this.cx = new Float32Array(n); this.cy = new Float32Array(n); this.cz = new Float32Array(n); this.cr = new Float32Array(n); this.st = new Uint32Array(n * 3); this.ct = new Uint32Array(n * 3); this.items = dynamic ? items : null; this.pre = dynamic ? new Array(n) : null;
-    const list = this._list('main'), sh = this._list('shadow'); this.lists = { main: list, shadow: sh }; this._multiDrawInstances = null; this._bind(list); const grid = new Map();
+    let capacity=n;
+    if (!dynamic && /^disc-(cave|saltworks)-kit$/.test(name)) {
+      const chunks=this.chunks=new Map(), transform=new THREE.Matrix4();
+      for (let i=0;i<n;i++) {
+        const it=items[i], G=lib.models.get(it.n)[it.cls];
+        const cache=new Map();
+        for(let l=0;l<3;l++) {
+          const lod=G.lods[l] || G.lods[l-1] || G.lods[l+1] || G.lods[2] || G.lods[0];
+          if(lod.count<1536) continue;
+          if (!cache.has(lod)) {
+            _m.fromArray(it.m.elements || it.m);
+            transform.makeScale(G.sc,G.sc,G.sc).setPosition(...G.off).premultiply(_m);
+            cache.set(lod,stoneRanges(lib.geometry,lod,transform));
+          }
+          chunks.set(i*3+l,cache.get(lod));
+        }
+        capacity+=Math.max(1,...Array.from(cache.values(),a=>a.length))-1;
+      }
+      // Fall back to whole meshes if the indirect list cannot hold all runs.
+      if (capacity>MAXD) { this.chunks=null; capacity=n; }
+    }
+    const list = this._list(capacity), sh = this._list(n); this.lists = { main: list, shadow: sh }; this._multiDrawInstances = null; this._bind(list); const grid = new Map();
     for (let i = 0; i < n; i++) {
       const it = items[i], G = lib.models.get(it.n)[it.cls]; this._pre(G, i); _m.fromArray(it.m.elements || it.m); this._put(i, G, _m); col[i * 4] = it.ao ?? 1; col[i * 4 + 1] = it.lamp ?? 0; col[i * 4 + 2] = it.dye ?? 0; col[i * 4 + 3] = 1; for (let l = 0; l < 3; l++) { const L = G.lods[l] || G.lods[l - 1] || G.lods[l + 1] || G.lods[2] || G.lods[0]; this.st[i * 3 + l] = L.start; this.ct[i * 3 + l] = L.count; }
       const k = Math.floor(this.cx[i] / cell) * 4096 + Math.floor(this.cz[i] / cell); let c = grid.get(k); if (!c) grid.set(k, c = []); c.push(i);
@@ -158,7 +186,7 @@ export class KitBatch extends THREE.Mesh {
   setMatrixAt(i, m) { this._put(i, this.pre[i], m); this._matricesTexture.needsUpdate = true; this._dirty = true; }
   /** 單件收起或放回（被打壞的箱桶） */
   hide(i, on) { this.gone ??= new Uint8Array(this.count); if (this.gone[i] === Number(on)) return; this.gone[i] = Number(on); this._dirty = true; }
-  _list() { const S = Math.ceil(Math.sqrt(Math.min(MAXD, Math.max(1, this.count * 1)))), t = new THREE.DataTexture(new Uint32Array(S * S), S, S, THREE.RedIntegerFormat, THREE.UnsignedIntType); return { starts: new Int32Array(S * S), counts: new Int32Array(S * S), n: 0, cap: S * S, ids: t, tris: 0 }; }
+  _list(capacity) { const S = Math.ceil(Math.sqrt(Math.min(MAXD, Math.max(1, capacity)))), t = new THREE.DataTexture(new Uint32Array(S * S), S, S, THREE.RedIntegerFormat, THREE.UnsignedIntType); return { starts: new Int32Array(S * S), counts: new Int32Array(S * S), n: 0, cap: S * S, ids: t, tris: 0 }; }
   _bind(l) { this._multiDrawStarts = l.starts; this._multiDrawCounts = l.counts; this._multiDrawCount = l.n; this._indirectTexture = l.ids; }
   /** 每幀一次：依相機重建可見清單（相機未動時跳過上傳；陰影清單僅於陰影更新時重建） */
   update(camera, h, shadowDirty) {
@@ -206,6 +234,11 @@ export class KitBatch extends THREE.Mesh {
       const sLod = Math.min(r, 18) * px / denom, l = sLod > k0 * 5.5 ? 0 : sLod > k1 * 4.5 ? 1 : 2;
       if (needShadow && d - r < activeShr && s > 9 && S.n < S.cap) { const q = 2; S.starts[S.n] = this.st[i * 3 + q]; S.counts[S.n] = this.ct[i * 3 + q]; if (shadowIds[S.n] !== i) { shadowIds[S.n] = i; shadowChanged = true; } S.n++; }
       if (!c.in || L.n >= L.cap) continue; const P = fr.planes; let ok = true; for (let q = 0; q < 6; q++) { const a = P[q], nn = a.normal; if (nn.x * this.cx[i] + nn.y * this.cy[i] + nn.z * this.cz[i] + a.constant < -r) { ok = false; break; } } if (!ok) continue;
+      const chunks=this.chunks?.get(i*3+l);
+      if (chunks) {
+        if (emitStoneRanges(chunks,fr,L,mainIds,i)) mainChanged=true;
+        continue;
+      }
       L.starts[L.n] = this.st[i * 3 + l]; L.counts[L.n] = this.ct[i * 3 + l]; L.tris += this.ct[i * 3 + l] / 3; if (mainIds[L.n] !== i) { mainIds[L.n] = i; mainChanged = true; } L.n++;
     }
     if (needMain) { if (mainChanged) L.ids.needsUpdate = true; this.main = camera; this.stats.draws = L.n; this.stats.tris = L.tris; }

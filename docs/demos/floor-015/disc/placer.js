@@ -14,7 +14,7 @@ import { LIVE } from './herd.js';
 import * as THREE from 'three';
 import { loadPacks } from './pack.js';
 import { KitLibrary, KitBatch } from './kit-batch.js';
-import { createPoolMaterial, createFallMaterial } from './fluids.js';
+import { createPoolMaterial, createFallMaterial, outletSpray } from './fluids.js';
 import { addWalkTriangle, addCollider, fieldHeight, isPlazaRiser, siteAt } from './field.js';
 export const SCENE_KEYS = ['market', 'plaza', 'saltworks', 'cave'];
 const v = new THREE.Vector3(), M = new THREE.Matrix4(), T = new THREE.Matrix4(), IDENT = new THREE.Matrix4();
@@ -115,6 +115,14 @@ export class DiscPlacer {
       S.lib = lib; const [x, , z, ry] = o.at; matOf(x, 0, z, ry, 1, M); const base = M.clone(), items = [], far = [], props = [];
       const addLights = !(this._lightsAdded ??= new Set()).has(key); if (addLights) this._lightsAdded.add(key);
       S.cliffs = sceneCliffs(lib, o.at);
+      if (key==='saltworks') {
+        this.mats.pool.userData.chart(lib.outlets,o.at);
+        S.spray=outletSpray(lib.outlets,this.kitU.uTime);
+        if (S.spray) {
+          S.spray.position.set(x,0,z); S.spray.rotation.y=ry;
+          this.group.add(S.spray);
+        }
+      }
       this.shellVersion++;
       for (const [label, G] of lib.models) for (const cls in G) (cls.startsWith('far-') ? far : items).push({ n: label, cls, m: base.toArray(), dye: dyes[key], ao: 1, lamp: 0 });
       for (const [n, a, ao, lp] of d.i) { T.fromArray(a); const w = new THREE.Matrix4().multiplyMatrices(base, T), G = this.lib.models.get(n); if (G) for (const cls in G) props.push({ n, cls, m: w.toArray(), dye: dyes[key], ao: ao / 255, lamp: lp / 255 }); if (addLights) for (const e of this.props[n]?.e || []) this.lights.push([...v.set(e[0], e[1], e[2]).applyMatrix4(w).toArray(), e[3]]); }
@@ -139,6 +147,11 @@ export class DiscPlacer {
         b.dispose();
       }
       S.batches = null;
+    }
+    if(S.spray) {
+      S.spray.removeFromParent();
+      S.spray.geometry.dispose();
+      S.spray.material.dispose();
     }
     S.lib?.dispose(); S.lib = null;
     return true;
@@ -177,6 +190,11 @@ export class DiscPlacer {
   }
   update(camera, h, shadowDirty) {
     for (const k in this.scenes) { const S = this.scenes[k]; if (!S.batches) continue; const d = Math.hypot(camera.position.x - S.at[0], camera.position.z - S.at[1]), near = d < (S.isNear ? 280 : 240); S.isNear = near; for (const b of S.near) { if (b.off && near) b._dirty = true; b.off = !near; } for (const b of S.far) { if (b.off && !near) b._dirty = true; b.off = near; } }
+    const spray=this.scenes.saltworks?.spray;
+    if (spray) {
+      spray.visible=camera.position.distanceToSquared(spray.position)<150**2;
+      spray.material.uniforms.screen.value=h;
+    }
     for (const b of this.batches) if (b.off) { b.visible = false; b.stats.draws = b.stats.tris = 0; } else b.update(camera, h, shadowDirty);
   }
   get stats() { return this.batches.reduce((s, b) => { s.draws += b.stats.draws; s.tris += b.stats.tris; s.calls += b.stats.draws ? 1 : 0; return s; }, { draws: 0, tris: 0, calls: 0 }); }

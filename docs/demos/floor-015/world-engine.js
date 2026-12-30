@@ -5,7 +5,7 @@
  * rideable high-altitude cableway, 5 NPCs, 5 quests (incl. @bruceko Lotti), 5 monster species,
  * 6 canonical items, tavern rumors, and seamless Boss Chamber portal -> ./boss.html.
  */
-
+import { guardEye } from './disc/scene-cliffs.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
@@ -365,10 +365,7 @@ export class Floor015WorldEngine {
     this.followCam = createFollowCamera({
       distance: 9.5,
       height: 1.85,
-      // Let a close hit retract past the player fade. A 1.8 m lower
-      // limit put the eye on the far side of narrow rock shelves.
-      // Keep a positive look vector even under a centimetre-scale overhang.
-      minDistance: 0.03,
+      minDistance: 0.03, // Allow retraction under narrow overhangs.
       wallGap: 0.45,
       bodyMargin: 0.45,
       probeRadius: 0.22,
@@ -2263,10 +2260,9 @@ export class Floor015WorldEngine {
   _castCameraRay(origin, dir, far) {
     const want = far;
     if (outside(origin.x, origin.z)) far = Math.min(far, castCliff(origin, dir, far)); // the rock face as it is drawn
-    if (this.disc?.placer?.cameraLimit) far = this.disc.placer.cameraLimit(origin, dir, far);
-    const rock = far;
+    const rock = this.disc?.placer?.cameraLimit(origin, dir, far) ?? far;
     const step = 0.75;
-    for (let d = step; d <= far; d += step) {
+    for (let d = step; d <= rock; d += step) {
       const sx = origin.x + dir.x * d;
       const sy = origin.y + dir.y * d;
       const sz = origin.z + dir.z * d;
@@ -5029,7 +5025,6 @@ export class Floor015WorldEngine {
       ), 'warn');
     }
 
-    // Safe area passive HP recovery
     if (surf.safe && this.state.hp < this.state.hpMax) {
       this.state.hp = Math.min(this.state.hpMax, this.state.hp + dt * 48);
     }
@@ -5656,6 +5651,10 @@ export class Floor015WorldEngine {
     this.followCam.apply(this.camera, this.camMode === 'third' ? this.playerGroup : null);
 
     this.feel.apply(this.camera, dt, this.burst.cutting);
+    if (st?.pivot && st.arm < 1.8 && this.disc?.ready) {
+      guardEye(this.camera.position,st.pivot,this.followCam.options.cast,
+        this._eyeProbe ??= new THREE.Vector3());
+    }
   }
 
   _emitHud() {

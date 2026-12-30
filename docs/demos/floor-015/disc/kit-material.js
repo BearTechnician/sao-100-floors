@@ -131,7 +131,16 @@ const FRAG_MAP = /* glsl */`
     if (halite) {
       c = mix(c, vec3(dot(c, vec3(0.30,0.59,0.11))), 0.54);
       c *= (0.42 + 1.45 * relief) * mineral;
-      kr = mix(0.73, 0.24, band);
+      // Calcite veins cut through the large sediment bands. Use existing
+      // triplanar detail to break their glints and let them fade at range.
+      float nearSalt=1.-smoothstep(12.,64.,kd);
+      float facet=abs(fract(stratum*4.+relief.g*1.23+.31*relief.b)-.5);
+      float vein=(1.-smoothstep(.018,.095,facet))*nearSalt;
+      float patina=smoothstep(.38,.81,relief.r+.22*(1.-kN.y));
+      c*=mix(vec3(.84,.96,1.06),vec3(1.13,1.02,.91),patina);
+      c+=vec3(.135,.149,.146)*vein*(.4+.6*band);
+      kr = mix(mix(.73,.29,band),.21,vein);
+      weatherRock(vKPos,kN,kd,kRain,c,kr);
     } else {
       c = mix(c, relief * vKTint.rgb, 0.48) * mineral;
       weatherRock(vKPos, kN, kd, kRain, c, kr);

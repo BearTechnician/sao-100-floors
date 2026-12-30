@@ -100,3 +100,26 @@ export function castSceneCliffs(shell, from, dir, far) {
       }
   return best<far ? best : Infinity;
 }
+
+// A hit may be closer than the spring's minimum length or the camera shake.
+// Keep the final eye clear without flipping the view or the spring's pivot.
+// A very tight crevice may not fit the full margin on both sides.
+export function guardEye(eye,pivot,cast,dir) {
+  dir.copy(eye).sub(pivot);
+  const distance=dir.length();
+  if(distance<1e-6) return;
+  dir.multiplyScalar(1/distance);
+  const margin=.16;
+  const hit=cast(pivot,dir,distance+margin);
+  if(!(hit<distance+margin)) return;
+  if(hit>=margin) {
+    eye.copy(pivot).addScaledVector(dir,hit-margin);
+    return;
+  }
+  // The lens looks back towards the pivot. Slide along that same line
+  // past it, checking the other wall before using any of the free space.
+  dir.negate();
+  const reverse=cast(pivot,dir,margin*2);
+  const travel=Math.min(margin-hit,Math.max(0,(reverse-hit)*.5));
+  eye.copy(pivot).addScaledVector(dir,travel);
+}
