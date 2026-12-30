@@ -245,6 +245,7 @@ export function createGround(grid, people = []) {
   // A piece of ground that is there at times: { x0, x1, z0, z1, wall: [z0, z1] }, or null when it can be walked on.
   let gap = null;
   const inGap = (c) => { const x = x0 + ((c % nx) + 0.5) * cell; const z = z0 + (Math.floor(c / nx) + 0.5) * cell; return x > gap.x0 && x < gap.x1 && z > gap.z0 && z < gap.z1; };
+  /** Can nobody step onto cell `c` from height y? */
   const closed = (c, y) => c < 0 || (gap !== null && inGap(c)) || floor[c] === NONE || Math.abs(floor[c] / 100 - y) > REACH;
 
   // Push a circle out of closed cells and people. Returns false if it still does not fit.
@@ -309,5 +310,5 @@ export function createGround(grid, people = []) {
     if (roofed) return { y: cap[c] / 100, splash: false };
     return floor[c] === NONE ? null : { y: floor[c] / 100, splash: true };
   }
-  return { grid, height, move, fits, near, sight, covered, lands, setPeople, setGap(zone) { gap = zone; } };
+  return { grid, height, move, fits, near, sight, covered, lands, closed, setPeople, setGap(zone) { gap = zone; } };
 }

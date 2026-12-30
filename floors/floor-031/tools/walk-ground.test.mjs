@@ -28,8 +28,26 @@ t('every outdoor landmark can be reached on foot from the teleport gate', () => 
   const doorOf = { 'boss-sanctum': [0, -195.8], 'black-market': [-92.3, -51.9], 'garrison-hall': [garrison.x + Math.sin(garrison.yaw) * front, garrison.z + Math.cos(garrison.yaw) * front] };
   for (const m of data.map.markers.filter((k) => k.world)) {
     const [x, z] = doorOf[m.id] ?? [m.world[0], m.world[2]];
-    assert.ok(been(x, z, m.house !== undefined || m.id === 'slum-alley' ? 9 : 4), m.id);
+    assert.ok(been(x, z, m.house !== undefined ? 9 : 4), m.id);
   }
+});
+t('the yards round the slum-alley landmark can be walked through, up to their back doors', () => {
+  const [x, , z] = mark('slum-alley'); assert.ok(been(x, z, 1), 'landmark');
+  for (const [a, b] of [[-104, -32.3], [-102.2, -42.4], [-101.2, -47.6]]) assert.ok(been(a, b, 1.7), `door at ${a} ${b}`);
+});
+t('where the land ends there is something to see: no walkable spot borders on a forbidden one without a wall within a metre', () => {
+  const { nx, nz, x0, z0, cell, floor, cap } = ground.grid; const NONE = -32768; const OPEN = 32767; const bare = [];
+  const solid = (c) => floor[c] === NONE && cap[c] !== OPEN;
+  for (let j = 5; j < nz - 5; j++) for (let i = 5; i < nx - 5; i++) {
+    const c = j * nx + i; if (floor[c] === NONE || ![1, -1, nx, -nx].some((d) => floor[c + d] === NONE && cap[c + d] === OPEN)) continue;
+    const x = x0 + (i + 0.5) * cell; const z = z0 + (j + 0.5) * cell; if (!been(x, z, 0.3)) continue;
+    let wall = false; for (let b = -4; b <= 4 && !wall; b++) for (let a = -4; a <= 4 && !wall; a++) wall = solid(c + a + b * nx);
+    if (!wall) bare.push([x, z]);
+  }
+  assert.ok(bare.length * cell < 3, `${bare.length} bare cells, e.g. ${JSON.stringify(bare.slice(0, 5))}`);
+});
+t('nothing in the slum looks open and is not: the yards one sees into from the lanes can be entered', () => {
+  for (const [x, z] of [[-94.3, 5.8], [-94.8, -14.2], [-91.1, -21.2], [-90.6, -27.2], [-79.6, -49.5], [-80.8, -53.4], [-82.8, -46.9], [-69, -58.8]]) assert.ok(been(x, z, 0.8), `yard at ${x} ${z}`);
 });
 t('bridge, gate and stairs climb through the three wards to the door of the sanctum', () => {
   const p = { ...ground.near(0, -70, 0, 1) };

@@ -28,20 +28,31 @@ function variation(index) {
   return t - Math.floor(t);
 }
 
+// Whoever stands between the camera and the player is left out of the picture, grain by grain, so that nobody blocks the view; so is whoever stands right beside the camera.
+// uFocus: what the camera looks at while somebody plays; w = 0 switches it off. Their shadow stays.
+const BLOCKING = `
+  vec3 view = uFocus.xyz - cameraPosition; vec3 there = instanceMatrix[3].xyz - cameraPosition; float along = dot(there.xz, view.xz) / max(dot(view.xz, view.xz), 0.01);
+  float aside = distance(there.xz, view.xz * along); float height = view.y * along - there.y;   // of the line of sight over their feet
+  vGone = uFocus.w * max(1.0 - smoothstep(0.45, 0.8, aside), 1.0 - smoothstep(1.5, 2.1, length(there.xz))) * smoothstep(-0.15, 0.0, along) * (1.0 - smoothstep(0.62, 0.78, along)) * step(-0.3, height) * step(height, 2.3);`;
+
 // Idle sway in the vertex shader. `far` people also vanish while their detailed twin is on screen;
 // the shadow pass keeps them, so shadows never change with the level of detail.
-function crowdMaterial(source, time, isFar) {
+function crowdMaterial(source, time, focus, cheer, isFar) {
   const material = source.clone();
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = time;
-    shader.vertexShader = `uniform float uTime;\n${isFar ? 'attribute float aNear;\n' : ''}${shader.vertexShader}`.replace(
+    shader.uniforms.uTime = time; shader.uniforms.uFocus = focus; shader.uniforms.uCheer = cheer;
+    shader.fragmentShader = `varying float vGone;\n${shader.fragmentShader}`.replace('#include <clipping_planes_fragment>',
+      `#include <clipping_planes_fragment>
+       if (vGone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;`);
+    shader.vertexShader = `uniform float uTime, uCheer; uniform vec4 uFocus; varying float vGone;\n${isFar ? 'attribute float aNear;\n' : ''}${shader.vertexShader}`.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
        float phase = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;
        float bend = position.y * position.y * 0.012;
        transformed.x += sin(uTime * 0.9 + phase) * bend;
        transformed.z += sin(uTime * 1.3 + phase * 1.4) * bend * 0.6;
-       ${isFar ? 'transformed *= 1.0 - aNear;' : ''}`);
+       if (length(instanceMatrix[3].xz) < 22.0) transformed.y += uCheer * abs(sin(uTime * 5.5 + phase * 3.0)) * step(0.3, fract(phase * 7.0)) * 0.11;   // the stands jump for joy; the arena lies round the origin
+       ${isFar ? 'transformed *= 1.0 - aNear;' : ''}${BLOCKING}`);
   };
   material.customProgramCacheKey = () => `floor31-crowd-${isFar ? 'far' : 'near'}`;
   return material;
@@ -83,7 +94,7 @@ export async function createVillagers(people) {
 
   const group = new THREE.Group();
   group.name = 'floor31_villagers';
-  const time = { value: 0 };
+  const time = { value: 0 }; const cheer = { value: 0 }; const focus = { value: new THREE.Vector4() };
   const crowds = [];
   const everyone = [];
   const matrix = new THREE.Matrix4();
@@ -100,8 +111,8 @@ export async function createVillagers(people) {
     const farGeometry = far.geometry; const shadowBody = addShadowBody(far);
     const hidden = new THREE.InstancedBufferAttribute(new Float32Array(members.length), 1);
     farGeometry.setAttribute('aNear', hidden);
-    const farMesh = new THREE.InstancedMesh(farGeometry, crowdMaterial(far.material, time, true), members.length);
-    const nearMesh = new THREE.InstancedMesh(near.geometry, crowdMaterial(near.material, time, false), Math.min(NEAR_COUNT, members.length));
+    const farMesh = new THREE.InstancedMesh(farGeometry, crowdMaterial(far.material, time, focus, cheer, true), members.length);
+    const nearMesh = new THREE.InstancedMesh(near.geometry, crowdMaterial(near.material, time, focus, cheer, false), Math.min(NEAR_COUNT, members.length));
     farMesh.name = `villagers_${kind}_far`;
     nearMesh.name = `villagers_${kind}_near`;
     farMesh.castShadow = farMesh.receiveShadow = nearMesh.receiveShadow = true;
@@ -179,14 +190,16 @@ export async function createVillagers(people) {
     group,
     people,
     count: everyone.length,
-    /** Returns true when people came or went, so that the shadows need drawing again. */
-    update(camera, dt) {
-      time.value += dt;
+    /** `player`: what the camera must be able to see, or null. Returns true when people came or went, so that the shadows need drawing again. */
+    update(camera, dt, player = null) {
+      time.value += dt; if (player) focus.value.set(player.x, player.y, player.z, 1); else focus.value.w = 0;
       camera.getWorldDirection(look);
       const moved = (camera.position.distanceTo(lastPack) > PACK_STEP || look.angleTo(lastLook) > PACK_TURN) && pack(camera);
       if (camera.position.distanceTo(lastCamera) > LOD_STEP) pickNear(camera);
       return moved;
     },
+    /** 0 to 1: how much the people of the arena jump about. */
+    set cheer(v) { cheer.value = v; },
     /** Clear or restore everyone in one zone, e.g. the sparring people on the arena floor during the trial. */
     setZoneVisible(zone, visible) {
       for (const r of everyone) if (r.person.zone === zone) r.shown = visible;

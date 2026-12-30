@@ -1,7 +1,7 @@
 /**
  * Rooms of Floor 31 that are entered from the town. The three large ones are drawn here, after the pictures in floors/floor-031/assets:
  * black market tunnel (blackmarket.webp), garrison hall (garissonhall.webp) and the Twin-Crest Sanctum (bossroom.webp).
- * The inn, shops, homes and barracks are in house-rooms.js, the trap corridor in trap-corridor.js, the old drain in drain-tunnel.js.
+ * The inn, shops, homes and barracks are in house-rooms.js, the inn's upper corridor in inn-landing.js, its guest room in guest-room.js, the trap corridor in trap-corridor.js, the old drain in drain-tunnel.js.
  * Each room is a scene of its own, built when somebody goes in and thrown away when they leave, so it costs nothing outside.
  * Units: metres, floor at y = 0. The sanctum uses the combat frame of blockout.json: 48 m across, four pillars, boss at the centre.
  */
@@ -16,6 +16,8 @@ import { HOUSE_ROOMS } from './house-rooms.js';
 import { TRAP_CORRIDOR } from './trap-corridor.js';
 import { DRAIN_TUNNEL } from './drain-tunnel.js';
 import { IRON_STORE, strongDoor } from './iron-store.js';
+import { GUEST_ROOM } from './guest-room.js';
+import { INN_LANDING } from './inn-landing.js';
 import { createGround, measureGround } from '../walk-ground.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -492,9 +494,11 @@ const MARKET_PEOPLE = () => {
 
 const between = (v, a, b) => Math.min(b, Math.max(a, v));
 // `door`: where a visitor stands on entering, facing -z; the way out is right behind (none if `closed`). `ways`: doors to other rooms,
-// { x, y, z, yaw, to }. `steps`: places where a quest has something to do, { step, x, z }. `water`: { x, y, half, from, to }.
+// { x, y, z, yaw, to }, `hidden`: no prompt of its own, a quest leads through it. `steps`: places where a quest has something to do, { step, x, z, face: whom one speaks to there, reach: how near, else as for doors }. `autos`: stairs, whoever walks there goes on without a key, { x, z, r, to }. `water`: { x, y, half, from, to }.
 const ROOMS = {
   ...HOUSE_ROOMS,
+  'guest-room': GUEST_ROOM,
+  'inn-upstairs': INN_LANDING,
   'trap-corridor': TRAP_CORRIDOR,
   'sluice-tunnel': DRAIN_TUNNEL,
   'iron-store': IRON_STORE,
@@ -511,7 +515,7 @@ const ROOMS = {
     },
   },
   'garrison-hall': {
-    door: { x: 0, z: 18.4 }, people: () => [{ kind: 'guard', x: -1.6, y: 0, z: 9.5, yaw: 0.25, zone: 'hall' }], steps: [{ step: 'officer', x: -1.3, z: 10.6 }],   // Lu Hengshan
+    door: { x: 0, z: 18.4 }, people: () => [{ kind: 'guard', x: -1.6, y: 0, z: 9.5, yaw: 0.25, zone: 'hall' }], steps: [{ step: 'officer', x: -1.3, z: 10.6, face: { x: -1.6, z: 9.5 } }],   // Lu Hengshan
     seed: 31132, draw: drawGarrison, stone: 0xb9b6b0, fog: [0x2a2c2e, 0.008], sky: [0xb4bdc4, 0x6a6256, 2.6],
     view: { position: [-2.6, 3.3, 17.5], target: [0.6, 3.6, -4] },
     clamp(p) { p.set(between(p.x, -11.6, 11.6), between(p.y, 0.6, 12.4), between(p.z, -19.2, 19.2)); if (Math.abs(p.x) > 6.2 && p.y > 5.6) p.x = Math.sign(p.x) * 6.2; },
@@ -523,7 +527,7 @@ const ROOMS = {
   },
   'black-market': {
     door: { x: 2.75, z: 13.4 }, wet: 0.9, environment: 0.05,
-    ways: [{ x: 1.7, y: 0, z: -33.9, yaw: 0, to: 'sluice-tunnel' }, { x: -8.8, y: 0, z: 7.2, yaw: Math.PI / 2, to: 'iron-store' }], steps: [{ step: 'messenger', x: -1.8, z: -29 }], water: [{ x: 0, y: -0.32, half: 1, from: TUNNEL.to, to: TUNNEL.from }],
+    ways: [{ x: 1.7, y: 0, z: -33.9, yaw: 0, to: 'sluice-tunnel' }, { x: -8.8, y: 0, z: 7.2, yaw: Math.PI / 2, to: 'iron-store' }], steps: [{ step: 'messenger', x: -1.8, z: -29, face: { x: -1.8, z: -29 } }], water: [{ x: 0, y: -0.32, half: 1, from: TUNNEL.to, to: TUNNEL.from }],
     seed: 31133, draw: drawMarket, stone: 0x77726a, fog: [0x0e1115, 0.02], sky: [0x6f7f92, 0x463d32, 1.8],
     view: { position: [0.9, 2.5, 13.6], target: [-0.5, 2.0, 2] },
     clamp(p) { const left = -4.2 - Math.max(0, alcove(p.z) - 0.4); p.set(between(p.x, left, 4.2), between(p.y, 0.5, 4.3), between(p.z, -33, 14.8)); },
@@ -585,7 +589,7 @@ export function createInterior(id, material, combat, variant = 0) {
   if (people.length) createVillagers(people).then((made) => { crowd = made; if (gone) freeCrowd(); else scene.add(crowd.group); }).catch((error) => console.warn('Floor 31 market people did not load.', error));
   const flicker = []; scene.traverse((object) => { if (object.isPointLight) flicker.push({ light: object, base: object.intensity, phase: flicker.length * 2.1 }); });
   return {
-    id, scene, view: room.view, door: room.door, closed: !!room.closed, ways: room.ways ?? [], steps: room.steps ?? [], machine,
+    id, scene, view: room.view, door: room.door, closed: !!room.closed, ways: room.ways ?? [], steps: room.steps ?? [], autos: room.autos ?? [], machine,
     /** Round things that stand in the way, for the ground's setPeople(). */
     obstacles: () => [...people.map(({ x, y, z }) => ({ x, y, z, radius: 0.28 })), ...(machine?.blockers?.() ?? [])],
     /** The floor of this room for a walking player, see walk-ground.js. */
@@ -600,11 +604,12 @@ export function createInterior(id, material, combat, variant = 0) {
       return createGround(measureGround({ area, cell, seeds: [[room.door.x, room.door.y ?? 0, room.door.z]], each, low: -3, high: 30 }), this.obstacles());
     },
     clamp: (point) => room.clamp(point, combat),
-    update(camera, dt) {
+    /** `focus`: what the camera of a player looks at, or null; nobody stands in between. */
+    update(camera, dt, focus = null) {
       clock += dt;
       for (const { light, base, phase } of flicker) light.intensity = base * (0.93 + 0.05 * Math.sin(clock * 9 + phase) + 0.04 * Math.sin(clock * 23 + phase * 3));
-      crowd?.update(camera, dt);
-      machine?.update(dt);
+      crowd?.update(camera, dt, focus);
+      machine?.update(dt, camera, focus);
     },
     dispose() {
       gone = true; machine?.dispose(); if (crowd) { scene.remove(crowd.group); freeCrowd(); }

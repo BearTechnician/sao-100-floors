@@ -60,17 +60,19 @@ persona:
     - {condition: "黑市聲望 Lv.2（親信） / Lv.3（核心）", reaction: "聲望商店分別解鎖 -15% 與 -30% 折扣，開放購買暗影鍛造圖紙與限量護符「夜鴉之眼」"}
     - {condition: "flag_f031_bm_hostage_hint_leaked（暗留逃生圖被察覺）", reaction: "冷笑扣發 1,500 Col 委託獎金並警告玩家『別在暗渠裡耍小聰明』"}
   dialogue_hooks:
-    - "試劍會使出下三濫手段取勝（flag_f031_trial_dirty_win）後於當晚會面，領取黑市通行印信並談判加入黑市"
+    - "試劍會使出下三濫手段取勝（flag_f031_trial_dirty_win）後於當晚會面，領取黑市通行印信並談判加入黑市；密探只來一次，之後玩家要到地下黑市找傳令暗使，只有基礎待遇"
     - "在地下黑市懸賞欄接取通用支線《暗影黑市的懸賞令》（暗殺守秩軍補給官趙平，完成後觸發犯罪代碼橘名）"
     - "加入黑市且持通行印信或善惡值 ≤ -20 時對話，承接陣營專屬支線《排水道深處的暗門鑰匙》"
   world_flags:
     reads:
-      - {flag: "flag_f031_trial_dirty_win", effect: "讚賞玩家不擇手段的作風，派密探送上黑市通行印信並親自招攬"}
+      - {flag: "flag_f031_trial_dirty_win", effect: "讚賞玩家不擇手段的作風，派密探在夜裡登門招攬，談成高階待遇時送上黑市通行印信；加入並完成委託後才親自見面"}
       - {flag: "flag_f031_sq_bounty_executed", effect: "大笑支付高額暗殺賞金並大幅提升黑市勢力值，推高第三幕路線 2 機率"}
       - {flag: "flag_f031_bm_tunnel_breached", effect: "滿意水閘齒輪遭徹底破壞，親率黑市突襲隊押著人質發動第三幕路線 2 逼宮"}
       - {flag: "flag_f031_bm_hostage_hint_leaked", effect: "察覺人質異常，怒扣 1,500 Col 獎金；第三幕人質脫逃後被迫退守雙徽殿堂迎戰路線 1"}
       - {flag: "flag_f031_order_faction_wins", effect: "人質獲救、奪權失敗後退入雙徽殿堂，佩戴原典化身總 HP 600,000（6 條血）隱藏 Boss「暗影首領・夜鴉」"}
     sets:
+      - "flag_f031_side_market"
+      - "flag_f031_side_terms_won"
       - "flag_f031_sq_bounty_executed"
       - "flag_f031_bm_tunnel_breached"
       - "flag_f031_bm_hostage_hint_leaked"

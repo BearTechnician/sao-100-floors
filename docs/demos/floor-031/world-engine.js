@@ -18,6 +18,7 @@ import { createBlackIronSmithy } from './assets/architecture/black-iron-smithy.j
 import { createTwinScales } from './assets/architecture/twin-scales.js';
 import { createTownHouses } from './assets/architecture/town-houses.js';
 import { createSlumHouses } from './assets/architecture/slum-houses.js';
+import { blow, washingMaterial } from './assets/architecture/washing.js';
 import { createTeleportGate } from './assets/architecture/teleport-gate.js';
 import { createForest } from './assets/vegetation/forest.js';
 import { createForestFloor } from './assets/vegetation/forest-floor.js';
@@ -41,6 +42,7 @@ import { createMineGround, drawMine, inMine, MINE, minePines } from './assets/la
 const MODEL_URL = new URL('./models/greystone_village_twin_crest_citadel.glb', import.meta.url);
 const BLOCKOUT_URL = new URL('./blockout.json', import.meta.url);
 const ROOM_SKY = { top: 0x162b3d, middle: 0x4b6a7c, bottom: 0x182530 };   // what shiny things indoors reflect
+const SHADE_LIFT = { sky: 2.5, reflections: 1.5, most: 5 }; // how much more ambient light there is under the trees and in the mine valley, where no sun gets in; `most` keeps the night a night
 const COLOR_TEXTURES = new Set(['map', 'emissiveMap']);
 
 function disposeObjectResources(root) {
@@ -95,7 +97,7 @@ function placeBuildings(townRoot, scene, contract) {
   const landmarkSmoke = [];
   const placed = [];
   const doors = [];            // [position, outward direction, room, variant]
-  const material = createTownMaterials({ crestcloth: crestCloth });
+  const material = createTownMaterials({ crestcloth: crestCloth, clothwash: () => { material('cloth'); return washingMaterial(); } });   // `cloth` first: the surfaces draw their random numbers in turn
   const { houses } = contract.data.town;
   const taken = new Map();   // house index -> landmark id
   for (const id of Object.keys(BUILDINGS)) {
@@ -281,13 +283,23 @@ export const LIN_MO = { x: 2.6, y: -1.4, z: 7.6, yaw: 0.35 };
 const GATE_GUARDS = [[-2.9, -72.6, 0.3], [2.9, -72.6, -0.3], [-2.9, 72.6, Math.PI - 0.3], [2.9, 72.6, Math.PI + 0.3],
   [72.6, -2.9, -Math.PI / 2 - 0.3], [72.6, 2.9, -Math.PI / 2 + 0.3], [-72.6, -2.9, Math.PI / 2 + 0.3], [-72.6, 2.9, Math.PI / 2 - 0.3]];
 
+/** Those who stand on the arena floor clear the ring for a duel and watch from behind the white line (radius 7): zone arena_line instead of arena_floor.
+ * Not the travellers: they have Zhou Yi's face, and nobody should wonder which of them is the opponent. */
+const RINGSIDE = 8.7;
+const ringside = (people) => people.filter(({ zone, kind }) => zone === 'arena_floor' && kind !== 'traveller').map((p, i, all) => {
+  // the north-east and north-west sides: Lin Mo, Zhou Yi and the player come from the south
+  const turn = (i < all.length / 2 ? 1 : -1) * (0.5 + 0.34 * (i % Math.ceil(all.length / 2)));
+  const x = Math.sin(turn) * RINGSIDE; const z = -Math.cos(turn) * RINGSIDE;
+  return { ...p, zone: 'arena_line', x, z, yaw: Math.atan2(-x, -z) };
+});
+
 // Everyone in town: the contract's people, minus those on a hand-built plot, plus shopkeepers and gate guards.
 function townPeople(contract) {
   const people = contract.data.town.people ?? [];
   const plots = [];
   const extra = GATE_GUARDS.map(([x, z, yaw]) => ({ kind: 'guard', zone: 'gate', x, y: 0, z, yaw }));
   extra.push(...marketPeople(contract.data.town.market.center));
-  extra.push({ kind: 'traveller', zone: 'linmo', ...LIN_MO }, ...RUIN_PEOPLE);
+  extra.push({ kind: 'traveller', zone: 'linmo', ...LIN_MO }, ...RUIN_PEOPLE, ...ringside(people));
   const point = new THREE.Vector3();
   for (const [id, { staff: [kind, x, y, z, yaw] }] of Object.entries(BUILDINGS)) {
     const house = contract.data.town.houses[landmark(contract, id)?.house];
@@ -426,11 +438,12 @@ export function startFloor31Viewer(canvas, ui = {}) {
   let gate = null;
   let buildings = null;
   let villagers = null;
-  const away = new Set(['zhou-ruin']);   // zones whose people are not there now
+  const away = new Set(['zhou-ruin', 'arena_line']);   // zones whose people are not there now
   let forest = null;
   let forestFloor = null;
   let townMaterial = null;
   let interior = null;        // the room we are in, or null outdoors
+  let story = null;           // see setStoryTime
   let walking = false;        // a player walks about and owns the camera
   let doors = [];
   let trees = [];
@@ -465,6 +478,12 @@ export function startFloor31Viewer(canvas, ui = {}) {
   let litter = null;        // the carpet of needles in the wood
   let mist = null;
   let walledIn = null;      // is the camera in the town and below the top of its wall?
+  // The eye gets used to the shade: more ambient light in the wood and the valley, fading in along the road from the east gate.
+  function lightShade() {
+    const { x, y } = camera.position; const deep = THREE.MathUtils.smoothstep(x, 104, 142) * (1 - THREE.MathUtils.smoothstep(y, 25, 70));
+    hemi.intensity = Math.max(hemi.intensity, Math.min(SHADE_LIFT.most, hemi.intensity * (1 + SHADE_LIFT.sky * deep)));   // the sky sets both anew in every frame
+    scene.environmentIntensity = floorSky.sky.envIntensity * (1 + SHADE_LIFT.reflections * deep);
+  }
   function aimSun() {
     const { x, y, z } = camera.position;
     if (mist) mist.visible = y > 60 || Math.hypot(x, z) > 230;
@@ -558,7 +577,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
       for (const end = performance.now() + 4000; !disposed && !scene.environment && floorSky.sky.quality.envSize && performance.now() < end;) await new Promise((done) => setTimeout(done, 16));
     } catch (error) { console.warn('Floor 31 shaders were not prepared; they are made when first drawn.', error); }
     preparing = false;
-    budget.reset();
+    budget.reset(); floorSky.watchSpeed();
   }
 
   // Overview frames the town and citadel, not the 460 m grass apron around them.
@@ -723,11 +742,13 @@ export function startFloor31Viewer(canvas, ui = {}) {
     if (show) renderer.shadowMap.needsUpdate = true;   // its shadows may be missing from the last redraw
   }
 
+  let beforeFrame = null;
   function animate(timestamp) {
     if (disposed) return;
     rafId = requestAnimationFrame(animate);
     timer.update(timestamp);
     const dt = Math.min(timer.getDelta(), 0.05);
+    beforeFrame?.(timestamp);   // the player and the camera move first, so that the picture shows this moment and not the last one
     if (!document.hidden && modelRoot && !preparing) budget.sample(timestamp);   // the pauses of loading say nothing about the speed of the computer
     if (controls.enabled) controls.update(dt);
     if (interior) {
@@ -737,7 +758,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
         interior.clamp(camera.position);
         camera.lookAt(controls.target);
       }
-      interior.update(camera, dt);
+      interior.update(camera, dt, walking ? controls.target : null);
       renderer.render(interior.scene, camera);
       reportStats();
       return;
@@ -749,10 +770,12 @@ export function startFloor31Viewer(canvas, ui = {}) {
     smoke?.update(camera, dt);
     water?.update(dt);
     aimSun();
+    lightShade();
     if (drawbridge?.update(dt, camera) && ((shadowDue -= dt) <= 0 || drawbridge.lift.passable || drawbridge.lift.state === 'up')) { shadowDue = 0.12; renderer.shadowMap.needsUpdate = true; }
     showSlum();
     buildings?.update(camera);
-    if (villagers?.update(camera, dt)) renderer.shadowMap.needsUpdate = true;
+    blow(dt);
+    if (villagers?.update(camera, dt, walking ? controls.target : null)) renderer.shadowMap.needsUpdate = true;
     forest?.update(camera, dt);
     forestFloor?.update(camera, dt);
     renderer.render(scene, camera);
@@ -805,20 +828,25 @@ export function startFloor31Viewer(canvas, ui = {}) {
     setPools(to) { rain.setPools(to); },
     /** Another time of day for the view from above: a key of SKY_TIMES. */
     setTime(time) { floorSky.preview(walking || time === 'live' ? null : time); },
+    /** The hour of the story for the sky over the floor: 'morning', 'night' or null = the tower clock, which itself never changes. */
+    setStoryTime(part) { if (part !== story) { story = part; floorSky.setStory(part); } },
+    getStoryTime: () => story,
     getClock: () => floorSky.clock,
     getSky: () => floorSky.sky,
     setQuality(choice) { floorSky.setQuality(choice); },
     dispose,
     getScene: () => scene,
     getCamera: () => camera,
+    /** `step(timestamp)` runs in every frame before it is drawn; null = none. */
+    setBeforeFrame(step) { beforeFrame = step; },
     getControls: () => controls,
     getRenderer: () => renderer,
     /** A player on foot takes over the camera (true) or hands it back (false). The town stays as it is, and so do its shadows. */
     setWalking(on) {
       walking = on;
       controls.enabled = !on;
-      if (on) floorSky.preview(null);
-      if (!on) { leaveInterior(); rain.setGround(null); }
+      if (on) { floorSky.preview(null); floorSky.watchSpeed(); }
+      if (!on) { this.setStoryTime(null); leaveInterior(); rain.setGround(null); }
       camera.near = on ? 0.12 : 0.5;
       camera.updateProjectionMatrix();
     },
@@ -836,6 +864,8 @@ export function startFloor31Viewer(canvas, ui = {}) {
     getPeople: () => (villagers ? villagers.people : townPeople(blockout).shown).filter(({ zone }) => !away.has(zone)),
     /** Send the people of a zone away or bring them back. */
     showPeople(zone, there) { if (there) away.delete(zone); else away.add(zone); villagers?.setZoneVisible(zone, there); },
+    /** How much the people of the arena cheer, 0 to 1. */
+    cheer(v) { if (villagers) villagers.cheer = v; },
     /** Triangles of everything solid outdoors, for tools/build_walk_ground.html: each(add) as in walk-ground.js. */
     eachSolidTriangle(add) {
       const p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];

@@ -52,5 +52,5 @@ export const skyPreset = (key) => ({
   ...WEATHER_PRESETS[key].sky,
 });
 
-/** Times of day one can look at from above. A player always has the tower clock. */
+/** Times of day one can look at from above. A player has the hour of the story, see sky.js. */
 export const SKY_TIMES = { live: '塔鐘 Live', noon: '白天 Day', dusk: '暮色 Dusk', night: '夜晚 Night' };

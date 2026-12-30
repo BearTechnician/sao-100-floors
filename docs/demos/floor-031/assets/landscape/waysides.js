@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { shore } from './citadel-island.js';
 import { foot, MINE, MOUTH } from './mithril-mine.js';
 import { cairn, charcoal, clamp, cordwood, dryWall, hedge, rick, rock, sack, wagon, WALL } from './farm-models.js';
-import { FIELDS, GLADES, HEDGES, lumps, YARDS } from '../materials/mud-ground.js';
+import { BOUNDARY, FIELDS, GLADES, HEDGES, lumps, YARDS } from '../materials/mud-ground.js';
 import { boat, cargo, log, logPile, stake } from './outskirts.js';
 import { ruin, RUIN } from '../architecture/slum-ruin.js';
 import { steelRail } from '../architecture/steel-rim.js';
@@ -195,6 +195,11 @@ export function waysideWorks({ citadel: { lake } }) {
     add(`field-${kind}`, kind === 'hay' ? hayfield : cropField, at[0], at[1], yaw, 40);
   });
   HEDGES.forEach((line) => pieces(line).forEach(([x, z, turn], i) => { if (lumps(i * 2.3, line[0][0], 172) > 0.16) add('hedge', hedge, x, z, turn + (i % 2 ? Math.PI : 0), 34); }));
+  // The boundary: dry walls without a gap, in the meadow with a stretch of hedge now and then, and a boundary stone every 50 m.
+  BOUNDARY.forEach((line, n) => pieces(line).forEach(([x, z, turn], i) => {
+    const green = n === 0 && i % 7 > 4; add(green ? 'hedge' : 'dry-wall', green ? hedge : (kit) => dryWall(kit, false), x, z, turn + (i % 2 ? Math.PI : 0), 34);
+    if (i % 8 === 2) { const inward = 1.3 / Math.hypot(x, z); add('milestone', milestone, x * (1 - inward), z * (1 - inward), Math.atan2(-x, -z)); }
+  }));
   add('charcoal-kilns', kilnYard, YARDS.kilns.x, YARDS.kilns.z, 0.4, 42);
   for (const [x, z, yaw] of [[-97.5, 22.5, 0.1], [-108.5, 20, -0.2], [-121.5, 12, -0.45]]) add('slum-garden', garden, x, z, yaw);
   for (const [x, z] of [[-90, 15.5], [-66, -100.5]]) add('drain-grate', grate, x, z, x * 0.3, 30);
