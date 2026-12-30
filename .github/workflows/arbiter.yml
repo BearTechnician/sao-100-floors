@@ -1,33 +1,31 @@
 name: Issue Arbiter
 
 on:
+  push:
+    branches: [main]
+    paths: [".decisions/**"]
+  pull_request:
+    branches: [main]
+    paths: [".decisions/**"]
   issues:
     types: [labeled]
-  issue_comment:
-    types: [created]
   schedule:
-    - cron: '0 2 1 */3 *'
+    - cron: '0 2 * * 1'  # Weekly Monday 02:00 UTC (10:00 UTC+8)
   workflow_dispatch:
     inputs:
       issue_number:
-        description: "Leave empty for /audit-deferred, or provide an Issue number"
+        description: "Leave empty for weekly audit summary, or provide an Issue number for archaeology dossier"
         required: false
         type: string
         default: ""
 
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read
 
 jobs:
-  call-arbiter:
-    uses: waterdolphinkiller/issue-arbiter-skill/.github/workflows/arbiter-reusable.yml@a6f7e9a85dddd815833a534172d44753a50c389c
+  arbiter:
+    uses: waterdolphinkiller/issue-arbiter-skill/.github/workflows/arbiter-reusable.yml@747633c2ee5abc2ae0e6db20ac67e564eb4a575b
     with:
-      default_stage: growth
       fetch_depth: 100
-      skill_ref: a6f7e9a85dddd815833a534172d44753a50c389c
-      dry_run: true
+      skill_ref: 747633c2ee5abc2ae0e6db20ac67e564eb4a575b
       issue_number: ${{ inputs.issue_number || '' }}
-    secrets:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
