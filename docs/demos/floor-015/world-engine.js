@@ -889,11 +889,12 @@ export class Floor015WorldEngine {
     this._moodFogColor.setHex(0x9ca6aa);
 
     this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.35, 12000);
-    this.camera.position.set(-116, 40, 12);
+    this.camera.position.set(-60, 58, 60); // the title view, see _updateCamera
 
     this.orbit = new OrbitControls(this.camera, this.canvas);
     this.orbit.enableDamping = true;
     this.orbit.enabled = false;
+    this.camera.lookAt(38, 23, -56); // after OrbitControls, which turns the camera to its own target
     this.orbit.maxDistance = 950;
     this.orbit.minDistance = 16;
     this.orbit.target.set(0, 14, 0);
@@ -1983,6 +1984,20 @@ export class Floor015WorldEngine {
     } else {
       this.menuDirty = true;
     }
+  }
+
+  /**
+   * Behind an open menu the camera turns to the hero. `covered` is the share of the width the panel takes on the
+   * left; the hero stands in the middle of what is left. 0 gives the view back.
+   */
+  setMenuShot(covered) {
+    const share = this.started && this.isPlayCam() ? covered : 0;
+    if (share === (this._menuShot || 0)) return;
+    this._menuShot = share;
+    if (share) { this.playerGroup.rotation.y = this.playerYaw; this.playerGroup.visible = true; if (this.playerRig?.group) this.playerRig.group.visible = true; }
+    else { this._syncPlayerAvatarVisibility(); this.camera.clearViewOffset(); }
+    this.followCam.reset?.();
+    this.menuDirty = true;
   }
 
   resetInput() {
@@ -5606,10 +5621,10 @@ export class Floor015WorldEngine {
 
   _updateCamera(dt) {
     if (!this.started) {
-      // Dramatic arrival panorama overlooking Brinehold Harbor, Bell Tower, Triple Cableway & Salt Fjord!
-      const sway = Math.sin(this.elapsed * 0.22) * 14;
-      this.camera.position.set(-124 + sway * 0.3, 56, 54 + sway * 0.4);
-      this.camera.lookAt(-12, 22, -4);
+      // Title screen: over the gorge, clear of the town's roofs, with the falls and the far bank beside the words
+      const sway = Math.sin(this.elapsed * 0.22) * 5;
+      this.camera.position.set(-60 + sway * 0.3, 58, 60 + sway * 0.4);
+      this.camera.lookAt(38, 23, -56);
       return;
     }
     if (this.camMode === 'qa') {
@@ -5617,6 +5632,14 @@ export class Floor015WorldEngine {
     }
     if (this.camMode === 'orbit') {
       this.orbit.update();
+      return;
+    }
+    if (this._menuShot) {
+      this.followCam.setOptions({ distance: 3.5, height: 1.12 });
+      this.followCam.update(this.playerPos, this.playerYaw + 0.42, 0.03, 0);
+      this.followCam.apply(this.camera, null);
+      const a = window.innerWidth / Math.max(1, window.innerHeight);
+      this.camera.setViewOffset(a, 1, -a * this._menuShot / 2, 0, a, 1);
       return;
     }
     if (this.camMode === 'first') {
