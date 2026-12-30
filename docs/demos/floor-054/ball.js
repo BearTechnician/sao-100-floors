@@ -1,4 +1,6 @@
 // ai_assisted: true · human_reviewed: true · MIT
+import {prepareZhou} from './zhou.js';
+import {selectRain} from './rain.js';
 import {createPortrait} from './photo.js';
 import {stageLight} from './ball-light.js';
 import {waltz} from './ball-music.js';
@@ -21,6 +23,10 @@ const initial=()=>({x:0,z:7.28,yaw:0,pitch:.028});
 const makeButton=(key,name)=>'<button id="'+key+'">'+name+'</button>';
 
 export async function start(visit=null){
+  if(!visit){
+    selectRain(params.get('rain'));
+    await prepareZhou(params.get('zhou')||'knight').catch(() => console.warn('054: using fallback shield bearer'));
+  }
   // A second dance belongs only to an already-cleared replay. Never
   // return a first-dance choice or issue a reward from this performance.
   const encore=visit?.replay && ['raid','teach'].includes(visit.encore)?visit.encore:null;

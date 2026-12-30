@@ -141,13 +141,31 @@ export function marksOf(object){
   return list;
 }
 
-function standIn(scene, id, outfit, at, ball, team, plan) {
+export function standIn(scene, id, outfit, at, ball, team, plan, visitMaps=null) {
   const actor=createActor(id), object=actor.root;
   if(id==='hero')actor.equip(outfit);
-  if(ball)object.traverse(part=>part.layers.enable(1));
+  // The ballroom renderer lasts one visit. Its texture listeners must not
+  // stay on the cached street atlas. Share the canvas, but keep one clone
+  // per atlas alive through the last draw, including the returning dancers.
+  const localMaps=visitMaps??new Map();
+  if(ball)object.traverse(part=>{
+    part.layers.enable(1);
+    const map=part.material?.map;
+    if(!map)return;
+    if(!localMaps.has(map))localMaps.set(map,map.clone());
+    part.material.map=localMaps.get(map);
+  });
   scene.add(object);
   let gone=false;
-  const drop=()=>{if(!gone){gone=true;actor.dispose()}};
+  const drop=()=>{
+    if(gone)return;
+    gone=true;
+    actor.dispose();
+    if(!visitMaps){
+      for(const map of localMaps.values())map.dispose();
+      localMaps.clear();
+    }
+  };
   const play=(time,dt,speed=0)=>actor.update(time,dt,{speed,sheathed:true});
   return {
     id, object, where:()=>at,
@@ -201,6 +219,7 @@ export function createPortrait({renderer,scene,camera,ball=false,hero,english=()
   let modal=null, session=null, closing=false, lens=null, showCaption=null, stage=null;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const canvas=renderer.domElement;
+  const visitMaps=ball?new Map():null;
 
   // Whatever take() changed in the live scene goes back exactly once, on the
   // shared exit or on any failure before it: hidden actors, the fill light
@@ -340,7 +359,7 @@ export function createPortrait({renderer,scene,camera,ball=false,hero,english=()
     const poses=(at.victory?['cheer','salute','heart','wave']:ball?['heart','wave','salute','cheer']:['wave','heart','salute','cheer'])
       .map(id=>({id,raise:plan.raise(id)}));
     const actor=id=>{
-      const double=standIn(scene,id,{crown:at.crown||'',cuffs:!!at.cuffs},at,ball,team,plan);
+      const double=standIn(scene,id,{crown:at.crown||'',cuffs:!!at.cuffs},at,ball,team,plan,visitMaps);
       doubles.push(double);
       return double;
     };
@@ -467,7 +486,13 @@ export function createPortrait({renderer,scene,camera,ball=false,hero,english=()
     if(before!=='shoot'&&session.phase==='shoot')afterStill?.();
     if(session.phase==='preview')showCaption();
   }
-  return {open,update,dispose:finish,get busy(){return !!modal},
+  function dispose(){
+    finish();
+    if(!visitMaps)return;
+    for(const map of visitMaps.values())map.dispose();
+    visitMaps.clear();
+  }
+  return {open,update,dispose,get busy(){return !!modal},
     get staticView(){return !!modal&&(!session||session.phase==="preview")}
   };
 }

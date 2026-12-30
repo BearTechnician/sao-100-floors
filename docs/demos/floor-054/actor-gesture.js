@@ -29,6 +29,7 @@ export function features({eyes,wink,mouth,brows,corners,pupils=[],kind,seed=0}) 
       brows[i].rotation.z=s*(.30*hurt-.105*smile);
       corners[i].position.y=.003+.0031*smile-.007*hurt-.002*speech;
     }
+    return {smile,hurt,blink};
   }
   return {
     face,
@@ -44,6 +45,9 @@ export function features({eyes,wink,mouth,brows,corners,pupils=[],kind,seed=0}) 
       now.smile*=1-busy;
       face(now,false);
       for(const [i,b] of pupils.entries())b.position.x=centre[i]+.0068*look;
+      // Keep the expression clock's raw weights. The native eyelids have
+      // already attenuated their blink and cannot recover the original cue.
+      return {...now,speech,wave};
     }
   };
 }

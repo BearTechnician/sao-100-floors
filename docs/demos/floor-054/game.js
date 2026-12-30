@@ -1,4 +1,6 @@
 // MIT · ai_assisted: true · human_reviewed: true
+import {prepareZhou} from './zhou.js';
+import {selectRain} from './rain.js';
 import {starlight} from './starlight.js';
 import {streetLightStudy} from './light-study.js';
 import {firstStep} from './tribute.js';
@@ -44,6 +46,8 @@ import {createHud,$,L} from './hud.js';
 
 async function start(){
   const params=new URLSearchParams(location.search);
+  selectRain(params.get('rain'));
+  await prepareZhou(params.get('zhou')||'knight').catch(() => console.warn('054: using fallback shield bearer'));
   const [journal,audio,rules]=await Promise.all([journey(),soundtrack(),
     fetch('../../shared/stats/stats-rules.json').then(r=>r.json())]);
   const canvas=$('#world'),scene=new T.Scene();
