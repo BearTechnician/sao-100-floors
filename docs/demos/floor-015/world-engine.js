@@ -365,7 +365,10 @@ export class Floor015WorldEngine {
     this.followCam = createFollowCamera({
       distance: 9.5,
       height: 1.85,
-      minDistance: 1.8,
+      // Let a close hit retract past the player fade. A 1.8 m lower
+      // limit put the eye on the far side of narrow rock shelves.
+      // Keep a positive look vector even under a centimetre-scale overhang.
+      minDistance: 0.03,
       wallGap: 0.45,
       bodyMargin: 0.45,
       probeRadius: 0.22,
@@ -2172,11 +2175,11 @@ export class Floor015WorldEngine {
     if (id === 'squall_showers') { type = 'rain'; intensity = 0.68; }
     else if (id === 'brine_valley_fog') { type = 'fog'; intensity = 0.72; }
     else if (id === 'gale_overcast') { type = 'rain'; intensity = 0.25; }
-    if (type === 'rain' && this.disc?.inHollow?.(this.playerPos)) { type = 'clear'; intensity = 0; } // 墓室與礦坑裡不下雨
+    const roof = !!this.disc?.inHollow?.(this.playerPos); // 屋頂下的雨滴由 disc/shelter.js 逐顆擋掉，這裡只收起鏡頭上的水珠
     const firstPerson = this.camMode === 'first';
     const reduceMotion = document.body.classList.contains('still');
     const windSpeed = w?.wind ?? 6;
-    const key = `${type}|${intensity}|${windSpeed}|${firstPerson}|${reduceMotion}`;
+    const key = `${type}|${intensity}|${windSpeed}|${firstPerson}|${reduceMotion}|${roof}`;
     if (key === this._lastNearWeatherKey) return;
     this._lastNearWeatherKey = key;
     this.nearWeather.setOptions({
@@ -2185,7 +2188,7 @@ export class Floor015WorldEngine {
       windDeg: 270,
       windSpeed,
       firstPerson,
-      droplets: true,
+      droplets: !roof,
       reduceMotion
     });
   }
@@ -2260,6 +2263,7 @@ export class Floor015WorldEngine {
   _castCameraRay(origin, dir, far) {
     const want = far;
     if (outside(origin.x, origin.z)) far = Math.min(far, castCliff(origin, dir, far)); // the rock face as it is drawn
+    if (this.disc?.placer?.cameraLimit) far = this.disc.placer.cameraLimit(origin, dir, far);
     const rock = far;
     const step = 0.75;
     for (let d = step; d <= far; d += step) {
@@ -4598,14 +4602,15 @@ export class Floor015WorldEngine {
     this.rainLines.visible = w.rain;
     if (w.rain) {
       const posArr = this.rainLines.geometry.attributes.position.array;
-      const hollows = this.disc?.ready ? this.disc._hollowsNear(this.playerPos) : null;
+      const dry = this.disc?.ready ? this.disc.dryTest(this.playerPos) : null;
       for (let i = 0; i < this._rainPts.length; i++) {
         const pt = this._rainPts[i];
         pt.y -= dt * 36;
         if (pt.y < -4) pt.y = 36;
         const bx = this.playerPos.x + pt.x;
         const bz = this.playerPos.z + pt.z;
-        const by = hollows?.length && this.disc.sheltered(hollows, bx, bz) ? -500 : this.playerPos.y + pt.y - 6;
+        let by = this.playerPos.y + pt.y - 6;
+        if (dry && (dry(bx, by, bz) || dry(bx + 0.55, by - 2.2, bz))) by = -500;
         posArr[i * 6] = bx; posArr[i * 6 + 1] = by; posArr[i * 6 + 2] = bz;
         posArr[i * 6 + 3] = bx + 0.55; posArr[i * 6 + 4] = by - 2.2; posArr[i * 6 + 5] = bz;
       }
@@ -5627,8 +5632,9 @@ export class Floor015WorldEngine {
     const px = this.playerPos.x, py = this.playerPos.y, pz = this.playerPos.z;
     const discReady = Boolean(this.disc?.ready);
     const ci = this._camIdle;
+    const shellVersion = this.disc?.placer?.shellVersion ?? 0;
     const st = this.followCam.state;
-    const camSettled = Boolean(st?.pivot)
+    const camSettled = Boolean(st?.pivot) && ci.shellVersion === shellVersion
       && Math.abs(px - ci.px) < 1e-4 && Math.abs(py - ci.py) < 1e-4 && Math.abs(pz - ci.pz) < 1e-4
       && Math.abs(yaw - ci.yaw) < 1e-4 && Math.abs(pitch - ci.pitch) < 1e-4
       && dist === ci.dist && h === ci.h && cut === ci.cut && discReady === ci.discReady
@@ -5643,6 +5649,7 @@ export class Floor015WorldEngine {
       ci.px = px; ci.py = py; ci.pz = pz;
       ci.yaw = yaw; ci.pitch = pitch; ci.dist = dist; ci.h = h;
       ci.cut = cut; ci.discReady = discReady;
+      ci.shellVersion = shellVersion;
       ci.lastArm = prevArm;
       ci.at = this.elapsed;
     }

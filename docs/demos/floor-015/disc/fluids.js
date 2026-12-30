@@ -23,11 +23,16 @@ export function createPoolMaterial(kitU, { salt = 1 } = {}) {
         float n = texture2D(uWv, w * 0.021 + 0.3).b * 0.55 + texture2D(uWv, w * 0.083 + 0.7).b * 0.3 + texture2D(uWv, w * 0.31).b * 0.15; pS = smoothstep(0.55, 0.66, n) * uSaltK; float rim = smoothstep(0.42, 0.56, n) * uSaltK; vec3 deep = vCol * vec3(0.24, 0.38, 0.36), shal = vCol * vec3(0.62, 0.68, 0.64);
         // 沉積帶邊緣先結出薄鹽，再過渡到乾白鹽殼。噴泉仍用清水。
         float crust = smoothstep(0.49, 0.53, n) * (1.0 - smoothstep(0.53, 0.55, n)) * uSaltK;
-        vec3 brine = mix(deep, shal, rim) * mix(vec3(1.0), vec3(0.36, 0.76, 0.84), uSaltK);
+        vec3 brine = mix(deep, shal, rim) * mix(vec3(1.0), vec3(0.14, 0.58, 0.69), uSaltK);
+        // The thermal basins vary by elevation. Ripple highlights stop at the salt crust.
+        float bed = .5+.5*sin(vP.y*1.17);
+        vec3 dye = mix(vec3(.56,.77,1.12),vec3(.69,1.09,.91),bed);
+        float glint = smoothstep(.55,.79,a.b*.52+b.b*.48);
+        brine *= mix(vec3(1.),dye*(.81+.29*glint),uSaltK);
         diffuseColor.rgb = mix(brine, vec3(0.78, 0.77, 0.74), max(pS * 0.90, crust * 0.52));
-        diffuseColor.a = mix(mix(0.66, 0.60, rim) + 0.16 * uSaltK, 0.90, pS); }`)
+        diffuseColor.a = mix(mix(0.66, 0.60, rim) + 0.25 * uSaltK, 0.90, pS); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.07, 0.6, pS);').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(mix(pN, vec3(0.0, 1.0, 0.0), pS), 0.0)).xyz);');
-  }; m.customProgramCacheKey = () => `f015-disc-pool-${salt}`; return m;
+  }; m.customProgramCacheKey = () => `f015-disc-pool-2-${salt}`; return m;
 }
 /** 落水：uv.y 為沿流向的公尺數 */
 export function createFallMaterial(kitU) {

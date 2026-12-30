@@ -1,5 +1,9 @@
 // 大量靜態物件的批次繪製：同一份幾何、同一個材質，以 multi-draw 一次送出。自行做網格剔除、細節等級與陰影清單。
 // ai_assisted: true · human_reviewed: false
+import { KIT_INDEX as L } from './kit-layers.js';
+import { deepenPan } from './salt-terrace.js';
+import { standardsPack } from './standards.js';
+import { trimQuay, isQuay } from './market-stairs.js';
 import { fittings } from './harbor-fittings.js';
 import { LITE } from '../phone-lite.js';
 import * as THREE from 'three';
@@ -7,10 +11,23 @@ import { loadPacks } from './pack.js';
 import { THIN_PROPS } from '../sight.js';
 import { snuffCones } from './fixtures.js';
 const MAXD = 8192;
+
+// The shipwright's awning already carries UVs measured along each bent spar.
+// Reuse the unwrap at the timber layer's two-metre scale on the batch copy.
+// Keep the pack intact for context recovery and skip painted or lit surfaces.
+function dressHull(m, start, P, U, K) {
+  for (let i=start;i<start+m.nv;i++) {
+    const k=i*4;
+    if (K[k]!==L.plain || K[k+3] || m.off[2]+P[k+2]*m.sc/65535<8) continue;
+    K[k]=L.wood_weathered;
+    U[2*i]=Math.round((U[2*i]+32768)/2);
+  }
+}
 /** 幾何庫：多個 pack 併成一份 BufferGeometry。models：label → { cls: { off, sc, lods:[{start,count}|null], c:[x,y,z], r } } */
 export class KitLibrary {
   constructor(packs) {
     this.urls = packs.map((p) => p.url);
+    if (packs.some(p=>p.items.some(m=>m.label==='lamp_post'))) packs = [...packs,standardsPack()];
     let nv = 0, ni = 0; for (const p of packs) { nv += p.views[1].length / 4; ni += p.views[5].length; }
     // 額外頂點放在所有封包之後，索引則緊接各自的 LOD，保留一次繪製。
     const details = new Map();
@@ -18,6 +35,11 @@ export class KitLibrary {
     for (const p of packs) for (const m of p.items) {
       const part = fittings(m, LITE, p.views);
       if (!part) continue;
+      if (isQuay(m)) {
+        const before = m.ni;
+        trimQuay(m, p.views);
+        ni -= before - m.ni;
+      }
       details.set(m, part);
       nv += part.vertices.length;
       ni += part.indices.length;
@@ -26,6 +48,8 @@ export class KitLibrary {
     for (const p of packs) {
       P.set(p.views[0], v * 4); N.set(p.views[1], v * 4); U.set(p.views[2], v * 2); C.set(p.views[3], v * 4); K.set(p.views[4], v * 4);
       for (const m of p.items) {
+        if (m.label==='pan_low' && m.cls==='kit') deepenPan(m,P,v+m.v0);
+        if (m.label==='s_hullhouse') dressHull(m,v+m.v0,P,U,K);
         const a = v + m.v0, s = q, src = p.views[5], see = THIN_PROPS.has(m.label);
         for (let k = 0; k < m.ni; k++) { const w = I[q++] = src[m.i0 + k] + a; if (see) thin[w] = 1; } snuffCones(m.label, I, s, q, K);
         const part = details.get(m);
@@ -37,6 +61,8 @@ export class KitLibrary {
             U.set([Math.round(32768 + pt.s * 1024), Math.round(32768 + pt.t * 1024)], tail * 2);
             C.set(pt.tint, tail * 4);
             K[tail * 4] = pt.layer;
+            // Reserve the sub-threshold salt byte for the embroidered field.
+            if (m.cls==='standard' && pt.layer===L.canvas) K[tail * 4+1] = 1;
             thin[tail++] = Number(see);
           }
         }
@@ -119,7 +145,7 @@ export class KitBatch extends THREE.Mesh {
     this.cx = new Float32Array(n); this.cy = new Float32Array(n); this.cz = new Float32Array(n); this.cr = new Float32Array(n); this.st = new Uint32Array(n * 3); this.ct = new Uint32Array(n * 3); this.items = dynamic ? items : null; this.pre = dynamic ? new Array(n) : null;
     const list = this._list('main'), sh = this._list('shadow'); this.lists = { main: list, shadow: sh }; this._multiDrawInstances = null; this._bind(list); const grid = new Map();
     for (let i = 0; i < n; i++) {
-      const it = items[i], G = lib.models.get(it.n)[it.cls]; this._pre(G, i); _m.fromArray(it.m.elements || it.m); this._put(i, G, _m); col[i * 4] = it.ao ?? 1; col[i * 4 + 1] = it.lamp ?? 0; col[i * 4 + 3] = 1; for (let l = 0; l < 3; l++) { const L = G.lods[l] || G.lods[l - 1] || G.lods[l + 1] || G.lods[2] || G.lods[0]; this.st[i * 3 + l] = L.start; this.ct[i * 3 + l] = L.count; }
+      const it = items[i], G = lib.models.get(it.n)[it.cls]; this._pre(G, i); _m.fromArray(it.m.elements || it.m); this._put(i, G, _m); col[i * 4] = it.ao ?? 1; col[i * 4 + 1] = it.lamp ?? 0; col[i * 4 + 2] = it.dye ?? 0; col[i * 4 + 3] = 1; for (let l = 0; l < 3; l++) { const L = G.lods[l] || G.lods[l - 1] || G.lods[l + 1] || G.lods[2] || G.lods[0]; this.st[i * 3 + l] = L.start; this.ct[i * 3 + l] = L.count; }
       const k = Math.floor(this.cx[i] / cell) * 4096 + Math.floor(this.cz[i] / cell); let c = grid.get(k); if (!c) grid.set(k, c = []); c.push(i);
     }
     this._matricesTexture.needsUpdate = this._colorsTexture.needsUpdate = true;
@@ -165,6 +191,8 @@ export class KitBatch extends THREE.Mesh {
     if (needShadow) S.n = 0;
     const activeShr = needShadow ? shr : 0;
     for (const c of this.cells) {
+      // A moving instance may be kilometres from its construction-time cell.
+      if (this.dynamic) { c.in = needMain; vis.push(c); continue; }
       const d = Math.max(0, c.s.center.distanceTo(p) - c.s.radius); c.d = d;
       c.in = needMain && c.big * px > d * this.minPx && fr.intersectsSphere(c.s);
       if (c.in || (needShadow && d < activeShr)) vis.push(c);
@@ -173,7 +201,7 @@ export class KitBatch extends THREE.Mesh {
     for (const c of vis) for (const i of c.ids) {
       if (this.gone?.[i]) continue;
       const dx = this.cx[i] - p.x, dy = this.cy[i] - p.y, dz = this.cz[i] - p.z, r = this.cr[i], d = Math.sqrt(dx * dx + dy * dy + dz * dz), denom = Math.max(r > 6 ? 12 : 1, d), s = r * px / denom;
-      if (s < this.minPx && !this.dynamic) { if (d > c.s.radius * 2 + r) break; continue; }
+      if (s < this.minPx) { if (!this.dynamic && d > c.s.radius * 2 + r) break; continue; }
       // 大型場景建築半徑以 18 m 封頂計算 LOD，避免身處建築群內所有遠側翼樓全鎖死 LOD0；視錐剔除維持原半徑零彈跳
       const sLod = Math.min(r, 18) * px / denom, l = sLod > k0 * 5.5 ? 0 : sLod > k1 * 4.5 ? 1 : 2;
       if (needShadow && d - r < activeShr && s > 9 && S.n < S.cap) { const q = 2; S.starts[S.n] = this.st[i * 3 + q]; S.counts[S.n] = this.ct[i * 3 + q]; if (shadowIds[S.n] !== i) { shadowIds[S.n] = i; shadowChanged = true; } S.n++; }
