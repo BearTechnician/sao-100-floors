@@ -58,6 +58,12 @@ class SaveSchemaTests(unittest.TestCase):
     def test_floor084_v10_save_still_valid(self):
         self.assertEqual(self.errors(F084_V10), [])
 
+    def test_digest_fields_are_optional_strings(self):
+        self.assertEqual(self.errors({**V10_SAVE, "save_meta": {"digest": "0123456789abcdef", "legacy_digest": "0123456789abcdef", "save_id": "0123456789abcdef"}}), [])
+        for key in ("digest", "legacy_digest", "save_id"):
+            with self.subTest(key=key):
+                self.assertTrue(self.errors({**V10_SAVE, "save_meta": {key: 5}}))
+
     def test_flag_names_not_enforced_by_schema(self):
         # v1.0 never restricted world_flags keys; save.js enforces flag_fNNN_* on write
         for other in ("boss_cleared", "flag_f15_x", "f084_story"):
@@ -95,12 +101,58 @@ class SaveSchemaTests(unittest.TestCase):
         for name in ("from_floor", "obtained_at_iso"):
             self.assertEqual(list(fields[name]), ["description"])
 
+    def test_item_uid_and_durability_max_not_validated(self):
+        doc = copy.deepcopy(V10_SAVE)
+        doc["inventory"]["items"][0].update(uid="0b0f6f0e", durability_max=100)
+        self.assertEqual(self.errors(doc), [])
+        # older saves may already use these names with other types
+        doc["inventory"]["items"][0].update(uid=7, durability_max="full")
+        self.assertEqual(self.errors(doc), [])
+        fields = SCHEMA["properties"]["inventory"]["properties"]["items"]["items"]["properties"]
+        for name in ("uid", "durability_max"):
+            self.assertEqual(list(fields[name]), ["description"])
+
     def test_floor_world_must_be_object(self):
         doc = copy.deepcopy(V10_SAVE)
         doc["floor015_world"] = {"gate": "open"}
         self.assertEqual(self.errors(doc), [])
         doc["floor015_world"] = "open"
         self.assertTrue(self.errors(doc))
+
+    def test_moved_old_and_restarted_at(self):
+        ok = {"rev": 1, "moved_old": {"f030": ["old-save", "casino"], "f085": []}, "restarted_at": "2026-12-23T00:00:00.000Z"}
+        self.assertEqual(self.errors({**V10_SAVE, "save_meta": ok}), [])
+        for bad in ({"moved_old": []}, {"moved_old": {"f30": ["x"]}}, {"moved_old": {"f030": "x"}}, {"moved_old": {"f030": [1]}}, {"moved_old": {"f030": [""]}}, {"restarted_at": 5}):
+            with self.subTest(bad=bad):
+                self.assertTrue(self.errors({**V10_SAVE, "save_meta": bad}))
+
+    def test_reward_claims(self):
+        for ok in ({}, {"f030": []}, {"f030": ["quest", "chest-1"], "f085": ["quest"]}):
+            with self.subTest(ok=ok):
+                self.assertEqual(self.errors({**V10_SAVE, "reward_claims": ok}), [])
+        for bad in ([], None, "x", {"f30": ["x"]}, {"floor030": ["x"]}, {"f030": "x"}, {"f030": [1]}, {"f030": [""]}):
+            with self.subTest(bad=bad):
+                self.assertTrue(self.errors({**V10_SAVE, "reward_claims": bad}))
+
+    def test_placeholder_handle(self):
+        self.assertEqual(self.errors({**V10_SAVE, "save_meta": {"rev": 1, "placeholder_handle": True}}), [])
+        self.assertTrue(self.errors({**V10_SAVE, "save_meta": {"rev": 1, "placeholder_handle": "yes"}}))
+
+    def test_progression_resume(self):
+        # Same cases as the validate() test in save.test.mjs
+        ok = {"floor": 80, "scene": "camp", "safe_point": "fire"}
+        good = [ok, {"floor": 1, "scene": None, "safe_point": None}, {"floor": 100, "scene": "", "safe_point": None}, {**ok, "x_note": 1}]
+        bad = [
+            {**ok, "floor": 0}, {**ok, "floor": 101}, {**ok, "floor": 1.5}, {**ok, "floor": "80"},
+            {"scene": "camp", "safe_point": "fire"}, {"floor": 80, "safe_point": "fire"}, {"floor": 80, "scene": "camp"},
+            {**ok, "scene": 3}, {**ok, "safe_point": False}, None, "camp", [],
+        ]
+        for cases, valid in ((good, True), (bad, False)):
+            for resume in cases:
+                with self.subTest(resume=resume):
+                    doc = copy.deepcopy(V10_SAVE)
+                    doc["progression"]["resume"] = resume
+                    self.assertEqual(not self.errors(doc), valid)
 
 
 if __name__ == "__main__":

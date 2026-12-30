@@ -48,6 +48,9 @@ export function createShellUi({ root, menuLib, log = console, inertTargets }) {
 
   // 錯誤畫面蓋著時，後面的東西不能操作也不能取得焦點。離開錯誤畫面的每一個出口都要解鎖，
   // 漏掉的話整個畫面會變成不能操作
+  // 錯誤畫面要蓋過登入遮罩時（error 的 top 選項）：主程式介面加一個類別，樣式在 index.html
+  const TOP_CLASS = 'shell-ui-top';
+  const setTop = (on) => { if (on) root.classList.add(TOP_CLASS); else root.classList.remove(TOP_CLASS); };
   const locked = new Set();
   const lockBackground = () => {
     let targets = [];
@@ -79,10 +82,13 @@ export function createShellUi({ root, menuLib, log = console, inertTargets }) {
 
   return {
     setHandlers(h) { handlers = h; shellMenu.setHandlers(h); },
-    splash(text) { unlockBackground(); splash.hidden = false; splash.querySelector('.msg').textContent = text; },
-    hideSplash() { unlockBackground(); splash.hidden = true; },
-    error(text, actions = []) {
+    splash(text) { unlockBackground(); setTop(false); splash.hidden = false; splash.querySelector('.msg').textContent = text; },
+    hideSplash() { unlockBackground(); setTop(false); splash.hidden = true; },
+    // top: true 時，錯誤畫面蓋到比登入遮罩更上面（登入模組是別人的，遮罩層級比主程式介面高）；其他錯誤畫面維持原本的層級
+    // busy: true 是「還在等」的提示（載入太久、寫太久）：轉圈留著；沒給或是假的就是真的錯誤，轉圈藏起來
+    error(text, actions = [], { top = false, busy = false } = {}) {
       lockBackground();
+      setTop(top);
       splash.hidden = false;
       // 每筆是 [文字, 函式] 或 [文字, 函式, { back: true }]；back 那顆加記號，輸入服務讓 Esc 等於按它
       const buttons = actions.map(([label, fn, { back } = {}]) => $('button', {
@@ -90,10 +96,10 @@ export function createShellUi({ root, menuLib, log = console, inertTargets }) {
         ...(back ? { 'data-back': '' } : {}),
       }, label));
       splash.querySelector('.msg').replaceChildren($('span', {}, text), ...buttons);
-      splash.querySelector('.ring').hidden = true;
+      splash.querySelector('.ring').hidden = !busy; // 前一張如果藏著轉圈，這裡要放出來
       buttons[0]?.focus(); // 只用鍵盤的玩家按 Enter 就能操作
     },
-    clearError() { unlockBackground(); splash.querySelector('.ring').hidden = false; },
+    clearError() { unlockBackground(); setTop(false); splash.querySelector('.ring').hidden = false; },
     openMenu(state) { shellMenu.open(state); notifyMenu(); },
     closeMenu() { shellMenu.close(); notifyMenu(); },
     onMenuChange(fn) {

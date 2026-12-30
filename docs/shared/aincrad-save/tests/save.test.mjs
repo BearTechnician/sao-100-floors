@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  openSave, memoryAdapter, inspect, validate, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel, idbAdapter,
+  openSave, memoryAdapter as tempAdapter, inspect, validate, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel, idbAdapter,
   LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter, LEGACY_NOTICE, STORAGE_NOTICE,
+  resumePoint,
 } from '../save.js';
 import { hpMax as statsHpMax } from '../../stats/stats-core.js';
 import * as SAVE from '../save.js';
@@ -13,6 +14,8 @@ import * as SAVE from '../save.js';
 const FIXTURE = readFileSync(new URL('./fixtures/aincrad-save-mixed-floors.json', import.meta.url), 'utf8');
 const FLUTE = 'item-f021-soran-heirloom-flute';
 
+// 模擬 IndexedDB 那種關掉頁面還在的主檔（durable）；測真正的 memoryAdapter 時用 tempAdapter
+const memoryAdapter = (map) => ({ ...tempAdapter(map), durable: true });
 const fakeLocalStorage = (init = {}) => {
   const m = new Map(Object.entries(init));
   return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -163,9 +166,8 @@ test('單向匯入：共用存檔建立後，舊鍵比較新也不回讀，關�
   assert.equal(d.world_flags.flag_f015_new, undefined, '不從舊鍵回讀');
   assert.notEqual(d.player.level, 31);
   assert.equal((await s.patch((w) => w.setFlag('flag_f024_bell', true))).ok, true);
-  const mirrored = JSON.parse(legacy.getItem(LEGACY_KEY));
-  assert.equal(mirrored.world_flags.flag_f024_bell, true, '寫入後單向鏡像回舊鍵');
-  assert.equal(mirrored.key_items.some((k) => k.item_id === 'item-f024-river-seal'), true);
+  assert.equal(stored(adapter).key_items.some((k) => k.item_id === 'item-f024-river-seal'), true, '主檔照常寫入');
+  assert.equal(legacy.getItem(LEGACY_KEY), JSON.stringify(stale), '別的樓層寫過的舊鍵不蓋掉');
   upstreamValid(stored(adapter));
 });
 
@@ -255,6 +257,10 @@ test('exportFile 下載的內容就是存檔原文，可以原樣匯回', async 
   assert.equal((await other.s.replace(text, { confirmed: true })).quarantined, true);
   const back = stored(other.adapter);
   assert.ok(back.saved_at_iso > JSON.parse(FIXTURE).saved_at_iso, '匯入時換成現在的時間');
+  delete back.save_meta.digest; // 摘要隨時間重算、識別碼每份主檔各自產生；這份舊存檔原本沒有 save_meta
+  delete back.save_meta.save_id;
+  assert.deepEqual(back.save_meta, {});
+  delete back.save_meta;
   assert.deepEqual({ ...back, saved_at_iso: null }, { ...JSON.parse(FIXTURE), saved_at_iso: null }, '其餘內容原樣匯回');
   assert.equal((await session(80, {}).s.exportFile({ document: fakeDoc, URL: fakeURL, Blob })).ok, false, '沒有存檔就不下載');
   assert.ok(adapter);
@@ -564,10 +570,11 @@ test('主檔確認是空的才匯入，而且 load() 當場寫成主檔，之後
   const s = quiet(a, { legacy: l });
   assert.equal((await s.load()).doc.player.handle, 'A');
   assert.equal(stored(a).player.handle, 'A', 'load 完成遷移');
-  l.key = JSON.stringify(createDefault(15, 'B'));
+  const other = l.key = JSON.stringify(createDefault(15, 'B'));
   assert.equal((await s.load()).doc.player.handle, 'A');
-  assert.equal((await markFlag(s)).doc.player.handle, 'A');
-  assert.equal(l.reads, 1, '舊鍵只讀一次');
+  assert.equal(l.reads, 1, '讀取進度時不再看舊鍵');
+  await muted(async () => assert.equal((await markFlag(s)).doc.player.handle, 'A'));
+  assert.equal(l.key, other, '寫入前只比對，不拿來用，也不蓋掉');
 });
 
 test('dev／唯讀 session 看得到舊鍵內容，但不寫成主檔', async () => {
@@ -702,13 +709,19 @@ test('fallback readonly 時交易失敗，回呼只跑一次，回報 readonly',
   assert.equal(r.status, 'readonly');
 });
 
-test('重新開始、匯入的交易失敗時走降級流程，保留原主檔並回報失敗', async () => {
+test('重新開始、匯入的交易失敗時不降級，保留原主檔與正式後端並回報失敗，下一次 patch 照常寫進主檔', async () => {
   for (const mode of ['replace', 'import']) {
     const a = mapOf(sample('ORIGINAL'));
     const raw = await a.read();
     const l = countingLegacy(JSON.stringify(createDefault(15, 'STALE')));
-    let notes = 0;
-    const adapter = { read: (k) => a.read(k), async update(fn) { fn(await a.read()); throw new Error('AbortError'); } };
+    let notes = 0, fail = true;
+    const adapter = {
+      read: (k) => a.read(k),
+      async update(fn, k) {
+        if (fail) { fail = false; fn(await a.read()); throw new Error('AbortError'); }
+        return a.update(fn, k);
+      },
+    };
     const s = quiet(adapter, { legacy: l, onStorageIssue: () => notes++ });
     const f = JSON.stringify(sample('IMPORT'));
     const r = mode === 'replace'
@@ -716,11 +729,20 @@ test('重新開始、匯入的交易失敗時走降級流程，保留原主檔�
       : await s.importFile({ text: async () => f, size: f.length }, { confirmed: true });
     assert.equal(r.ok, false, mode);
     assert.equal(r.status, 'unavailable');
-    assert.equal(notes, 1);
-    assert.equal((await s.storageStatus()).backend, 'memory');
+    assert.equal(notes, 0);
+    assert.equal((await s.storageStatus()).backend, 'custom');
+    assert.equal((await s.storageStatus()).persistent, true);
     assert.equal(await a.read(), raw, '原主檔沒變');
     assert.equal(JSON.parse(l.key).player.handle, 'STALE', '沒有鏡像');
-    assert.equal((await s.load()).doc.player.handle, 'ORIGINAL', '記憶體以原主檔為基準');
+    assert.equal((await s.load()).doc.player.handle, 'ORIGINAL', '仍從原主檔讀回原本進度');
+    let p;
+    await muted(async () => { p = await s.patch((w) => w.setFlag('flag_f024_after_fail', true)); });
+    assert.equal(p.ok, true, mode);
+    assert.equal(p.persistent, true, mode);
+    assert.equal(p.backend, 'custom', mode);
+    assert.equal(notes, 0, mode);
+    assert.equal(JSON.parse(await a.read()).world_flags.flag_f024_after_fail, true, '下一次 patch 真的寫進正式主檔');
+    assert.equal(JSON.parse(await a.read()).player.handle, 'ORIGINAL', '寫入的是原主檔不是失敗的匯入');
   }
 });
 
@@ -2065,7 +2087,7 @@ const slowAdapter = () => {
     return { waiting: 0, hold() { wait = new Promise((r) => { open = r; }); }, release() { wait = null; open?.(); }, async pass() { if (wait) { this.waiting++; await wait; } } };
   };
   const a = {
-    map: base.map, updates: gate(), reads: gate(), failRead: false,
+    durable: true, map: base.map, updates: gate(), reads: gate(), failRead: false,
     async read(key) {
       await a.reads.pass();
       if (a.failRead) { a.failRead = false; throw new Error('read failed'); }
@@ -2436,6 +2458,196 @@ test('非暫存的失敗結果和沒切換成功的 startTemp 不加模式欄位
   assert.deepEqual(await s.startTemp(), { ok: false, status: 'rejected', reason: 'not-needed' });
 });
 
+// ---------- 建議的續玩位置 progression.resume ----------
+// 同一個 adapter 開不同樓層的 session
+const floorsOn = (adapter, ...floors) => floors.map((floor) => openSave({ floor, adapter, legacy: null, channel: null, dev: false }));
+const resumeSetup = async () => {
+  const adapter = memoryAdapter(new Map([[SLOT, FIXTURE]]));
+  const [a, b] = floorsOn(adapter, 80, 81);
+  assert.equal((await a.patch((w) => w.enterFloor({ scene: 'camp', safePoint: 'fire' }))).ok, true);
+  assert.deepEqual(stored(adapter).progression.resume, { floor: 80, scene: 'camp', safe_point: 'fire' }, '前置：已記下安全點');
+  return { adapter, a, b };
+};
+
+test('續玩位置：enterFloor 帶參數時和 current_floor 同一次寫入三個欄位', async () => {
+  const { adapter } = await resumeSetup();
+  const d = stored(adapter);
+  assert.equal(d.progression.current_floor, 80);
+  assert.deepEqual(d.progression.resume, { floor: 80, scene: 'camp', safe_point: 'fire' });
+  assert.equal(d.save_meta.rev, 1, '只寫了一次');
+  assert.deepEqual(diffPaths(JSON.parse(FIXTURE), d).sort(),
+    ['key_items', 'progression.current_floor', 'progression.resume', 'save_meta', 'saved_at_iso']);
+  upstreamValid(d);
+});
+
+test('續玩位置：同一層不帶參數再呼叫 enterFloor() 保留 resume', async () => {
+  const { adapter, a } = await resumeSetup();
+  for (const call of [(w) => w.enterFloor(), (w) => w.enterFloor({})]) {
+    assert.equal((await a.patch(call)).ok, true);
+    assert.deepEqual(stored(adapter).progression.resume, { floor: 80, scene: 'camp', safe_point: 'fire' });
+  }
+  upstreamValid(stored(adapter));
+});
+
+test('續玩位置：別的樓層不帶參數呼叫 enterFloor() 清掉 resume', async () => {
+  for (const call of [(w) => w.enterFloor(), (w) => w.enterFloor({})]) {
+    const { adapter, b } = await resumeSetup();
+    assert.equal((await b.patch(call)).ok, true);
+    const d = stored(adapter);
+    assert.equal(d.progression.current_floor, 81);
+    assert.equal('resume' in d.progression, false);
+    upstreamValid(d);
+  }
+});
+
+test('續玩位置：別的樓層帶參數呼叫時整個換掉', async () => {
+  const { adapter, b } = await resumeSetup();
+  assert.equal((await b.patch((w) => w.enterFloor({ scene: 'harbor' }))).ok, true);
+  const d = stored(adapter);
+  assert.equal(d.progression.current_floor, 81);
+  assert.deepEqual(d.progression.resume, { floor: 81, scene: 'harbor', safe_point: null });
+  upstreamValid(d);
+});
+
+test('續玩位置：只給 scene 或只給 safePoint，另一個是 null', async () => {
+  const { adapter, a } = await resumeSetup();
+  await a.patch((w) => w.enterFloor({ scene: 'tower' }));
+  assert.deepEqual(stored(adapter).progression.resume, { floor: 80, scene: 'tower', safe_point: null });
+  await a.patch((w) => w.enterFloor({ safePoint: 'gate' }));
+  assert.deepEqual(stored(adapter).progression.resume, { floor: 80, scene: null, safe_point: 'gate' });
+  upstreamValid(stored(adapter));
+});
+
+test('續玩位置：型別錯時 patch 回 rejected，整筆不寫', async () => {
+  const { adapter, b } = await resumeSetup();
+  const before = adapter.map.get(SLOT);
+  for (const bad of [{ scene: 3 }, { safePoint: true }, { scene: 'ok', safePoint: {} }, null, 'camp', 5, []]) {
+    await rejected(b.patch((w) => w.enterFloor(bad)), /enterFloor/);
+    assert.equal(adapter.map.get(SLOT), before, JSON.stringify(bad));
+  }
+  // 樓層自己接住錯誤時，enterFloor 也不能只寫一半
+  let caught;
+  await b.patch((w) => { try { w.enterFloor({ scene: 3 }); } catch (e) { caught = e; } });
+  assert.ok(caught instanceof TypeError);
+  assert.equal(stored(adapter).progression.current_floor, 80);
+  assert.deepEqual(stored(adapter).progression.resume, { floor: 80, scene: 'camp', safe_point: 'fire' });
+});
+
+test('resumePoint：對得上回副本，對不上、沒有 resume、doc 是 null 或缺欄位回 null', async () => {
+  const { adapter } = await resumeSetup();
+  const d = stored(adapter);
+  const got = resumePoint(d);
+  assert.deepEqual(got, { floor: 80, scene: 'camp', safe_point: 'fire' });
+  got.scene = 'changed';
+  assert.equal(d.progression.resume.scene, 'camp', '回傳的是副本');
+  d.progression.current_floor = 81;
+  assert.equal(resumePoint(d), null);
+  for (const doc of [JSON.parse(FIXTURE), null, undefined, {}, { progression: {} }, { progression: { resume: {} } }, { progression: { resume: null, current_floor: 1 } }])
+    assert.equal(resumePoint(doc), null, JSON.stringify(doc));
+});
+
+test('resumePoint：直接傳入不完整或型別錯的 resume 回 null，明確的 null 照常回傳', () => {
+  const at = (resume) => resumePoint({ progression: { current_floor: 80, resume } });
+  const good = { floor: 80, scene: 'camp', safe_point: 'fire' };
+  for (const bad of [
+    { floor: 80 }, { floor: 80, scene: 'camp' }, { floor: 80, safe_point: 'fire' }, { scene: 'camp', safe_point: 'fire' },
+    { ...good, scene: 123 }, { ...good, safe_point: { id: 'fire' } }, { ...good, scene: undefined }, { ...good, floor: '80' }, [], 'camp',
+  ]) assert.equal(at(bad), null, JSON.stringify(bad));
+  assert.deepEqual(at({ floor: 80, scene: null, safe_point: null }), { floor: 80, scene: null, safe_point: null });
+  assert.deepEqual(at({ ...good, extra: 1 }), good, '只回傳三個欄位');
+});
+
+// 直接執行 README 的範例函式，文件和測試不會各說各話
+test('README 的 pickResume：跨層同名、不存在或繼承來的名稱都回入口', async () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const src = /^function pickResume\([\s\S]*?^\}/m.exec(readme.replace(/\r\n/g, '\n'))?.[0];
+  assert.ok(src, 'README 要有 pickResume 範例');
+  const pickResume = new Function(`${src}; return pickResume;`)();
+  const scenes = { entrance: { safePoints: {} }, camp: { safePoints: { fire: {} } }, harbor: { safePoints: { dock: {} } } };
+  const pick = (at, floor = 80) => pickResume(at, floor, scenes);
+  const entrance = { scene: 'entrance', safePoint: null };
+  const at = (scene, safe_point = null, floor = 80) => ({ floor, scene, safe_point });
+
+  assert.deepEqual(pick(at('camp', 'fire')), { scene: 'camp', safePoint: 'fire' });
+  assert.deepEqual(pick(at('camp')), { scene: 'camp', safePoint: null });
+  assert.deepEqual(pick(at('camp', 'fire', 81)), entrance, '別層的同名場景');
+  for (const bad of [null, at(null), at(null, 'fire'), at('gone', 'fire'), at('toString'), at('constructor'), at('__proto__')])
+    assert.deepEqual(pick(bad), entrance, JSON.stringify(bad));
+  for (const sp of ['gone', 'dock', 'toString']) assert.deepEqual(pick(at('camp', sp)), { scene: 'camp', safePoint: null }, sp);
+
+  // 81 層記下 camp 後改開 80 層：存檔還停在 81 層，80 層不能用它
+  const adapter = memoryAdapter(new Map([[SLOT, FIXTURE]]));
+  const [a, b] = floorsOn(adapter, 80, 81);
+  assert.equal((await b.patch((w) => w.enterFloor({ scene: 'camp', safePoint: 'fire' }))).ok, true);
+  const p = resumePoint((await a.load()).doc);
+  assert.equal(p.floor, 81);
+  assert.deepEqual(pick(p), entrance);
+  assert.deepEqual(pick(p, 81), { scene: 'camp', safePoint: 'fire' });
+});
+
+// 執行 README 載入時的那幾行；between 在 load() 之後、patch() 之前執行，模擬另一個分頁剛好存檔
+test('README 的續玩範例：用寫入當下的位置，沒寫成功時用 load() 讀到的', async () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const pick = /^function pickResume\([\s\S]*?^\}/m.exec(readme)?.[0];
+  const lines = /^const \{ doc \} = await save\.load\(\);\n[\s\S]*?(?=\n\n)/m.exec(readme)?.[0];
+  assert.ok(pick && lines, 'README 要有續玩範例');
+  const AsyncFunction = (async () => {}).constructor;
+  const run = new AsyncFunction('save', 'resumePoint', 'FLOOR', 'scenes', `${pick}\n${lines}\nreturn start;`);
+  const scenes = { entrance: { safePoints: {} }, camp: { safePoints: { fire: {}, well: {} } } };
+  const start = (s, floor, between = async () => {}) => run({
+    load: async () => { const r = await s.load(); await between(); return r; },
+    patch: (fn) => s.patch(fn),
+  }, resumePoint, floor, scenes);
+
+  const { adapter, a, b } = await resumeSetup();
+  const [other] = floorsOn(adapter, 80);
+  assert.deepEqual(await start(a, 80), { scene: 'camp', safePoint: 'fire' });
+  const moved = () => other.patch((w) => w.enterFloor({ scene: 'camp', safePoint: 'well' }));
+  assert.deepEqual(await start(a, 80, moved), { scene: 'camp', safePoint: 'well' }, '另一個分頁剛存的安全點');
+  assert.deepEqual(stored(adapter).progression.resume, { floor: 80, scene: 'camp', safe_point: 'well' }, '範例不會洗掉安全點');
+
+  const viewer = openSave({ floor: 80, adapter, legacy: null, channel: null, readOnly: true });
+  assert.deepEqual(await start(viewer, 80), { scene: 'camp', safePoint: 'well' }, '唯讀時用 load() 讀到的');
+
+  const entrance = { scene: 'entrance', safePoint: null };
+  // 別層還在用不認得 resume 的舊版模組：只改了目前樓層，沒清掉這一層的位置
+  const old = stored(adapter);
+  old.progression.current_floor = 81;
+  const [mixed] = floorsOn(memoryAdapter(new Map([[SLOT, JSON.stringify(old)]])), 80);
+  assert.deepEqual(await start(mixed, 80), entrance, '先讀位置，再呼叫 enterFloor()');
+  assert.deepEqual(await start(b, 81), entrance, '從別層過來');
+  assert.deepEqual(await start(session(80, {}).s, 80), entrance, '沒有存檔');
+});
+
+test('續玩位置：沒有 resume 的既有存檔照常讀寫，不會自動長出 resume', async () => {
+  const { adapter, s } = session(80, { raw: FIXTURE });
+  assert.equal((await s.load()).status, 'ok');
+  await s.patch((w) => w.enterFloor());
+  await s.patch((w) => w.setFlag('flag_f080_x', true));
+  assert.equal('resume' in stored(adapter).progression, false);
+  const fresh = session(80, {});
+  await fresh.s.patch((w) => w.enterFloor());
+  assert.equal('resume' in stored(fresh.adapter).progression, false);
+  upstreamValid(stored(adapter));
+});
+
+test('續玩位置：validate() 接受與拒絕的結果和 save-schema 一致（案例同 test_save_schema.py）', () => {
+  const ok = { floor: 80, scene: 'camp', safe_point: 'fire' };
+  const good = [ok, { floor: 1, scene: null, safe_point: null }, { floor: 100, scene: '', safe_point: null }, { ...ok, x_note: 1 }];
+  const bad = [
+    { ...ok, floor: 0 }, { ...ok, floor: 101 }, { ...ok, floor: 1.5 }, { ...ok, floor: '80' },
+    { scene: 'camp', safe_point: 'fire' }, { floor: 80, safe_point: 'fire' }, { floor: 80, scene: 'camp' },
+    { ...ok, scene: 3 }, { ...ok, safe_point: false }, null, 'camp', [],
+  ];
+  const withResume = (resume) => {
+    const d = createDefault(80);
+    d.progression.resume = resume;
+    return inspect(JSON.stringify(d)).status;
+  };
+  for (const r of good) assert.equal(withResume(r), 'ok', JSON.stringify(r));
+  for (const r of bad) assert.equal(withResume(r), 'unusable', JSON.stringify(r));
+});
+
 // ---------- 轉不成文字的錯誤物件 ----------
 // 後端、舊鍵、樓層回呼或檔案讀取丟出的東西，連轉成文字都會丟例外時，公開方法仍不丟例外，降級要做完
 const oddErrors = {
@@ -2445,11 +2657,11 @@ const oddErrors = {
 for (const [label, odd] of Object.entries(oddErrors)) {
   test(`後端丟出轉不成文字的錯誤（${label}）：降級做完，之後的寫入不寫進壞掉的後端`, async () => {
     const map = new Map();
-    let fail = true;
+    let failLeft = 2;
     const adapter = {
       async read(k = SLOT) { return map.get(k) ?? null; },
       async update(fn, k = SLOT) {
-        if (fail) { fail = false; throw odd(); }
+        if (failLeft > 0) { failLeft--; throw odd(); }
         const out = fn(map.get(k) ?? null);
         for (const [kk, v] of out?.puts || []) map.set(kk, v);
         return out?.result;
@@ -2575,6 +2787,33 @@ test('removeItem 先扣一般物品，最後才扣沒標記也沒分類的舊物
   }
   assert.deepEqual(await left([gear, old, mat], 3), [old], '分成多筆的一般物品都先扣');
   assert.deepEqual(await left([gear, { ...gear, durability: 5 }], 1), [gear], '同是一般物品時照舊從後面扣');
+});
+
+test('addItem 製作者不同就分開放，署名不會弄丟；同一個人做的照樣疊', async () => {
+  const { adapter, s } = seeded();
+  await okPatch(s, (w) => {
+    for (const crafted_by of ['A', 'B', 'A', null, undefined]) w.addItem('x', 1, { category: 'equipment', ...(crafted_by === undefined ? {} : { crafted_by }) });
+  });
+  const items = (await reopen(s, adapter)).inventory.items.filter((it) => it.item_id === 'x');
+  assert.deepEqual(items.map((it) => [it.crafted_by, it.qty]), [['A', 2], ['B', 1], [null, 2]]);
+});
+
+test('removeItem 同名裝備先扣強化等級低的，和排列順序無關；要扣到夠為止', async () => {
+  const gear = (level, durability = 100) => ({ item_id: 'x', qty: 1, category: 'equipment', durability, key_item: false, ...(level == null ? {} : { enhance_level: level }) });
+  const left = async (items, qty = 1) => {
+    const { adapter, s } = seeded(structuredClone(items), { main_hand: 'x' });
+    await okPatch(s, (w) => { assert.equal(w.removeItem('x', qty), true); });
+    const { inventory } = await reopen(s, adapter);
+    return [inventory.items.filter((it) => it.item_id === 'x'), inventory.equipped.main_hand];
+  };
+  const plain = gear(), plus3 = gear(3), plus10 = gear(10, 5);
+  for (const items of [[plain, plus10], [plus10, plain]]) assert.deepEqual(await left(items), [[plus10], 'x']);
+  for (const items of [[plus3, plain, plus10], [plus10, plus3, plain], [plain, plus10, plus3]]) assert.deepEqual(await left(items, 2), [[plus10], 'x']);
+  assert.deepEqual(await left([plus10, plain], 2), [[], null], '全部要扣時照樣扣完');
+  assert.deepEqual(await left([gear(0, 1), gear(null, 2)]), [[gear(0, 1)], 'x'], '沒寫等級和 0 一樣，從後面扣');
+  assert.deepEqual(await left([{ ...plain, qty: 3 }, plus10], 2), [[plain, plus10], 'x'], '疊在一起的只扣數量');
+  const old = { item_id: 'x', qty: 1 };
+  assert.deepEqual(await left([old, plus10]), [[old], 'x'], '沒標記也沒分類的舊物品仍然最後扣');
 });
 
 test('裝著沒標記也沒分類的舊物品：移除後只剩同 ID 素材就卸下，還有舊物品、劇情物品或裝備時不卸下', async () => {
@@ -2891,4 +3130,927 @@ test('同一個 ID、分類不同的一般物品分成兩筆，不併進第一�
     const items = (await reopen(s, adapter)).inventory.items.filter((it) => it.item_id === 'x');
     assert.deepEqual(items.map((it) => [it.category, it.qty]), [[a, 4], [b, 1]]);
   }
+});
+
+// ---------- 正式主檔是空的時，匯出還沒匯入的舊鍵原文 ----------
+const NEWER_MAJOR = JSON.stringify({ ...createDefault(15, 'OLD'), schema_version: '2.0' });
+// 記下真正放進下載檔案的內容
+const catchFile = () => {
+  let blob = null;
+  return {
+    text: async () => (blob ? blob.text() : null),
+    env: { document: { body: { appendChild() {} }, createElement: () => ({ click() {}, remove() {} }) }, URL: { createObjectURL(b) { blob = b; return 'blob:x'; }, revokeObjectURL() {} }, Blob },
+  };
+};
+
+test('舊鍵壞掉或版本較新、主檔是空的：exportFile、exportJSON 給出舊鍵原文，什麼都不寫', async () => {
+  for (const [raw, status, reason] of [['{broken 舊進度', 'unusable', 'unusable:json'], ['\uFEFF{broken', 'unusable', 'unusable:json'], [NEWER_MAJOR, 'readonly', 'newer-major']]) {
+    for (const loadFirst of [true, false]) for (const readOnly of [false, true]) {
+      const legacy = fakeLocalStorage({ [LEGACY_KEY]: raw });
+      const { adapter, s } = session(80, { legacy, readOnly });
+      if (loadFirst) { const l = await s.load(); assert.deepEqual([l.status, l.source], [status, 'legacy']); }
+      const f = catchFile();
+      const r = await s.exportFile(f.env);
+      assert.deepEqual([r.ok, r.restorable, r.reason, r.source, r.persistent], [true, false, reason, 'legacy', true]);
+      assert.equal(r.bytes, Buffer.byteLength(raw));
+      if (!raw.startsWith('\uFEFF')) assert.equal(await f.text(), raw, '檔案內容就是舊鍵原文');
+      assert.equal(await s.exportJSON(), raw);
+      assert.equal(adapter.map.size, 0, '不建立主檔，也不留匯出紀錄');
+      assert.deepEqual([...legacy.m], [[LEGACY_KEY, raw]], '舊鍵不動');
+    }
+  }
+});
+
+test('舊鍵能用但還沒匯入：匯出的是舊進度，之後 load() 照常匯入，備份提醒仍在', async () => {
+  const raw = JSON.stringify(createDefault(15, 'OLD'));
+  const { adapter, s } = session(80, { legacy: fakeLocalStorage({ [LEGACY_KEY]: raw }) });
+  const f = catchFile();
+  const r = await s.exportFile(f.env);
+  assert.deepEqual([r.ok, r.restorable, r.source], [true, true, 'legacy']);
+  assert.equal(await f.text(), raw);
+  assert.equal(adapter.map.size, 0);
+  assert.equal((await s.load()).doc.player.handle, 'OLD');
+  assert.equal((await s.backupStatus()).changed_since_export, true);
+  // 有主檔之後只匯出主檔，不帶 source
+  const main = await s.exportFile(catchFile().env);
+  assert.deepEqual([main.ok, main.source], [true, undefined]);
+  assert.equal(await s.exportJSON(), adapter.map.get(SLOT));
+});
+
+test('舊鍵讀不到：exportFile 回 unavailable，不說成沒有存檔；沒有舊鍵才是 empty', async () => {
+  const legacy = { getItem() { throw new Error('blocked'); }, setItem() { assert.fail('不能寫舊鍵'); } };
+  const { adapter, s } = session(80, { legacy });
+  const r = await s.exportFile(catchFile().env);
+  assert.deepEqual(r, { ok: false, status: 'unavailable', reason: 'legacy-unreadable', source: 'legacy', notice: LEGACY_NOTICE });
+  assert.equal(await s.exportJSON(), null);
+  assert.equal(adapter.map.size, 0);
+  for (const none of [null, fakeLocalStorage()]) {
+    const e = session(80, { legacy: none }).s;
+    assert.deepEqual(await e.exportFile(catchFile().env), { ok: false, status: 'empty', reason: 'empty' });
+    assert.equal(await e.exportJSON(), null);
+  }
+});
+
+test('有主檔、暫存中或已降級時，匯出不碰舊鍵', async () => {
+  let reads = 0, broken = true;
+  const legacy = { getItem(k) { if (k === LEGACY_KEY) reads++; if (broken) throw new Error('blocked'); return k === LEGACY_KEY ? '{broken' : null; }, setItem() {} };
+  // 有主檔：主檔壞掉也只給主檔
+  const main = session(80, { raw: '{main broken', legacy }).s;
+  const f = catchFile();
+  assert.deepEqual([(await main.exportFile(f.env)).source, await f.text(), await main.exportJSON()], [undefined, '{main broken', '{main broken']);
+  assert.equal(reads, 0);
+  // 暫存中
+  const temp = session(80, { legacy }).s;
+  await temp.load();
+  assert.equal((await temp.startTemp()).ok, true);
+  broken = false; reads = 0;
+  assert.equal((await temp.exportFile(catchFile().env)).status, 'empty');
+  assert.equal(await temp.exportJSON(), null);
+  // 讀主檔出錯而降級
+  const down = memoryAdapter();
+  down.read = async () => { throw new Error('io'); };
+  const s = openSave({ floor: 80, adapter: down, legacy, channel: null, dev: false });
+  assert.equal((await s.exportFile(catchFile().env)).status, 'unavailable');
+  assert.equal(await s.exportJSON(), null);
+  assert.equal(reads, 0);
+});
+
+test('addKeyItem 把舊資料搬進 key_items[]：原本的名稱、備註、耐久和自訂欄位都保留', async () => {
+  const rest = { name_zh: '舊笛', name_en: 'Old Flute', memo: '給妹妹的', durability: 7, enhance_level: 2, x_f021: { letters: ['a', 'b'] } };
+  for (const mark of [{}, { key_item: true }]) for (const qty of [1, 2]) {
+    const old = { item_id: 'x', qty, ...rest, ...mark };
+    const { adapter, s } = seeded([old]);
+    await okPatch(s, (w) => { assert.equal(w.addKeyItem({ item_id: 'x' }), true); });
+    const d = await reopen(s, adapter);
+    const { from_floor, obtained_at_iso, ...kept } = d.key_items[0];
+    assert.deepEqual(kept, { item_id: 'x', qty: 1, ...rest }, `qty=${qty}`);
+    assert.equal(from_floor, s.floor);
+    assert.ok(obtained_at_iso);
+    assert.deepEqual(d.inventory.items, qty === 1 ? [] : [{ ...old, qty: 1 }], '只搬一件，剩下的不變');
+    upstreamValid(d);
+  }
+});
+
+test('addKeyItem 搬舊資料時：這次給的名稱優先；沒有舊資料、只有一般物品時不帶別的欄位', async () => {
+  const { adapter, s } = seeded([{ item_id: 'x', qty: 1, name_zh: '舊名', memo: 'm' }, { item_id: 'y', qty: 1, category: 'material', name_zh: '一般', memo: 'n' }]);
+  await okPatch(s, (w) => { w.addKeyItem({ item_id: 'x', name_zh: '新名' }); w.addKeyItem({ item_id: 'y' }); w.addKeyItem({ item_id: 'z' }); });
+  const d = await reopen(s, adapter);
+  assert.deepEqual(d.key_items.map(({ from_floor, obtained_at_iso, ...k }) => k), [{ item_id: 'x', qty: 1, name_zh: '新名', memo: 'm' }, { item_id: 'y', qty: 1 }, { item_id: 'z', qty: 1 }]);
+  assert.equal(d.inventory.items.length, 1, '同 ID 的一般物品留在原處');
+});
+
+// ---------- w.once：本層的舊進度只搬一次 ----------
+const at = (floor, adapter, rest = {}) => openSave({ floor, adapter, legacy: null, channel: null, dev: false, ...rest });
+const moveCol = (s, opts, name = 'old-save') => s.patch((w) => w.once(name, () => { w.addCol(100); }, opts));
+
+test('once：第一次執行並在同一次寫入留下紀錄，之後不再執行', async () => {
+  const a = memoryAdapter(), s = at(30, a);
+  const r = await moveCol(s);
+  assert.deepEqual([r.ok, r.value], [true, 'ran']);
+  assert.deepEqual(stored(a).save_meta.moved_old, { f030: ['old-save'] });
+  assert.equal((await moveCol(s)).value, 'already');
+  assert.equal((await moveCol(at(30, a))).value, 'already', '換一個 session 也一樣');
+  await s.patch((w) => w.setWorld({}));
+  assert.equal((await moveCol(s)).value, 'already', '清掉本層狀態洗不掉紀錄');
+  assert.equal(stored(a).player.col, 100);
+  assert.equal('restarted_at' in stored(a).save_meta, false);
+});
+
+test('once：不同名稱、不同樓層各算一次', async () => {
+  const a = memoryAdapter(), s = at(30, a);
+  assert.equal((await moveCol(s, undefined, 'old-save')).value, 'ran');
+  assert.equal((await s.patch((w) => w.once('casino', (same) => { assert.equal(same, w); same.addCol(100); }))).value, 'ran', '函式會收到同一個 w');
+  assert.equal((await moveCol(at(85, a))).value, 'ran');
+  assert.deepEqual(stored(a).save_meta.moved_old, { f030: ['old-save', 'casino'], f085: ['old-save'] });
+  assert.equal(stored(a).player.col, 300);
+});
+
+test('once：兩個 session 同時呼叫，只有一個執行', async () => {
+  const a = memoryAdapter(), p = at(30, a), q = at(30, a);
+  await p.load(); await q.load();
+  const values = (await Promise.all([moveCol(p), moveCol(q), moveCol(p)])).map((r) => r.value);
+  assert.deepEqual(values.sort(), ['already', 'already', 'ran']);
+  assert.equal(stored(a).player.col, 100);
+});
+
+test('once：函式丟錯、是非同步，或錯誤被呼叫端吃掉，都整筆不寫也不留紀錄', async () => {
+  const a = memoryAdapter(), s = at(30, a);
+  await s.patch((w) => w.enterFloor());
+  const raw = a.map.get(SLOT);
+  await rejected(s.patch((w) => w.once('old-save', () => { w.addCol(100); throw new Error('bad old save'); })), /bad old save/);
+  await rejected(s.patch((w) => w.once('old-save', async () => { w.addCol(100); })), /synchronous/);
+  await rejected(s.patch((w) => { try { w.once('old-save', () => { w.addCol(100); throw new Error('swallowed'); }); } catch { /* 樓層吃掉 */ } }), /swallowed/);
+  await rejected(s.patch((w) => { w.once('old-save', () => w.addCol(100)); w.setFlag('flag_f094_x', true); }), /f094/);
+  assert.equal(a.map.get(SLOT), raw);
+  assert.equal((await moveCol(s)).value, 'ran', '下次可以再試');
+});
+
+test('MIGRATION 範例：好幾個舊鍵有一個讀不到，就整批不搬、不留紀錄；讀得到後完整搬一次', async () => {
+  const guide = readFileSync(new URL('../MIGRATION.md', import.meta.url), 'utf8').replace(/\r/g, '');
+  const readKey = /^function readKey\(key\) \{\n[\s\S]*?\n\}\n/m.exec(guide)[0];
+  const readAll = /^  let col, bag;\n[\s\S]*?(?=\n  ```)/m.exec(guide)[0];
+  const ls = fakeLocalStorage(), blocked = new Set();
+  const view = { getItem: (k) => { if (blocked.has(k)) throw new Error('denied'); return ls.getItem(k); } };
+  const readOld = new Function('localStorage', 'console', `${readKey}${readAll}\nreturn { col, bag };`);
+  const move = async (s) => {
+    const old = readOld(view, { warn() {} });
+    if ('ok' in old) return old;
+    return s.patch((w) => w.once('old-save', () => { if (old.col) w.addCol(old.col); if (old.bag) w.addCrystals('teleport', old.bag); }));
+  };
+  for (const key of ['f085.col', 'f085.bag']) {
+    ls.setItem('f085.col', '700'); ls.setItem('f085.bag', '9');
+    const a = memoryAdapter(), s = quiet(a, { floor: 85 });
+    blocked.add(key);
+    assert.deepEqual(await move(s), { ok: false, reason: 'old-unreadable' });
+    assert.equal(a.map.size, 0, '讀不到時一個字都沒寫');
+    blocked.clear();
+    const before = createDefault(85, 'T').inventory.crystals.teleport ?? 0, r = await move(s);
+    assert.deepEqual([r.value, r.doc.player.col, r.doc.inventory.crystals.teleport - before], ['ran', 700, 9]);
+    assert.equal((await move(s)).value, 'already');
+  }
+  // 壞掉的鍵只略過那一個；全部沒有就不搬；0 算有
+  ls.setItem('f085.col', '700'); ls.setItem('f085.bag', '{bad');
+  assert.deepEqual(readOld(view, { warn() {} }), { col: 700, bag: null });
+  assert.deepEqual(readOld({ getItem: () => null }, { warn() {} }), { ok: true });
+  ls.setItem('f085.col', '0');
+  assert.deepEqual(readOld(view, { warn() {} }), { col: 0, bag: null });
+});
+
+test('once：參數不對丟 TypeError', async () => {
+  const s = at(30, memoryAdapter());
+  for (const args of [[], [''], [1, () => {}], ['x'], ['x', 5], ['x', () => {}, null], ['x', () => {}, 'yes'], ['x', () => {}, { afterRestart: true }]]) await rejected(s.patch((w) => w.once(...args)), /once (needs|afterRestart)/);
+});
+
+test('once：依序呼叫兩個名稱各算一次；在 once 裡再呼叫 once 整筆不寫，錯誤被接住也一樣', async () => {
+  const add = (w, n) => () => { w.addCol(n); };
+  const a = memoryAdapter(), s = at(30, a);
+  const both = (w) => [w.once('a', add(w, 10)), w.once('b', add(w, 25))];
+  assert.deepEqual([(await s.patch(both)).value, (await at(30, a).patch(both)).value], [['ran', 'ran'], ['already', 'already']]);
+  assert.deepEqual([stored(a).player.col, stored(a).save_meta.moved_old], [35, { f030: ['a', 'b'] }]);
+  const raw = a.map.get(SLOT);
+  const nest = {
+    '不同名': (w) => w.once('c', () => { w.addCol(10); w.once('d', add(w, 25)); }),
+    '同名': (w) => w.once('c', () => { w.addCol(10); w.once('c', add(w, 25)); }),
+    '內層已經搬過': (w) => w.once('c', () => { w.addCol(10); w.once('a', add(w, 25)); }),
+    '外層接住巢狀的錯': (w) => w.once('c', () => { w.addCol(10); try { w.once('d', add(w, 25)); } catch { /* 樓層吃掉 */ } }),
+    '外層接住內層的錯': (w) => w.once('c', () => { w.addCol(10); try { w.once('d', () => { w.addCol(25); throw new Error('inner'); }); } catch { /* 樓層吃掉 */ } }),
+  };
+  for (const [what, fn] of Object.entries(nest)) {
+    const r = await s.patch(fn);
+    assert.deepEqual([r.ok, r.status, a.map.get(SLOT) === raw], [false, 'rejected', true], what);
+    assert.match(r.reason, /inside another once/, what);
+  }
+  // 失敗後沒有留下紀錄：依序重試照常搬，各一次
+  assert.equal((await moveCol(at(30, a), undefined, 'c')).value, 'ran');
+  assert.equal((await moveCol(at(30, a), undefined, 'd')).value, 'ran');
+  assert.equal(stored(a).player.col, 235);
+});
+
+test('once：等玩家回答時存檔被換掉（重新開始、匯入），舊的回答不算，要重問', async () => {
+  const tick = () => new Promise((r) => setTimeout(r, 5)); // 重新開始的時間記到毫秒
+  const other = createDefault(15, 'OTHER'); other.player.col = 110;
+  const swaps = {
+    restart: [(b) => b.replace(null, { confirmed: true }), 0],
+    'import（沒有重新開始過的檔案）': [(b) => b.replace(JSON.stringify(other), { confirmed: true }), 110],
+    'import（同一次重新開始之後的備份）': [(b, was) => b.replace(was, { confirmed: true }), 0],
+  };
+  for (const [what, [swap, col]] of Object.entries(swaps))
+    for (const yes of [true, false]) {
+      const a = memoryAdapter(), notices = [], s = at(30, a, { onReplaced: (n) => notices.push(n) }), b = at(15, a);
+      await b.replace(null, { confirmed: true });
+      const r = await moveCol(s), asked = r.doc.save_meta.restarted_at;
+      assert.equal(r.value, 'restarted');
+      await tick();
+      assert.equal((await swap(b, a.map.get(SLOT))).ok, true, what);
+      await s.load(); // 明確採用新進度，舊確認框仍須重問
+      assert.equal(notices.length, 1);
+      let ran = 0;
+      const answer = (afterRestart) => s.patch((w) => w.once('old-save', () => { ran++; if (yes) w.addCol(100); }, { afterRestart }));
+      const stale = await answer(asked);
+      assert.deepEqual([stale.value, ran, stored(a).player.col, stored(a).save_meta.moved_old], ['restarted', 0, col, undefined], what);
+      // 用新的那份再問一次
+      assert.equal((await answer(stale.doc.save_meta.restarted_at)).value, 'ran', what);
+      assert.deepEqual([ran, stored(a).player.col, (await moveCol(s)).value], [1, col + (yes ? 100 : 0), 'already'], what);
+    }
+  // 只是平常存檔，不用重問
+  const a = memoryAdapter(), s = at(30, a), b = at(15, a);
+  await b.replace(null, { confirmed: true });
+  const asked = (await moveCol(s)).doc.save_meta.restarted_at;
+  await b.patch((w) => w.addCol(2));
+  assert.deepEqual([(await moveCol(s, { afterRestart: asked })).value, stored(a).player.col], ['ran', 102]);
+});
+
+test('MIGRATION 的搬移範例：等玩家回答時連續匯入兩份沒有重新開始過的備份，每一份都要重問', async (t) => {
+  const md = readFileSync(new URL('../MIGRATION.md', import.meta.url), 'utf8');
+  const code = [...md.matchAll(/```js\r?\n([\s\S]*?)```/g)].map((m) => m[1]).find((c) => c.includes('moveOldSave'));
+  const { moveOldSave } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (k === 'sao_floor030_save' ? JSON.stringify({ col: 5680, exp: 24 }) : null) } });
+  const file = (name, col) => { const d = createDefault(15, name); d.player.col = col; return JSON.stringify(d); };
+  for (const [one, two] of [[['A', 110], ['B', 220]], [['B', 220], ['A', 110]]])
+    for (const yes of [true, false]) {
+      const a = memoryAdapter(), notices = [], s = at(30, a, { onReplaced: (n) => notices.push(n) }), b = at(15, a), asked = [];
+      await b.replace(null, { confirmed: true });
+      // 第一次、第二次詢問時各換一份；對最後那一份的回答是 yes，對前一份的相反
+      const r = await moveOldSave(s, async () => {
+        const n = asked.push(stored(a).player.handle);
+        if (n < 3) {
+          assert.equal((await b.replace(file(...[one, two][n - 1]), { confirmed: true })).ok, true);
+          await s.load();
+          assert.equal(notices.length, n);
+        }
+        return n === 2 ? !yes : yes;
+      });
+      assert.deepEqual([r.value, asked.slice(1), stored(a).player.col, stored(a).player.exp], ['ran', [one[0], two[0]], two[1] + (yes ? 680 : 0), yes ? 24 : 0]);
+      assert.equal((await moveCol(at(30, a))).value, 'already');
+    }
+});
+
+test('全部重新開始後，還沒搬過的樓層回 restarted，不自動搬；玩家同意才搬', async () => {
+  const a = memoryAdapter();
+  await at(80, a).patch((w) => w.enterFloor());
+  assert.equal((await at(80, a).replace(null, { confirmed: true })).ok, true);
+  assert.ok(!Number.isNaN(Date.parse(stored(a).save_meta.restarted_at)));
+  const s = at(30, a);
+  assert.deepEqual([(await moveCol(s)).value, stored(a).player.col], ['restarted', 0]);
+  assert.equal((await moveCol(s)).value, 'restarted', '沒回答之前每次都一樣');
+  const asked = stored(a).save_meta.restarted_at;
+  assert.equal((await moveCol(s, { afterRestart: asked })).value, 'ran');
+  assert.equal((await moveCol(s)).value, 'already');
+  assert.equal(stored(a).player.col, 100);
+  // 玩家不要：用空函式記下來，之後不再問
+  const other = at(85, a);
+  assert.equal((await other.patch((w) => w.once('old-save', () => {}, { afterRestart: asked }))).value, 'ran');
+  assert.equal((await moveCol(other)).value, 'already');
+  assert.equal(stored(a).player.col, 100);
+});
+
+test('全部重新開始時，搬過的樓層保留紀錄，不再問', async () => {
+  const a = memoryAdapter(), s = at(30, a);
+  await moveCol(s);
+  await s.replace(null, { confirmed: true });
+  assert.deepEqual([(await moveCol(s)).value, stored(a).player.col], ['already', 0]);
+  assert.equal((await moveCol(at(85, a))).value, 'restarted');
+  await s.replace(null, { confirmed: true });
+  assert.deepEqual(stored(a).save_meta.moved_old, { f030: ['old-save'] }, '連續重新開始也留著');
+});
+
+test('主檔壞掉後重新開始：紀錄讀不出來，回 restarted，不會自動重搬', async () => {
+  for (const raw of ['{broken', JSON.stringify({ ...createDefault(30, 'T'), schema_version: '2.0' })]) {
+    const a = memoryAdapter(new Map([[SLOT, raw]])), s = at(30, a);
+    assert.equal((await s.replace(null, { confirmed: true })).ok, true);
+    assert.equal((await moveCol(s)).value, 'restarted');
+  }
+});
+
+test('主檔是空的、舊鍵有內容時重新開始：沿用舊鍵裡的搬移紀錄', async () => {
+  const old = createDefault(30, 'T'); old.save_meta.moved_old = { f030: ['old-save'] };
+  const a = memoryAdapter(), legacy = fakeLocalStorage({ [LEGACY_KEY]: JSON.stringify(old) });
+  const s = at(30, a, { legacy });
+  assert.equal((await s.replace(null, { confirmed: true })).ok, true);
+  assert.equal((await moveCol(s)).value, 'already');
+  assert.equal((await moveCol(at(85, a, { legacy }))).value, 'restarted');
+  assert.equal(legacy.m.get(LEGACY_KEY), a.map.get(SLOT), '鏡像的內容就是主檔');
+});
+
+test('匯入檔案以檔案的紀錄為準，不加 restarted_at', async () => {
+  const a = memoryAdapter(), s = at(30, a);
+  await s.patch((w) => w.enterFloor());
+  const before = a.map.get(SLOT);
+  await moveCol(s);
+  const after = a.map.get(SLOT);
+  assert.equal((await s.replace(before, { confirmed: true })).ok, true);
+  assert.equal('restarted_at' in stored(a).save_meta, false);
+  assert.equal((await moveCol(s)).value, 'ran', '搬移前的備份：再搬一次');
+  assert.equal((await s.replace(after, { confirmed: true })).ok, true);
+  assert.equal((await moveCol(s)).value, 'already', '搬移後的備份：不再搬');
+  assert.equal(stored(a).player.col, 100);
+});
+
+test('搬移紀錄格式不對的存檔算壞掉，不寫入', async () => {
+  for (const bad of [{ moved_old: [] }, { moved_old: { f30: ['x'] } }, { moved_old: { f030: 'x' } }, { moved_old: { f030: [1] } }, { moved_old: { f030: [''] } }, { restarted_at: 5 }]) {
+    const d = createDefault(30, 'T'); Object.assign(d.save_meta, bad);
+    assert.equal(inspect(JSON.stringify(d)).status, 'unusable', JSON.stringify(bad));
+  }
+  const d = createDefault(30, 'T'); Object.assign(d.save_meta, { moved_old: { f030: ['x'] }, restarted_at: new Date().toISOString() });
+  assert.equal(inspect(JSON.stringify(d)).status, 'ok');
+});
+
+// ---------- 鏡像不蓋掉別的樓層直接寫進舊鍵的進度 ----------
+// 還沒改用模組的樓層：讀舊鍵、改自己的進度、整份寫回（保留其他欄位）
+const directWrite = (l, col) => { const d = JSON.parse(l.getItem(LEGACY_KEY)); d.player.col = col; d.floor015_world = { col }; l.setItem(LEGACY_KEY, JSON.stringify(d)); return l.getItem(LEGACY_KEY); };
+const oldCol = (l) => JSON.parse(l.getItem(LEGACY_KEY)).player.col;
+const legacyOf = (d) => fakeLocalStorage(d ? { [LEGACY_KEY]: JSON.stringify(d) } : {});
+const flag16 = (a, l, v = true, opts = {}) => openSave({ floor: 16, adapter: a, legacy: l, channel: null, storage: null, dev: false, ...opts }).patch((w) => w.setFlag('flag_f016_x', v));
+const quarantinedLegacy = (a) => [...a.map].filter(([k]) => k.startsWith('quarantine-legacy-')).map(([, v]) => v);
+const muted = async (fn) => { const old = console.warn, seen = []; console.warn = (...x) => seen.push(x.join(' ')); try { await fn(seen); } finally { console.warn = old; } };
+
+test('鏡像前發現別的樓層寫過舊鍵：不蓋掉，主檔照常寫入，每個 session 只警告一次', () => muted(async (seen) => {
+  const a = memoryAdapter(), l = legacyOf(createDefault(15, 'P'));
+  directWrite(l, 5000);
+  assert.equal((await flag16(a, l)).ok, true);
+  assert.equal(JSON.parse(l.getItem(LEGACY_KEY)).world_flags.flag_f016_x, true, '匯入過的舊鍵照常鏡像');
+  assert.equal(oldCol(l), 5000);
+  const kept = directWrite(l, 9000);
+  const s = quiet(a, { legacy: l });
+  for (const v of [1, 2]) assert.equal((await s.patch((w) => w.setFlag('flag_f024_n', v))).ok, true);
+  assert.equal(l.getItem(LEGACY_KEY), kept, '一個位元組都沒變');
+  assert.deepEqual([stored(a).world_flags.flag_f024_n, stored(a).player.col], [2, 5000]);
+  assert.equal(seen.length, 1);
+  assert.match(seen[0], /sao_save_state/);
+}));
+
+test('沒有別的樓層寫入時，每次都照常鏡像；換 session、先 load 再 patch 也一樣', () => muted(async (seen) => {
+  for (const first of [null, createDefault(15, 'P')]) {
+    const a = memoryAdapter(), l = legacyOf(first);
+    await quiet(a, { legacy: l }).load(); // 只匯入，不鏡像
+    for (const v of [1, 2, 3]) {
+      assert.equal((await flag16(a, l, v)).ok, true);
+      assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
+    }
+  }
+  assert.deepEqual(seen, []);
+}));
+
+test('升級當下沒有鏡像紀錄：舊鍵和主檔相同就照常鏡像，不同就保留', () => muted(async () => {
+  const main = JSON.stringify(createDefault(16, 'P'));
+  const same = legacyOf(JSON.parse(main)), a = mapOf(main);
+  await flag16(a, same);
+  assert.equal(same.getItem(LEGACY_KEY), a.map.get(SLOT));
+  const other = legacyOf(JSON.parse(main)), b = mapOf(main), kept = directWrite(other, 9000);
+  assert.equal((await flag16(b, other)).ok, true);
+  assert.equal(other.getItem(LEGACY_KEY), kept);
+}));
+
+test('匯入舊鍵之後、鏡像之前別的樓層又寫了：不蓋掉', () => muted(async () => {
+  for (const viaLoad of [true, false]) {
+    const a = memoryAdapter(), l = legacyOf(createDefault(15, 'P'));
+    let kept;
+    const update = a.update.bind(a);
+    a.update = async (...x) => { const r = await update(...x); kept ??= directWrite(l, 9000); return r; };
+    const s = quiet(a, { legacy: l });
+    if (viaLoad) await s.load();
+    assert.equal((await markFlag(s)).ok, true);
+    assert.equal(l.getItem(LEGACY_KEY), kept, `viaLoad=${viaLoad}`);
+  }
+}));
+
+test('兩個分頁輪流或交錯寫入，不會把彼此的鏡像當成別的樓層', () => muted(async (seen) => {
+  const a = memoryAdapter(), l = legacyOf(null);
+  const gate = (m) => { let go; const held = new Promise((r) => { go = r; }); return [{ durable: true, read: (k) => m.read(k), update: async (...x) => { const r = await m.update(...x); await held; return r; } }, go]; };
+  const [slow, go] = gate(a);
+  const p = quiet(slow, { legacy: l }), q = quiet(a, { legacy: l });
+  const late = p.patch((w) => w.setFlag('flag_f024_p', 1)); // 主檔先寫好，鏡像卡在後面
+  while (!a.map.has(SLOT)) await null;
+  for (const v of [1, 2]) await q.patch((w) => w.setFlag('flag_f024_q', v));
+  go(); await late; // 較舊的內容後鏡像
+  await q.patch((w) => w.setFlag('flag_f024_q', 3));
+  assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT), '下一次寫入就對齊');
+  assert.deepEqual(seen, []);
+}));
+
+test('舊鍵寫不進去（空間不足）一次之後，恢復時照常鏡像', () => muted(async (seen) => {
+  const a = memoryAdapter(), l = legacyOf(null), set = l.setItem;
+  await flag16(a, l, 1);
+  l.setItem = () => { throw new Error('quota'); };
+  for (const v of [2, 3]) assert.equal((await flag16(a, l, v)).ok, true);
+  l.setItem = (k, v) => { if (k === LEGACY_KEY) throw new Error('quota'); set.call(l, k, v); };
+  for (let v = 10; v < 22; v++) assert.equal((await flag16(a, l, v)).ok, true); // 比紀錄的份數多
+  l.setItem = set;
+  await flag16(a, l, 6);
+  assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
+  assert.deepEqual(seen, []);
+}));
+
+test('讀不到舊鍵時不鏡像，主檔照常寫入', async () => {
+  const a = mapOf(createDefault(16, 'P')); let writes = 0;
+  const l = { getItem() { throw new Error('denied'); }, setItem() { writes++; } };
+  assert.equal((await flag16(a, l)).ok, true);
+  assert.equal(writes, 0);
+});
+
+test('玩家確認重新開始或匯入：舊鍵裡別的樓層的進度先存進隔離區，再換成新內容', () => muted(async (seen) => {
+  for (const next of [null, JSON.stringify(createDefault(16, 'IMPORTED'))]) {
+    const a = memoryAdapter(), l = legacyOf(createDefault(15, 'P'));
+    await flag16(a, l);
+    const kept = directWrite(l, 9000), before = a.map.get(SLOT);
+    const s = openSave({ floor: 16, adapter: a, legacy: l, channel: null, storage: null, dev: false });
+    assert.equal((await s.replace(next, { confirmed: true })).ok, true);
+    assert.deepEqual(quarantinedLegacy(a), [kept]);
+    assert.ok([...a.map.values()].includes(before), '原主檔也在隔離區');
+    assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
+    await flag16(a, l, 2);
+    assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT), '之後照常鏡像');
+    // 舊鍵就是鏡像時，不多留一份
+    await s.replace(null, { confirmed: true });
+    assert.equal(quarantinedLegacy(a).length, 1);
+  }
+  assert.deepEqual(seen, []);
+}));
+
+test('確認重新開始的寫入途中別的樓層又寫了：不蓋掉', () => muted(async () => {
+  const a = memoryAdapter(), l = legacyOf(createDefault(15, 'P'));
+  await flag16(a, l);
+  directWrite(l, 9000);
+  const update = a.update.bind(a); let kept;
+  a.update = async (...x) => { const r = await update(...x); kept ??= directWrite(l, 9500); return r; };
+  assert.equal((await quiet(a, { legacy: l }).replace(null, { confirmed: true })).ok, true);
+  assert.equal(l.getItem(LEGACY_KEY), kept);
+}));
+
+test('關掉鏡像時，重新開始不動舊鍵、也不多存隔離副本', async () => {
+  const a = mapOf(createDefault(16, 'P')), l = legacyOf(createDefault(15, 'Q')), kept = l.getItem(LEGACY_KEY);
+  assert.equal((await quiet(a, { legacy: l, mirror: false }).replace(null, { confirmed: true })).ok, true);
+  assert.equal(l.getItem(LEGACY_KEY), kept);
+  assert.deepEqual(quarantinedLegacy(a), []);
+});
+
+test('舊鍵停在模組很久以前寫的任何一版，都認得出來，下一次寫入就對齊', () => muted(async (seen) => {
+  // 兩個分頁交錯時，舊鍵可能停在較早的一版，或只有其中一邊的寫入順序；不能靠另外記的清單辨認
+  const a = memoryAdapter(), l = legacyOf(createDefault(15, 'P')), history = [];
+  for (let v = 0; v < 12; v++) { await flag16(a, l, v); history.push(a.map.get(SLOT)); }
+  for (const old of history) {
+    for (const k of [...l.m.keys()]) l.m.delete(k); // localStorage 裡沒有任何其他紀錄
+    l.setItem(LEGACY_KEY, old);
+    await flag16(a, l, 'x');
+    assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
+  }
+  assert.deepEqual(seen, []);
+  assert.deepEqual([...l.m.keys()], [LEGACY_KEY], '不另外佔用 localStorage 的鍵');
+}));
+
+test('別的樓層改過任何一個值就認得出來，即使保留了模組寫的 save_meta', () => muted(async () => {
+  for (const change of [(d) => { d.player.col = 1; }, (d) => { d.saved_at_iso = '2030-01-01T00:00:00.000Z'; }, (d) => { d.floor015_world = {}; }, (d) => { d.world_flags.flag_f015_x = true; }, (d) => { d.save_meta.rev = 99; }]) {
+    const a = memoryAdapter(), l = legacyOf(null);
+    await flag16(a, l);
+    const d = JSON.parse(l.getItem(LEGACY_KEY)); change(d);
+    const kept = JSON.stringify(d); l.setItem(LEGACY_KEY, kept);
+    assert.equal((await flag16(a, l, 2)).ok, true);
+    assert.equal(l.getItem(LEGACY_KEY), kept, String(change));
+  }
+}));
+
+test('第一次匯入或升級時舊鍵寫不進去、或當時關著鏡像：之後恢復照常鏡像', () => muted(async (seen) => {
+  const full = (l) => { const set = l.setItem; l.setItem = () => { throw new Error('quota'); }; return () => { l.setItem = set; }; };
+  for (const raw of [null, JSON.stringify(createDefault(15, 'OLD'))]) { // null：第一次匯入；字串：升級前的主檔，沒有摘要
+    const a = memoryAdapter(new Map(raw ? [[SLOT, raw]] : [])), l = legacyOf(createDefault(15, 'P'));
+    if (raw) l.setItem(LEGACY_KEY, raw);
+    const restore = full(l);
+    for (const v of [1, 2]) assert.equal((await flag16(a, l, v)).ok, true);
+    restore();
+    await flag16(a, l, 3);
+    assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
+  }
+  const a = memoryAdapter(), l = legacyOf(createDefault(15, 'P'));
+  await flag16(a, l, 1, { mirror: false });
+  await flag16(a, l, 2);
+  assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
+  assert.deepEqual(seen, []);
+}));
+
+test('主檔壞掉時確認重新開始：舊鍵裡最後一份好的進度也存進隔離區', async () => {
+  const a = memoryAdapter(), l = legacyOf(null);
+  await flag16(a, l);
+  const good = l.getItem(LEGACY_KEY);
+  a.map.set(SLOT, '{broken');
+  assert.equal((await quiet(a, { legacy: l }).replace(null, { confirmed: true })).ok, true);
+  assert.deepEqual(quarantinedLegacy(a), [good]);
+  assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
+});
+
+test('重新開始後舊鍵寫不進去：原文已在隔離區，恢復後照常鏡像', () => muted(async (seen) => {
+  const a = memoryAdapter(), l = legacyOf(createDefault(15, 'P'));
+  await flag16(a, l);
+  const kept = directWrite(l, 9000), set = l.setItem;
+  l.setItem = () => { throw new Error('quota'); };
+  assert.equal((await quiet(a, { legacy: l }).replace(null, { confirmed: true })).ok, true);
+  l.setItem = set;
+  await flag16(a, l, 2);
+  assert.deepEqual(quarantinedLegacy(a), [kept]);
+  assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
+  assert.deepEqual(seen, []);
+}));
+
+test('讀寫後的主檔內容和自己的摘要一致，摘要格式不對算壞掉', async () => {
+  const a = memoryAdapter(), s = quiet(a);
+  await s.patch((w) => { w.setWorld({ b: 1, 10: 'x', 2: 'y', 名稱: '測試\u2028', n: -0, f: 0.1 }); });
+  const l = legacyOf(null); l.setItem(LEGACY_KEY, a.map.get(SLOT));
+  await quiet(a, { legacy: l }).patch((w) => w.setFlag('flag_f024_x', true));
+  assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
+  for (const bad of [{ digest: 5 }, { legacy_digest: 5 }, { save_id: 5 }]) {
+    const d = createDefault(24, 'P'); Object.assign(d.save_meta, bad);
+    assert.equal(inspect(JSON.stringify(d)).status, 'unusable');
+  }
+});
+
+test('搬過舊進度再全部重新開始：摘要包含搬移紀錄，之後照常鏡像', () => muted(async (seen) => {
+  const a = memoryAdapter(), l = legacyOf(createDefault(15, 'P'));
+  const s = quiet(a, { legacy: l });
+  assert.equal((await s.patch((w) => w.once('old-save', () => {}))).value, 'ran');
+  assert.equal((await s.replace(null, { confirmed: true })).ok, true);
+  assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
+  // 另一個分頁剛載入、主檔又往前走：舊鍵仍認得出是模組寫的
+  const old = l.getItem(LEGACY_KEY);
+  await flag16(a, l, 1);
+  l.setItem(LEGACY_KEY, old);
+  await flag16(a, l, 2);
+  assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
+  const meta = JSON.parse(a.map.get(SLOT)).save_meta;
+  assert.ok(meta.restarted_at && Object.values(meta.moved_old).flat().includes('old-save'));
+  assert.deepEqual(seen, []);
+}));
+
+// 進度留在舊鍵，或這份主檔的隔離區裡，才算沒有遺失
+const stillHere = (a, l, raw) => l.getItem(LEGACY_KEY) === raw || [...a.map].some(([k, v]) => k.startsWith('quarantine') && v === raw);
+const denyReads = (l, times) => { const get = l.getItem; let n = 0; l.getItem = (k) => { if (k === LEGACY_KEY && n++ < times) throw new Error('denied'); return get.call(l, k); }; return () => { l.getItem = get; }; };
+
+test('主檔壞掉、舊鍵當時讀不到或沒有用：最後一份好的進度不會被之後的寫入蓋掉', () => muted(async () => {
+  const backup = JSON.stringify(createDefault(16, 'IMPORTED'));
+  for (const next of [null, backup]) for (const how of ['one', 'all', 'mirror', 'legacy']) {
+    const a = memoryAdapter(), l = legacyOf(null);
+    await quiet(a, { legacy: l }).patch((w) => w.addCol(9000));
+    const good = l.getItem(LEGACY_KEY);
+    a.map.set(SLOT, '{broken');
+    const restore = how === 'one' ? denyReads(l, 1) : how === 'all' ? denyReads(l, Infinity) : () => {};
+    const opts = how === 'mirror' ? { legacy: l, mirror: false } : { legacy: how === 'legacy' ? null : l };
+    assert.equal((await quiet(a, opts).replace(next, { confirmed: true })).ok, true);
+    restore();
+    assert.ok(stillHere(a, l, good), `${how}：確認之後`);
+    for (const v of [1, 2]) assert.equal((await flag16(a, l, v)).ok, true);
+    assert.ok(stillHere(a, l, good), `${how}：再存檔之後`);
+    if (how === 'mirror') assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT), '已經隔離，照常鏡像');
+  }
+}));
+
+test('匯入檔帶來的處理紀錄不算數：這裡沒納入過的舊鍵進度要保留', () => muted(async () => {
+  const src = memoryAdapter(), sl = legacyOf(createDefault(15, 'P')), x = directWrite(sl, 9000);
+  await quiet(src, { legacy: sl }).replace(null, { confirmed: true }); // 來源那邊已經隔離 x
+  const file = src.map.get(SLOT);
+  assert.ok(JSON.parse(file).save_meta.legacy_digest);
+  for (const how of ['mirror', 'legacy', 'one', 'normal']) {
+    const a = memoryAdapter(), l = legacyOf(null);
+    await flag16(a, l); // 這裡的主檔沒有處理過任何舊鍵進度
+    l.setItem(LEGACY_KEY, x);
+    const restore = how === 'one' ? denyReads(l, 1) : () => {};
+    const opts = how === 'mirror' ? { legacy: l, mirror: false } : { legacy: how === 'legacy' ? null : l };
+    assert.equal((await quiet(a, opts).replace(file, { confirmed: true })).ok, true);
+    restore();
+    await flag16(a, l, 1); await flag16(a, l, 2);
+    assert.ok(stillHere(a, l, x), how);
+  }
+}));
+
+test('另一份主檔寫的鏡像也保留：裡面可能有這份主檔沒有的進度', () => muted(async (seen) => {
+  const a = memoryAdapter(), l = legacyOf(null);
+  await flag16(a, l);
+  directWrite(l, 9000);
+  await flag16(memoryAdapter(), l); // 另一份主檔讀入舊鍵的進度，再鏡像出去
+  const other = l.getItem(LEGACY_KEY);
+  assert.equal(JSON.parse(other).player.col, 9000);
+  assert.deepEqual(seen, []);
+  assert.equal((await flag16(a, l, 2)).ok, true);
+  assert.equal(l.getItem(LEGACY_KEY), other);
+  assert.equal(seen.length, 1);
+}));
+
+test('主檔正常時重新開始或匯入，就算當時沒有更新舊鍵，之後也照常鏡像', () => muted(async (seen) => {
+  for (const next of [null, JSON.stringify(createDefault(16, 'IMPORTED'))]) for (const how of ['mirror', 'legacy', 'all']) {
+    const a = memoryAdapter(), l = legacyOf(null);
+    await flag16(a, l);
+    const id = JSON.parse(a.map.get(SLOT)).save_meta.save_id;
+    const restore = how === 'all' ? denyReads(l, Infinity) : () => {};
+    await quiet(a, how === 'mirror' ? { legacy: l, mirror: false } : { legacy: how === 'legacy' ? null : l }).replace(next, { confirmed: true });
+    restore();
+    await flag16(a, l, 2);
+    assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT), how);
+    assert.equal(JSON.parse(a.map.get(SLOT)).save_meta.save_id, id);
+  }
+  // 舊鍵早就納入主檔、只是還沒更新過：重新開始之後仍記得
+  for (const old of [false, true]) {
+    const l = legacyOf(createDefault(15, 'P')), a = old ? mapOf(l.getItem(LEGACY_KEY)) : memoryAdapter(); // true：升級前的主檔
+    if (!old) await flag16(a, l, 1, { mirror: false });
+    await quiet(a, { legacy: l, mirror: false }).replace(null, { confirmed: true });
+    await flag16(a, l, 2);
+    assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT), `old=${old}`);
+  }
+  assert.deepEqual(seen, []);
+}));
+
+// 舊版模組（沒有這些檢查）會把檔案或舊鍵裡的識別碼原樣帶進主檔，所以識別碼相同不代表本機有那份進度
+const goldIn = (a, l) => [...a.map.values(), l.getItem(LEGACY_KEY)].filter((v) => { try { return JSON.parse(v).player.col === 9000; } catch { return false; } }).length;
+const setCol = (a, l, col) => quiet(a, { legacy: l }).patch((w) => w.setPlayer({ col }));
+const mirrorCopies = (a) => [...a.map.keys()].filter((k) => k.startsWith('quarantine-mirror-'));
+
+test('主檔壞掉後用舊版模組匯回較早的備份：舊鍵裡最後一份進度不會因為識別碼相同而消失', () => muted(async () => {
+  for (const next of ['patch', 'reset', 'import']) {
+    const a = memoryAdapter(), l = legacyOf(null);
+    await setCol(a, l, 5000);
+    const backup = await quiet(a, { legacy: l }).exportJSON();
+    await setCol(a, l, 9000);
+    a.map.set(SLOT, JSON.stringify({ ...JSON.parse(backup), saved_at_iso: '2026-01-01T00:00:00.000Z' })); // 舊版匯入，當時鏡像沒寫成
+    const r = next === 'patch' ? await flag16(a, l) : await quiet(a, { legacy: l }).replace(next === 'reset' ? null : backup, { confirmed: true });
+    assert.equal(r.ok, true);
+    assert.ok(goldIn(a, l), next);
+    await flag16(a, l, 2);
+    assert.ok(goldIn(a, l), `${next}：再存一次`);
+    assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT), '保全之後照常鏡像');
+  }
+}));
+
+test('兩份主檔的識別碼相同（舊版模組從舊鍵複製）：另一份寫進舊鍵的進度先存進隔離區才換掉', () => muted(async () => {
+  for (const same of [true, false]) for (const next of ['patch', 'reset']) {
+    const a = memoryAdapter(), l = legacyOf(null);
+    await setCol(a, l, 5000);
+    const doc = JSON.parse(l.getItem(LEGACY_KEY));
+    if (!same) doc.save_meta.migrated_from = `localStorage:${LEGACY_KEY}`;
+    await setCol(mapOf(same ? l.getItem(LEGACY_KEY) : JSON.stringify(doc)), l, 9000); // 另一份主檔寫完就不見了
+    assert.equal(goldIn(a, l), 1);
+    if (next === 'patch') { await setCol(a, l, 5100); await setCol(a, l, 5200); } else await quiet(a, { legacy: l }).replace(null, { confirmed: true });
+    assert.ok(goldIn(a, l), `same=${same} ${next}`);
+  }
+}));
+
+test('換掉落後的鏡像前先存一份：存不進去就保留舊鍵，主檔照常寫入、不降級', () => muted(async () => {
+  const a = memoryAdapter(), l = legacyOf(null);
+  await setCol(a, l, 9000);
+  const old = l.getItem(LEGACY_KEY);
+  await quiet(a, { legacy: null }).patch((w) => w.setPlayer({ col: 1 }));
+  const full = { ...a, update: (fn, key) => (key?.startsWith('quarantine-mirror-') ? Promise.reject(new Error('full')) : a.update(fn, key)) };
+  const s = quiet(full, { legacy: l });
+  const r = await s.patch((w) => w.addCol(1));
+  assert.equal(r.ok && r.persistent, true);
+  assert.equal((await s.storageStatus()).persistent, true);
+  assert.equal(l.getItem(LEGACY_KEY), old);
+  // 存進隔離區的途中別的樓層又寫了：保留最新的
+  const slow = { ...a, async update(fn, key) { const out = await a.update(fn, key); if (key?.startsWith('quarantine-mirror-')) directWrite(l, 7777); return out; } };
+  assert.equal((await flag16(slow, l, 2)).ok, true);
+  assert.equal(JSON.parse(l.getItem(LEGACY_KEY)).player.col, 7777);
+}));
+
+test('舊鍵一直寫不進去時，同一份落後的鏡像只留一份隔離副本；平常寫入不留', () => muted(async () => {
+  const a = memoryAdapter(), l = legacyOf(null);
+  for (let i = 0; i < 5; i++) await flag16(a, l, i);
+  assert.deepEqual([...a.map.keys()], [SLOT]);
+  const set = l.setItem;
+  l.setItem = () => { throw new Error('quota'); };
+  for (let i = 0; i < 6; i++) assert.equal((await flag16(a, l, i)).ok, true);
+  assert.equal(mirrorCopies(a).length, 1);
+  l.setItem = set;
+  await flag16(a, l, 9);
+  assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
+  assert.equal(mirrorCopies(a).length, 1);
+}));
+
+test('不確定關掉後還在的後端（分頁、記憶體、自訂）不換掉舊鍵裡沒處理過的進度：分頁都關掉後仍找得回', () => muted(async () => {
+  for (const kind of ['session', 'frame', 'memory', 'custom']) for (const next of ['patch', 'reset', 'import']) {
+    const l = legacyOf(null);
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+    const tab = (from) => {
+      if (kind === 'memory') return tempAdapter(new Map(from?.map));
+      if (kind === 'custom') { const t = tempAdapter(new Map(from?.map)); return { map: t.map, read: t.read, update: t.update }; }
+      const ls = fakeLocalStorage(Object.fromEntries(from?.ls.m ?? []));
+      // frame：子頁用主頁載入的模組時，同一份 sessionStorage 在兩個視窗是不同的物件
+      Object.defineProperty(globalThis, 'sessionStorage', { value: kind === 'frame' ? { ...ls } : ls, configurable: true });
+      return Object.assign(localStorageAdapter(ls), { ls });
+    };
+    try {
+      const a = tab(); await setCol(a, l, 5000);
+      const backup = await quiet(a, { legacy: l }).exportJSON();
+      const b = tab(a); // window.open：新分頁的主檔和舊分頁逐字相同
+      assert.ok(await a.read()); assert.equal(await b.read(), await a.read());
+      await setCol(b, l, 9000);
+      assert.equal(oldCol(l), 9000, '自己寫的照常鏡像');
+      const s = quiet(a, { legacy: l });
+      const r = next === 'patch' ? await flag16(a, l) : await s.replace(next === 'reset' ? null : backup, { confirmed: true });
+      assert.equal(r.ok, true);
+      await flag16(a, l, 2);
+      assert.equal(oldCol(l), 9000, `${kind} ${next}：兩頁都關掉，只剩舊鍵`);
+      const c = tab(); await quiet(c, { legacy: l }).load(); await setCol(c, l, 9100);
+      assert.equal(oldCol(l), 9100, '從舊鍵接手後照常更新');
+    } finally { if (before) Object.defineProperty(globalThis, 'sessionStorage', before); else delete globalThis.sessionStorage; }
+  }
+}));
+
+// 兩層真正的存檔函式，走預設的 IndexedDB 和全域 localStorage；第 74 層一進場就存檔，第 15 層也用本模組。
+// 最後放回一份第 15 層改用本模組前直接寫的舊鍵：兩層再存檔都不能蓋掉它
+test('第 74 層和第 15 層輪流存檔：兩層的進度都在共用存檔，改用前留在舊鍵的進度不被蓋掉', () => muted(async () => {
+  const idb = fakeIDB(), ls = fakeLocalStorage(), kept = {};
+  const globals = { indexedDB: idb.indexedDB, localStorage: ls, sessionStorage: fakeLocalStorage(), BroadcastChannel: undefined };
+  for (const [k, value] of Object.entries(globals)) {
+    kept[k] = Object.getOwnPropertyDescriptor(globalThis, k);
+    Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  }
+  try {
+    const { createProgress } = await import('../../../demos/floor-074/world/src/progress.mjs');
+    const { openProgress } = await import('../../../demos/floor-015/progress.js');
+    const { loadPersistedState, persistState } = await import('../../../demos/floor-015/world-data.js');
+    const main = () => JSON.parse(idb.stored());
+    const enter74 = async () => {
+      const rev = JSON.parse(idb.stored() ?? 'null')?.save_meta?.rev ?? 0;
+      const p = await createProgress();
+      try {
+        assert.equal(p.writable, true);
+        assert.equal((await p.idle())?.ok, true);
+        assert.equal(main().save_meta.rev, rev + 1);
+        assert.equal(main().progression.current_floor, 74);
+      } finally { p.dispose(); }
+    };
+    const save15 = async (col, chest) => {
+      const st = loadPersistedState();
+      const result = await persistState({ ...st, col, lv: 33, hasCoat: true,
+        openedChests: { ...st.openedChests, [chest]: true } });
+      assert.equal(result.ok, true);
+      assert.equal(main().progression.current_floor, 15);
+    };
+    const has15 = (col, ...chests) => {
+      const d = main();
+      const expected = Object.fromEntries(chests.map(k => [k, true]));
+      assert.deepEqual([d.player.col, d.player.level, d.floor015_world.hasCoat,
+        d.floor015_world.openedChests], [col, 33, true, expected]);
+      const st = loadPersistedState();
+      assert.deepEqual([st.col, st.lv, st.hasCoat, st.openedChests], [col, 33, true, expected]);
+    };
+    await enter74();
+    assert.equal(oldCol(ls), 0, '第 74 層進場就鏡像');
+    assert.equal((await openProgress()).status, 'ok');
+    await save15(9000, 'a');
+    has15(9000, 'a');
+    assert.equal(oldCol(ls), 9000, '第 15 層存檔也會鏡像');
+    await enter74();
+    has15(9000, 'a');
+
+    const raw = directWrite(ls, 7777);
+    await enter74();
+    assert.equal(ls.getItem(LEGACY_KEY), raw, '第 74 層存檔：舊鍵一個字都沒變');
+    has15(9000, 'a');
+    await save15(9500, 'b');
+    assert.equal(ls.getItem(LEGACY_KEY), raw, '第 15 層存檔：舊鍵一個字都沒變');
+    has15(9500, 'a', 'b');
+    await enter74();
+    assert.equal(ls.getItem(LEGACY_KEY), raw);
+    has15(9500, 'a', 'b');
+  } finally {
+    for (const [k, d] of Object.entries(kept)) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k];
+  }
+}));
+
+test('只有 IndexedDB 和本視窗的 localStorage 標成關掉後還在', () => {
+  assert.equal(idbAdapter({ indexedDB: null }).durable, true);
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'), ls = fakeLocalStorage();
+  Object.defineProperty(globalThis, 'localStorage', { value: ls, configurable: true });
+  try {
+    assert.equal(localStorageAdapter().durable, true);
+    assert.equal(localStorageAdapter({ ...ls }).durable, false);
+  } finally { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globalThis.localStorage; }
+  assert.notEqual(tempAdapter().durable, true);
+});
+
+test('每份主檔有自己的識別碼：不沿用舊鍵或匯入檔的', async () => {
+  const id = (raw) => JSON.parse(raw).save_meta.save_id, ids = [];
+  const l = legacyOf(null), a = memoryAdapter();
+  await flag16(a, l); ids.push(id(a.map.get(SLOT)));
+  const b = memoryAdapter(); await quiet(b, { legacy: l }).load(); ids.push(id(b.map.get(SLOT)));
+  const c = memoryAdapter(); await quiet(c).replace(a.map.get(SLOT), { confirmed: true }); ids.push(id(c.map.get(SLOT)));
+  const d = memoryAdapter(); await quiet(d).replace(null, { confirmed: true }); ids.push(id(d.map.get(SLOT)));
+  for (const x of ids) assert.match(x, /^[0-9a-f]{16}$/);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+// ---------- 玩家名稱讀不到 ----------
+// getItem('sao_player_id') 在 fault.on 時丟例外，其他鍵照常
+const nameStore = (init = { sao_player_id: 'KIRITO' }) => {
+  const real = fakeLocalStorage(init), fault = { on: false };
+  return { fault, ls: { getItem(k) { if (fault.on && k === 'sao_player_id') throw new Error('denied'); return real.getItem(k); }, setItem: (k, v) => real.setItem(k, v) } };
+};
+const nameOf = (adapter) => { const d = stored(adapter); return [d.player.handle, d.save_meta.placeholder_handle]; };
+
+test('建立新存檔時讀不到玩家名稱：先用預設並記下來，讀得到後補上', async () => {
+  const { ls, fault } = nameStore();
+  const { adapter, s } = session(80, { legacy: ls });
+  fault.on = true;
+  assert.equal((await s.patch((w) => w.addCol(5))).ok, true, '名字讀不到不擋存檔');
+  assert.deepEqual(nameOf(adapter), ['PLAYER', true]);
+  upstreamValid(stored(adapter));
+  await s.patch((w) => w.addCol(5));
+  assert.deepEqual(nameOf(adapter), ['PLAYER', true], '還是讀不到就繼續等');
+  fault.on = false;
+  let seen;
+  const r = await s.patch((w) => { seen = w.get().player.handle; w.addCol(5); });
+  assert.equal(seen, 'KIRITO', '回呼裡就看得到補上的名字');
+  assert.equal(r.doc.player.col, 15);
+  assert.deepEqual(nameOf(adapter), ['KIRITO', undefined]);
+});
+
+test('全部重新開始時讀不到玩家名稱：沿用主檔的名字', async () => {
+  const { ls, fault } = nameStore();
+  const { adapter, s } = session(80, { legacy: ls });
+  await s.patch((w) => w.addCol(5));
+  fault.on = true;
+  assert.equal((await s.replace(null, { confirmed: true })).ok, true);
+  assert.deepEqual(nameOf(adapter), ['KIRITO', undefined]);
+  assert.equal(stored(adapter).player.col, 0);
+});
+
+test('全部重新開始時讀不到玩家名稱：主檔的名字也是暫時的、或主檔壞掉，就繼續等', async () => {
+  for (const broken of [false, true]) {
+    const { ls, fault } = nameStore();
+    const { adapter, s } = session(80, { legacy: ls, ...(broken ? { raw: '{壞' } : {}) });
+    fault.on = true;
+    if (!broken) await s.patch((w) => w.addCol(5));
+    assert.equal((await s.replace(null, { confirmed: true })).ok, true);
+    assert.deepEqual(nameOf(adapter), ['PLAYER', true]);
+    fault.on = false;
+    await s.patch((w) => w.addCol(1));
+    assert.deepEqual(nameOf(adapter), ['KIRITO', undefined]);
+  }
+});
+
+test('主檔是空的、舊鍵有名字時重新開始：讀不到玩家名稱就沿用舊鍵的', async () => {
+  const old = JSON.parse(FIXTURE); old.player.handle = 'ASUNA';
+  const { ls, fault } = nameStore({ sao_player_id: 'KIRITO', [LEGACY_KEY]: JSON.stringify(old) });
+  const { adapter, s } = session(80, { legacy: ls });
+  fault.on = true;
+  assert.equal((await s.replace(null, { confirmed: true })).ok, true);
+  assert.deepEqual(nameOf(adapter), ['ASUNA', undefined]);
+});
+
+test('已經確認的名字不會被改掉；沒有設定名字時不留記號', async () => {
+  const { ls } = nameStore();
+  const a = session(80, { legacy: ls });
+  await a.s.patch((w) => w.addCol(1));
+  ls.setItem('sao_player_id', 'OTHER');
+  await a.s.patch((w) => w.addCol(1));
+  assert.deepEqual(nameOf(a.adapter), ['KIRITO', undefined], '名字是玩家的資料，不跟著別的鍵變');
+  const b = session(80, { legacy: nameStore({}).ls });
+  await b.s.patch((w) => w.addCol(1));
+  assert.deepEqual(nameOf(b.adapter), ['PLAYER', undefined]);
+  // 樓層自己寫了名字，就不再補
+  const c = nameStore(), d = session(80, { legacy: c.ls });
+  c.fault.on = true;
+  await d.s.patch((w) => w.setPlayer({ handle: 'SINON' }));
+  c.fault.on = false;
+  await d.s.patch((w) => w.addCol(1));
+  assert.deepEqual(nameOf(d.adapter), ['SINON', undefined]);
+});
+
+test('placeholder_handle 不是布林的存檔不能用', () => {
+  const d = createDefault(30, 'KIRITO');
+  for (const ok of [true, false]) assert.deepEqual(validate({ ...d, save_meta: { ...d.save_meta, placeholder_handle: ok } }), []);
+  for (const bad of ['false', 1, null]) assert.match(validate({ ...d, save_meta: { ...d.save_meta, placeholder_handle: bad } }).join(), /placeholder_handle/);
+});
+
+test('暫存遊玩匯出的存檔匯入後，名字會補上', async () => {
+  const blocked = { getItem() { throw new Error('denied'); }, setItem() {} };
+  const t = session(80, { legacy: blocked }).s;
+  await t.load();
+  assert.equal((await t.startTemp()).ok, true);
+  await t.patch((w) => w.addCol(9));
+  const text = await t.exportJSON();
+  assert.equal(JSON.parse(text).save_meta.placeholder_handle, true);
+  const { adapter, s } = session(80, { legacy: nameStore().ls });
+  assert.equal((await s.replace(text, { confirmed: true })).ok, true);
+  await s.patch((w) => w.addCol(1));
+  assert.deepEqual(nameOf(adapter), ['KIRITO', undefined]);
+  assert.equal(stored(adapter).player.col, 10);
 });

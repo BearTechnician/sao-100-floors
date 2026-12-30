@@ -29,6 +29,16 @@ DASH = dict(kirito=5,asuna=6)
 DRILL = (109.5,-37)
 
 
+# Passers-by who walk into the picture during a skill are drawn too and are no part of it: they wait far away.
+ALONE = """() => {
+  const {crowd, people} = test24.townLife, away = w => Object.assign(w,{x:test24.player.x+900,y:-test24.player.z});
+  crowd.update = () => {};
+  crowd.recycle = () => false;
+  crowd.members.forEach(away);
+  people.forEach(p => { p.walker.update = () => {}; away(p.walker); });
+}"""
+
+
 def leaps(page, hero):
     """How far Q goes: free, up to a target, up to a wall and up to the water."""
     go = """([x,z,dx,dz]) => { test24.teleport(x,z); test24.face(0); lean(0,0); ready(); test24.teleport(x,z); tick(2); lean(dx,dz); send('dash'); tick(); lean(0,0); return follow(); }"""
@@ -68,7 +78,8 @@ def chains(page, hero):
             assert row["count"] > row["before"] or move == 0 and row["count"] >= row["before"], what
             assert row["last"] == row["next"], what
             worst = max(worst,row["worst"])
-            assert row["focus"] == (1 if skill == "burst" else 0), what
+            # The camera comes close only for the first burst: at the dummies each hero has one cut-in.
+            assert row["focus"] == (1 if skill == "burst" and move == 0 else 0), what
     print(f"  {hero}: fastest step of a joint {worst[0]:.1f} degrees, {worst[1]}",flush=True)
     assert worst[0] <= 80, f"{hero} jumps {worst}"
     print(f"  {hero}: 12 ways from the loop into a skill and back, at most {worst[0]:.0f} degrees a step ({worst[1]})",flush=True)
@@ -93,9 +104,9 @@ def cancels(page, hero):
           tick(60);
           return {steps:steps.length,mode};
         }""",skill)
-        # A burst counts its cut-in too. Since the hit-stop floors (feel.js) a critical blow holds 6 steps, 10 in the cut-in,
+        # The cut-in has been shown before, so the burst starts at once. Since the hit-stop floors (feel.js) a critical blow holds 6 steps, 10 in a burst,
         # instead of 3 (5): up to six crits in a seven-blow burst add 30 steps, so the end depends on the dice.
-        want = dict(dash=(24,36),skill=(12,42),burst=(95,270))[skill]
+        want = dict(dash=(24,36),skill=(12,42),burst=(35,200))[skill]
         assert row["mode"] == "dodge" and want[0] <= row["steps"] <= want[1], f"{hero} {skill} and a dodge: {row}"
 
 
@@ -146,6 +157,7 @@ def first(session):
             page.wait_for_function("id => test24.fight.probe().id === id",arg=hero,timeout=60000)
             page.evaluate(STEPS)
             page.evaluate(KIT)
+            page.evaluate(ALONE)
             skills = page.evaluate("async hero => (window.all = (await import('./combat-data.js')).heroes[hero].skills).map(s => s.id)",hero)
             page.evaluate("([x,z]) => { put(x,z); tick(30,() => {},true); }",spot(1.8,pi))
             rows = []

@@ -1,25 +1,13 @@
 import * as T from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
-import { lightPeople } from './people-light.js';
-import { lodFile } from './npcs.js';
+import { lightTownsfolk } from './people-light.js';
+import { joined } from './joined.js';
+import { lighten, lodFile } from './npcs.js';
+import { later } from './files.js';
 import { folk, needed, shaded, shown } from './folk-places.js';
 
-// What a person carries has its own mesh in the file. Here it joins the body, which saves a draw and a shadow draw.
-export function joined(model) {
-  const meshes = [];
-  model.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
-  const body = meshes.find(m => m.name === 'Body');
-  if (meshes.length > 1) {
-    body.geometry = mergeGeometries([body,...meshes.filter(m => m !== body)].map(m => m.geometry));
-    if (!body.geometry) throw Error('手持物無法併入人物');
-    for (const m of meshes) if (m !== body) m.removeFromParent();
-  }
-  return body;
-}
-
-// Townspeople who stand at their trade, breathe, glance and blink.
-export function createFolk(scene, quality = () => 'laptop') {
+// Townspeople who stand at their trade, breathe, glance and blink. `seen(x, y, z)`: someone out of the picture is not drawn.
+export function createFolk(scene, quality = () => 'laptop', seen = () => true) {
   const people = folk.map(({file,center:[x,y],yaw,always},i) => ({file,yaw,always,at:new T.Vector3(x,.8,-y),start:i*1.7,blink:2+i}));
   let time = 0, loading = false;
 
@@ -36,7 +24,8 @@ export function createFolk(scene, quality = () => 'laptop') {
       p.mixer.clipAction(clip).play();
       p.mixer.setTime(p.start);
       p.model = model;
-      lightPeople(model);
+      lightTownsfolk(model);
+      lighten(p.body,lodFile(p.file,quality()));
       scene.add(model);
     } finally {
       loading = false;
@@ -48,9 +37,9 @@ export function createFolk(scene, quality = () => 'laptop') {
     for (const p of people) {
       const distance = p.at.distanceTo(player);
       // One file at a time, so that a group does not arrive in a single frame.
-      if (!p.asked && !loading && needed(distance)) load(p);
+      if (!p.asked && !loading && needed(distance)) load(p).catch(error => { console.warn('居民載入失敗 '+p.file,error); later(() => { p.asked = false; }); });
       if (!p.model) continue;
-      p.model.visible = shown(distance,hours,p.always);
+      p.model.visible = shown(distance,hours,p.always) && seen(p.at.x,p.at.y,p.at.z);
       if (!p.model.visible) continue;
       p.body.castShadow = shaded(distance);
       p.mixer.update(dt);

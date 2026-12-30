@@ -14,8 +14,8 @@
 - WASD 移動、拖曳滑鼠轉向、Shift 疾跑、Space 跳躍、左鍵劍技、E 互動。
 - 空中可連續衝刺，每段耗耐力、須等上一段結束。
 - 白天去雪原巢穴採水晶錠，夜裡白龍會醒來——採集或戰鬥自己選。
-- **守層 Boss**：東峽谷迷宮塔門向東門守衛妮雅辦理出征登記（克拉帝爾事件後總部新規），再進熔爐競技場挑戰「裂谷鑄鐵君主・巴爾幹」——原著未描寫的原創 Boss，概念先驅 @roblox01011 初稿（Issue #42），7 條血分段、三階段、過熱狂暴→熱浪排氣（站鐵砧安全圈）→核心暴露傷害加倍。
-- Boss 戰操作：**C 閃避**（無敵幀）、**V 按住格擋**（剛按下瞬間=彈反，君主失衡）、看地面紅色預警（前搖 ≥0.7 秒）、Switch 提示出現時全力輸出。場內機關都能用：拉**風箱**冷卻爐心（狂暴時逼提前排氣、暴露時延長弱點）、劍斬牆邊絞盤放**吊鉤重物**砸君主、開**熔爐閥門**噴火柱（自己別站進去）、擊碎**鑄錠堆**補給。勝利有 CONGRATULATIONS＋LA「鑄鐵君主之錘」＋討伐紀錄（localStorage），回塔門銷名後總部公告、商隊夜路恢復。
+- **守層 Boss**：東峽谷迷宮塔門向東門守衛妮雅辦理出征登記（克拉帝爾事件後總部新規），再進熔爐競技場挑戰「裂谷鑄鐵君主・巴爾幹」——原著未描寫的原創 Boss，概念先驅 @roblox01011 初稿（Issue #42），7 條血分段、三階段、過熱狂暴→熱浪排氣（站鐵砧安全圈）→核心暴露傷害加倍；第三階段新增全場熔雨（落點圈預警、鐵砧藍圈安全）。進場有運鏡介紹（任意鍵/點擊可跳過，重打縮短），破條掉甲片、裂紋熔光累積，擊殺慢動作結算、死亡專屬結算畫面。
+- Boss 戰操作：**C 閃避**（無敵幀）、**V 按住格擋**（剛按下瞬間=彈反，君主失衡）、看地面紅色預警（前搖 ≥0.7 秒）、Switch 提示出現時全力輸出。場內機關都能用：拉**風箱**冷卻爐心（狂暴時逼提前排氣、暴露時延長弱點）、劍斬牆邊絞盤放**吊鉤重物**砸君主、開**熔爐閥門**噴火柱（自己別站進去）、擊碎**鑄錠堆**補給、擊碎**熔渣柱**壓低爐心熱量、北側**鍛爐餘燼**汲取後劍技傷害 +25%（機關就緒綠光/冷卻灰化提示）。勝利有 CONGRATULATIONS＋LA「鑄鐵君主之錘」＋討伐紀錄（localStorage），回塔門銷名後總部公告、商隊夜路恢復。
 - 手機：左下搖桿移動，右下按鈕操作，拖曳畫面轉視角。
 
 網址參數小開關：`?nolinkstart` 跳過登入過場、`?novfx` 關閉點擊特效、`?lighting=legacy` 退回原渲染畫面。
@@ -78,7 +78,8 @@ js/utils/         純函數工具
 | `input.js` | 輸入：鍵盤、滑鼠、手機觸控、二段跳與空中衝刺 | 161 |
 | `daynight.js` | 晝夜：天色與夜間氛圍 | 82 |
 | `loop.js` | 主迴圈：每幀更新、戰鬥、相機、hitstop、驗收掛鉤 window.__game | 390 |
-| `boss.js` | 守層 Boss 戰：熔爐競技場、三階段狀態機、預警、閃避/格擋/彈反、機關、結算 | 1528 |
+| `boss.js` | 守層 Boss 戰：熔爐競技場、三階段狀態機、預警、閃避/格擋/彈反、機關、結算 | 1700+ |
+| `boss-polish.js` | Boss 演出打磨：進場/擊殺運鏡、死亡結算、裝甲破損、階段氣場、看台觀眾、熔雨池 | 560+ |
 
 ### js/characters/ — 人物（建模/NPC/怪物/動畫）
 
@@ -224,3 +225,33 @@ BGM 與 NPC 作息跟著同一時鐘走；跨層導航時刻由 sessionStorage �
   `__game.night()` 同步天空時刻，不再被 sky RAF 覆寫。
 - 驗證：`node tests-review2.mjs`（第二包探針）、`node tests-expansion.mjs`、
   `node tests-buildings.mjs`、全檔 `node --check`。真機手感/幀率未確認。
+
+## 精緻化共用資產（2026-12-27，Jimmy 核准）
+
+`js/world/beautify-055.js` 以相對路徑引用公開庫共用資產（**不複製 GLB 進本層**），
+程序 fallback 先行、GLB 非同步升級取代；同款 InstancedMesh 合批、樹木 LOD1 遠景
+切換、距離隱藏、小道具不投陰影；無新增 PointLight。`?nobeautify` 可整組關閉對照。
+
+引用清單與署名（授權義務，勿刪）：
+
+- **winter-christmas-pack**（`../../shared/winter-christmas-pack/props/`）：幼松
+  `f090_alpine_pine_young`（+LOD1）、寬冠雪松 `f090_alpine_pine_wide`（+LOD1）、
+  花環燈柱 `f090_garland_pillar`、石火盆 `f090_brazier_stone`、雪堆
+  `f090_snowbank_a/b`、市集攤 `f090_stall_red/warm/green`。
+  作者 **Km**（第 90 層層主），**CC BY-SA 4.0**；AI 協作標註：基礎網格經
+  Tripo Studio（H3.5）AI 輔助生成，人工朝向審校、Blender 5.3 UV 焊接/減面、
+  LOD1 與 WebP 貼圖封裝。本層改作（佈置/合批/LOD 切換）以相同方式分享。
+- **floor-001 環境套組**（`../floor-001/models/env/`，經 `env-model-loader.js`
+  引用）：`env_fountain.glb` 廣場噴泉。**CC BY-SA 4.0**，原作者見 floor-001
+  assets README；AI 生成資產標註同上游。
+- **castle_stone PBR 貼圖**（`../floor-001/textures/pbr/`）：Poly Haven
+  `castle_brick_01` diff/normal/rough，**CC0**（見該目錄 `CREDITS_CC0.json`），
+  套用於城牆石材（MAT.stone/stoneTile），載入失敗保留程序石紋。
+- **shared/models**（`../../shared/models/`）：`npcs/npc_town_gate_guard.glb`
+  城門衛兵 ×2 守總部台階。**CC BY-SA 4.0**，署名見 shared/models manifest。
+  血盟盾衛 `npc_kob_shield_guard` 單件約 144k 三角面過重，本輪跳過（面數控制），
+  既有 NPC 改套 anime-pilot 方法的 toon 邊緣光（rim fresnel shader 注入，
+  方法參考 andrewtdiz/anime-pilot，MIT；未使用其角色造型/參考圖）。
+- 紅旗風吹 shader、噴泉水面/水幕 shader 為本層自寫（MIT，隨本層程式）。
+- NVIDIA SimReady 小道具：寫實工業風與本層不搭且需逐件減面烘焙管線，
+  本輪評估後跳過，不硬塞。

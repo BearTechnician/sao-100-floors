@@ -8,7 +8,7 @@ COST = """async () => {
     if (o.isMesh && o.material?.name === 'Furrowed bark') {
       let top = o;
       while (top.parent && top.parent !== review24.scene) top = top.parent;
-      if (Math.hypot(top.position.x-400,top.position.z+698) < 1) hidden.push(top);
+      if (Math.hypot(top.position.x-400,top.position.z+698) < 1 && !hidden.includes(top)) hidden.push(top);  // its bark has a far form too
     }
   });
   const frame = () => new Promise(done => {
@@ -28,7 +28,7 @@ VIEWS = [(403.8, 689, -1.75), (400, 715, 1.57), (391.8, 695.6, -.6), (400, 706.5
 
 
 def place(page, x, y, level=.8):
-    page.evaluate(f"test24.player.set({x},{level},{-y})")
+    page.evaluate(f"test24.teleport({x},{-y},{level})")
 
 
 def count(page):
@@ -121,7 +121,7 @@ def run(opened):
         place(page, 391.6, 695.4)
         page.wait_for_function("document.querySelector('#inspect').textContent.includes('使用路石')", timeout=10000)
     # The quality is fixed, so a slow machine cannot change it while it is measured.
-    for level, most in (("laptop", 150000), ("phone", 50000)):
+    for level, most in (("laptop", 60000), ("phone", 20000)):
         with opened() as page:
             page.goto(page.url + "?quality=" + level)
             page.wait_for_function("window.test24", timeout=120000)

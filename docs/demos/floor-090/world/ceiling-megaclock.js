@@ -13,7 +13,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { getSmartGltfLoader } from '../../floor-001/glb-rig-loader.js';
+import { loadGlb, loadTexture } from '../engine/files.js';
 import { FLOOR_META, METRICS } from '../config/world-data.js';
 import { getTerrainHeight } from '../engine/terrain-collision.js';
 
@@ -65,9 +65,8 @@ function computeTiltedGearVerticalRise(radius, tubeH, tiltX, tiltZ) {
 }
 
 function createSharedAstrolabeMaterials() {
-  const texLoader = new THREE.TextureLoader();
   const load2k = (rel, isColor, repeatX = 1, repeatY = 1) => {
-    const t = texLoader.load(new URL(rel, MEGACLOCK_TEX_BASE).href);
+    const t = loadTexture(new URL(rel, MEGACLOCK_TEX_BASE).href);
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
     t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -137,7 +136,39 @@ function createSharedAstrolabeMaterials() {
   return { astrolabeRimMat, vaultStarchartMat, templeReliefMat, darkForgedMat, coldSilverCableMat };
 }
 
+function bakeKhrTextureTransformToFloatUv(rootObj) {
+  const baked = new Set();
+  rootObj.traverse((n) => {
+    if (!n.isMesh || !n.geometry) return;
+    const geo = n.geometry;
+    if (baked.has(geo)) return;
+    const uvAttr = geo.attributes.uv;
+    if (!uvAttr) return;
+    const mat = Array.isArray(n.material) ? n.material[0] : n.material;
+    const refTex = mat && (mat.map || mat.normalMap || mat.emissiveMap || mat.roughnessMap || mat.metalnessMap);
+    if (!refTex) return;
+    const rx = refTex.repeat.x, ry = refTex.repeat.y;
+    const ox = refTex.offset.x, oy = refTex.offset.y;
+    const rot = refTex.rotation || 0;
+    const isQuantInt = !uvAttr.normalized && !(uvAttr.array instanceof Float32Array);
+    if (!isQuantInt && Math.abs(rx - 1) < 1e-5 && Math.abs(ry - 1) < 1e-5 && Math.abs(ox) < 1e-5 && Math.abs(oy) < 1e-5 && Math.abs(rot) < 1e-5) return;
+    baked.add(geo);
+    const cnt = uvAttr.count;
+    const out = new Float32Array(cnt * 2);
+    const cosR = Math.cos(rot), sinR = Math.sin(rot);
+    const cx = refTex.center ? refTex.center.x : 0, cy = refTex.center ? refTex.center.y : 0;
+    for (let i = 0; i < cnt; i++) {
+      const u0 = uvAttr.getX(i) - cx;
+      const v0 = uvAttr.getY(i) - cy;
+      out[i * 2] = rx * (cosR * u0 + sinR * v0) + cx + ox;
+      out[i * 2 + 1] = ry * (-sinR * u0 + cosR * v0) + cy + oy;
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(out, 2));
+  });
+}
+
 function swapToShared2kSuite(rootObj, suite) {
+  bakeKhrTextureTransformToFloatUv(rootObj);
   const toDispose = new Set();
   rootObj.traverse((n) => {
     if (!n.isMesh) return;
@@ -171,10 +202,9 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
   scene.add(root);
 
   const suite = createSharedAstrolabeMaterials();
-  const loader = getSmartGltfLoader();
   const loadMasterGlb = (filename) =>
     new Promise((resolve, reject) => {
-      loader.load(
+      loadGlb(
         new URL(filename, MEGACLOCK_GLB_BASE).href,
         (gltf) => {
           swapToShared2kSuite(gltf.scene, suite);
@@ -328,10 +358,27 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
 
   loadMasterGlb('f090_ceiling_rib_pillar.glb')
     .then((pillarMaster) => {
-      for (const pm of pillarMounts) {
-        const inst = pillarMaster.clone(true);
-        inst.scale.set(1.05, pm.shaftLen / 100.0, 1.05);
-        pm.holder.add(inst);
+      pillarMaster.updateMatrixWorld(true);
+      const parts = [];
+      pillarMaster.traverse((n) => { if (n.isMesh && n.geometry) parts.push(n); });
+      const pMats = pillarMounts.map((pm) => {
+        pm.holder.updateMatrixWorld(true);
+        const sMat = new THREE.Matrix4().makeScale(1.05, pm.shaftLen / 100.0, 1.05);
+        return new THREE.Matrix4().multiplyMatrices(pm.holder.matrixWorld, sMat);
+      });
+      const tmp = new THREE.Matrix4();
+      for (const part of parts) {
+        const inst = new THREE.InstancedMesh(part.geometry, part.material, pMats.length);
+        inst.name = `f090_rib_pillar_inst_${part.name || 'part'}`;
+        inst.castShadow = false;
+        inst.receiveShadow = false;
+        inst.frustumCulled = false;
+        for (let i = 0; i < pMats.length; i++) {
+          tmp.multiplyMatrices(pMats[i], part.matrixWorld);
+          inst.setMatrixAt(i, tmp);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        root.add(inst);
       }
     })
     .catch((err) => console.warn('[F090 Megaclock v2] Rib pillar GLB load warning:', err));
@@ -403,15 +450,39 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
   }
   clockHub.add(new THREE.Mesh(mergeGeometries(hangerGeos, false), suite.astrolabeRimMat));
 
+  const gearInstBatches = [];
   loadMasterGlb('f090_megaclock_gear_master.glb')
     .then((gearMaster) => {
+      gearMaster.updateMatrixWorld(true);
+      const parts = [];
+      gearMaster.traverse((n) => { if (n.isMesh && n.geometry) parts.push(n); });
       for (const item of rotatingGears) {
-        const gClone = gearMaster.clone(true);
         const sXZ = item.r / 10.0;
         const sY = (item.h / 1.34) * 1.05;
-        gClone.scale.set(sXZ, sY, sXZ);
-        gClone.position.y = -0.80 * sY;
-        item.spinNode.add(gClone);
+        item._localScaleOffset = new THREE.Matrix4().compose(
+          new THREE.Vector3(0, -0.80 * sY, 0),
+          new THREE.Quaternion(),
+          new THREE.Vector3(sXZ, sY, sXZ)
+        );
+      }
+      clockHub.updateMatrixWorld(true);
+      const initWorld = new THREE.Matrix4();
+      const initFinal = new THREE.Matrix4();
+      for (const part of parts) {
+        const inst = new THREE.InstancedMesh(part.geometry, part.material, rotatingGears.length);
+        inst.name = `f090_megaclock_gear_inst_${part.name || 'part'}`;
+        inst.castShadow = false;
+        inst.receiveShadow = false;
+        inst.frustumCulled = false;
+        for (let gi = 0; gi < rotatingGears.length; gi++) {
+          const item = rotatingGears[gi];
+          initWorld.multiplyMatrices(item.spinNode.matrixWorld, item._localScaleOffset);
+          initFinal.multiplyMatrices(initWorld, part.matrixWorld);
+          inst.setMatrixAt(gi, initFinal);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        root.add(inst);
+        gearInstBatches.push({ inst, partMatrix: part.matrixWorld.clone() });
       }
     })
     .catch((err) => console.warn('[F090 Megaclock v2] Gear master GLB load warning:', err));
@@ -490,8 +561,10 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
       const segQuat = new THREE.Quaternion();
       const segScale = new THREE.Vector3();
 
+      const anchorBaseMatrices = [];
       for (const ap of anchorPlacements) {
-        ap.anchorHolder.add(anchorMaster.clone(true));
+        ap.anchorHolder.updateMatrixWorld(true);
+        anchorBaseMatrices.push(ap.anchorHolder.matrixWorld.clone());
         ap.cableHolder.updateMatrix();
 
         const totalSegs = Math.max(4, Math.round(ap.cableLen / segBaseLen));
@@ -530,6 +603,7 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
         }
       };
 
+      buildInstanced(anchorMaster, anchorBaseMatrices, 'anchor_base');
       buildInstanced(chainSegMaster, chainMatrices, 'chain');
       buildInstanced(cableSegMaster, cableMatrices, 'cable');
     })
@@ -537,9 +611,26 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
 
   let lastCycleIndex = -1;
 
+  const _gearWorldMat = new THREE.Matrix4();
+  const _gearFinalMat = new THREE.Matrix4();
   function update(elapsed, onPendulumBeat) {
     for (const item of rotatingGears) {
       item.spinNode.rotation.y = elapsed * item.speed;
+    }
+    if (gearInstBatches.length > 0) {
+      clockHub.updateMatrixWorld(true);
+      for (let gi = 0; gi < rotatingGears.length; gi++) {
+        const item = rotatingGears[gi];
+        _gearWorldMat.multiplyMatrices(item.spinNode.matrixWorld, item._localScaleOffset);
+        for (let bi = 0; bi < gearInstBatches.length; bi++) {
+          const b = gearInstBatches[bi];
+          _gearFinalMat.multiplyMatrices(_gearWorldMat, b.partMatrix);
+          b.inst.setMatrixAt(gi, _gearFinalMat);
+        }
+      }
+      for (let bi = 0; bi < gearInstBatches.length; bi++) {
+        gearInstBatches[bi].inst.instanceMatrix.needsUpdate = true;
+      }
     }
 
     const omega = (Math.PI * 2) / FLOOR_META.pendulumPeriodS;

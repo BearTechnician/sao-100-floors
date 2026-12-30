@@ -66,6 +66,10 @@ function findInteract(){
       consider(it.x,it.z,it.r,it.label,it.fn,it.y,it.door);
     });
   }
+  if(kernel.furnitureInteractables){ /* 室內家具：床/椅/櫃/物品（最近者優先） */
+    kernel.furnitureInteractables().forEach(function(it){
+      consider(it.x,it.z,it.r,it.label,it.fn,it.y);});
+  }
   kernel.dummies.forEach(function(dm){
     consider(dm.x,dm.z,2.4,"訓練假人（用劍技打它）",function(){kernel.startAttack()});
   });
@@ -86,9 +90,16 @@ function findInteract(){
 
 function doInteract(){
   kernel.initAudio();
+  /* 演出期間 E/Enter 只作跳過鍵，不同時觸發互動（避免進場跳過誤撤退等） */
+  if(kernel.bossPolish&&kernel.bossPolish.isCinematic()){
+    kernel.currentInteract=null;kernel.bossPolish.skipCinematic();return;
+  }
   if(kernel.dlgNPC){kernel.currentInteract=null;kernel.advanceDialogue();return}
   if(kernel.panelOpen){kernel.currentInteract=null;kernel.closePanels();return}
-  kernel.currentInteract=findInteract(); /* 按下時重算，不用上一輪過期候選 */
+  /* 按下時用 kernel.findInteract 重算：boss.js 會包裝它加入塔門/風箱/餘燼等
+     互動點，提示（loop.js）用的也是包裝版；直接呼叫本模組 findInteract
+     會漏掉那些點，造成提示有、按 E 沒反應。 */
+  kernel.currentInteract=kernel.findInteract();
   if(kernel.currentInteract)kernel.currentInteract.fn();
 }
 

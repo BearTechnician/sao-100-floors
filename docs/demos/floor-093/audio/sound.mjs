@@ -1,57 +1,135 @@
-// 配樂與音效（FR-11，接入索引 S09）。全部是本層原創的合成樂譜（audio/music、audio/sfx），載入時用共用 synth 渲染。
-// 頁面剛開時不出聲：第一次按「開始」才建立 AudioContext 並 unlock 配樂。
-import { BgmCrossfader } from '../../../shared/audio/bgm-player.js';
-import { check, renderTrack, renderEffect, encodeWav } from '../../../shared/audio/synth/synth.mjs';
+// 音效（接入索引 S09）與配樂的開關。打鬥的聲音事先做好、包成一個檔（blows/，由 tools/sfx/build.py 產生，層主 2026-12-25：音效則是所有技能都要加強）。
+// 沒載到就退回本層的合成樂譜（synth-sfx.mjs），遊戲照常。頁面剛開時不出聲，第一次操作才建立聲音裝置，和配樂共用同一個。
+// 庭院照舊呼叫 play、stop、intensity，這裡只記下該放哪一首，由 boss/court.mjs 每格轉告 stage-music.mjs。
+import { context } from './context.mjs';
 
-export const TRACKS = { oath: 'f093-oath', shade: 'f093-shade', night: 'f093-night' };   // 第一、二、三條血
+// 前三條血各放哪一首。這裡沒有人用，但上線版的 zones/court.mjs 會匯入：它沿用舊的正式 Demo，少了這個名字整頁開不起來
 export const BAR_TRACK = ['oath', 'shade', 'night'];
-// 規則事件與招式用到的音效。檔名是 audio/sfx/<名稱>.json，id 是 f093-<名稱>
-export const SFX = ['echo', 'scatter', 'sweep', 'embrace', 'bind', 'unbind', 'shadow', 'bare', 'refuse', 'wing', 'salute', 'petal', 'dash', 'roots',
-  'rush', 'burst', 'beat', 'glint', 'strike', 'gust', 'swing', 'dodge', 'block', 'chop', 'strong', 'skill', 'skill-hit', 'link', 'guard', 'parry',
-  'hurt', 'switch', 'dim', 'cut', 'root', 'sleep', 'wake', 'win', 'lose', 'step', 'step-last'];
 
-const here = p => new URL(p, import.meta.url);
-async function json(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return r.json(); }
-// 一次最多 n 個請求：共用驗收腳本的本機伺服器連線佇列只有 5，一次發 40 多個會被重置
-async function pool(list, n, fn) { const out = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < list.length) { const k = i++; out[k] = await fn(list[k]); } })); return out; }
+const HERE = new URL('./blows/', import.meta.url),
+  // 開頭有一聲「嗒」：每個瀏覽器解開 mp3 的起點差幾十毫秒，靠它對準（和 band.mjs 同一個做法）
+  tickAt = (data, rate) => {
+    for (let i = 0; i < rate * 0.22; i++) if (Math.abs(data[i]) > 0.35) return i / rate;
+    return -1;
+  };
+// 解壓不必等玩家按開始：用離線的聲音裝置就能做
+const unzip = bytes => {
+  const Off = globalThis.OfflineAudioContext ?? globalThis.webkitOfflineAudioContext;
+  return new Off(1, 1, 44100).decodeAudioData(bytes);
+};
 
-// onError(訊息)：校驗或載入失敗時呼叫一次，遊戲照常進行
-export async function createSound({ volume = 70, muted = false, onError = () => {} } = {}) {
-  const urls = {}, effects = {}, made = [];
-  let vol = volume, mute = muted, ac = null, out = null, intensity = 1, track = null;
-  const [tracks, fx] = await Promise.all([
-    pool(Object.entries(TRACKS), 3, async ([k, id]) => [k, await json(here(`./music/${id}.json`))]),
-    pool(SFX, 3, async n => [n, await json(here(`./sfx/${n}.json`))]),
-  ]).catch(e => { onError(String(e.message || e)); return [[], []]; });
-  for (const [k, t] of tracks) {
-    const errs = check(t); if (errs.length) { onError(`${t.id}: ${errs[0]}`); continue; }
-    const r = renderTrack(t), url = URL.createObjectURL(new Blob([encodeWav(r.samples, r.sampleRate)], { type: 'audio/wav' }));
-    urls[k] = url; made.push(url);
-  }
-  for (const [n, e] of fx) { const errs = check(e); if (errs.length) onError(`${e.id}: ${errs[0]}`); else effects[n] = renderEffect(e); }
-  const bgm = new BgmCrossfader({ tracks: urls, defaultVolume: .5, pauseWhenHidden: true, onFallback: id => onError(`music ${id}`) });
-  bgm.setMasterVolume(vol / 100, 0); bgm.setMuted(mute, 0);
-  const buffers = {};
-  const buffer = n => { const r = effects[n]; if (!r || !ac) return null; if (!buffers[n]) { const b = ac.createBuffer(1, r.samples.length, r.sampleRate); b.copyToChannel(r.samples, 0); buffers[n] = b; } return buffers[n]; };
+// 每個音效：takes 幾個版本 [{ buffer, at 第幾秒, len 幾秒 }]；dip 配樂讓開到剩幾成；bend 播放速度要照幾成改
+export async function loadPack({ base = HERE, get = fetch, decode = unzip } = {}) {
+  const file = async name => {
+      const r = await get(new URL(name, base));
+      if (!r.ok) throw new Error(`${r.status} ${name}`);
+      return r;
+    },
+    index = await (await file('index.json')).json(),
+    buffer = await decode(await (await file(index.file)).arrayBuffer()),
+    tick = tickAt(buffer.getChannelData(0), buffer.sampleRate),
+    shift = tick < 0 ? 0 : tick - index.click;
+  return Object.fromEntries(
+    Object.entries(index.sounds).map(([name, s]) => [
+      name,
+      { ...s, takes: s.takes.map(([at, len]) => ({ buffer, at: at + shift, len })) },
+    ]),
+  );
+}
+
+// onError(訊息)：載入失敗時呼叫，遊戲照常進行
+export function createSound({ volume = 70, muted = false, onError = () => {}, pack = loadPack } = {}) {
+  let vol = volume,
+    mute = muted,
+    set = {},
+    out = null,
+    music = null,
+    track = null,
+    power = 1;
+  const turn = {},
+    level = () => (mute ? 0 : vol / 100),
+    ready = pack()
+      .catch(async e => {
+        onError(String(e?.message || e));
+        return (await import('./synth-sfx.mjs')).loadSynth(onError);
+      })
+      .then(s => (set = s));
+  // 全部的音效先進同一條線：很多聲音疊在一起時把尖峰壓住，才不會爆音
+  const line = () => {
+    if (out) return out;
+    const ac = context();
+    out = ac.createGain();
+    out.gain.value = level();
+    const press = ac.createDynamicsCompressor?.();
+    if (press) {
+      press.threshold.value = -9;
+      press.knee.value = 8;
+      press.ratio.value = 7;
+      press.attack.value = 0.002;
+      press.release.value = 0.11;
+      out.connect(press).connect(ac.destination);
+    } else out.connect(ac.destination);
+    return out;
+  };
   return {
-    // 第一次使用者操作時呼叫
+    ready,
+    has: n => !!set[n],
+    // 再加一包音效（節日活動用）。格式同 blows/，名字不可以重複
+    more: base => Promise.all([ready, pack({ base })]).then(([, s]) => (set = { ...s, ...set })),
+    // 配樂的播放器（stage-music.mjs）做好之後接上來
+    attach(m) {
+      music = m;
+    },
+    // 每次使用者操作時呼叫
     unlock() {
-      if (!ac) { try { ac = new AudioContext(); out = ac.createGain(); out.connect(ac.destination); } catch { ac = null; } }
-      ac?.resume(); out && (out.gain.value = mute ? 0 : vol / 100); bgm.unlock();
+      try {
+        line();
+        context().resume?.();
+      } catch {
+        // 這台裝置沒有聲音
+      }
     },
-    // pan：-1 左到 1 右；rate：播放速度（也改音高）
+    // pan：-1 左到 1 右；rate：播放速度（也改音高）。同一個音效有好幾個版本就輪流放，每次的音高差一點點，連斬才不像機關槍
     sfx(n, { pan = 0, rate = 1, gain = 1 } = {}) {
-      const b = buffer(n); if (!b || mute || vol <= 0) return;
-      const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = gain;
-      let node = s.connect(g); if (pan) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); node = node.connect(p); }
-      node.connect(out); s.start();
+      const s = set[n];
+      if (!s || !out || mute || vol <= 0) return;
+      const ac = context(),
+        k = (turn[n] = ((turn[n] ?? -1) + 1) % s.takes.length),
+        { buffer, at, len } = s.takes[k],
+        src = ac.createBufferSource(),
+        g = ac.createGain();
+      src.buffer = buffer;
+      src.playbackRate.value = (1 + (rate - 1) * (s.bend ?? 1)) * (s.takes.length > 1 ? 0.975 + 0.05 * Math.random() : 1);
+      g.gain.value = gain;
+      let node = src.connect(g);
+      if (pan && ac.createStereoPanner) {
+        const p = ac.createStereoPanner();
+        p.pan.value = Math.max(-1, Math.min(1, pan));
+        node = node.connect(p);
+      }
+      node.connect(out);
+      src.start(ac.currentTime, at, len);
+      // 重擊的那一下，配樂先讓開
+      if (s.dip) music?.dip?.(1 - (1 - s.dip) * Math.min(1, gain));
     },
-    play(k) { if (track === k || !urls[k]) return; track = k; bgm.play(k); },
-    stop() { track = null; bgm.stop(); },
-    intensity(v, ms = 300) { intensity = v; bgm.setIntensity(v, ms); },
-    setVolume(v) { vol = v; bgm.setMasterVolume(v / 100); if (out) out.gain.value = mute ? 0 : v / 100; },
-    setMuted(m) { mute = m; bgm.setMuted(m); if (out) out.gain.value = m ? 0 : vol / 100; },
-    state() { return { track, intensity, volume: vol, muted: mute }; },
-    dispose() { bgm.destroy(); for (const u of made) URL.revokeObjectURL(u); ac?.close(); },
+    play(k) {
+      track = k;
+    },
+    stop() {
+      track = null;
+    },
+    intensity(v, ms = 300) {
+      power = v;
+      music?.power(v, ms / 1000);
+    },
+    setVolume(v) {
+      vol = v;
+      if (out) out.gain.value = level();
+    },
+    setMuted(m) {
+      mute = m;
+      if (out) out.gain.value = level();
+    },
+    state: () => ({ track, intensity: power, volume: vol, muted: mute }),
   };
 }

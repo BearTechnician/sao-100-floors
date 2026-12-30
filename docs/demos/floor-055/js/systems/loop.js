@@ -8,11 +8,11 @@
 
 let kernel;
 let clockT, lastNow, fpsAcc, fpsN, fpsShow, zoneName;
-let camFocus, camDir, camQ, camDesired; /* updateCamera 暫存向量，逐幀重用不配置 */
+let camFocus, camDir, camQ, camDesired;let _swordBase,_swordTip; /* 共用劍光取樣暫存 */ /* updateCamera 暫存向量，逐幀重用不配置 */
 
 
 function zoneAt(x,z){
-  if(kernel.player.pos.y>20&&Math.hypot(x-84,z-2)<30)return "熔爐競技場 · 守層 Boss";
+  if(kernel.player.pos.y>20&&Math.hypot(x-84,z-2)<33)return "熔爐競技場 · 守層 Boss";
   if(x<-52)return Math.hypot(x-kernel.NEST.x,z-kernel.NEST.z)<20?"西山 · 白龍巢穴":x<-74?"西山水晶柱群":"西部雪原";
   if(x>52)return x>88?"迷宮區 · 裂谷盡頭":"乾旱峽谷";
   if(kernel.player.pos.y>5)return "城牆巡邏道";
@@ -39,6 +39,23 @@ function updatePlayer(t,dt){
       if(kernel.dragon.state==="fight")kernel.dragon.state="idle";
     }
     return;
+  }
+  /* 家具姿勢（躺床/坐椅）：凍結位移與碰撞，移動鍵/跳躍結束姿勢 */
+  if(kernel.furniturePose){
+    var _mv=kernel.keys.KeyW||kernel.keys.KeyA||kernel.keys.KeyS||kernel.keys.KeyD||
+      kernel.keys.ArrowUp||kernel.keys.ArrowDown||kernel.keys.ArrowLeft||kernel.keys.ArrowRight||
+      kernel.keys.Space||Math.hypot(kernel.joyVec.x,kernel.joyVec.y)>0.35;
+    if(_mv&&kernel.furniturePose.t>0.35){kernel.endFurniturePose();}
+    else{
+      if(kernel.updateFurniture)kernel.updateFurniture(dt);
+      p.vel.set(0,0,0);p.speedNow=0;p.grounded=true;
+      kernel.pc.mode=kernel.furniturePose.kind==="bed"?"lie":"sit";
+      kernel.pc.speed=0;kernel.pc.yaw=p.yaw;
+      kernel.pc.g.position.copy(p.pos);
+      kernel.pc.g.rotation.x=kernel.furniturePose.kind==="bed"?-1.32:0;
+      kernel.animateChar(kernel.pc,t,dt);
+      return;
+    }
   }
   var ix=0,iz=0;
   if(!kernel.dlgNPC&&!kernel.panelOpen){
@@ -73,6 +90,8 @@ function updatePlayer(t,dt){
     var bestD=6,best=null;
     kernel.monsters.forEach(function(m){if(m.dead>0)return;
       var d=Math.hypot(m.x-p.pos.x,m.z-p.pos.z);if(d<bestD){bestD=d;best=m;}});
+    (kernel.dummies||[]).forEach(function(dm){ /* 假人軟鎖定：只轉向不位移 */
+      var d=Math.hypot(dm.x-p.pos.x,dm.z-p.pos.z);if(d<bestD){bestD=d;best=dm;}});
     if(kernel.dragon.dead<=0&&Math.hypot(kernel.dragon.x-p.pos.x,kernel.dragon.z-p.pos.z)<10)best=kernel.dragon;
     if(best)p.yaw=kernel.angLerp(p.yaw,Math.atan2(best.x-p.pos.x,best.z-p.pos.z),dt*10);
   }
@@ -143,8 +162,8 @@ function updatePlayer(t,dt){
       kernel.pc.crouch=Math.sin(kernel.clamp(k,0,1)*Math.PI)*0.14;
     }
     kernel.playerSword.rotation.x=kernel.lerp(2.35,-0.5,kernel.clamp(k*2.4,0,1));
-    /* trail arc */
-    kernel.trail.visible=k>0.22&&k<0.92;
+    /* trail arc（共用劍光就緒時隱藏自製弧光，改在animateChar後取樣劍身軌跡） */
+    kernel.trail.visible=!(kernel.skillVfx&&kernel.skillVfx.ready)&&k>0.22&&k<0.92;
     kernel.trail.material.uniforms.uA.value=Math.sin(kernel.clamp((k-0.22)/0.7,0,1)*Math.PI)*0.95;
     kernel.trail.position.set(p.pos.x,p.pos.y+1.35,p.pos.z);
     if(p.combo===2){
@@ -156,7 +175,9 @@ function updatePlayer(t,dt){
       kernel.trail.rotation.y=p.yaw+(p.combo?kernel.lerp(-2.4,0.4,cut):kernel.lerp(0.6,-2.2,cut));
       kernel.trail.rotation.x=-Math.PI/2+0.22;
     }
-    if(p.atkT<=0){kernel.trail.visible=false;}
+    if(p.atkT<=0){kernel.trail.visible=false;
+      if(p.atkQueueSeg){var _q=p.atkQueueSeg;p.atkQueueSeg=0;kernel.startAttack(_q,true);}
+      else if(kernel.skillVfx)kernel.skillVfx.end();}
   }else{
     kernel.playerSword.rotation.x=kernel.lerp(kernel.playerSword.rotation.x,2.35,dt*7);
     kernel.trail.visible=false;
@@ -175,6 +196,13 @@ function updatePlayer(t,dt){
   kernel.pc.look=kernel.clamp(kernel.angDiff(p.yaw,kernel.camYaw)*0.35,-0.6,0.6);
   kernel.pc.g.position.copy(p.pos);
   kernel.animateChar(kernel.pc,t,dt);
+  if(kernel.skillVfx&&kernel.skillVfx.ready&&p.atkT>0){ /* 沿劍身實際軌跡取樣（取代固定弧光） */
+    if(!_swordBase){_swordBase=new kernel.V3();_swordTip=new kernel.V3();}
+    kernel.pc.g.updateMatrixWorld(true);
+    kernel.playerSword.localToWorld(_swordBase.set(0,0.12,0));
+    kernel.playerSword.localToWorld(_swordTip.set(0,1.45,0));
+    kernel.skillVfx.sample(_swordBase,_swordTip);
+  }
   /* zone banner */
   var zn=zoneAt(p.pos.x,p.pos.z);
   if(zn!==zoneName){
@@ -193,7 +221,7 @@ function updateCamera(dt){
     var ov=kernel.xCamOverride;
     camDesired.set(ov.pos[0],ov.pos[1],ov.pos[2]);
     if(!updateCamera.init){kernel.camera.position.copy(camDesired);updateCamera.init=true;}
-    else kernel.camera.position.lerp(camDesired,1-Math.pow(0.0000015,dt));
+    else kernel.camera.position.lerp(camDesired,1-Math.pow(0.0000015,kernel.rawDt||dt));
     kernel.camera.lookAt(ov.look[0],ov.look[1],ov.look[2]);
     return;
   }
@@ -202,7 +230,7 @@ function updateCamera(dt){
   var effPitch=towerTop?Math.min(kernel.camPitch,0.22):kernel.camPitch;
   var targetDist=kernel.camDist+(p.sprinting&&p.speedNow>6?1.4:0);
   if(towerTop)targetDist=Math.min(targetDist,2.6);
-  var fovT=p.sprinting&&p.speedNow>6.5?64:55;
+  var fovT=(p.sprinting&&p.speedNow>6.5?64:55)-(kernel.skillVfx?kernel.skillVfx.view.fov:0);
   if(Math.abs(kernel.camera.fov-fovT)>0.05){kernel.camera.fov=kernel.lerp(kernel.camera.fov,fovT,dt*4);kernel.camera.updateProjectionMatrix();}
   /* 暫存向量重用，逐幀零配置；碰撞體仍線性掃描（命中即 break），空間格網未做 */
   var focus=camFocus.set(p.pos.x,p.pos.y+2.05,p.pos.z);
@@ -222,12 +250,15 @@ function updateCamera(dt){
   if(towerTop)desired.y=Math.min(desired.y,13.35); /* 屋簷下限高 */
   if(!updateCamera.init){kernel.camera.position.copy(desired);updateCamera.init=true;}
   else kernel.camera.position.lerp(desired,1-Math.pow(0.0000015,dt));
-  if(kernel.shake>0.003){
+  if(kernel.shake>0.003){ /* Boss/墜落等自製shake保留，命中shake由feel接手 */
     kernel.camera.position.x+=kernel.rr(-1,1)*kernel.shake*0.24;
     kernel.camera.position.y+=kernel.rr(-1,1)*kernel.shake*0.18;
     kernel.shake*=Math.pow(0.0018,dt);
   }
+  if(kernel.skillVfx){var _v=kernel.skillVfx.view;
+    kernel.camera.position.x+=_v.x;kernel.camera.position.y+=_v.y;kernel.camera.position.z+=_v.z;}
   kernel.camera.lookAt(focus.x+Math.sin(kernel.camYaw)*1.6,focus.y+0.25,focus.z+Math.cos(kernel.camYaw)*1.6);
+  if(kernel.skillVfx&&kernel.skillVfx.view.roll)kernel.camera.rotateZ(kernel.skillVfx.view.roll);
   /* compass: 0 = north */
   var deg=((Math.atan2(Math.sin(kernel.camYaw),-Math.cos(kernel.camYaw))*180/Math.PI)+360)%360;
   kernel.$("compassInner").style.transform="translateX("+(-deg*1.6)+"px)";
@@ -313,10 +344,19 @@ function updateWorld(t,dt){
   kernel.emberPts.material.opacity=0.45+kernel.nightT*0.5;
   /* distance culling for animated groups */
   if((updateWorld.n=(updateWorld.n||0)+1)%20===0){
-    kernel.npcs.forEach(function(n){n.c.g.visible=Math.hypot(n.x-px,n.z-pz)<76});
-    kernel.monsters.forEach(function(m){if(m.dead<=0)m.rig.g.visible=Math.hypot(m.x-px,m.z-pz)<88});
-    kernel.flagMeshes.forEach(function(f){f.visible=Math.hypot(f.position.x-px,f.position.z-pz)<80});
-    kernel.dragon.rig.g.visible=kernel.dragon.dead<=0&&Math.hypot(kernel.dragon.x-px,kernel.dragon.z-pz)<150;
+    /* 距離剔除收緊（2026-12-23）：NPC 76->45m、怪 88->55m、旗 80->55m；
+       遠距降級：>26m NPC / >34m 怪關 castShadow（陰影 pass 減負） */
+    var degrade=function(root,far,store){
+      if(!store.list){store.list=[];root.traverse(function(o){
+        if(o.isMesh&&o.castShadow)store.list.push(o)});}
+      store.list.forEach(function(o){o.castShadow=!far});
+    };
+    kernel.npcs.forEach(function(n){var d=Math.hypot(n.x-px,n.z-pz);
+      n.c.g.visible=d<45; if(n.c.g.visible)degrade(n.c.g,d>26,n);});
+    kernel.monsters.forEach(function(m){if(m.dead<=0){var d=Math.hypot(m.x-px,m.z-pz);
+      m.rig.g.visible=d<55; if(m.rig.g.visible)degrade(m.rig.g,d>34,m);}});
+    kernel.flagMeshes.forEach(function(f){f.visible=Math.hypot(f.position.x-px,f.position.z-pz)<55});
+    kernel.dragon.rig.g.visible=kernel.dragon.dead<=0&&Math.hypot(kernel.dragon.x-px,kernel.dragon.z-pz)<120;
   }
   if(kernel.teleporting>0)kernel.teleporting-=dt;
   kernel.updateShards(dt);
@@ -339,7 +379,9 @@ function frame(){
   requestAnimationFrame(frame);
   var now=performance.now();
   var dt=kernel.clamp((now-lastNow)/1000,0.001,0.05);lastNow=now;
+  kernel.rawDt=dt; /* 演出計時用真實時間 */
   if(kernel.hitstopT>0){kernel.hitstopT-=dt;dt*=0.08;} /* hitstop：命中頓幀 */
+  if(kernel.bossTimeScale&&kernel.bossTimeScale!==1)dt*=kernel.bossTimeScale; /* 擊殺慢動作 */
   var frameStart=now;
   clockT+=dt;var t=clockT;
   try{
@@ -362,6 +404,7 @@ function frame(){
     if(kernel.updateBoss)kernel.updateBoss(t,dt);
     updateWorld(t,dt);
     if(kernel.updateExpansion)kernel.updateExpansion(t,dt); /* 世界擴充 */
+    if(kernel.skillVfx)kernel.skillVfx.update(dt);
     updateCamera(dt);
     kernel.updateDmgNumbers(dt);
     /* interaction prompt */

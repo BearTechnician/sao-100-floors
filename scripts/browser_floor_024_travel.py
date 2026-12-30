@@ -151,8 +151,38 @@ def tap_on_map(game, place, mobile):
         game.page.wait_for_timeout(200)
         last, box = box, game.page.locator("#mapCanvas canvas").bounding_box()
     x, z, _ = SPOTS[place]
-    point = (box["x"]+box["width"]*(.5+(x-500)/4300), box["y"]+box["height"]*(.5-(-z-1520)/4300))
+    show = game.page.locator("#mapTools [data-to=all]")
+    show.tap() if mobile else show.click()
+    mx, my, span = (float(v) for v in game.page.locator("#mapCanvas canvas").get_attribute("data-view").split(","))
+    metre = box["width"]/span
+    point = (box["x"]+box["width"]/2+(x-mx)*metre, box["y"]+box["height"]/2-(-z-my)*metre)
     (game.page.touchscreen.tap if mobile else game.page.mouse.click)(*point)
+
+
+def opening(page, mobile):
+    """The map opens round the player at a scale that shows houses, says where the goal is, and its buttons fit a thumb."""
+    view = lambda: [float(v) for v in page.locator("#mapCanvas canvas").get_attribute("data-view").split(",")]
+    page.wait_for_function("document.querySelector('#mapCanvas canvas').clientWidth > 0 && document.querySelector('#mapCanvas canvas').dataset.view")
+    page.wait_for_timeout(500)
+    width = page.locator("#mapCanvas canvas").bounding_box()["width"]
+    first = view()
+    assert width/first[2] >= .9 and abs(first[0]) < first[2]/2, (width, first)
+    expect(page.locator("#mapGoal")).to_contain_text("目標：")
+    expect(page.locator("#mapLegend li")).to_have_count(7)
+    for button in page.locator("#mapTools button").all():
+        box = button.bounding_box()
+        assert box["width"] >= 44 and box["height"] >= 43.5, box
+    page.locator("#mapTools button").nth(1).click()
+    assert view()[2] > first[2]*1.5
+    if not mobile:
+        page.locator("#mapCanvas canvas").hover()
+        page.mouse.wheel(0, -400)
+        page.wait_for_function("s => +document.querySelector('#mapCanvas canvas').dataset.view.split(',')[2] < s", arg=first[2]*1.55)
+    page.locator("#mapTools [data-to=me]").click()
+    assert view()[:2] != first[:2] or mobile
+    size = page.evaluate("[innerWidth,innerHeight]")
+    legend = page.locator("#mapLegend").bounding_box()
+    assert legend["x"] >= 0 and legend["x"]+legend["width"] <= size[0] and legend["y"]+legend["height"] <= size[1], legend
 
 
 def pointer(browser, url, mobile):
@@ -160,6 +190,7 @@ def pointer(browser, url, mobile):
     page = game.page
     press = (lambda s: page.locator(s).tap()) if mobile else (lambda s: page.locator(s).click())
     press("#openMap")
+    opening(page, mobile)
     tap_on_map(game, "dawn-harbor", mobile)
     expect(page.locator("[data-place=dawn-harbor]")).to_be_focused()
     expect(page.locator("[data-place=dawn-harbor]")).to_have_attribute("aria-pressed", "true")
@@ -212,7 +243,7 @@ def records(browser, url):
     expect(page.locator("#trips button")).to_have_count(15)
     page.locator("[data-place=bellback-arena]").click()
     page.wait_for_function("!test24.read().moving")
-    assert abs(game.read()["z"]+2941) < .01
+    assert abs(game.read()["z"]+2938) < .01
     assert page.evaluate("(JSON.parse(localStorage.getItem('floor-024:save')||'{}').data||{})['floor-024:map']") is None
     game.close()
     print("PASS records, hud=off and review", flush=True)
@@ -222,7 +253,8 @@ CAPACITY = "() => test24.townLife.people.length + 4"
 
 
 def leaks(browser, url):
-    game = Game(browser, url, **ALL)
+    # The level is fixed: on a busy machine the automatic reduction builds shaders without shadows, which this check would count as a leak.
+    game = Game(browser, url, query="?quality=laptop", **ALL)
     page = game.page
     go = "id => test24.send({id:'travel.to',place:id})"
     order = ["dawn-harbor", "duel-island", "panareze"]
@@ -258,8 +290,16 @@ def blackout(browser, url):
     game = Game(browser, url, query="?hud=off", **ALL)
     page = game.page
     page.evaluate("() => { window.gate = new Promise(go => { window.open24 = go; }); }")
-    page.wait_for_timeout(1000)
-    # Townsfolk walk in and out of view, so the plain picture's draws move by one or two from moment to moment: take its busiest.
+    # Townsfolk who walk in and out of view would move the count of draws, so they stand still for this measurement.
+    page.evaluate("() => { const {crowd,people} = test24.townLife; crowd.update = () => {}; crowd.recycle = () => false; for (const p of people) p.walker.update = () => {}; }")
+    # People and their light bodies arrive one by one after the page is ready: wait until the count has stood still for two seconds.
+    last, still = None, 0
+    for _ in range(150):
+        page.wait_for_timeout(200)
+        now = game.read()["draws"]
+        last, still = now, still+1 if now == last else 0
+        if still >= 10:
+            break
     plain = 0
     for _ in range(6):
         plain = max(plain, game.read()["draws"])

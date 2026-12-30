@@ -27,11 +27,16 @@ VIEWS = [(-13.2, 1460.8, 0), (-27.6, 1460, -.5), (-37.5, 1452.5, .55), (-37.5, 1
 
 
 def place(page, x, y, level):
-    page.evaluate(f"test24.player.set({x},{level},{-y})")
+    page.evaluate(f"test24.teleport({x},{-y},{level})")
 
 
 def count(page):
-    return page.evaluate("[test24.read().geometry,review24.renderer.info.memory.textures]")
+    """Uploaded geometries and textures. The signs of the monsters' blows are left out: each is one square, uploaded when a monster first uses it and kept."""
+    return page.evaluate("""() => {
+  let signs = 0;
+  review24.scene.traverse(o => { if (o.name === 'ground-warn' && o.geometry._listeners?.dispose) signs++; });
+  return [test24.read().geometry-signs,review24.renderer.info.memory.textures];
+}""")
 
 
 def visit(page):
@@ -40,10 +45,24 @@ def visit(page):
     page.wait_for_timeout(700)
 
 
+# Left on the empty road: at the edge of the town its people and finer houses are drawn for the first time on their own schedule.
 def leave(page):
-    page.evaluate("test24.teleport(-100,0)")
+    page.evaluate("test24.teleport(126.5,-335.9)")
     page.wait_for_function("!" + HERE, timeout=20000)
     page.wait_for_timeout(700)
+
+
+def settled(page):
+    """Counts once nothing has been loaded or let go for three seconds."""
+    last, still = None, 0
+    for _ in range(60):
+        now = count(page)
+        still = still+1 if now == last else 0
+        if still >= 6:
+            return now
+        last = now
+        page.wait_for_timeout(500)
+    raise AssertionError(f"counts never settled, last {last}")
 
 
 def costs(page, most, name):
@@ -85,11 +104,14 @@ def run(opened):
         leave(page)
         visit(page)
         leave(page)
-        twice = count(page)
+        twice = settled(page)
         visit(page)
         leave(page)
-        assert count(page) == twice, (twice, count(page))
-        print(f"  geometries and textures after two visits {twice}, after three {count(page)}, {len(asked)} requests")
+        thrice = settled(page)
+        visit(page)
+        leave(page)
+        assert thrice == twice == settled(page), (twice, thrice, count(page))
+        print(f"  geometries and textures after two, three and four visits {twice}, {len(asked)} requests")
         # A trip from the square stays dark until the ground is there.
         place(page, 0, 0, .8)
         page.keyboard.press("m")

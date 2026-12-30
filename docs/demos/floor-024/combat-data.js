@@ -132,7 +132,7 @@ export const heroes = {
         {at:28,twist:48,lean:-5,hips:[.07,-.01],hand:[.34,-.06,1.68],blade:[.2,-.4,.89]},
         {at:42,twist:44,lean:-3,hips:[.04,-.03],hand:[.26,-.1,1.64],blade:[-.15,-.5,.85],left:[.3,0]}
       ],settle:[{at:10,twist:20,hand:[.34,.04,1.36],blade:[.5,-.3,.8]},{at:26,...guard}]},
-      {id:'guard',slot:'guard',name:'格擋',guard:true,factor:.3,parry:10},
+      {id:'guard',slot:'guard',name:'格擋',guard:true,factor:.3,parry:18},
       // Four level cuts, right, left, right, left, each on a step. The light draws one side of a square for each.
       // A main skill since the floor owner's play test: the burst wants a finisher with a cut-in, see howling_octave below.
       {id:'horizontal_square',slot:'main',starter:true,name:'水平四方斬',windup:18,active:42,recover:15,foot:[[0,'right'],[25,'left'],[36,'right'],[46,'left']],then:0,mark:'square',
@@ -245,7 +245,7 @@ export const heroes = {
         {at:12,twist:48,lean:24,hips:[.12,-.23],hand:[.81,.08,1.02],blade:[1,0,0]},
         {at:26,twist:30,lean:12,hips:[.06,-.15],hand:[.54,.14,1.12],blade:[.98,-.04,.1],right:[.54,0]}
       ],settle:[{at:26,...garde}]},
-      {id:'parry',slot:'guard',name:'架開',guard:true,factor:.5,parry:15},
+      {id:'parry',slot:'guard',name:'架開',guard:true,factor:.5,parry:22},
       // Eight thrusts at the points of a star, the last one deep.
       {id:'star_splash',slot:'burst',name:'星屑飛濺',windup:16,active:57,recover:36,foot:[[0,'right'],[31,'left'],[61,'right']],thrust:true,then:0,fixed:true,mark:'star',
         damage:[540,540,540,540,540,540,540,1620],hits:[[16,20],[23,27],[30,34],[37,41],[44,48],[51,55],[58,62],[68,73]],stop:[2,2,2,2,2,2,2,9],
@@ -301,9 +301,9 @@ export const yard = {center:[112,34],size:[12,10],near:3,leave:1};
 // a skill `hit` for each hit, T nothing. A press waits up to `wait` steps for its turn.
 export const slots = ['dash','main','guard','burst'];
 export const shielded = 30; // steps after a blow in which no monster hurts the player again
-export const skillRules = {cooldown:[360,240,60,0],wait:24,energy:{full:100,rate:.0054,hit:1,parry:15},
+export const skillRules = {cooldown:[360,240,30,0],wait:24,energy:{full:100,rate:.0054,hit:1,parry:15},
   // Half the angle a guard covers, the share of the speed while it is up, and how far a blow pushes back, stopped or not.
-  arc:70,pace:.4,pushed:{guard:.15,hit:.8},flinch:12,
+  arc:110,pace:.4,pushed:{guard:.15,hit:.8},flinch:12,
   // Q goes for a target this close to the way the stick points, in degrees.
   aim:35};
 
@@ -331,7 +331,9 @@ export const guardian = {
     drift:{clip:'drift',length:180,warn:96,damage:1400,cue:'bells',speed:8,lane:9,span:16,width:4,thick:.6,bells:[48,120,192],every:[900,1260]},
     ring:{clip:'ring',length:186,warn:108,damage:1000,cue:'ripples',speed:8,thick:.6,most:27},
     flow:{clip:'flow',length:360,warn:270,damage:1500,cue:'swell',speed:6,thick:.4,high:1.6,carry:2.5,inset:5,edges:[18,21],every:[1320,1680]},
-    charge:{clip:'charge',length:72,warn:72,damage:1600,cue:'wake',speed:9,past:5,most:34,far:7}
+    charge:{clip:'charge',length:72,warn:72,damage:1600,cue:'wake',speed:9,past:5,most:34,far:7,
+      // What strikes: from behind the middle of the body to its front, and how thick. The mark on the floor is measured from the same two.
+      body:[[0,1.7,-1.3],[0,1.5,2.1]],reach:1.3}
   },
   brake:{clip:'brake',length:114,way:[[0,0],[9,1.14],[18,1.9],[27,2.36],[36,2.6],[45,2.69],[54,2.7]]},
   staggers:{parried:{clip:'stagger',length:144,open:[32,123]},crash:{clip:'crash',length:180,open:[41,157]}},
