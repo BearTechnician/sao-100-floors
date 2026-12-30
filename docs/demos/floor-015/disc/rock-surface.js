@@ -2,6 +2,15 @@
 // One bedding field for the gorge, displaced terrain and hand-placed cliff
 // pieces. Project through world space so that rotated pieces share strata.
 export const rockSurface = /* glsl */`
+// Joints in real strata do not line up from bed to bed. Bend the lookup by a
+// few decimetres so the tiled joint set never reads as coursed masonry.
+vec3 bendJoints(vec3 p) {
+  float a = dot(p.xz, vec2(.071,-.053)), b = dot(p.xz, vec2(-.047,.083));
+  // Keep the shear below about one in eight, or the beds start to look like grain.
+  return p + vec3(.85*sin(.12*p.y+a*1.7),
+                  .80*sin(a*1.5+.6) + .28*sin(b*3.7),
+                  .85*sin(.11*p.y+b*1.6+2.));
+}
 void weatherRock(vec3 p, vec3 n, float range, float rain,
                  inout vec3 colour, inout float roughness) {
   float detail = 1.-smoothstep(38.,170.,range);

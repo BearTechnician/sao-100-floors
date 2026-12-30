@@ -6,6 +6,7 @@
  * 6 canonical items, tavern rumors, and seamless Boss Chamber portal -> ./boss.html.
  */
 import { guardEye } from './disc/scene-cliffs.js';
+import { liftFor } from './camera-lift.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
@@ -673,7 +674,8 @@ export class Floor015WorldEngine {
       this.useMirrorReflection = false;
       this._ensurePostPipeline();
     } else if (mode === 'balanced') {
-      this.drs?.configure(1.0);
+      // Windows display scaling (125 %, 150 %) makes one CSS pixel cover more than one screen pixel: draw them all, up to 1080p in total.
+      this.drs?.configure(1.0, 2_100_000, 2);
       applyShadowConfig(1024, 88);
       this.useMirrorReflection = false;
     } else {
@@ -2255,6 +2257,19 @@ export class Floor015WorldEngine {
     } else {
       this.staminaState.sp = Math.min(this.derivedStats.sp_max, this.staminaState.sp);
     }
+  }
+
+  /** 背後空間不足時平滑抬高視角；空間足夠就回到玩家選的角度 */
+  _cameraLift(yaw, dt) {
+    const st = this.followCam.state, lift = this._lift ??= { now: 0, goal: 0, at: -1 };
+    if (this.camMode !== 'third' || this.ridingCage || !st.pivot || !(this.camDist > 2.6)) lift.goal = 0;
+    else if (this.elapsed - lift.at > 0.12 || this.elapsed < lift.at) {
+      lift.at = this.elapsed;
+      lift.goal = st.arm < 2.6 || lift.goal > 0 ? liftFor(st.pivot, yaw, this.camPitch, this.followCam.options) : 0;
+    }
+    lift.now += (lift.goal - lift.now) * (1 - Math.exp(-7 * dt));
+    if (Math.abs(lift.goal - lift.now) < 1e-3) lift.now = lift.goal;
+    return lift.now;
   }
 
   _castCameraRay(origin, dir, far) {
@@ -5623,7 +5638,7 @@ export class Floor015WorldEngine {
     const dist = cut ? 3.1 : this.camDist;
     const h = cut ? 1.45 : 1.85;
     const yaw = cut ? this.playerYaw + 0.5 : this.camYaw;
-    const pitch = cut ? 0.04 : this.camPitch;
+    const pitch = cut ? 0.04 : this.camPitch + this._cameraLift(yaw, dt);
     const px = this.playerPos.x, py = this.playerPos.y, pz = this.playerPos.z;
     const discReady = Boolean(this.disc?.ready);
     const ci = this._camIdle;

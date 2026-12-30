@@ -182,7 +182,7 @@ async function loadGroundTextures(fallbackMap, fallbackNormal) {
 function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: 0.9, side: THREE.FrontSide });
   mat.name = slabOnTop ? 'f015_gorge_rock' : 'f015_gorge_shore';
-  mat.customProgramCacheKey = () => `f015-gorge-v5-${slabOnTop ? 'rock' : 'shore'}`;
+  mat.customProgramCacheKey = () => `f015-gorge-v6-${slabOnTop ? 'rock' : 'shore'}`;
   mat.onBeforeCompile = (sh) => {
     for (const key in ground) sh.uniforms[key] = { value: ground[key] };
     sh.uniforms.uWaterLevel = uniforms.uWaterLevel;
@@ -226,17 +226,18 @@ function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
 
           // Bedded cliff rock on three planes: joints at 9 m, broad tone at 43 m.
           vec3 b = pow(abs(N0), vec3(4.0)); b /= b.x + b.y + b.z;
-          vec3 A = texture2D(uRockA, vWp.zy / 9.0).rgb * b.x + texture2D(uRockA, w / 9.0).rgb * b.y + texture2D(uRockA, vWp.xy / 9.0).rgb * b.z;
+          vec3 jp = bendJoints(vWp);
+          vec3 A = texture2D(uRockA, jp.zy / 9.0).rgb * b.x + texture2D(uRockA, w / 9.0).rgb * b.y + texture2D(uRockA, jp.xy / 9.0).rgb * b.z;
           vec3 F = texture2D(uRockA, vWp.zy / 43.0).rgb * b.x + texture2D(uRockA, w / 43.0).rgb * b.y + texture2D(uRockA, vWp.xy / 43.0).rgb * b.z;
-          vec2 ex = texture2D(uRockN, vWp.zy / 9.0).rg * 2.0 - 1.0, ey = texture2D(uRockN, w / 9.0).rg * 2.0 - 1.0, ez = texture2D(uRockN, vWp.xy / 9.0).rg * 2.0 - 1.0;
+          vec2 ex = texture2D(uRockN, jp.zy / 9.0).rg * 2.0 - 1.0, ey = texture2D(uRockN, w / 9.0).rg * 2.0 - 1.0, ez = texture2D(uRockN, jp.xy / 9.0).rg * 2.0 - 1.0;
           vec3 pn = vec3(0.0, -ex.y, ex.x) * b.x + vec3(ey.x, 0.0, -ey.y) * b.y + vec3(ez.x, -ez.y, 0.0) * b.z;
           float lum = dot(A, F15_LUM);
           vec3 rock = mix(A, A * F / 0.27, 0.6);
           // Harder and softer beds, with water stains running down from the ledges.
-          float bed = f15n(vec2(h * 0.55 + m2 * 2.0, m1 * 3.0)), stain = f15n(vec2(along * 0.55, h * 0.045)) * 0.65 + f15n(vec2(along * 1.9, h * 0.09)) * 0.35;
+          float bed = f15n(vec2(h * 0.55 + m2 * 2.0, m1 * 3.0)), run = jp.x + jp.z, stain = f15n(vec2(run * 0.31, h * 0.045)) * 0.42 + f15n(vec2(run * 0.83 + 5.0, h * 0.07)) * 0.33 + f15n(vec2(run * 2.3, h * 0.11)) * 0.25;
           rock *= (0.72 + 0.52 * bed) * (0.84 + 0.30 * m2);
-          rock = mix(rock, rock * vec3(0.46, 0.49, 0.53), smoothstep(0.52, 0.80, stain) * 0.75 * (1.0 - b.y));
-          rock = mix(rock, rock * vec3(0.55, 0.57, 0.60), smoothstep(0.50, 0.74, m1 * 0.55 + f15n(vec2(along * 0.11, h * 0.018)) * 0.45) * 0.7);
+          rock = mix(rock, rock * vec3(0.46, 0.49, 0.53), smoothstep(0.50, 0.86, stain) * 0.62 * (1.0 - b.y));
+          rock = mix(rock, rock * vec3(0.55, 0.57, 0.60), smoothstep(0.46, 0.86, m1 * 0.45 + f15n(vec2(run * 0.09, h * 0.03)) * 0.30 + m2 * 0.25) * 0.6);
           f15Rough = 0.96;
           weatherRock(vWp, N0, dist, uRainWet, rock, f15Rough);
           pn -= N0 * dot(N0,pn);
@@ -247,8 +248,11 @@ function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
           turf *= flat01;
           float up = clamp((vWn.y - 0.62) * 4.0, 0.0, 1.0) * flat01;
           // Salt spray dries in broad patches on the open rims, turf holds in the hollows between.
+          // The high-tide line carries on from the outer cliffs: algae below, bare rock above.
+          rock = mix(rock, rock * vec3(0.52, 0.57, 0.44), (1.0 - smoothstep(18.2, 20.4, h + ((m3 - 0.5) * 0.5 + (m4 - 0.5) * 0.3) * 3.0)) * (1.0 - up) * 0.48);
           float patchy = m2 * 0.5 + m3 * 0.35 + m4 * 0.15;
           salt = max(salt, up * smoothstep(0.50, 0.72, patchy) * 0.7 * step(2.5, h));
+          salt *= smoothstep(16.5, 21.5, h + (m3 - 0.5) * 3.0); // rinsed off twice a day below the high-tide line
           turf = max(turf, up * (1.0 - smoothstep(0.36, 0.56, patchy)) * 0.95 * smoothstep(19.0, 24.0, h));` : `
           // Foreshore: rippled sand and shingle between low rock plates; salt dries on the higher ones.
           float steep = (1.0 - smoothstep(0.72, 0.90, N0.y + (m3 - 0.5) * 0.12));

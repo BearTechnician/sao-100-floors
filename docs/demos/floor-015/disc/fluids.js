@@ -2,6 +2,7 @@
 // ai_assisted: true · human_reviewed: false
 import * as THREE from 'three';
 import { applyAir } from './air.js';
+import { FALL_GLSL } from './cataract.js';
 import { atlasSize, span, traceOutlets } from './brine.js';
 import { waveTexture } from './water.js';
 let shared = null; const wv = () => (shared ??= waveTexture(256, 11));
@@ -72,7 +73,7 @@ export function createFallMaterial(kitU) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uWv: { value: wv() }, uTime: kitU.uTime }); applyAir(s, 'vP');
     s.vertexShader = 'attribute vec4 aKit; varying vec4 vCourse;\n'+VTX(s.vertexShader,'vCourse=aKit;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uWv; uniform float uTime; varying vec3 vP; varying vec3 vCol; varying vec2 vU; varying vec4 vCourse; vec2 sprayN;').replace('#include <color_fragment>', '')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uWv; uniform float uTime; varying vec3 vP; varying vec3 vCol; varying vec2 vU; varying vec4 vCourse; vec2 sprayN; ' + FALL_GLSL).replace('#include <color_fragment>', '')
       .replace('#include <map_fragment>', /* glsl */`{
         // The unwrap runs downstream. Integrate travel time along each drop,
         // with slower, constant travel on the shallow timber flumes.
@@ -97,13 +98,23 @@ export function createFallMaterial(kitU) {
         diffuseColor.rgb=mix(clear,foam,air)*mix(vec3(1.),vCol,.18);
         diffuseColor.rgb*=vec3(.79,.89,.97)*(.88+.12*ribbon);
         diffuseColor.a=clamp(.29+.4*air+.18*lace+.16*impact-.32*edge*(1.-lace)+.08*strand,.2,.98);
+        // 騰空的水柱與河流瀑布共用同一套水團；木槽裡的緩流維持原樣
+        if (chute < .5) {
+          vec3 c=cataract(uWv,vU.x*1.5+width*3.7,t*run,travel*1.15);
+          float dens=c.x+c.y*.42+.14*(1.-t), body=1.-side;
+          float white=smoothstep(.26,1.02,c.x*.95+c.y*.42+t*.16);
+          vec3 water=mix(vec3(.11,.20,.21),vec3(.50,.56,.57),white);
+          diffuseColor.rgb=mix(vec3(.10,.22,.22),water,smoothstep(0.,.18,t+(c.x-.5)*.12));
+          diffuseColor.a=smoothstep(.0,.5,body+(c.x-.5)*.95)*mix(.24,.96,smoothstep(.36,.60,dens));
+          stream=vec4(.5+(c.x-.5)*.5,.5,0.,0.); beads=stream;
+        }
         sprayN=(stream.rg+beads.gr-1.)*(.15+impact*.34);
       }`)
       .replace('#include <normal_fragment_maps>', `
         vec3 upFlow=mat3(viewMatrix)*vec3(0.,1.,0.);
         vec3 across=cross(normal,upFlow);
         normal=normalize(normal+across*sprayN.x+upFlow*(.18+sprayN.y));`);
-  }; m.customProgramCacheKey = () => 'f015-disc-fall-2'; return m;
+  }; m.customProgramCacheKey = () => 'f015-disc-fall-7'; return m;
 }
 
 // One near-only point batch for every receiving pan. Ballistic arcs and

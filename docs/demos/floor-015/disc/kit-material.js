@@ -44,7 +44,7 @@ vec3 kPerturb(vec3 eye, vec3 n, vec2 st, vec3 t) {
   return normalize(T * (t.x * k) + B * (t.y * k) + n * t.z);
 }
 ${SHELTER_GLSL}float kRain = 0.0, kCover = 0.0;
-vec4 kAlb; vec3 kTn; float kPool = 0.0, kNap = 0.0, kSalt, kWet, kThin = 0.0, kOxide = 0.0; vec3 kGlowC = vec3(0.0); vec2 kInst = vec2(1.0, 0.0); // 逐實例：環境遮蔽、燈光
+vec4 kAlb; vec3 kTn; float kPool = 0.0, kNap = 0.0, kSalt, kWet, kThin = 0.0, kOxide = 0.0; vec3 kGlowC = vec3(0.0), kCliffN = vec3(0.0); float kCliff = 0.0; vec3 kFace = vec3(0.0), kWall = vec3(0.0); vec2 kInst = vec2(1.0, 0.0); // 逐實例：環境遮蔽、燈光
 `;
 const FRAG_MAP = /* glsl */`
 {
@@ -117,11 +117,15 @@ const FRAG_MAP = /* glsl */`
   // 鹽晶：白色與琥珀色晶塊交錯，表面較亮
   if (kl == ${KIT_INDEX.salt_rock.toFixed(1)}) { vec3 w = vKPos; float a = kNoise(w.xz * 0.31 + w.y * 0.23) * 0.6 + kNoise(vec2(w.x + w.y, w.z - w.y) * 0.83) * 0.4; c = mix(c * vec3(1.06, 1.05, 1.03), c * vec3(1.12, 0.80, 0.55), smoothstep(0.55, 0.8, a) * 0.6); kr = mix(0.16, 0.6, kAlb.a); kThin = 1.0; }
   // 峽壁與窟頂共用世界空間的沉積層，跨過模型的 UV 接縫。
-  if (kl == ${KIT_INDEX.cliff_pale.toFixed(1)} || kl == ${KIT_INDEX.cliff_dark.toFixed(1)} || kl == ${KIT_INDEX.salt_rock.toFixed(1)}) {
+  if (kl == ${KIT_INDEX.cliff_pale.toFixed(1)} || kl == ${KIT_INDEX.cliff_dark.toFixed(1)} || kl == ${KIT_INDEX.salt_rock.toFixed(1)} || kl == ${KIT_INDEX.grass_turf.toFixed(1)}) {
     bool halite = kl == ${KIT_INDEX.salt_rock.toFixed(1)};
-    vec3 p = vKPos * vec3(0.19, 0.26, 0.19);
-    vec3 weights = kN * kN; weights *= weights; weights /= dot(weights, vec3(1.0));
-    float rock = ${KIT_INDEX.cliff_pale.toFixed(1)};
+    vec3 p = bendJoints(vKPos) / 9.0;
+    // Smoothed normals on a thin rim can point up while the face is sheer:
+    // project along the real face, otherwise the pattern smears down the wall.
+    vec3 face = cross(dFdx(vKPos), dFdy(vKPos)); face = dot(face,face) > 0. ? normalize(face) : kN; if (dot(face,kN) < 0.) face = -face;
+    face = normalize(mix(kN, face, .8)); kFace = face;
+    vec3 weights = face * face; weights *= weights; weights /= dot(weights, vec3(1.0)); kWall = weights;
+    float rock = ${KIT_INDEX.cliff_pale.toFixed(1)}; // 與四周地形同一種岩石
     vec3 relief = texture(uKitA, vec3(p.zy, rock)).rgb * weights.x
                 + texture(uKitA, vec3(p.xz, rock)).rgb * weights.y
                 + texture(uKitA, vec3(p.xy, rock)).rgb * weights.z;
@@ -142,8 +146,32 @@ const FRAG_MAP = /* glsl */`
       kr = mix(mix(.73,.29,band),.21,vein);
       weatherRock(vKPos,kN,kd,kRain,c,kr);
     } else {
-      c = mix(c, relief * vKTint.rgb, 0.48) * mineral;
+      // The unwrap is stretched on undercut and hand-cut faces. Take colour and
+      // relief from the world instead, at the scale of the surrounding cliffs.
+      vec3 q = vKPos / 43.0;
+      vec3 broad = texture(uKitA, vec3(q.zy, rock)).rgb * weights.x
+                 + texture(uKitA, vec3(q.xz, rock)).rgb * weights.y
+                 + texture(uKitA, vec3(q.xy, rock)).rgb * weights.z;
+      c = mix(relief, relief * broad / 0.28, 0.5) * vKTint.rgb * mineral * (kl == ${KIT_INDEX.cliff_dark.toFixed(1)} ? .82 : 1.);
+      vec2 nx = texture(uKitN, vec3(p.zy, rock)).rg * 2.0 - 1.0, ny = texture(uKitN, vec3(p.xz, rock)).rg * 2.0 - 1.0, nz = texture(uKitN, vec3(p.xy, rock)).rg * 2.0 - 1.0;
+      vec3 bump = vec3(0.0, -nx.y, nx.x) * weights.x + vec3(ny.x, 0.0, -ny.y) * weights.y + vec3(nz.x, -nz.y, 0.0) * weights.z;
+      kCliffN = bump - kN * dot(kN, bump); kCliff = 1.0;
+      kr = 0.91;
       weatherRock(vKPos, kN, kd, kRain, c, kr);
+      // 岩頂的草只長在站得住土的平緩處。逐像素依坡度過渡，草與岩石才不會沿著三角形邊緣切成鋸齒；草色和外圍草地用同一套算式。
+      bool sod = kl == ${KIT_INDEX.grass_turf.toFixed(1)};
+      float open = sod ? 1.0 : smoothstep(58.0, 66.0, vKPos.y) * (1.0 - kCover) * smoothstep(0.30, 0.60, vKTint.a);
+      if (open > 0.0) {
+        vec2 w = vKPos.xz; float g0 = kNoise(w / 210.0), g1 = kNoise(w / 61.0), g2 = kNoise(w / 17.0), g4 = kNoise(w * 1.1), rag = (kNoise(w / 4.3) - 0.5) * 0.16 + (g4 - 0.5) * 0.14 + (relief.g - 0.3) * 0.3;
+        float turf = open * smoothstep(0.62, 0.80, kN.y + rag);
+        if (turf > 0.0) {
+          vec3 blade = texture(uKitA, vec3(w / 2.9, ${KIT_INDEX.grass_turf.toFixed(1)})).rgb, far = texture(uKitA, vec3(w * 0.061, ${KIT_INDEX.grass_turf.toFixed(1)})).rgb;
+          float lum = dot(mix(blade, far, 0.4), vec3(0.3, 0.59, 0.11));
+          vec3 tone = mix(vec3(0.221, 0.223, 0.098), vec3(0.254, 0.217, 0.079), smoothstep(0.55, 0.40, g1 * 0.6 + g2 * 0.4))
+            * mix(vec3(0.60, 0.60, 0.44), vec3(0.74, 0.62, 0.46), smoothstep(0.30, 0.66, g0 * 0.35 + g1 * 0.40 + g2 * 0.25)) * (0.74 + 0.40 * g2);
+          c = mix(c, tone * (0.45 + 0.55 * clamp(lum / 0.11, 0.2, 2.2)) * (0.72 + 0.56 * g4) * vec3(0.50, 0.60, 0.50), turf); kr = mix(kr, 0.95, turf); kCliffN *= 1.0 - 0.7 * turf;
+        }
+      }
     }
   }
   // Stagger courses on slate and shakes. Use the original roof UVs so a
@@ -226,7 +254,16 @@ const FRAG_MAP = /* glsl */`
     kTn.xy *= 1.+.24*edge;
   }
   float up = smoothstep(-0.2, 0.75, kN.y); kSalt = 0.0;
-  if (vKMix.x > 0.004) { vec2 sp = abs(vKNrm.y) > 0.6 ? vKPos.xz : vec2(vKPos.x + vKPos.z, vKPos.y); float sn = kNoise(sp * 2.3) * 0.55 + kNoise(sp * 7.1) * 0.3 + kNoise(sp * 19.0) * 0.15; kSalt = smoothstep(1.0 - vKMix.x * 1.15, 1.12 - vKMix.x * 0.95, sn * 0.72 + up * 0.28); vec4 s = texture(uKitA, vec3(sp * 0.42, ${KIT_INDEX.salt_granular.toFixed(1)})); c = mix(c, s.rgb * 0.94, kSalt * 0.92); kr = mix(kr, 0.78, kSalt); kTn = mix(kTn, vec3(0.0, 0.0, 1.0), kSalt * 0.6); }
+  if (kCliff > 0.5) {
+    // Dried spray: thin on the rock, following the joints, heavier on ledges.
+    if (vKMix.x > .004) {
+      vec2 a = vKPos.zy, b = vKPos.xy, d = vKPos.xz;
+      float sn = (kNoise(a*vec2(.55,.16))*kWall.x + kNoise(b*vec2(.55,.16))*kWall.z + kNoise(d*.5)*kWall.y)*.55
+               + (kNoise(a*vec2(2.1,.7))*kWall.x + kNoise(b*vec2(2.1,.7))*kWall.z + kNoise(d*1.9)*kWall.y)*.45;
+      kSalt = smoothstep(1.02-vKMix.x*.72, 1.34-vKMix.x*.72, sn*.74 + smoothstep(-.1,.8,kFace.y)*.26 + (dot(c,vec3(.3,.59,.11))-.12)*.5) * .7;
+      c = mix(c, mix(c*1.7, vec3(.50,.49,.46), .55), kSalt);
+    }
+  } else if (vKMix.x > 0.004) { vec2 sp = abs(vKNrm.y) > 0.6 ? vKPos.xz : vec2(vKPos.x + vKPos.z, vKPos.y); float sn = kNoise(sp * 2.3) * 0.55 + kNoise(sp * 7.1) * 0.3 + kNoise(sp * 19.0) * 0.15; kSalt = smoothstep(1.0 - vKMix.x * 1.15, 1.12 - vKMix.x * 0.95, sn * 0.72 + up * 0.28); vec4 s = texture(uKitA, vec3(sp * 0.42, ${KIT_INDEX.salt_granular.toFixed(1)})); c = mix(c, s.rgb * 0.94, kSalt * 0.92); kr = mix(kr, 0.78, kSalt); kTn = mix(kTn, vec3(0.0, 0.0, 1.0), kSalt * 0.6); }
   // 潮間帶：目前水位以下及飛濺帶變深變亮，18 m 高潮線以下有藻痕
   float wl = uTide + 0.35 + (kNoise(vKPos.xz * 0.9 + vKPos.y) - 0.5) * 0.5; kWet = 1.0 - smoothstep(wl - 0.15, wl + 0.75, vKPos.y); float zone = 1.0 - smoothstep(17.4, 18.9, vKPos.y + (kNoise(vKPos.xz * 1.7) - 0.5) * 0.9); c = mix(c, c * vec3(0.50, 0.55, 0.42), zone * 0.72); kWet = max(kWet, kRain * up * 0.8); c *= mix(1.0, 0.62, kWet); kr = mix(kr, 0.26, kWet * 0.75);
   // Wet patches flatten relief and sharpen reflected light together.
@@ -243,7 +280,7 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <project_vertex>', `${VERT_MAIN}\n#include <project_vertex>`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_PARS}`).replace('#include <map_fragment>', FRAG_MAP)
       .replace('#include <color_fragment>', `#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR ) || defined( USE_BATCHING_COLOR )\n kInst = vColor.rg;\n#endif`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = kAlb.a;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uKitP[int(floor(vKLayer + 0.5))].z * (1.0 - kSalt) * (1.0 - kOxide);')
-      .replace('#include <normal_fragment_maps>', 'normal = kPerturb(-vViewPosition, normal, vKUv, kTn);')
+      .replace('#include <normal_fragment_maps>', 'if (kCliff > 0.5) normal = normalize(normal + (viewMatrix * vec4(kCliffN, 0.0)).xyz * 0.9 * (1.0 - 0.6 * kSalt)); else normal = kPerturb(-vViewPosition, normal, vKUv, kTn);')
       .replace('#include <emissivemap_fragment>', /* glsl */`
         vec3 toEye = normalize(vViewPosition);
         float nv = max(0.,dot(normal,toEye));
@@ -316,6 +353,8 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
             totalEmissiveRadiance += diffuseColor.rgb * fill * cw * mix(0.38,1.0,vKTint.a * kInst.x);
           } }`)
       .replace('#include <aomap_fragment>', /* glsl */`{ float ao = vKTint.a * mix(1.0, 0.55, kThin * (1.0 - vKTint.a)) * kInst.x;
+        // The bake saw these walls buried in the old terrain. Open-air rock keeps the same floor as the land.
+        if (kCliff > .5) ao = mix(ao, .43 + .57*ao, 1. - kCover);
         // 頂點、實例與螢幕空間都提供接觸陰影，保留漫反射，避免重複遮蔽壓成純黑。
         reflectedLight.indirectDiffuse *= mix(0.27, 1.0, ao); reflectedLight.directDiffuse *= mix(1.0, ao, 0.35);
         // Warm the sun-facing facets, preserve cooler light in cast shadow.
@@ -348,7 +387,7 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'f015-disc-kit-21'; return m;
+  m.customProgramCacheKey = () => 'f015-disc-kit-25'; return m;
 }
 /** 將 kit GLB 的一個 mesh 轉成執行期幾何：位置還原成 float32，其餘維持壓縮格式。 */
 export function toKitGeometry(mesh) {
