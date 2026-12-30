@@ -1,7 +1,8 @@
-"""Compares every joint of a rig.glb with standard.json: names, parents, places, axes, scale, bind matrices, weights.
+"""Compares every joint of a rig.glb with standard.json: names, parents, places, axes, scale, bind matrices, weights, motion.
 
 python check.py rig.glb                                                  the file as it is
 blender -b --factory-startup --python-exit-code 1 -P check.py -- rig.glb    the same joints after Blender has read the file
+blender -b --factory-startup --python-exit-code 1 -P check.py -- rig.blend  the controllers: rest pose, export, IK and FK, limits, jumps
 Every fault names its joint. Exit code 1 on any fault. This comes on top of p3.mjs check, which stays the reference.
 """
 import json
@@ -63,6 +64,15 @@ def read(data):
             w = values(a["WEIGHTS_0"])
             if "JOINTS_1" in a or (np.abs(w.sum(1) - 1) > .005).any():
                 faults.append(f"{mesh['name']}: more than 4 weights on a point, or a sum other than 1")
+    for animation in g.get("animations", ()):  # a pose may only turn joints; Root and Pelvis may also move
+        for c in animation["channels"]:
+            node, path = c["target"]["node"], c["target"]["path"]
+            name, rest = nodes[node].get("name", f"node {node}"), nodes[node].get(path, {"translation": (0, 0, 0), "scale": (1, 1, 1)}.get(path))
+            if node not in skin["joints"]:
+                faults.append(f"{name}: moves in {animation.get('name')}, but is not a joint")
+            elif path == "scale" or path == "translation" and name not in ("Root", "Pelvis"):
+                if np.abs(values(animation["samplers"][c["sampler"]]["output"]) - rest).max() > 1e-5:
+                    faults.append(f"{name}: {path} changes in {animation.get('name')}")
     return joints, faults
 
 
@@ -98,27 +108,136 @@ def compare(joints, bones):
     return faults, worst
 
 
+def differ(a, b, mm, degrees):
+    """Two states of the same joints as {name: 4x4}: the largest differences, and a fault for every joint beyond the limits."""
+    faults, worst = [f"{n}: joint is missing" for n in a if n not in b], {"mm": (0.0, ""), "degrees": (0.0, "")}
+    for n in (n for n in a if n in b):
+        m, k = np.array(a[n], float), np.array(b[n], float)
+        far = float(np.linalg.norm(m[:3, 3] - k[:3, 3]) * 1000)
+        turn = float(np.degrees(2 * np.arcsin(min(1, np.linalg.norm(m[:3, :3] - k[:3, :3]) / 8 ** .5))))
+        worst["mm"], worst["degrees"] = max(worst["mm"], (far, n)), max(worst["degrees"], (turn, n))
+        if far > mm:
+            faults.append(f"{n}: {far:.3f} mm away")
+        if turn > degrees:
+            faults.append(f"{n}: turned by {turn:.3f} degrees")
+    return faults, worst
+
+
+def tidy(worst):
+    """Numbers short enough to read."""
+    if isinstance(worst, dict):
+        return {k: tidy(v) for k, v in worst.items()}
+    return [round(worst[0], 5), worst[1]] if isinstance(worst, tuple) else worst
+
+
+# ---------- inside Blender ----------
+
+
+TO_GLTF = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1.0]])
+
+
 def reimport(path):
     import bpy
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(path), bone_heuristic="BLENDER")
     rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
-    turn = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1.0]])  # Blender axes back to glTF axes
-    out = []
-    for b in rig.data.bones:
-        m = turn @ np.array(rig.matrix_world @ b.matrix_local)
-        out.append((b.name, b.parent and b.parent.name, m))
-    return out
+    return [(b.name, b.parent and b.parent.name, TO_GLTF @ np.array(rig.matrix_world @ b.matrix_local)) for b in rig.data.bones]
+
+
+def controllers(path, bones):
+    """Faults and measurements of the controllers in rig.blend."""
+    import tempfile
+
+    import bpy
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import poses
+    import rig_ui
+    bpy.ops.wm.open_mainfile(filepath=str(path))
+    rig, o = bpy.data.objects["Rig"], bpy.data.objects["Controls"]
+    p, seen, faults = o.pose.bones, {}, []
+    parent = {b.name: b.parent and b.parent.name for b in rig.data.bones}
+    sides = [(limb, s) for limb in rig_ui.LIMBS for s in "LR"]
+
+    def now():
+        return {n: np.array(m) for n, m in poses.places(rig).items()}
+
+    def note(name, found, worst):
+        faults.extend(f"{name}: {f}" for f in found)
+        old = seen.get(name)
+        seen[name] = {k: max(v, old[k]) if old else v for k, v in worst.items()}
+
+    def settle(pose=None, ik=None):
+        for b in p:
+            b.matrix_basis.identity()
+            b.location, b.rotation_euler, b.rotation_quaternion = (0, 0, 0), (0, 0, 0), (1, 0, 0, 0)
+        for limb, s in sides:
+            p[f"{rig_ui.LIMBS[limb]['goal']}.{s}"]["ik"] = float(limb == "leg" if ik is None else ik)
+        poses.apply(o, pose or {})
+    for value in (0, 1):  # with nothing moved, every joint stays where the standard has it
+        settle(ik=value)
+        note("rest", *compare([(n, parent[n], TO_GLTF @ m) for n, m in now().items()], bones))
+        with tempfile.TemporaryDirectory() as folder:
+            poses.export(rig, Path(folder) / "rig.glb")
+            data = (Path(folder) / "rig.glb").read_bytes()
+        joints, wrong = read(data)
+        more, worst = compare(joints, bones)
+        note("export", wrong + more, worst)
+        size = struct.unpack("<I", data[12:16])[0]
+        names = {n.get("name") for n in json.loads(data[20:20 + size])["nodes"]}
+        faults += [f"export: {n} does not belong into the file" for n in sorted(names - {b["name"] for b in bones} - {"TestSkin"})]
+    trials = list(poses.POSES.values()) + [
+        {"hips": dict(ly=-.2, rx=15, ry=20), "foot_ik.L": dict(lx=.1, ly=.2, ry=20, rx=-10), "knee_pole.L": dict(lx=.2), "foot_roll.R": dict(rx=35), "toe_ik.R": dict(rx=-20)},
+        {"clavicle.*": dict(rx=15), "upper_arm_fk.L": dict(rx=60, ry=35, rz=40), "upper_arm_fk.R": dict(rx=-25, ry=20), "forearm_fk.*": dict(rx=100), "hand_fk.*": dict(rx=40, ry=-50, rz=15)}]
+    for pose in trials:  # there and back again between IK and FK
+        settle(pose)
+        before = now()
+        for _ in range(2):
+            for limb, s in sides:
+                on = p[f"{rig_ui.LIMBS[limb]['goal']}.{s}"]["ik"] > .5
+                (rig_ui.to_fk if on else rig_ui.to_ik)(o, limb, s)
+            note("switch", *differ(before, now(), .5, .5))
+    # limits hold even against numbers that are typed in
+    for control, joint, up, low, high in (("forearm_fk", "Forearm", "Arm", 0, 153), ("shin_fk", "Calf", "Thigh", 0, 158)):
+        for angle, want in ((-90, low), (179, high)):
+            settle({f"{control}.*": dict(rx=angle)}, 0)
+            m = now()
+            for s in "LR":
+                a, b, c = (m[n + s][:3, 3] for n in (up, joint, {"Forearm": "Hand", "Calf": "Foot"}[joint]))
+                bend = float(np.degrees(np.arccos(np.clip((b - a) @ (c - b) / np.linalg.norm(b - a) / np.linalg.norm(c - b), -1, 1))))
+                seen[f"{joint}{s} bent by {angle}"] = round(bend, 1)
+                if abs(bend - want) > 8:
+                    faults.append(f"{joint}{s}: bends to {bend:.0f} degrees")
+    settle({"fist.*": dict(rx=400)})
+    much = now()
+    settle({"fist.*": dict(rx=90)})
+    note("fist limit", *differ(now(), much, .01, .01))
+    # no joint may jump while an arm or a leg swings: at most 4 degrees of turn for each degree of the control
+    for control, x, z, ry in (("upper_arm_fk", (-50, 130), (0, 115), 0), ("upper_arm_fk", (-50, 130), (0, 115), 70), ("thigh_fk", (-120, 40), (0, 60), 0)):
+        for fixed in range(z[0], z[1] + 1, 23):
+            old = None
+            for angle in range(x[0], x[1] + 1, 5):
+                settle({f"{control}.*": dict(rx=angle, ry=ry, rz=fixed)}, 0)
+                m = now()
+                if old:
+                    note("swing by 5 degrees", *differ(old, m, 400, 20))
+                old = m
+    settle()
+    return faults, seen
 
 
 def main(path):
     bones = json.loads((Path(__file__).resolve().parent / "standard.json").read_text(encoding="utf-8"))["bones"]
+    if Path(path).suffix == ".blend":
+        faults, seen = controllers(Path(path).resolve(), bones)
+        print(json.dumps(dict(read_by="Blender", faults=faults, measured=tidy(seen)), indent=1))
+        return 1 if faults else 0
     joints, faults = read(Path(path).read_bytes())
     if "bpy" in sys.modules:
         joints, faults = reimport(path), []
     more, worst = compare(joints, bones)
     print(json.dumps(dict(read_by="Blender" if "bpy" in sys.modules else "file", joints=len(joints), faults=faults + more,
-                          largest={k: [round(v, 5), n] for k, (v, n) in worst.items()}), ensure_ascii=False, indent=1))
+                          largest=tidy(worst)), ensure_ascii=False, indent=1))
     return 1 if faults + more else 0
 
 
