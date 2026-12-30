@@ -122,10 +122,13 @@ import { withPhotoLook } from './photo-look.js';
 import { AincradClock } from '../../shared/sky/sky-core.js';
 import { AincradSky, loadStarData } from '../../shared/sky/sky-render.js';
 import { limitTextures } from './texture-budget.js';
+import { announce, install, must, mustJson, spare, spareBytes, started } from './files.js';
+import { createLoadPanel } from './load-panel.js';
+import { createPlaceGuard } from './place-guard.js';
 import { watchOrientation } from './orient.js';
 import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
 
-limitTextures();
+install(getSmartGltfLoader(),limitTextures);
 
 function block(parent, dimensions, position, color) {
   const mesh = new T.Mesh(new T.BoxGeometry(...dimensions),
@@ -135,8 +138,8 @@ function block(parent, dimensions, position, color) {
   return mesh;
 }
 
-async function place(scene, path, height, x, z, yaw = 0) {
-  const { scene: model } = await getSmartGltfLoader().loadAsync('../../shared/models/' + path);
+async function place(scene, path, height, x, z, yaw = 0, load = spare) {
+  const { scene: model } = await load('./' + path);
   const bounds = new T.Box3().setFromObject(model);
   const size = bounds.getSize(new T.Vector3());
   if (!(size.y > 0)) throw Error('模型尺寸異常 ' + path);
@@ -150,11 +153,9 @@ async function place(scene, path, height, x, z, yaw = 0) {
 }
 
 export async function start() {
-  const [world,shapes,cityData] = await Promise.all(['data','shapes','city'].map(async name => {
-    const response = await fetch('./world/'+name+'.json');
-    if (!response.ok) throw Error('地圖資料讀取失敗 ' + response.status);
-    return response.json();
-  }));
+  const loadPanel = createLoadPanel();
+  announce(loadPanel);
+  const [world,shapes,cityData] = await Promise.all(['data','shapes','city'].map(name => mustJson('./world/'+name+'.json')));
   const renderer = new T.WebGLRenderer({ antialias: true });
   renderer.shadowMap.enabled = true;
   document.body.append(renderer.domElement);
@@ -193,7 +194,8 @@ export async function start() {
   sun.shadow.mapSize.setScalar(level === 'laptop' ? 2048 : 1024);
   Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:200,far:360});
   sun.shadow.normalBias = .03;
-  await loadStarData();
+  // The sky takes the stars as they arrive, so a download that hangs does not hold up the start.
+  await Promise.race([loadStarData(),new Promise(go => setTimeout(go,8000))]);
   const sky = new AincradSky({ renderer, scene, camera, preset: { floor: 24 } });
   const clock = new AincradClock();
   const shoot = photo ? setupPhoto({renderer,scene,sun,clock,camera}) : null;
@@ -237,7 +239,7 @@ export async function start() {
   const townLife = arena || photo ? null : createTownLife({scene,data:cityData,guards:[[3.7,3.1]],ground:underfoot({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),seen:(x,y,z) => inPicture(x,y,z),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
   const harbor = await loadHarbor(scene,land);
   const lightPath = landmarks(scene,world,land,harbor,level,(object,stand,swap = 350) => farView.add(object,{stand,swap,wall:(...line) => behindHouses(...line)}));
-  const townKit = (await getSmartGltfLoader().loadAsync('./town.glb')).scene;
+  const townKit = (await must('./town.glb')).scene;
   const town = buildCity(scene,city,townKit,[...land.props,...dummyPieces(yard.objects)]);
   const shopHouses = await placeShopHouses(scene,city);
   const solids = [...town.solids,sunken.barrier,chamber.barrier];
@@ -292,7 +294,7 @@ export async function start() {
   farView.add(prop('Inkwell',scene,[deskX+.16,1.568,-deskY+.46]));
   farView.add(recorder.model,{size:1.8});
   farView.add(...standing(prop('Bell',scene,[bell.center[0],.8,-bell.center[1]],-Math.PI/2+.3),.15,70,.08));
-  const boat = (await getSmartGltfLoader().loadAsync(lodFile('./skiff.glb',level))).scene;
+  const boat = (await must(lodFile('./skiff.glb',level))).scene;
   mergeFlat(T,boat);
   const buoy = new T.Group();
   scene.add(buoy);
@@ -395,11 +397,11 @@ const nearLayer = createNearLayer({scene,camera});
   harbor.canopy(ferry);
   moorings.forEach((x,i)=>farView.add(prop('Bollard',scene,[x,.8,6.55],i*1.7)));
   const results = await Promise.allSettled([
-    place(scene, '../../demos/floor-024/'+lodFile('gate.glb',level), 6, 0, -4.5),
-    place(scene, '../../demos/floor-024/'+lodFile('npc_gate_guard.glb',level), 1.78, 3.7, -3.1),
-    place(scene, '../../demos/floor-024/prop_guild_quest_board_low.glb', 2.8, -16.5, 18.5, 2.52),
-    place(scene, '../../demos/floor-024/npc_gate_guard_far.glb', 1.78, 3.7, -3.1),
-    ...level === 'laptop' ? [place(scene, '../../demos/floor-024/npc_gate_guard_low.glb', 1.78, 3.7, -3.1)] : []
+    place(scene, lodFile('gate.glb',level), 6, 0, -4.5, 0, must),
+    place(scene, lodFile('npc_gate_guard.glb',level), 1.78, 3.7, -3.1),
+    place(scene, 'prop_guild_quest_board_low.glb', 2.8, -16.5, 18.5, 2.52),
+    place(scene, 'npc_gate_guard_far.glb', 1.78, 3.7, -3.1),
+    ...level === 'laptop' ? [place(scene, 'npc_gate_guard_low.glb', 1.78, 3.7, -3.1)] : []
   ]);
   for (const guard of [results[1].value,results[3].value]) if (guard) lightTownsfolk(guard);
   // The body between lies on the same pictures as the full one, so it wears the same material.
@@ -408,7 +410,7 @@ const nearLayer = createNearLayer({scene,camera});
   const afar = await Promise.all(['gate','prop_guild_quest_board'].map(async (name,i) => {
     const model = results[[0,2][i]].value;
     if (!model) return null;
-    const far = await getSmartGltfLoader().loadAsync(`./${name}_far.glb`).then(g => g.scene,error => { console.error(error); return null; });
+    const far = await spare(`./${name}_far.glb`).then(g => g.scene,error => { console.error(error); return null; });
     if (!far) return null;
     far.position.copy(model.position); far.quaternion.copy(model.quaternion); far.scale.copy(model.scale);
     far.traverse(o => { o.userData.flat = true; o.receiveShadow = true; });
@@ -454,7 +456,7 @@ const nearLayer = createNearLayer({scene,camera});
   const charts = createMapView(map,miniCanvas,fullCanvas,city,travel.points,() => [...serviceMarks(id => questOffers(id),life.marks()),...stairsMark(name => readFlags(store,{review,listed:params.get('flag')}).has(name))]);
   hud.setMinimap(miniCanvas);
   hud.setMap(fullCanvas);
-  const sfxSpecs = await loadSfx(), sfx = createSfx(() => sound.line,sfxSpecs), loot = createLoot(scene,bag), wallet = createWallet(store), progress = createProgress({growth,vitals,bag,loot,sfx,wallet,cheer:() => hero.face.smile()});
+  const sfxSpecs = await loadSfx(undefined,async url => new Response(await spareBytes(url))), sfx = createSfx(() => sound.line,sfxSpecs), loot = createLoot(scene,bag), wallet = createWallet(store), progress = createProgress({growth,vitals,bag,loot,sfx,wallet,cheer:() => hero.face.smile()});
   const gear = createGear({store,bag,wallet,sfx,level:() => growth.level,fighting:() => Boolean(foes.engaged || fight?.trouble),claimed:() => (dayBoard?.claimed?.length ?? 0) > 0});
   const smithy = createSmithy({gear,bag,wallet,sfx,teach:who => (life.on ? (who ? life.teach(who) : true) : false),chat:() => (life.on ? life.chat('mining_smithy',clock.time.hours) : null)});
   const herbs = createHerbs({store,bag,wallet,sfx,hours:() => clock.time.hours,winter:() => Boolean(winter?.open),low:() => true,busy:() => paused(),hurt:() => vitals.now,say:text => progress.say(text),picked:(item,info) => dayBoard?.picked(item,info),
@@ -518,9 +520,14 @@ const nearLayer = createNearLayer({scene,camera});
     shownSkill = key;
     fight.rehearse(demo?.skill,demo?.asked);
   }
-  let coldLevel = 0, mapOpen = false, mapNote = '', framed = '', mapDue = 0, placeLabel = '', crossing = '', ready = false, notes = '', chosen = null;
-  const menuReady = () => menu.opened || !(quest.paused() || mapOpen || book.open || travel.moving || sail.active);
-  const paused = () => menu.opened || book.open || mapOpen || quest.paused() || travel.moving || sail.active || Boolean(groupPhoto?.busy);
+  let coldLevel = 0, mapOpen = false, mapNote = '', framed = '', mapDue = 0, placeLabel = '', crossing = '', ready = false, chosen = null;
+  // The way back leads to the plaza; the town is always there.
+  const mistDecks = [land.islands.find(i => i.id === 'mist-isles').outline,...land.decks.filter(d => d.surface === 'mist').map(d => d.polygon)];
+  const guard = createPlaceGuard({panel:loadPanel,home:() => travel.home(),places:[[sunkenTown,sunken,() => sunken.loaded],[reedShore,reed,() => reed.loaded],[lockChamber,chamber,() => chamber.loaded],
+    [{id:'mist-isles',on:(x,y) => mistDecks.some(ring => inside([x,y],ring))},updateMist,updateMist.loaded]]
+    .map(([{id,on},owner,loaded]) => ({id,on,loaded,name:charted.places.find(p => p.id === id)?.name ?? travel.place(id)?.name ?? '',load:() => owner.prepare(id)}))});
+  const menuReady = () => menu.opened || !(guard.open || quest.paused() || mapOpen || book.open || travel.moving || sail.active);
+  const paused = () => guard.open || menu.opened || book.open || mapOpen || quest.paused() || travel.moving || sail.active || Boolean(groupPhoto?.busy);
   const onMap = () => [player.position.x,-player.position.z];
   // Where the player is sent now: the place chosen on the map, else the step of the quest. {at, name, place} or null.
   function goalNow() {
@@ -561,11 +568,11 @@ const nearLayer = createNearLayer({scene,camera});
     if (Boolean(view.dialog) && !talking) sfx.play('dialogue-start');
     talking = Boolean(view.dialog);
     hud.render({...view,prompt:sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : view.prompt ?? (fight.fold ? null : progress.prompt(player.position) ?? travel.near()),fold:fight.fold,party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && !fight.fold && quest.hint(),...progress.lines.filter(line => line !== guideHint || !fight.fold)].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
-      place:placeLabel,crossing,cold:coldLevel,combat:book.open ? null : fight.view(camera),hp:arena || foes.engaged || vitals.now < vitals.max ? {now:vitals.now,max:vitals.max} : null,book:book.view(active()),sound:sound.on,mapOpen,mapNote,ready,status:notes,
+      place:placeLabel,crossing,cold:coldLevel,combat:book.open ? null : fight.view(camera),hp:arena || foes.engaged || vitals.now < vitals.max ? {now:vitals.now,max:vitals.max} : null,book:book.view(active()),sound:sound.on,mapOpen,mapNote,ready,status:'',
       mapGoal:mapOpen ? goalNow() : null,mapLegend:legend,travel:{points,chosen,blocked}});
   }
   function toggleMap() {
-    if (quest.paused() || travel.moving || sail.active || book.open || menu.opened) return false;
+    if (guard.open || quest.paused() || travel.moving || sail.active || book.open || menu.opened) return false;
     mapOpen = !mapOpen;
     chosen = null;
     mapNote = review ? '審查模式：點地點可直接跳過去' : '點地點可設為導航目標　虛線為尚未開放';
@@ -607,7 +614,7 @@ const nearLayer = createNearLayer({scene,camera});
     'menu.reset':e => menu.reset(e.cancel),
     'item.use':e => items.use(e.slot ? items.slotItem(e.slot) : e.item).ok,
     'ui.character'() {
-      if (quest.paused() || travel.moving || sail.active || mapOpen || menu.opened) return false;
+      if (guard.open || quest.paused() || travel.moving || sail.active || mapOpen || menu.opened) return false;
       book.toggle(active());
     },
     'book.hero':e => book.open && hero.select(e.slot),
@@ -1094,6 +1101,7 @@ const nearLayer = createNearLayer({scene,camera});
     travel.step(dt);
     sail.step(dt);
     ride(dt);
+    guard.update(dt,player.position.x,-player.position.z,!travel.moving && !sail.active);
     if (!paused() && !fight.entering) status.step(dt);
     carried = paused() ? 0 : carried+dt;
     while (carried >= step) {
@@ -1131,8 +1139,8 @@ const nearLayer = createNearLayer({scene,camera});
     nearLayer.update({type:snowing ? 'snow' : raining ? 'rain' : 'clear',intensity:snowing ? winterScene.snow : raining ? .5 : 0,hours:here.hours,level:settings.get('quality') === 'low' ? 'low' : trimOf(trim).near ? 'phone' : level,dt});
     xmas.update({player:player.position,camera,hours:here.hours,level:trimOf(trim).near ? 'phone' : level,dt,time:elapsed});
     xmas.chime(player.position,elapsed,(gain,pitch) => sfx.play('winter-chime',{pitch,gain:.5*gain}));
-    if (winter.open !== maststand) {
-      maststand = winter.open;
+    if ((winter.open && !winterScene.missing) !== maststand) {
+      maststand = !maststand;
       const at = solids.indexOf(mastBlock);
       if (maststand && at < 0) solids.push(mastBlock,firBlock);
       if (!maststand && at >= 0) solids.splice(at,1);
@@ -1263,10 +1271,11 @@ const nearLayer = createNearLayer({scene,camera});
   snowCover.prepare();
   await warmPrograms();
   ready = true;
+  started();
   // Something added straight to the scene later (a shop keeper streamed in as the quay comes near) starts its build at once,
   // not up to twenty pictures later, so the picture that first shows it does not build it.
   scene.addEventListener('childadded',({child}) => { watchPrograms(child); });
-  notes = failures.map(f => '模型載入失敗｜' + f.reason.message).join('\n');
+  if (failures.length || winterScene.missing) progress.say('有些佈置沒有下載完，重新整理頁面可以再試一次');
   fight.warm(camera);
   frame(performance.now());
   fight.clear();
