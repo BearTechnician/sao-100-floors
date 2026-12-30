@@ -2,6 +2,7 @@
 import { roll, rollBoss, items, bossFirst } from './drops-data.js';
 import { bossExp, repeatRate } from './growth-data.js';
 import { slotCount } from './skill-slots.js';
+import { keys } from './store.js';
 
 const showFor = 5, lines = 3; // seconds a line stays, lines shown at once
 
@@ -57,6 +58,8 @@ export function createProgress({growth, vitals, bag, loot, sfx, wallet, cheer = 
       gain(exp);
       cheer();
     },
+    // What reward() will leave in the save, so that the board can write it together with the note that the reward was paid.
+    owed:({exp,col}) => ({...(col && wallet ? {[keys.wallet]:wallet.after(col)} : {}),[keys.growth]:growth.after(exp)}),
     // Takes the nearest piece in reach. Returns false when there is none or the bag has no room.
     take(player) {
       const got = loot.take(player);
