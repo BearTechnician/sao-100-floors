@@ -5,6 +5,7 @@ import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { mast, lit, coldZones } from './winter-data.js';
 import { terrain } from './reed-ground.js';
 import { distant, lightShadow, smallCoarse } from './fewer.js';
+import { seeThroughAll } from './see-through.js';
 
 // Metres from which the lanterns of the tree are drawn coarser (the small parts of the mast too), coarser still, and only in outline.
 const coarser = {laptop:20,phone:11}, plainer = {laptop:45,phone:20}, outline = {laptop:80,phone:22};
@@ -68,6 +69,8 @@ export async function placeWinter(scene, {height, open}) {
     small.push([o,o.geometry,less,least.index.count < less.index.count*.8 ? least : less]);
   });
   near.scene.traverse(o => { if (o.isMesh && o.geometry.index?.count > 900) lightShadow(T,o,.08); });
+  // Whoever talks to the two at its foot has the post, the pennants or a lantern right before the camera.
+  seeThroughAll(body);
   const glow = new T.PointLight(0xffb060,0,16,1.6);
   glow.position.set(0,2.6,0);
   group.add(glow);

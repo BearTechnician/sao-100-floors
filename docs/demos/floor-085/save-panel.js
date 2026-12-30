@@ -1,3 +1,5 @@
+import { LOST_NOTICE } from '../../shared/aincrad-save/notices.js';
+
 // 日誌的「存檔」分頁：保存狀態、匯出、匯入、重新開始（要按兩次）；別的分頁有較新的進度時，匯入也要按兩次。
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -17,7 +19,7 @@ export class SavePanel {
   act(kind, text) {
     if (kind === 'export') {
       this.sure = ''; this.text = this.store.exportText();
-      this.note = this.store.info().lost ? '已產生存檔文字，但目前讀不到原本的進度，內容可能不完整。請先重新整理頁面再試，別急著用它匯入，以免蓋掉原本的進度' : '已產生存檔文字，請全選複製保存';
+      this.note = this.store.info().lost ? LOST_NOTICE.zh.exported : '已產生存檔文字，請全選複製保存';
       return;
     }
     this.text = text;

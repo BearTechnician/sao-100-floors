@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
-import { lightPeople } from './people-light.js';
+import { lightTownsfolk } from './people-light.js';
 import { createLightBodies, farFile, midFile } from './far-view.js';
 import { joined } from './joined.js';
 
@@ -10,7 +10,7 @@ export const lightBodies = createLightBodies(T, file => getSmartGltfLoader().loa
 export function lighten(body, file, options) {
   const twin = farFile(file);
   if (!twin) { lightBodies.plain(body); return; }
-  lightBodies.add(body, twin, {mid: midFile(file), finish: low => { low.material.onBeforeCompile = body.material.onBeforeCompile; }, ...options})
+  lightBodies.add(body, twin, {mid: midFile(file), finish: low => { low.material.onBeforeCompile = body.material.onBeforeCompile; if (Object.hasOwn(body.material,'customProgramCacheKey')) low.material.customProgramCacheKey = body.material.customProgramCacheKey; }, ...options})
     .catch(error => console.warn('輕量人物載入失敗 ' + file, error));
 }
 
@@ -34,7 +34,7 @@ export async function loadNpc(file, position, yaw) {
   const { scene: model, animations } = await getSmartGltfLoader().loadAsync(file);
   model.position.set(...position);
   model.rotation.y = yaw;
-  lightPeople(model);
+  lightTownsfolk(model);
   const mixer = new T.AnimationMixer(model);
   const [idle, talk] = ['Idle', 'Talk'].map(name => {
     const clip = animations.find(item => item.name === name);

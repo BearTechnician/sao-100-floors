@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
-import { compile as peopleShader, lightPeople } from './people-light.js';
+import { compile, lightTownsfolk, seeThroughFigure } from './people-light.js';
 import { joined } from './joined.js';
 import { lighten, lodFile } from './npcs.js';
 import { talking, talkingPhone } from './far-view.js';
@@ -11,6 +11,9 @@ import { crowdCap, crowdEntry, crowdHair, crowdModels, crowdOutfits, crowdPool, 
 
 // The crowd itself is the shared S28 town-life module; this floor passes its bodies, clothes, lighting and limits,
 // and keeps here only the named walkers (full models that talk, wave and blink).
+
+// The crowd's light, and the thinning out close to the camera. The shared crowd puts its own clothes and walk on top.
+const passer = seeThroughFigure({onBeforeCompile:compile,customProgramCacheKey:() => ''}), peopleShader = shader => passer.onBeforeCompile(shader);
 
 // Walking townspeople and the crowd between them. `ground(x,z)` is the height of the ground there (null over water),
 // `free(x,y)` the same test in map metres, `shown` lets a rule from outside (a cutscene, a shop) hide them all.
@@ -57,7 +60,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
       p.body = joined(model);
       p.model = model;
       p.current = null;
-      lightPeople(model);
+      lightTownsfolk(model);
       lighten(p.body,lodFile(p.file,level));
       model.visible = false;
       scene.add(model);

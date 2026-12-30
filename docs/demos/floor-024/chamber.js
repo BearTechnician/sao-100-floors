@@ -338,7 +338,7 @@ export function createChamber(scene) {
   const blocks = barriers.map(({at:[x,y],half:[w,d],foot,top}) => new T.BoxGeometry(2*w,top-foot,2*d).translate(x,(top+foot)/2,-y));
   barrier.geometry = mergeGeometries(blocks);
   scene.add(barrier);
-  let room = null, loading = null, phone = false, outside = null, sun = null, sky = null;
+  let room = null, loading = null, phone = false, kept = false, outside = null, sun = null, sky = null;
   const fromWindows = new T.Vector3(1,1.1,.3).normalize();
   // Indoors nothing beyond the walls can be seen, so the camera stops at the far end of the hall.
   const indoors = ({x,z}) => [walls.chamber,walls.hall].some(([u0,v0,u1,v1]) => x-cx > u0 && x-cx < u1 && -z-cy > v0 && -z-cy < v1);
@@ -439,7 +439,9 @@ export function createChamber(scene) {
     room = null;
   }
   function prepare(id = field.id) {
-    if (room || id !== field.id) return null;
+    if (id !== field.id) return null;
+    kept = true;
+    if (room) return null;
     loading ??= load().then(made => { room = made; scene.add(room.group); }).finally(() => { loading = null; });
     return loading;
   }
@@ -480,10 +482,12 @@ export function createChamber(scene) {
       const away = Math.hypot(player.x-cx,player.z+cy);
       phone = level !== 'laptop';
       if (!room && !loading && away < loadAt) prepare().catch(error => console.error('閘室載入失敗',error));
+      // A trip asks for the place while the player is still far away; it is kept until he has arrived.
+      if (away < loadAt) kept = false;
       if (!room) return;
       room.shaft.color.lerpColors(beam.day,beam.night,night);
       room.shaft.opacity = T.MathUtils.lerp(beam.strong,beam.weak,night);
-      if (away > dropAt || room.simple !== phone) return drop();
+      if (away > dropAt && !kept || room.simple !== phone) return drop();
       if (camera) {
         // What stands in the room for itself is out of sight with it; a bell or a log by its own place.
         const eye = [camera.position.x-cx,camera.position.y,camera.position.z+cy], place = placeOf(eye), about = (x,z,m) => [x-m,basinBed,z-m,x+m,walls.high+2,z+m];

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
-import { lightPeople } from './people-light.js';
+import { lightTownsfolk } from './people-light.js';
 import { joined } from './joined.js';
 import { lighten, lodFile } from './npcs.js';
 import { folk, needed, shaded, shown } from './folk-places.js';
@@ -23,7 +23,7 @@ export function createFolk(scene, quality = () => 'laptop', seen = () => true) {
       p.mixer.clipAction(clip).play();
       p.mixer.setTime(p.start);
       p.model = model;
-      lightPeople(model);
+      lightTownsfolk(model);
       lighten(p.body,lodFile(p.file,quality()));
       scene.add(model);
     } finally {

@@ -105,6 +105,83 @@ test('殘留的舊鍵一直刪不掉：每次重開都是新進度，重新開�
   s.map.set(WALLET, '999'); s.removeItem = remove; assert.equal((await FILE24.openSave({ storage: s })).getItem(WALLET), '999'); assert.equal(s.map.has(WALLET), false);
 });
 
+// 存檔毀損（或來自較新版本）時還有散落的舊鍵：玩家匯入或重新開始以後，開啟當時的舊鍵都算搬過，不會蓋回新進度
+const OLD24 = { [WALLET]: '100', 'floor-024:bag': '{"old":1}' };
+const BAD = { 毀損: '{broken', 較新版本: JSON.stringify({ format: FILE24.format, version: 9, floor: 24, savedAt: null, data: {} }) };
+const ONCE = createFloorSave({ floor: 24, prefix: 'floor-024', adoptOnce: true });
+const GOOD = JSON.stringify({ format: FILE24.format, version: 1, floor: 24, savedAt: null, data: { [WALLET]: '777' } });
+const CHOOSE = { 匯入: [(save) => assert.deepEqual(save.importText(GOOD), { ok: true }), '777'], 重新開始: [(save) => save.reset(), null] };
+const bare = (s) => [...s.map.keys()].filter((k) => !k.startsWith(FILE24.saveKey)).sort();
+const badBox = (text = BAD.毀損) => box({ [FILE24.saveKey]: text, ...OLD24 });
+for (const file of [FILE24, ONCE]) for (const [how, text] of Object.entries(BAD)) for (const [what, [choose, wallet]] of Object.entries(CHOOSE)) {
+  const name = `${how}的存檔與散落的舊鍵，${what}（adoptOnce ${file === ONCE}）`;
+  test(`${name}：選擇以前舊鍵不動，選擇以後清掉，重開仍是新進度`, async () => {
+    const s = badBox(text), save = await file.openSave({ storage: s });
+    assert.throws(() => save.setItem(WALLET, '1'), { code: 'damaged' }); assert.equal(save.importText('{}').ok, false);
+    assert.deepEqual(bare(s), Object.keys(OLD24).sort()); assert.equal(s.map.get(FILE24.saveKey), text);
+    choose(save); assert.deepEqual(bare(s), []);
+    const again = await file.openSave({ storage: s }); assert.equal(again.getItem(WALLET), wallet); assert.equal(again.getItem('floor-024:bag'), null); assert.equal(again.info().damaged, '');
+  });
+  test(`${name}：當時刪不掉或讀不到，重開也不會蓋回來`, async () => {
+    for (const trouble of ['remove', 'read']) {
+      const s = badBox(text), { removeItem } = s;
+      if (trouble === 'remove') s.removeItem = () => { throw new Error('刪不掉'); };
+      const save = await file.openSave({ storage: s }); if (trouble === 'read') s.stuck.add(WALLET);
+      choose(save); s.removeItem = removeItem; s.stuck.clear();
+      const again = await file.openSave({ storage: s }); assert.equal(again.getItem(WALLET), wallet, trouble); assert.equal(again.getItem('floor-024:bag'), null, trouble);
+      again.setItem('floor-024:hero', 'asuna'); assert.equal((await file.openSave({ storage: s })).getItem(WALLET), wallet, trouble);
+      if (file === FILE24) assert.deepEqual(bare(s), [], trouble);
+    }
+  });
+}
+test('毀損的存檔：開啟以後才改過的舊鍵不刪，下次開啟照常收進來', async () => {
+  const s = badBox(), save = await FILE24.openSave({ storage: s });
+  s.map.set(WALLET, '999'); save.reset(); assert.deepEqual(bare(s), [WALLET]);
+  const again = await FILE24.openSave({ storage: s }); assert.equal(again.getItem(WALLET), '999'); assert.equal(again.getItem('floor-024:bag'), null); assert.deepEqual(bare(s), []);
+});
+// 開啟時讀不到的舊鍵，之後讀到的可能是別頁剛存的新進度，不能當成舊值刪掉，也不能不管它就換檔
+for (const later of [true, false]) test(`毀損的存檔：開啟時有舊鍵讀不到，${later ? '之後讀得到了' : '之後仍讀不到'}，都先不換檔；重新整理以後再選就好`, async () => {
+  for (const [choose, wallet] of Object.values(CHOOSE)) {
+    const s = badBox(); s.stuck.add(WALLET); const save = await FILE24.openSave({ storage: s });
+    s.map.set(WALLET, '999'); if (later) s.stuck.clear(); const was = Object.fromEntries(s.map);
+    const done = save.importText(GOOD); assert.equal(done.ok, false); assert.match(done.reason, /重新整理/); assert.throws(() => save.reset(), { code: 'unread' });
+    assert.deepEqual(Object.fromEntries(s.map), was); assert.ok(save.info().damaged);
+    s.stuck.clear(); const again = await FILE24.openSave({ storage: s }); choose(again);
+    assert.deepEqual(bare(s), []); assert.equal((await FILE24.openSave({ storage: s })).getItem(WALLET), wallet);
+  }
+});
+test('毀損的存檔：只搬一次的樓層照常匯入，開啟時讀不到的舊鍵留在原處，之後也不會收進來', async () => {
+  const s = badBox(); s.stuck.add(WALLET); const save = await ONCE.openSave({ storage: s });
+  s.stuck.clear(); s.map.set(WALLET, '999'); assert.deepEqual(save.importText(GOOD), { ok: true });
+  assert.deepEqual(bare(s), [WALLET]); assert.equal(s.map.get(WALLET), '999'); assert.equal((await ONCE.openSave({ storage: s })).getItem(WALLET), '777');
+});
+test('毀損的存檔：重新開始時，只存在舊鍵裡的設定先帶進新檔；要保留的讀不到就先不換檔', async () => {
+  const SET = 'floor-024:settings', o = { floor: 24, prefix: 'floor-024', keep: [SET] };
+  for (const file of [createFloorSave(o), createFloorSave({ ...o, adoptOnce: true })]) {
+    const s = badBox(); s.map.set(SET, '{"sound":0}'); const save = await file.openSave({ storage: s });
+    s.full = true; assert.throws(() => save.reset()); assert.equal(s.map.get(SET), '{"sound":0}'); s.full = false;
+    save.reset(); assert.deepEqual(bare(s), []); const again = await file.openSave({ storage: s });
+    assert.equal(again.getItem(SET), '{"sound":0}'); assert.equal(again.getItem(WALLET), null);
+    const t = badBox(); t.map.set(SET, '{"sound":0}'); t.stuck.add(SET); const cannot = await file.openSave({ storage: t }); t.stuck.clear();
+    assert.throws(() => cannot.reset(), { code: 'unread' }); assert.equal(t.map.get(SET), '{"sound":0}'); assert.equal(t.map.get(FILE24.saveKey), BAD.毀損);
+  }
+});
+test('毀損的存檔：匯入或重新開始寫不進去時，原文與舊鍵都不動，之後再選一次就好', async () => {
+  const s = badBox(), was = Object.fromEntries(s.map), save = await FILE24.openSave({ storage: s }); s.full = true;
+  assert.equal(save.importText(GOOD).ok, false); assert.throws(() => save.reset());
+  for (const [k, v] of Object.entries(was)) assert.equal(s.map.get(k), v);
+  assert.ok(save.info().damaged); s.full = false; save.reset(); assert.deepEqual(bare(s), []); assert.equal((await FILE24.openSave({ storage: s })).getItem(WALLET), null);
+});
+test('毀損的存檔：舊鍵的清單讀不到時先不換掉，請玩家重新整理再試；只搬一次的樓層不受影響', async () => {
+  for (const file of [FILE24, ONCE]) {
+    const s = badBox(), { key } = s; s.key = () => { throw new Error('暫時讀不到'); };
+    const save = await file.openSave({ storage: s }), done = save.importText(GOOD);
+    assert.equal(done.ok, file === ONCE); if (file === FILE24) { assert.match(done.reason, /重新整理/); assert.throws(() => save.reset(), { code: 'unread' }); assert.equal(s.map.get(FILE24.saveKey), BAD.毀損); }
+    s.key = key; if (file === FILE24) { assert.throws(() => save.reset(), { code: 'unread' }); (await file.openSave({ storage: s })).reset(); }
+    assert.equal((await file.openSave({ storage: s })).getItem(WALLET), file === ONCE ? '777' : null);
+  }
+});
+
 test('oneTab：寫入前比對讀不到時不寫，原檔保留；讀得到以後，沒有更新就補存，有更新就停止', async () => {
   for (const newer of [true, false]) {
     const s = box({ [FILE.saveKey]: text({ 'f085.col': '100' }) }), a = await open(s), b = await open(s);

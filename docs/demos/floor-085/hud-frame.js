@@ -5,6 +5,7 @@ import * as T from '../floor-041/three.module.min.js';
 import { createHudFrame } from '../../shared/status-hud/frame.js';
 import { createStatusHud } from '../../shared/status-hud/status-hud.js';
 import { createMenuFrame } from '../../shared/status-hud/menu-frame.js';
+import { byDevice } from '../../shared/status-hud/keys.js';
 import { PLAYER, FOE_STATS, SKILLS, PLAYER_LEVEL, growthAt } from './combat.js';
 import { POTIONS } from './potions.js';
 
@@ -18,17 +19,19 @@ const icons = {
   atlas: 'M12 2 7 7v14h10V7zM7 11h10M7 15h10M12 2v5',
   swap: '<circle cx="10" cy="8" r="3"/><path d="M3 20q0-10 13-6m1-11 4 4-4 4m-2-4h6"/>',
 };
+// 按鈕的名稱；有鍵盤時才附上按鍵
+const named = (label, key) => byDevice(`${label}（${key}）`, label);
 export const frame = {
   name: '85F', hero: '桐人', place: '尼德拉特', title: '85F　／　清流石窟', loading: '連線至第 85 層…',
   before: '#toast', keys, interactKey: 'E', guardZoom: true, minimapEvent: { id: 'ui.map', open: true },
   labels: { attack: '攻擊', dodge: '翻滾' },
   buttons: [
     { id: 'sound', label: '音樂', icon: icons.sound, toggle: ['音樂開', '音樂關'], event: { id: 'sound.toggle' } },
-    { id: 'openMap', label: '開啟全層地圖（M）', icon: icons.map, event: { id: 'ui.map' }, solo: true },
-    { id: 'night', label: '夜晚（N）', icon: icons.night, pressed: false, event: { id: 'world.night' } },
-    { id: 'openJournal', label: '任務日誌（O）', icon: icons.journal, event: { id: 'ui.journal' } },
+    { id: 'openMap', label: named('開啟全層地圖', 'M'), icon: icons.map, event: { id: 'ui.map' }, solo: true },
+    { id: 'night', label: named('夜晚', 'N'), icon: icons.night, pressed: false, event: { id: 'world.night' } },
+    { id: 'openJournal', label: named('任務日誌', 'O'), icon: icons.journal, event: { id: 'ui.journal' } },
     { id: 'atlas', label: '百層塔圖', icon: icons.atlas, href: '../../#atlas' },
-    { id: 'switch', label: '切換主角（Tab）', icon: icons.swap, party: true, solo: true },
+    { id: 'switch', label: named('切換主角', 'Tab'), icon: icons.swap, party: true, solo: true },
   ],
 };
 const potionOf = (id) => Object.keys(POTIONS).find((k) => POTIONS[k].id === id);
