@@ -26,7 +26,8 @@ export function inkOn(hex) {
 
 /** Where a floor keeps the player's pick: 15, '15' and '015' are the same floor. */
 export const skinKey = (floor) => `${KEY}.${/^\d+$/.test(String(floor)) ? String(floor).padStart(3, '0') : floor}`;
-const floorOf = (path = '') => /\/floor-(\d{3})(?:\/|$)/.exec(path)?.[1] ?? 'page';
+/** The floor in the address: /floor-080/, or ?floor=80 as the tower's main page (S40) writes it. */
+const floorOf = ({ pathname = '', search = '' } = {}) => /\/floor-(\d{3})(?:\/|$)/.exec(pathname)?.[1] ?? /[?&]floor=(\d{1,3})(?:&|$)/.exec(search)?.[1] ?? 'page';
 
 /** Which skin to open with: the address bar (?skin=holo), then what the player chose, then the floor's own default. */
 export function firstSkin({ search = '', saved = null, fallback = 'white' } = {}) {
@@ -41,49 +42,59 @@ const page = () => { try { return globalThis.localStorage; } catch { return null
 /**
  * @param {object} [config]
  * @param {string|{white?:string,holo?:string}} [config.accent]  the floor's colour, or one for each skin
- * @param {string|number} [config.floor]    whose pick this is; read from the address (/floor-015/) when left out
+ * @param {string|number} [config.floor]    whose pick this is; read from the address (/floor-015/ or ?floor=15) when left out
  * @param {'white'|'holo'} [config.fallback]  used until the player has chosen
  * @param {'sheet'|'open'} [config.panel]     'sheet' lays menu pages on one panel; 'open' for pages made of .us-* cards
+ * @param {boolean} [config.lean]             false keeps the holo panes straight, for pages with video, canvas or lists to pull down
  * @param {string} [config.lang]              'zh' or 'en', for the switch
  * @param {Storage|null} [config.storage]     default localStorage; null keeps nothing
  * @param {string} [config.search]            default location.search
  * @param {(id:string)=>void} [config.onChange]
  */
-export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', panel = 'sheet', lang = 'zh', floor, onChange, ...env } = {}) {
+export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', panel = 'sheet', lean = true, lang = 'zh', floor, onChange, ...env } = {}) {
   const doc = env.document ?? globalThis.document, root = doc.documentElement, view = doc.defaultView;
-  const store = env.storage === undefined ? page() : env.storage, key = skinKey(floor ?? floorOf(view?.location?.pathname));
-  const before = { skin: root.dataset.uiSkin, panel: root.dataset.uiPanel, style: ['--us-accent', '--us-on-accent'].map((k) => [k, root.style.getPropertyValue(k)]) };
+  const store = env.storage === undefined ? page() : env.storage, key = skinKey(floor ?? floorOf(view?.location));
+  const before = { skin: root.dataset.uiSkin, panel: root.dataset.uiPanel, lean: root.dataset.uiLean, style: ['--us-accent', '--us-on-accent'].map((k) => [k, root.style.getPropertyValue(k)]) };
   const added = [], muted = [];
   let id = firstSkin({ search: env.search ?? view?.location?.search ?? '', saved: read(store, key), fallback });
-  let on = false, disposed = false, plain = false; // plain: holo.css did not come, white is all there is
+  let on = false, disposed = false, lost = false, plain = false; // plain: holo.css did not come, white is all there is
 
   const colour = () => (typeof accent === 'string' ? accent : accent?.[id]) || DEFAULT_ACCENT;
   function paint() {
     if (!on) return;
     root.dataset.uiSkin = id;
     root.dataset.uiPanel = panel;
+    if (!lean) root.dataset.uiLean = 'off';
     root.style.setProperty('--us-accent', colour());
     root.style.setProperty('--us-on-accent', inkOn(colour()));
     for (const b of doc.querySelectorAll('[data-ui-skin-set]')) b.setAttribute('aria-pressed', String(b.dataset.uiSkinSet === id));
     for (const c of doc.querySelectorAll('.us-choice')) c.style.setProperty('--choice', place());
     const en = lang === 'en', now = SKINS[place()].name[en ? 1 : 0], tip = en ? `Interface style: ${now}` : `切換介面風格（目前：${now}）`;
     for (const b of doc.querySelectorAll('[data-ui-skin-next]')) { b.title = tip; b.setAttribute('aria-label', tip); }
+    for (const l of doc.querySelectorAll('.us-skin-line')) { // a switch already on the page follows setLang()
+      l.querySelector('.us-skin-title').textContent = title();
+      l.querySelector('.us-choice').setAttribute('aria-label', title());
+      for (const b of l.querySelectorAll('[data-ui-skin-set]')) b.textContent = SKINS.find((s) => s.id === b.dataset.uiSkinSet).name[en ? 1 : 0];
+    }
   }
+  const title = () => (lang === 'en' ? 'Interface style' : '介面風格');
   const place = () => Math.max(0, SKINS.findIndex((s) => s.id === id));
 
+  // A failed sheet of this site has no rules, or none that can be read; another site's can never be read.
+  const empty = (s) => { try { return s.cssRules?.length === 0; } catch { return new URL(s.href ?? '', view.location.href).origin === view.location.origin; } };
   // The page may already carry the two links, which spares its HUD a first moment without looks.
   function sheet(name) {
     const href = new URL(`./${name}`, import.meta.url).href;
     const there = [...doc.querySelectorAll('link[rel~="stylesheet"]')].find((l) => l.href.split('?')[0] === href);
     return new Promise((done, fail) => {
-      const lost = () => fail(new Error(`ui-skin: ${name} did not load`));
-      // A module script runs after the page's own sheets have come or failed: a link without its .sheet has failed.
-      if (there) return there.sheet ? done() : lost();
+      const gone = () => fail(new Error(`ui-skin: ${name} did not load`));
+      // A module script runs after the page's own sheets have come or failed. A failed one has no .sheet, or in Chrome a hollow one.
+      if (there) return there.sheet && !empty(there.sheet) ? done() : gone();
       const link = doc.createElement('link');
       link.rel = 'stylesheet';
       link.href = href;
       link.onload = () => done();
-      link.onerror = lost;
+      link.onerror = gone;
       added.push(link);
       doc.head.append(link);
     });
@@ -99,7 +110,8 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
     on = false;
     menuSheet(false);
     for (const l of added.splice(0)) l.remove();
-    for (const [key, was] of [['uiSkin', before.skin], ['uiPanel', before.panel]]) {
+    for (const l of doc.querySelectorAll('.us-skin-line')) l.remove(); // it has no look and nothing to switch now
+    for (const [key, was] of [['uiSkin', before.skin], ['uiPanel', before.panel], ['uiLean', before.lean]]) {
       if (was === undefined) delete root.dataset[key]; else root.dataset[key] = was;
     }
     for (const [k, v] of before.style) { if (v) root.style.setProperty(k, v); else root.style.removeProperty(k); }
@@ -115,7 +127,7 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
     paint();
     return true;
   }).catch((e) => {
-    if (!disposed) { undo(); console.warn(`${e.message}. The page keeps its own look.`); }
+    if (!disposed) { lost = true; undo(); console.warn(`${e.message}. The page keeps its own look.`); }
     return false;
   });
 
@@ -135,13 +147,15 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
   const next = () => use(SKINS[(place() + 1) % SKINS.length].id);
 
   /** The switch, one line for the settings page: trusted HTML for menu.render(). Its clicks are handled here.
-   *  It is no .ac-choice: the shared syncSettings() takes the first of those for the quality setting. */
+   *  It borrows no .ac-* class: floors and syncSettings() take the first one they find for the shared settings.
+   *  Empty once the sheets have failed or the skin is disposed. */
   function control() {
-    const en = lang === 'en', title = en ? 'Interface style' : '介面風格';
-    return `<div class="ac-settings us-skin-line"><div class="ac-line"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 21 8 12 13 3 8ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>${title}`
-      + `<div class="us-choice" role="group" aria-label="${title}" style="--choice:${place()}">`
+    if (lost || disposed) return '';
+    const en = lang === 'en';
+    return `<div class="us-skin-line"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 21 8 12 13 3 8ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span class="us-skin-title">${title()}</span>`
+      + `<div class="us-choice" role="group" aria-label="${title()}" style="--choice:${place()}">`
       + SKINS.map((s) => `<button type="button" data-ui-skin-set="${s.id}" aria-pressed="${s.id === id}">${s.name[en ? 1 : 0]}</button>`).join('')
-      + '</div></div></div>';
+      + '</div></div>';
   }
 
   // Any button of the page can take part: data-ui-skin-set="holo" picks one, data-ui-skin-next goes on to the next.

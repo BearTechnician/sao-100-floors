@@ -171,8 +171,8 @@ button.us-prompt { padding: 7px 24px 7px 12px; color: var(--us-ink); background:
 [data-ui-skin] dialog.ac-menu::backdrop { background: none; backdrop-filter: none; } [data-ui-skin][data-ui-panel="sheet"] dialog.ac-menu::backdrop { background: rgba(var(--us-scrim), .4); }
 @keyframes us-fade { from { opacity: 0; } }
 [data-ui-skin] .ac-menu, [data-ui-skin] .ac-menu * { box-sizing: border-box; } [data-ui-skin] .ac-menu [hidden] { display: none !important; }
-[data-ui-skin] .ac-menu :where(nav, header, .ac-settings) button { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
-[data-ui-skin] .ac-menu :is(nav, header, .ac-settings, .row) svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+[data-ui-skin] .ac-menu :where(nav, header, .ac-settings, .us-skin-line) button { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+[data-ui-skin] .ac-menu :is(nav, header, .ac-settings, .us-skin-line, .row) svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 [data-ui-skin] .ac-menu nav { --step: 86px; position: relative; flex: none; align-self: center; display: flex; flex-direction: column; width: 64px; }
 [data-ui-skin] .ac-menu nav button { position: relative; display: block; width: 64px; height: var(--step); font-size: 13px; font-weight: 500; line-height: 1.2; color: rgba(255, 255, 255, .86); text-align: center; text-shadow: var(--us-shade); animation: us-drop .4s var(--us-out) backwards; }
@@ -184,7 +184,7 @@ button.us-prompt { padding: 7px 24px 7px 12px; color: var(--us-ink); background:
 [data-ui-skin] .ac-menu nav button[aria-pressed="true"] svg { color: var(--us-on); background: var(--us-pick); box-shadow: 0 0 0 3px rgba(255, 255, 255, .92), 0 3px 18px color-mix(in srgb, var(--us-accent) 60%, transparent); }
 [data-ui-skin] .ac-menu nav button:focus-visible { outline: none; } [data-ui-skin] .ac-menu nav button:focus-visible svg { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--us-accent); }
 
-[data-ui-skin] .ac-menu .panel { flex: none; display: flex; flex-direction: column; width: clamp(500px, 45vw, 860px); height: auto; min-width: 0; margin: 0; padding: clamp(24px, 6vh, 74px) 0 clamp(14px, 3vh, 34px); color: inherit; background: none; border: 0; box-shadow: none; clip-path: none; }
+[data-ui-skin] .ac-menu .panel { flex: none; display: flex; flex-direction: column; width: var(--us-panel-w, clamp(500px, 45vw, 860px)); height: auto; min-width: 0; margin: 0; padding: clamp(24px, 6vh, 74px) 0 clamp(14px, 3vh, 34px); color: inherit; background: none; border: 0; box-shadow: none; clip-path: none; }
 [data-ui-skin] .ac-menu.solo .panel { margin-left: calc(64px + clamp(26px, 3vw, 56px)); }
 [data-ui-skin] .ac-menu .panel header { flex: none; display: flex; align-items: center; gap: 14px; min-height: 50px; margin-bottom: 14px; }
 [data-ui-skin] .ac-menu .ac-emblem { display: none; }
@@ -210,10 +210,10 @@ button.us-prompt { padding: 7px 24px 7px 12px; color: var(--us-ink); background:
 [data-ui-panel="sheet"] .ac-menu .row:not([aria-current]), .us-card .row:not([aria-current]) { background: var(--us-inset) !important; }
 [data-ui-skin] .ac-menu .row[aria-current] :is(small, svg) { color: inherit; }
 
-/* settings, as settingsPanel() writes them */
+/* settings, as settingsPanel() writes them, and the line control() puts before them */
 [data-ui-skin] .ac-menu .ac-settings { padding: 0; font-size: 17px; letter-spacing: 0; }
-[data-ui-skin] .ac-menu .ac-settings .ac-line { position: relative; display: flex; align-items: center; gap: 15px; width: 100%; min-height: 58px; margin: 0 0 5px; padding: 0 20px; border: 0; font-size: 17px; font-weight: 600; text-align: left; color: var(--us-ink); background: var(--us-sheet); }
-[data-ui-skin] .ac-menu .ac-settings .ac-line > svg { flex: none; width: 22px; height: 22px; color: var(--us-ink-2); }
+[data-ui-skin] .ac-menu :is(.ac-settings .ac-line, .us-skin-line) { position: relative; display: flex; align-items: center; gap: 15px; width: 100%; min-height: 58px; margin: 0 0 5px; padding: 0 20px; border: 0; font-size: 17px; font-weight: 600; text-align: left; color: var(--us-ink); background: var(--us-sheet); }
+[data-ui-skin] .ac-menu :is(.ac-settings .ac-line, .us-skin-line) > svg { flex: none; width: 22px; height: 22px; color: var(--us-ink-2); }
 [data-ui-skin] .ac-menu :is(.ac-choice, .us-choice) { position: relative; isolation: isolate; display: flex; width: min(330px, 56%); margin-left: auto; border-radius: 0; background: var(--us-inset); box-shadow: none; }
 [data-ui-skin] .ac-menu :is(.ac-choice, .us-choice)::before { content: ""; position: absolute; z-index: -1; inset: 0 auto 0 0; width: 33.3333%; border-radius: 0; background: var(--us-accent); transform: translateX(calc(var(--choice) * 100%)); transition: transform .3s var(--us-out); box-shadow: none; } [data-ui-skin] .ac-menu .us-choice::before { width: 50%; }
 [data-ui-skin] .ac-menu :is(.ac-choice, .us-choice) button { position: relative; flex: 1; min-height: 42px; font-size: 15px; font-weight: 600; color: var(--us-ink-2); } [data-ui-skin] .ac-menu :is(.ac-choice, .us-choice) button[aria-pressed="true"] { color: var(--us-on); }
@@ -228,7 +228,7 @@ button.us-prompt { padding: 7px 24px 7px 12px; color: var(--us-ink); background:
 [data-ui-skin] .ac-menu .ac-audio output { width: 3em; font: inherit; font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
 [data-ui-skin] .ac-menu .ac-links { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 5px; }
 [data-ui-skin] .ac-menu .ac-links button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; font-size: 16px; font-weight: 600; color: var(--us-ink); background: var(--us-sheet); } [data-ui-skin] .ac-menu .ac-links button::before { content: none; } [data-ui-skin] .ac-menu .ac-links svg { width: 20px; height: 20px; }
-[data-ui-panel="sheet"] .ac-menu .ac-settings :is(.ac-line, .ac-links button) { background: none; } [data-ui-panel="sheet"] .ac-menu .ac-settings .ac-line { min-height: 52px; margin: 0; padding: 0 4px; border-bottom: 1px solid var(--us-rule); }
+[data-ui-panel="sheet"] .ac-menu :is(.ac-settings .ac-line, .ac-settings .ac-links button, .us-skin-line) { background: none; } [data-ui-panel="sheet"] .ac-menu :is(.ac-settings .ac-line, .us-skin-line) { min-height: 52px; margin: 0; padding: 0 4px; border-bottom: 1px solid var(--us-rule); }
 @media (hover: hover) {
   [data-ui-skin] .ac-menu nav button:hover svg { transform: scale(1.08); }
   [data-ui-skin] .ac-menu header button:hover { color: var(--us-on); background: var(--us-accent); } [data-ui-skin] .ac-menu header [data-action="close"]:hover { color: #fff; background: var(--us-no); }
@@ -290,7 +290,7 @@ button.us-prompt { padding: 7px 24px 7px 12px; color: var(--us-ink); background:
   .us-toast { font-size: 13px; padding: 7px 14px 7px 30px; } .us-toast::before { left: 12px; top: 13px; } .us-combo strong { font-size: 48px; } .us-combo span { font-size: 16px; } .us-combo small { font-size: 14px; }
   .us-boss-name { font-size: 17px; } .us-boss-phase { font-size: 13px; } .us-boss-rail { height: 10px; } .us-tooth { width: 26px; height: 5px; }
   [data-ui-panel="open"] .ac-menu #body-panel { padding-right: 4px; } [data-ui-panel="sheet"] .ac-menu #body-panel { padding: 14px; } [data-ui-skin] .ac-menu .panel h2:where(#heading) { font-size: 24px; } [data-ui-skin] .ac-menu .panel header { min-height: 44px; margin-bottom: 8px; } [data-ui-skin] .ac-menu .panel footer { display: none; }
-  [data-ui-skin] .ac-menu .row { font-size: 16px; padding: 8px 15px; } [data-ui-skin] .ac-menu .row small { font-size: 13px; } [data-ui-skin] .ac-menu .ac-settings .ac-line { padding: 0 14px; gap: 11px; font-size: 15px; min-height: 52px; } [data-ui-skin] .ac-menu :is(.ac-choice, .us-choice) { width: 62%; } [data-ui-skin] .ac-menu :is(.ac-choice, .us-choice) button { font-size: 14px; }
+  [data-ui-skin] .ac-menu .row { font-size: 16px; padding: 8px 15px; } [data-ui-skin] .ac-menu .row small { font-size: 13px; } [data-ui-skin] .ac-menu :is(.ac-settings .ac-line, .us-skin-line) { padding: 0 14px; gap: 11px; font-size: 15px; min-height: 52px; } [data-ui-skin] .ac-menu :is(.ac-choice, .us-choice) { width: 62%; } [data-ui-skin] .ac-menu :is(.ac-choice, .us-choice) button { font-size: 14px; }
   .us-picks:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
   .us-confirm h2 { padding: 14px 18px; font-size: 18px; } .us-confirm p { padding: 18px 20px; font-size: 15px; } .us-confirm-choice { padding: 14px; }
 }

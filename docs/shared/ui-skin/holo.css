@@ -72,9 +72,9 @@
 [data-ui-skin="holo"] .ac-menu nav svg { color: #eafaff; box-shadow: 0 0 0 1.5px var(--us-pale), 0 0 20px color-mix(in srgb, var(--us-accent) 40%, transparent); }
 [data-ui-skin="holo"] .ac-menu nav button[aria-pressed="true"] svg { background: var(--us-pale); box-shadow: 0 0 0 5px color-mix(in srgb, var(--us-accent) 32%, transparent), 0 0 34px var(--us-accent); }
 [data-ui-skin="holo"] .ac-menu header button { box-shadow: 0 0 0 1.5px var(--us-pale); }
-[data-ui-skin="holo"] :is(.us-card, .us-status, .ac-menu .row:not([aria-current]), .ac-menu .ac-line, .ac-menu .ac-links button, .us-facts > div, .us-picks button:not([aria-pressed="true"])) { box-shadow: inset 0 0 0 1px var(--us-line); }
+[data-ui-skin="holo"] :is(.us-card, .us-status, .ac-menu .row:not([aria-current]), .ac-menu .ac-line, .ac-menu .us-skin-line, .ac-menu .ac-links button, .us-facts > div, .us-picks button:not([aria-pressed="true"])) { box-shadow: inset 0 0 0 1px var(--us-line); }
 [data-ui-skin="holo"] :is(.us-card, .us-status) { background: var(--us-corners), linear-gradient(115deg, color-mix(in srgb, var(--us-accent) 20%, transparent), transparent 55%), var(--us-sheet); }
-[data-ui-skin="holo"][data-ui-panel="sheet"] .ac-menu #body-panel { background: var(--us-corners), var(--us-window); } [data-ui-skin="holo"][data-ui-panel="sheet"] .ac-menu .ac-line { box-shadow: none; }
+[data-ui-skin="holo"][data-ui-panel="sheet"] .ac-menu #body-panel { background: var(--us-corners), var(--us-window); } [data-ui-skin="holo"][data-ui-panel="sheet"] .ac-menu :is(.ac-line, .us-skin-line) { box-shadow: none; }
 [data-ui-skin="holo"] .us-status-lv { font-weight: 500; text-shadow: 0 0 20px var(--us-accent); }
 [data-ui-skin="holo"] .us-meter { height: 10px; mask: repeating-linear-gradient(105deg, #000 0 6px, transparent 6px 8px); -webkit-mask: repeating-linear-gradient(105deg, #000 0 6px, transparent 6px 8px); } [data-ui-skin="holo"] .us-meter b { background: #6ff0c0; } [data-ui-skin="holo"] .us-meter:is(.sp, .dur) b { background: var(--us-pale); } [data-ui-skin="holo"] .us-meter.xp b { background: #ffc56b; }
 [data-ui-skin="holo"] .ac-switch { background: color-mix(in srgb, var(--us-pale) 34%, var(--us-deep)); } [data-ui-skin="holo"] [aria-checked="true"] .ac-switch { background: var(--us-pale); } [data-ui-skin="holo"] [aria-checked="true"] .ac-switch::before { background: var(--us-on); }
@@ -96,11 +96,11 @@
   [data-ui-skin="holo"] :is(.us-orb, .us-btn, .us-slot:not(:disabled), .us-skill:not(.burst), .us-picks button, .ac-menu header button:not([data-action="close"])):hover { color: var(--us-on); background: var(--us-pale); }
   [data-ui-skin="holo"] .ac-menu .row:not(:disabled):hover { background: var(--us-pale) !important; }
 }
-/* on a wide window the panes lean in a little, as if they stood round the player; .us-lean-l / -r name the sides */
+/* on a wide window the panes lean in a little, as if they stood round the player; .us-lean-l / -r name the sides; lean: false keeps them straight */
 @media (min-width: 1081px) and (min-height: 600px) {
-  [data-ui-skin="holo"] .us-lean-l { transform: perspective(1100px) rotateY(13deg); transform-origin: 0 50%; }
-  [data-ui-skin="holo"] .us-lean-r { transform: perspective(1100px) rotateY(-13deg); transform-origin: 100% 50%; }
-  [data-ui-skin="holo"] .ac-menu .panel { transform: perspective(1500px) rotateY(6deg); transform-origin: 0 50%; }
+  [data-ui-skin="holo"]:where(:not([data-ui-lean="off"])) .us-lean-l { transform: perspective(1100px) rotateY(13deg); transform-origin: 0 50%; }
+  [data-ui-skin="holo"]:where(:not([data-ui-lean="off"])) .us-lean-r { transform: perspective(1100px) rotateY(-13deg); transform-origin: 100% 50%; }
+  [data-ui-skin="holo"]:where(:not([data-ui-lean="off"])) .ac-menu .panel { transform: perspective(1500px) rotateY(6deg); transform-origin: 0 50%; }
 }
 @media (max-width: 760px), (max-height: 520px) {
   [data-ui-skin="holo"] .us-name { height: 22px; font-size: 16px; } [data-ui-skin="holo"] .us-hp { height: 18px; padding: 3px 12px 3px 4px; } [data-ui-skin="holo"] .us-plate-under { margin-top: 3px; } [data-ui-skin="holo"] .us-plate-tag { font-size: 12px; }

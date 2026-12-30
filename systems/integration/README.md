@@ -382,7 +382,7 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 ### S54　介面風格
 
-適用：樓層要換介面外觀，或讓玩家在兩款之間切換。來源：第 15 層。版本 1。先讀 `docs/shared/ui-skin/README.md`。`createUiSkin({accent,floor,fallback,panel,lang,onChange})` 載入樣式並套到 S02 選單、S36 狀態層（不含 `frame.js` 外框）與 S08 觸控鍵，三者的程式、位置與按鍵不變；`control()` 產生設定頁的一列切換開關，`use(id)`、`next()` 換款，`dispose()` 還原。每層各有開關並分開記住，存在 `aincrad-ui.skin.v1.樓層`，`floor` 省略時從網址判斷；`?skin=holo` 只預覽、不儲存。樓層負責主色、元件位置，以及把頁面內寫死的字色與底色改成 `--us-*` 變數，否則深色的全息款會看不清楚。替代路徑：不接入就維持原本的 `menu.css`；`skin.css` 載入失敗時也會保留原外觀，`ready` 為 `false`。驗兩款下每個選單分頁都讀得到、重新整理後記得選擇、換款不影響其他樓層、擋掉樣式表時選單照常可用，並看手機直式、橫式與鍵盤焦點，執行 `node --test docs/shared/ui-skin/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+適用：樓層要換介面外觀，或讓玩家在兩款之間切換。來源：第 15 層。版本 1。先讀 `docs/shared/ui-skin/README.md`。`createUiSkin({accent,floor,fallback,panel,lean,lang,onChange})` 載入樣式並套到 S02 選單、S36 狀態層（不含 `frame.js` 外框）與 S08 觸控鍵，三者的程式、位置與按鍵不變；`control()` 產生設定頁的一列切換開關，`use(id)`、`next()` 換款，`dispose()` 還原。每層各有開關並分開記住，存在 `aincrad-ui.skin.v1.樓層`，`floor` 省略時從網址的 `/floor-NNN/` 或 `?floor=N` 判斷；`?skin=holo` 只預覽、不儲存。樓層負責主色、元件位置，以及把頁面內寫死的字色與底色改成 `--us-*` 變數，否則深色的全息款會看不清楚；`#window` 這類 ID 選擇器的外觀規則會蓋過本模組，要先移除。替代路徑：不接入就維持原本的 `menu.css`；`skin.css` 載入失敗時也會保留原外觀，`ready` 為 `false`。驗兩款下每個選單分頁都讀得到、重新整理後記得選擇、換款不影響其他樓層、擋掉樣式表時選單照常可用，並看手機直式、橫式與鍵盤焦點，執行 `node --test docs/shared/ui-skin/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 

@@ -15,10 +15,11 @@ function page({ fail = false, links = [], saved = {}, search = '' } = {}) {
     documentElement: { dataset: {}, style: { setProperty: (k, v) => { style[k] = v; }, getPropertyValue: (k) => style[k] ?? '', removeProperty: (k) => { delete style[k]; } } },
     head: { append(l) { all.push(l); queueMicrotask(() => ((typeof fail === 'string' ? l.href.endsWith(fail) : fail) ? l.onerror() : l.onload())); } },
     createElement: () => ({ dataset: {}, remove() { all.splice(all.indexOf(this), 1); } }),
-    querySelectorAll: (q) => (q.startsWith('link') ? all : q === '[data-ui-skin-set]' ? doc.buttons : q === '[data-ui-skin-next]' ? [doc.orb] : []),
+    querySelectorAll: (q) => (q.startsWith('link') ? all : q === '[data-ui-skin-set]' ? doc.buttons : q === '[data-ui-skin-next]' ? [doc.orb] : q === '.us-skin-line' ? [...doc.lines] : []),
     orb: { dataset: {}, setAttribute(k, v) { this[k] = v; }, closest() { return this; } },
     buttons: SKINS.map((s) => ({ dataset: { uiSkinSet: s.id }, set: '', setAttribute(k, v) { this.set = v; }, closest() { return this; } })),
     addEventListener: on('doc:'), removeEventListener: off('doc:'),
+    lines: [],
     defaultView: { location: { search }, addEventListener: on('win:'), removeEventListener: off('win:') }
   };
   const storage = { data: { ...saved }, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
@@ -106,6 +107,21 @@ test('a sheet that does not load leaves the page as it was', async (t) => {
   assert.equal(console.warn.mock.callCount(), 1);
 });
 
+test('a skin.css the page linked itself, failed as Chrome shows it, leaves the menu its own sheet', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const own = (name, rules, sheet = { cssRules: rules }) => ({ href: new URL(`../${name}`, import.meta.url).href, sheet, disabled: false });
+  const menu = { href: 'https://x/shared/aincrad-ui/menu.css', disabled: false };
+  const skin = createUiSkin(page({ links: [menu, own('skin.css', []), own('holo.css', [{}])] }));
+  assert.equal(await skin.ready, false); assert.equal(menu.disabled, false);
+  for (const [href, ok] of [['https://x/skin.css', false], ['https://cdn/skin.css', true]]) { // rules that cannot be read
+    const p = page({ links: [own('skin.css', 0, { href, get cssRules() { throw new Error('SecurityError'); } }), own('holo.css', [{}])] });
+    p.document.defaultView.location.href = 'https://x/floor/'; p.document.defaultView.location.origin = 'https://x';
+    assert.equal(await createUiSkin(p).ready, ok, href);
+  }
+  const fine = createUiSkin(page({ links: [menu, own('skin.css', [{}]), own('holo.css', [{}])] }));
+  assert.equal(await fine.ready, true); assert.equal(menu.disabled, true);
+});
+
 test('without holo.css the white look still works and is the only one', async (t) => {
   t.mock.method(console, 'warn', () => {});
   const own = (name, sheet) => ({ href: new URL(`../${name}`, import.meta.url).href, sheet, disabled: false });
@@ -144,9 +160,50 @@ test('works without storage and when storage throws', async () => {
 test('the switch names both skins in both languages and marks the one on', () => {
   const skin = createUiSkin({ ...page(), fallback: 'holo' });
   assert.match(skin.control(), /介面風格/); assert.match(skin.control(), /data-ui-skin-set="holo" aria-pressed="true"/);
-  assert.doesNotMatch(skin.control(), /ac-choice/, 'the shared syncSettings() would take it for the quality setting');
+  assert.doesNotMatch(skin.control(), /\bac-/, 'floors and syncSettings() take the first .ac-* they find for the shared settings');
   skin.setLang('en');
   assert.match(skin.control(), /Interface style/); for (const s of SKINS) assert.ok(skin.control().includes(s.name[1]));
+});
+
+// A switch already drawn: its title, its group and its two buttons.
+function line(p) {
+  const title = { textContent: '' }, group = { setAttribute(k, v) { this[k] = v; } }, buttons = SKINS.map((s) => ({ dataset: { uiSkinSet: s.id }, textContent: '' }));
+  const l = { title, group, buttons, querySelector: (q) => (q === '.us-choice' ? group : title), querySelectorAll: () => buttons, remove() { p.document.lines = p.document.lines.filter((x) => x !== l); } };
+  p.document.lines.push(l);
+  return l;
+}
+
+test('a switch already on the page follows the language, and goes when the skin goes', async (t) => {
+  const p = page(), skin = createUiSkin(p); await skin.ready;
+  const l = line(p);
+  skin.setLang('en');
+  assert.deepEqual([l.title.textContent, l.group['aria-label'], ...l.buttons.map((b) => b.textContent)], ['Interface style', 'Interface style', 'White bars', 'Hologram']);
+  skin.setLang('zh');
+  assert.equal(l.title.textContent, '介面風格');
+  skin.dispose();
+  assert.equal(p.document.lines.length, 0); assert.equal(skin.control(), '');
+
+  t.mock.method(console, 'warn', () => {});
+  const broken = page({ fail: true }), none = createUiSkin(broken); line(broken);
+  assert.equal(await none.ready, false);
+  assert.equal(broken.document.lines.length, 0); assert.equal(none.control(), '');
+});
+
+test('the main page keeps the floors apart by ?floor=', async () => {
+  const keep = (pathname, search) => { const p = page(); Object.assign(p.document.defaultView.location, { pathname, search }); createUiSkin(p).use('holo'); return Object.keys(p.storage.data); };
+  assert.deepEqual(keep('/docs/shared/shell/index.html', '?floor=80&scene=arena'), [skinKey(80)]);
+  assert.deepEqual(keep('/docs/shared/shell/index.html', '?scene=arena&floor=7'), [skinKey(7)]);
+  assert.deepEqual(keep('/docs/demos/floor-015/', '?floor=80'), [skinKey(15)]);
+  assert.deepEqual(keep('/docs/shared/shell/index.html', '?floor=x'), [skinKey('page')]);
+});
+
+test('lean: false keeps the panes straight and is given back', async () => {
+  const p = page(), d = p.document.documentElement.dataset, skin = createUiSkin({ ...p, lean: false }); await skin.ready;
+  assert.equal(d.uiLean, 'off');
+  skin.dispose(); assert.equal(d.uiLean, undefined);
+  const q = page(), usual = createUiSkin(q); await usual.ready;
+  assert.equal(q.document.documentElement.dataset.uiLean, undefined);
+  for (const [rule] of css('holo.css').matchAll(/^.*rotateY.*$/gm)) assert.match(rule, /data-ui-lean="off"/);
 });
 
 test('the sheets touch nothing outside the module and the shared interface', () => {
