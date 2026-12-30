@@ -169,7 +169,7 @@ export function createMenu(ctx) {
       // Nothing is written while the earlier progress cannot be read, so there is nothing to confirm either.
       if (ctx.save.info().lost) { note = '沒有重置：'+unreadable; return false; }
       if (!sure) { sure = true; note = (ctx.save.info().newer ? '存檔來自較新的版本，重新整理頁面就能接續；重置會蓋掉它。' : '')+'再按一次「確定重置」會清除本層全部進度（設定保留）'; return true; }
-      try { ctx.save.reset(ctx.keep); } catch { note = '重置失敗'; sure = false; return false; }
+      try { ctx.save.reset(ctx.keep); } catch (error) { note = error?.code === 'unread' ? '沒有重置：'+unreadable : '重置失敗'; sure = false; return false; }
       sure = false;
       note = '本層進度已重置，正在重新載入';
       ctx.reload?.();

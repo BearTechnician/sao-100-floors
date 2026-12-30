@@ -9,17 +9,18 @@ estimated_duration_min: 25
 cross_floor_thread: ""
 prerequisites:
   - "清晨時段到梁木村。可以全程不戰鬥"
+  - "要在樹下會議以前接，也要在會議以前做完"
 world_flags_set:
   - "flag_f026_trust_beamwright"
 flag_rules:
   flag_f026_trust_beamwright:
     phases: ["morning"]
-    trigger: "跟著補地隊補完當天的坑，並把一截早就枯透的根拿給布蘭姆看"
+    trigger: "樹下會議以前，跟著補地隊補完當天的坑，並把一截早就枯透的根拿給布蘭姆看"
 ai_assisted: true
-ai_role: "層主選定工頭的個性（開朗、記得每個坑、卻把因果說反）；其餘劇情與規則由 AI 補寫，層主已讀完英文版，中文稿待雙語核對"
+ai_role: "層主選定工頭的個性（開朗、記得每個坑、卻把因果說反）；其餘劇情與規則由 AI 補寫，層主已讀完英文版；中文由 @HentaiP 校對（讀完全文，並用 AI 核對劇情前後）"
 ai_workflow: "依 README.md 第 2、3 節擴寫，再核對時段、旗標與空洞帶的規則"
 human_curator: "@justatipfromthedeadsequoiatree"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 📜 劇本與任務：每天早上的坑
@@ -32,7 +33,7 @@ human_reviewed: false
 
 ## 2. 觸發條件與感官開場（Trigger & Sensory Opening）
 
-- **觸發**：清晨來到梁木村，布蘭姆正站在板車上對著全村喊：「早！第四百一十二個！」村口的木板上，也用粉筆寫著這個數字。
+- **觸發**：要在樹下會議以前接，也要在會議以前做完。清晨來到梁木村，布蘭姆正站在板車上對著全村喊：「早！第四百一十二個！」村口的木板上，也用粉筆寫著這個數字。
 - **感官**：霧還沒散，低低地壓著。剛鋸開的木頭、濕土和新草皮，味道全混在一起。遠處傳來羊鈴聲，是霍登趕著羊出門了。
 
 ## 3. 分幕劇本與有代價的分支矩陣（Scenes & Meaningful Branches）
@@ -65,7 +66,7 @@ human_reviewed: false
 
 寫入 `flag_f026_trust_beamwright`。玩家要是還沒找到過枯根，這時也一併寫入 `flag_f026_dead_root_found`。
 
-樹下會議還沒開的話，他會答應玩家：「哪天要跟另外兩座村當面講清楚，我就把整車枯根都拉過去。」
+他會答應玩家：「哪天要跟另外兩座村當面講清楚，我就把整車枯根都拉過去。」
 
 ## 4. 世界狀態變更、獎勵與跨層伏筆（World Flags & Ripple Effects）
 
