@@ -110,10 +110,12 @@ function clickGroundPoint(cx,cy){
   const o=kernel.camera.position,d=v.sub(o).normalize();
   if(d.y>-.04)return null; // 點到天空不移動
   let t=(kernel.player.y+0.1-o.y)/d.y;
+  if(t<0)return null; // 鏡頭低於角色高度：交點在鏡頭背後不移動
   for(let i=0;i<5;i++){
     const x=o.x+d.x*t,z=o.z+d.z*t;
     const gy=kernel.floorSupport?kernel.floorSupport(x,z,kernel.player.y):kernel.groundH(x,z);
     const nt=(gy+0.05-o.y)/d.y;
+    if(nt<0)return null;
     if(Math.abs(nt-t)<.02){t=nt;break}
     t=nt;
   }
@@ -252,7 +254,10 @@ addEventListener("keydown",e=>{
   if((e.code==="Space"||e.code==="Enter")&&_t&&_t.tagName==="BUTTON"&&
      !kernel.sharedMenuOpen&&!kernel.exploreOpen&&!kernel.loreOpen)
     e.preventDefault(); /* 殘留焦點按鈕不吃 Space/Enter，Space 專心跳躍 */
-  if(e.code==="Tab"){e.preventDefault();toggleStatus();return}
+  if(e.code==="Tab"){e.preventDefault();
+    /* 對話/選項/面板開啟時不疊開狀態面板（started 與可編輯元素已在上方攔截） */
+    if(kernel.dlgState||kernel.choiceEl||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen)return;
+    toggleStatus();return}
   if(e.code==="KeyH"&&kernel.player.hasFlower&&kernel.setFlowerHeld)
     kernel.setFlowerHeld(!kernel.player.flowerHeld,true);
   if(e.code==="KeyE")kernel.doInteract();
@@ -270,11 +275,12 @@ addEventListener("keyup",e=>kernel.keys[e.code]=false);
   const el=kernel.renderer.domElement;let drag=null;
   const cap=(n,id)=>{try{if(n.setPointerCapture)n.setPointerCapture(id)}catch(_){}};
   /* 操作（2026-12-29 修復 15）：左鍵短按=點擊移動（近敵/攻擊中=攻擊，見 leftClick）；
-   * 左鍵長按(>=260ms)或拖曳、右鍵拖曳=旋轉視角；右鍵短按=攻擊。觸控維持拖曳旋轉。 */
+   * 左/右鍵長按(>=260ms)或拖曳(>7px)=旋轉視角；右鍵短按(<340ms、位移<7px)=攻擊。
+   * 右鍵按下不直接 rotating，否則短按攻擊永遠進不去（PR #1111 P1）。觸控維持拖曳旋轉。 */
   function camDown(id,x,y,button,type){if(drag)return false;
     kernel.Snd.init();
     drag={x,y,sx:x,sy:y,t:performance.now(),moved:0,id,button:button||0,type:type||"mouse",
-      rotating:(button===2||type!=="mouse")};return true}
+      rotating:(type!=="mouse")};return true}
   function camMove(id,x,y){
     if(!drag||id!==drag.id)return;
     const dx=x-drag.x,dy=y-drag.y;
@@ -290,9 +296,11 @@ addEventListener("keyup",e=>kernel.keys[e.code]=false);
   function camUp(id,type){
     if(!drag||id!==drag.id)return;
     const ms=performance.now()-drag.t;
-    if(kernel.started&&type==="mouse"&&!drag.rotating){
-      if(drag.button===0)leftClick(drag.sx,drag.sy,ms,drag.moved);
-      else if(drag.button===2&&ms<340&&drag.moved<7){kernel.moveTarget=null;kernel.tryAttack()}
+    if(kernel.started&&type==="mouse"){
+      /* 右鍵短按先判（不看 rotating：260–340ms 間微抖動已翻 rotating 也算短按攻擊，
+         位移<7px 視角幾乎沒轉）；左鍵維持未旋轉才點擊移動/攻擊 */
+      if(drag.button===2&&ms<340&&drag.moved<7){kernel.moveTarget=null;kernel.tryAttack()}
+      else if(drag.button===0&&!drag.rotating)leftClick(drag.sx,drag.sy,ms,drag.moved);
     }
     drag=null;
   }

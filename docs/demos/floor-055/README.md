@@ -225,7 +225,9 @@ BGM 與 NPC 作息跟著同一時鐘走；跨層導航時刻由 sessionStorage �
 - 夜間同步：天空時鐘/HUD 時間/NPC 相位/夜燈觸發同一時刻與門檻；
   `__game.night()` 同步天空時刻，不再被 sky RAF 覆寫。
 - 驗證：`node tests-review2.mjs`（第二包探針）、`node tests-expansion.mjs`、
-  `node tests-buildings.mjs`、全檔 `node --check`。真機手感/幀率未確認。
+  `node tests-buildings.mjs`、全檔 `node --check`。真機手感/幀率未確認
+  （手機 FPS 仍 PENDING，未實測不宣稱）。
+- human_reviewed: true（層主 jimmy77733 已於 2026-12-30 逐字審校本 PR 內容）。
 
 ## 精緻化共用資產（2026-12-27，Jimmy 核准）
 

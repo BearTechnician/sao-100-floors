@@ -244,7 +244,7 @@
       "file": "js/systems/input.js",
       "title": "輸入",
       "desc": "鍵盤、滑鼠、手機觸控、二段跳與空中衝刺",
-      "lines": 272,
+      "lines": 275,
       "from": 4280,
       "to": 4383
     },
@@ -280,7 +280,7 @@
       "file": "js/world/interiors-055.js",
       "title": "室內擴建",
       "desc": "fix29b 全建築多區擴建：總部接待/檔案/醫務、鐵匠煤倉/辦公室、倉庫辦公室、兵營軍械間、浴場更衣、公寓臥室，家具間距拉開",
-      "lines": 158
+      "lines": 168
     },
     {
       "file": "js/systems/skill-vfx.js",

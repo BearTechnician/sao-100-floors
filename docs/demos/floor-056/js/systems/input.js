@@ -95,11 +95,13 @@ function clickGroundTarget(clientX,clientY){
   const dir=v.sub(cam.position).normalize();
   if(dir.y>-.04)return null;               // 點到天空/地平線不移動
   let t=(kernel.P.pos.y-cam.position.y)/dir.y;
+  if(t<0)return null; // 鏡頭低於角色高度：交點在鏡頭背後不移動
   let x=0,z=0;
   for(let i=0;i<4;i++){
     x=cam.position.x+dir.x*t;z=cam.position.z+dir.z*t;
     const gy=kernel.groundH(x,z);
     t=(gy-cam.position.y)/dir.y;
+    if(t<0)return null;
   }
   x=cam.position.x+dir.x*t;z=cam.position.z+dir.z*t;
   const d=Math.hypot(x-kernel.P.pos.x,z-kernel.P.pos.z);

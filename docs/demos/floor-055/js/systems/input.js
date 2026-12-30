@@ -8,7 +8,7 @@
 
 let kernel;
 let dragging, dragMoved, lastPX, lastPY, downT, dragPointerId;
-let downBtn=0, downX=0, downY=0, rotating=false; /* fix29 左鍵點擊移動/長按旋轉 */
+let downBtn=0, downX=0, downY=0, downType="mouse", rotating=false; /* fix29 左鍵點擊移動/長按旋轉 */
 let airRingGeo = null, airRingPool = [];
 
 
@@ -201,7 +201,8 @@ kernel.canvas.addEventListener("pointerdown",function(e){
   kernel.initAudio();
   if(e.pointerType==="touch")document.body.classList.add("touch");
   dragging=true;dragPointerId=e.pointerId;dragMoved=0;lastPX=e.clientX;lastPY=e.clientY;downT=performance.now();
-  downBtn=e.button||0;downX=e.clientX;downY=e.clientY;rotating=(downBtn===2);
+  downBtn=e.button||0;downX=e.clientX;downY=e.clientY;downType=e.pointerType||"mouse";
+  rotating=(downBtn===2||downType!=="mouse"); /* 觸控拖曳即旋轉，不進點擊移動判定 */
   try{kernel.canvas.setPointerCapture(e.pointerId);}catch(err){}
 });
 
@@ -219,8 +220,10 @@ kernel.canvas.addEventListener("contextmenu",function(e){e.preventDefault();});
 function endDrag(e,allowAttack){
   if(!dragging||e.pointerId!==dragPointerId)return;
   dragging=false;dragPointerId=null;
-  /* fix29 左鍵短按點擊移動（點敵人=攻擊）；右鍵不觸發 */
-  if(allowAttack&&downBtn===0&&dragMoved<7&&performance.now()-downT<320&&kernel.started)clickMove(e);
+  /* fix29 左鍵短按點擊移動（點敵人=攻擊）；右鍵/觸控輕點不觸發（觸控用搖桿移動、
+     拖曳旋轉，與 47/56 一致）；已進旋轉（>250ms 微拖）也不再同時移動 */
+  if(allowAttack&&downType==="mouse"&&downBtn===0&&!rotating&&dragMoved<7&&
+     performance.now()-downT<320&&kernel.started)clickMove(e);
   rotating=false;
 }
 kernel.canvas.addEventListener("pointerup",function(e){endDrag(e,true);});

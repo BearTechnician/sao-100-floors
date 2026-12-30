@@ -17,13 +17,23 @@ function F(kind, x, y, z, yaw, name, desc, opts) {
   if (kernel.addFurniture)
     kernel.addFurniture(kind, x, y, z, yaw || 0, name, Object.assign({ desc }, opts || {}));
 }
-/* 隔牆：沿 z 或 x，segments 為 [中心, 長度]，高 h、底 y0，含門洞楣 */
+/* 隔牆：沿 z 或 x，segments 為 [中心, 長度]，高 h、底 y0；
+   每段牆頂各一根頂梁，段與段之間的門洞上方補門洞楣（同高同材質） */
 function wallZ(x, y0, h, segs, mat) {
-  segs.forEach(([cz, len]) => { B(mat || "plaster", x, y0 + h / 2, cz, 0.16, h, len); S(x, cz, 0.26, len, y0, y0 + h); });
-  B("darkWood", x, y0 + h + 0.07, segs[0][0], 0.24, 0.14, segs[0][1]);
+  segs.forEach(([cz, len], i) => {
+    B(mat || "plaster", x, y0 + h / 2, cz, 0.16, h, len); S(x, cz, 0.26, len, y0, y0 + h);
+    B("darkWood", x, y0 + h + 0.07, cz, 0.24, 0.14, len);
+    if (i > 0) { const gapFrom = segs[i - 1][0] + segs[i - 1][1] / 2, gapTo = cz - len / 2;
+      if (gapTo > gapFrom) B("darkWood", x, y0 + h + 0.07, (gapFrom + gapTo) / 2, 0.24, 0.14, gapTo - gapFrom); }
+  });
 }
 function wallX(z, y0, h, segs, mat) {
-  segs.forEach(([cx, len]) => { B(mat || "plaster", cx, y0 + h / 2, z, len, h, 0.16); S(cx, z, len, 0.26, y0, y0 + h); });
+  segs.forEach(([cx, len], i) => {
+    B(mat || "plaster", cx, y0 + h / 2, z, len, h, 0.16); S(cx, z, len, 0.26, y0, y0 + h);
+    B("darkWood", cx, y0 + h + 0.07, z, len, 0.14, 0.24);
+    if (i > 0) { const gapFrom = segs[i - 1][0] + segs[i - 1][1] / 2, gapTo = cx - len / 2;
+      if (gapTo > gapFrom) B("darkWood", (gapFrom + gapTo) / 2, y0 + h + 0.07, z, gapTo - gapFrom, 0.14, 0.24); }
+  });
 }
 function desk(x, y, z, ry, name, desc) {
   const c = Math.cos(ry || 0), s = Math.sin(ry || 0);

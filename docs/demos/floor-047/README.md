@@ -223,4 +223,5 @@ BGM 與 NPC 作息跟著同一時鐘走；跨層導航時刻由 sessionStorage �
 - anime-pilot 方法：MIT（andrewtdiz/anime-pilot），僅方法移植。
 
 已知限制：env GLB 為引用下載（約 +5.5 MB 下載量，不計入本層目錄 15 MiB 預算），
-真機幀率/手感未確認；human_reviewed: false（未經真人逐字審校）。
+真機幀率/手感未確認（手機 FPS 仍 PENDING，未實測不宣稱）；
+human_reviewed: true（層主 jimmy77733 已於 2026-12-30 逐字審校本 PR 內容）。

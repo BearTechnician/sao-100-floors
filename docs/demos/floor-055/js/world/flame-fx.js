@@ -6,7 +6,7 @@
  *       lampGlow 方塊/球體假火。無新增 PointLight（既有爐火/篝火燈保留）。
  * 用法：kernel.registerFlame(x,y,z,scale) 回傳 id；
  *       kernel.flameSet(id,scale,visible) 動態開關/縮放（篝火、Boss 餘燼點）。
- * 依賴：THREE, scene, applySky（每幀 tick 掛鏈）
+ * 依賴：THREE, scene（每幀 tick 由 loop.js updateWorld 呼叫 kernel.flameTick）
  */
 let kernel;
 const MAX = 96, EMBERS_PER = 7;
@@ -144,7 +144,7 @@ export async function init(context) {
     embers.geometry.setDrawRange(0, flames.length * EMBERS_PER);
   }
   tick();
-  const prev = kernel.applySky;
-  if (prev) kernel.applySky = function () { prev(); tick(); };
+  /* 只掛 flameTick 由 loop 每幀呼叫一次；不再鏈 applySky（晝夜轉換幀會與
+     loop 重複跑同一 tick，且覆寫會丟失 applySky 原參數）— PR #1111 P2 */
   kernel.flameTick = tick;
 }
