@@ -29,7 +29,7 @@ A small first version you can walk around in: the hill, the tree, one flock and 
 | M | The Sound button | Sound on or off |
 | The switch in the Controls list | The same switch | Less flicker |
 
-**Less flicker** is for anyone flashing or movement can make unwell. Stars and lamps hold steady, the wind is gentler, the picture never shakes and sitting down no longer swings the view. Until you press it, it follows your computer's own setting for less movement. The page remembers your choice.
+**Less flicker** is a switch for people who feel unwell when a picture flashes or moves a lot. When it's on, the stars and lamps stay steady, the wind is gentler, the picture never shakes, and the camera doesn't swing round when you sit down. Until you press it, it follows your computer's own setting for less movement. The page remembers your choice.
 
 Address options: `?lang=en` or `zh`, `?time=morning`, `afternoon`, `sunset` or `night`, `?at=tree` to start beside the trunk, `?quality=smooth` for slower computers, `?quality=fine` for full detail on a phone, `?dynres=0` to keep the sharpness fixed. For testing: `?test=1` skips the start screen, and `?day=6` runs the whole day in six minutes.
 
