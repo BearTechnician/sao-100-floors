@@ -57,6 +57,7 @@ status: "active"
 | **3D 實機工程、全系統接入標竿與 PR 發布維護** | 3D 渲染管線、共用系統實機驗收（如 F015）與全塔 PR 合併維護 | `@Lun8211` | 初始登記（依貢獻核定） |
 | **生活技能、鍛造、共用模組與模型減面工具** | `docs/shared/`（30 模組）、`scripts/`、`#631`、`#635`、`#640`（`reduce_glb`） | `@YiShan8787` | 已確認 |
 | **人形角色客製化系統（HCS）** | `#334`、`#441`（RFC-0008）、第 060 層試作 | `@rg147258` | 已確認 |
+| **驗證守門與 CI 檢查** | validator 與 CI 檢查腳本（#32、#885、#898、#925）；warn 升 error 須公告並取得維護者同意；影響 docs/shared 先告知 | `@kttcat` | 已確認（#1075，Lun8211 支持、YiShan8787 同意分工） |
 | **各單一樓層設定與 Demo** | `floors/floor-NNN/`、`docs/demos/floor-NNN/` | 依 [`floors/INDEX.md`](./floors/INDEX.md) 登記之現任層主 | 自動對照 |
 
 ---

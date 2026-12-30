@@ -76,7 +76,13 @@ export function createLand({places,routes}, city, fields = []) {
     }
     return h;
   };
-  const clearance = (x,y) => Math.min(...solids.map(s => distance([x,y],s)));
+  const clearance = (x,y) => {
+    const p = [x,y];
+    let best = Infinity;
+    // A circle that is farther off along x alone than the nearest one so far cannot be nearer.
+    for (const s of solids) if (s.length || !(Math.abs(x-s.center[0])-s.radius >= best)) best = Math.min(best,distance(p,s));
+    return best;
+  };
   // The same as clearance(x,y) < margin, without measuring the solids that are nowhere near. The list is live: people come and go.
   const blocked = (x,y) => solids.some(s => {
     const far = Math.max(s.length ?? 0,2*s.radius)/2+margin;

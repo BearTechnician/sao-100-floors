@@ -23,7 +23,7 @@ import { loadModels, placeBuildings, Foes, Boss } from './models.js';
 import { Quest, SLUICE, INN_PRICE, SPOTS as QSPOTS, minimapPois } from './quest.js';
 import { Sfx, stepSurface } from './sfx.js';
 import { startSound } from './phone.js';
-import { createRollDust } from '../floor-024/roll-dust.js';
+import { createRollDust } from '../../shared/roll/roll-dust.js';
 import { Journal } from './journal.js';
 import { createBag, rollDrops, BOSS_COL, ITEMS, itemInfo } from './drops.js';
 import { LIFE_DATA } from './life-data.js';
@@ -377,7 +377,7 @@ if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => lightPeopl
 // 音速衝擊鍵（L）的特寫：先停住戰鬥、喊出招式名，再出招（burst.js，共用 docs/shared/burst）
 const burst = hero ? createHeroBurst({ fight, hero, foes, boss, state, collider, heightAt: groundAt, canvas: renderer.domElement }) : null;
 // 翻滾的起步、背著地與起身：各一次腳步聲與少量塵土或水花。每次 [走到幾成、幾團]
-const rollDust = createRollDust(scene, { calm: still.matches }), CONTACTS = [[0, 3], [0.3, 4], [0.77, 3]];
+const rollDust = createRollDust(T, scene, { calm: still.matches }), CONTACTS = [[0, 3], [0.3, 4], [0.77, 3]];
 let rolledTo = 0;
 function rollContacts(ph) {
   const now = fight.roll?.share ?? 0;

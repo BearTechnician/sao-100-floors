@@ -3,7 +3,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import { BOSS_COL } from './drops.js';
 import { EarlyTap, PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD, angDiff , FOE_BODY, foeExp, bossExp, rollShare } from './combat.js';
-import { rollWay } from '../floor-024/roll.js';
+import { rollWay } from '../../shared/roll/roll.js';
 import { HALL, groundAt, markAt } from './ground.js';
 import { LIFT, hallDisc, onFloor } from './kit.js';
 import { NODES, heightAt, walkable , WATER_LEVEL } from './data.js';
