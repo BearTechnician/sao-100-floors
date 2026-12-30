@@ -1,7 +1,7 @@
 // Shop houses that have a model of their own (a city.json building whose type names a `model`). The town draws the other houses
 // from town.glb, so these are left out of that batch and come from <model>.glb near and <model>_low.glb far.
 import * as T from 'three';
-import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
+import { must } from './files.js';
 import { dropDecks } from './texture-budget.js';
 import { houseShadow, smallCoarse } from './fewer.js';
 
@@ -10,12 +10,11 @@ const nearRange = {laptop:62,phone:30};
 const goods = 8;
 
 export async function placeShopHouses(scene, city) {
-  const loader = getSmartGltfLoader();
   const houses = [];
   for (const b of city.buildings) {
     const type = city.types[b.type];
     if (!type.model) continue;
-    const [near,far] = await Promise.all([loader.loadAsync(`./${type.model}.glb`),loader.loadAsync(`./${type.model}_low.glb`)]);
+    const [near,far] = await Promise.all([must(`./${type.model}.glb`),must(`./${type.model}_low.glb`)]);
     const group = new T.Group();
     group.position.set(b.center[0],b.level,-b.center[1]);
     group.rotation.y = (b.rot ?? 0)*Math.PI/180;

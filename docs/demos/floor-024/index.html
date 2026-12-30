@@ -52,6 +52,10 @@ button {border:0;border-radius:.5rem;background:#ffda92;color:#142937;padding:.8
 dialog {background:#092532;color:white;max-width:min(78vw,25rem);border:1px solid #ffda92;border-radius:1rem}
 dialog::backdrop {background:#06162399}
 dialog form {margin-top:1rem;text-align:right}
+#loadAsk h2 {margin:0 0 .5rem;font-size:1.15rem;color:#f2c585}
+#loadAsk p {margin:0}
+#loadAsk div {display:flex;flex-wrap:wrap;gap:.6rem;justify-content:flex-end;margin-top:1rem}
+#loadAsk button {min-height:44px;padding:0 1.2rem}
 @media(max-height:520px){aside {padding:.3rem;font-size:.8rem}h1{font-size:1rem}}
 #stick {position:fixed;bottom:6%;left:6%;width:120px;height:120px;background:#09253288;
   border:1px solid #fffc;border-radius:50%;touch-action:none;display:grid;place-items:center}
@@ -267,6 +271,7 @@ body:has(#menu[open])>:not(canvas):not(#menu){visibility:hidden}
 </div>
 </div>
 <dialog id="menu" aria-label="選單"></dialog>
+<dialog id="loadAsk" aria-labelledby="loadTitle"><h2 id="loadTitle"></h2><p aria-live="polite"></p><div><button type="button" data-load="back" hidden>回到帕納雷澤</button><button type="button" data-load="again" hidden>再試一次</button></div></dialog>
 <script type="importmap">
 {
   "imports": {
@@ -283,11 +288,13 @@ let lastTouch = 0;
 document.addEventListener("touchend", e => { if (!e.target.closest?.("[data-act]")) return; const now = e.timeStamp; if (now - lastTouch < 350) e.preventDefault(); lastTouch = now; }, {passive:false});
 </script>
 <script type="module">
-  import { shouldPlayLogin, markLoginPlayed } from './login-gate.js';
   // The shared opening plays first (the modules of the scene are fetched meanwhile); the scene itself is built once it is over or skipped.
+  const output = document.querySelector('output');
+  const slow = setTimeout(() => { output.textContent = '正在載入湖岸…　網路比較慢，還在下載程式'; },10000);
   const loading = import('./main.js');
-  loading.catch(() => {});
+  loading.catch(() => {}).then(() => clearTimeout(slow));
   (async () => {
+    const { shouldPlayLogin, markLoginPlayed } = await import('./login-gate.js');
     if (shouldPlayLogin({search:location.search,storage:sessionStorage,skip:window.floor024NoLogin})) {
       markLoginPlayed(sessionStorage);
       try {
@@ -297,8 +304,15 @@ document.addEventListener("touchend", e => { if (!e.target.closest?.("[data-act]
     }
     return (await loading).start();
   })().catch(error => {
-    document.querySelector('output').textContent = '港景啟動失敗，請重新整理頁面｜' + error.message;
+    // A script that did not arrive, or a fault: the browser keeps failed scripts, so only a new page can try again.
     console.error(error);
+    const box = document.querySelector('#loadAsk'), again = box.querySelector('[data-load=again]');
+    output.textContent = box.querySelector('h2').textContent = '第 24 層沒有載入完成';
+    box.querySelector('p').textContent = '請檢查網路後再試一次。遊戲進度不受影響。';
+    box.querySelector('[data-load=back]').hidden = true;
+    again.hidden = false;
+    again.onclick = () => location.reload();
+    if (!box.open) box.showModal();
   });
 </script>
 </html>

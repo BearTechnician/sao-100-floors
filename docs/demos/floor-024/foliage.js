@@ -36,7 +36,7 @@ export async function loadTree(scene,x,z,file='tree.glb',afar) {
     const {brightenShade,lift} = await import('./shade-lift.js');
     const {distant,lightShadow,sparse} = await import('./fewer.js');
     const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js');
-    const {scene:tree} = await new GLTFLoader().loadAsync(new URL(`./${file}`,import.meta.url).href);
+    const {scene:tree} = await new GLTFLoader().parseAsync(await (await import('./files.js')).spareBytes(new URL(`./${file}`,import.meta.url).href),'');
     await (await import('./texture-budget.js')).shrink(tree);
     const stands = [];
     tree.traverse(mesh => {
@@ -82,5 +82,6 @@ export async function loadTree(scene,x,z,file='tree.glb',afar) {
     }
   } catch (error) {
     console.error(`樹木模型載入失敗 ${file}`,error);
+    (await import('./files.js')).later(() => { if (!closed) loadTree(scene,x,z,file,afar); });
   }
 }

@@ -6,6 +6,7 @@ import { box, terrain, shore, pool, reeds, litter, pieces, arms, boat, lanterns,
 import { markThin, seeThrough } from './see-through.js';
 import { leafPaint } from './shade-lift.js';
 import { distant, shadowIndex } from './fewer.js';
+import { later } from './files.js';
 
 const moonlit = new T.Color(), load = 400, release = 450, centre = {x:-16,z:-1461}, grid = .5;
 // Metres at which a group of reed changes to its light model (every blade, with fewer bends), its middle and its far one. In the thick of the belt
@@ -528,7 +529,7 @@ export function makeReed(scene) {
     if (state === 'here') return Promise.resolve();
     if (state !== 'loading') {
       state = 'loading';
-      waiting = fetchKit().catch(error => { state = 'failed'; throw error; });
+      waiting = fetchKit().catch(error => { state = 'failed'; later(() => { if (state === 'failed') state = 'away'; }); throw error; });
     }
     return waiting;
   }
@@ -545,6 +546,7 @@ export function makeReed(scene) {
     state = 'away';
   }
   return {
+    get loaded() { return state === 'here'; },
     // For quick travel: settles when the ground can be shown.
     prepare(id) {
       if (id !== field.id) return null;
