@@ -4,8 +4,16 @@ import * as T from '../floor-041/three.module.min.js';
 import { BOSS_COL } from './drops.js';
 import { EarlyTap, PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD, angDiff , FOE_BODY, foeExp, bossExp, rollShare } from './combat.js';
 import { rollWay } from '../../shared/roll/roll.js';
+import { createHitFlash } from '../../shared/feel/hit-flash.js';
+import { barView, createBossBar } from '../../shared/status-hud/boss-bar.js';
 import { HALL, groundAt, markAt } from './ground.js';
+import { createMark, foeArea } from './ground-mark.js';
+import { ELITE } from '../../shared/elite/elite.js';
+import { createEliteLook } from '../../shared/elite/elite-look.js';
+import { createOutline } from '../../shared/outline/outline.js';
+import { statsOf } from './elites.js';
 import { LIFT, hallDisc, onFloor } from './kit.js';
+import { floatOpacity } from '../../shared/status-hud/status-hud.js';
 import { NODES, heightAt, walkable , WATER_LEVEL } from './data.js';
 
 const IMPACT = 0.5; // 攻擊動作片段中的命中點比例
@@ -21,41 +29,25 @@ function ring(r0, r1, color) {
   m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 4;
   return m;
 }
-function disc(color) {
-  const m = new T.Mesh(new T.RingGeometry(0.001, 1, 32, 4), onFloor(new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.3 })));
-  m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 4;
-  return m;
-}
-// 預兆圈鋪在 (x, y)：每個頂點貼著該處地面，坡地與台階上也在鞋底下；內圈隨 k 由小長到滿
-function lay(r, x, y, reach) {
-  r.g.position.set(x, 0, -y); r.g.scale.set(reach, 1, reach); r.reach = reach; drape(r.a, x, y, reach); fill(r, 0);
-}
-function fill(r, k) { k = Math.min(1, Math.max(0.01, k)); r.b.scale.set(k, k, 1); drape(r.b, r.g.position.x, -r.g.position.z, r.reach * k); }
-function drape(m, x, y, s) {
-  const p = m.geometry.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setZ(i, markAt(x + p.getX(i) * s, y + p.getY(i) * s) + LIFT);
-  p.needsUpdate = true; m.frustumCulled = false; // 高度寫在頂點裡，外接球不準
-}
 
 export class Fight {
   constructor({ scene, camera, foes, boss, player, state, hud, music, quest, lowSpec, tryMove, heading, onRespawn, onBossDefeated }) {
     Object.assign(this, { scene, camera, foes, boss, player, state, hud, music, quest, lowSpec, tryMove, heading, onRespawn, onBossDefeated });
     this.pc = new PlayerCombat(); this.early = new EarlyTap(this.pc);
     this.tri = new Trihead();
-    this.swing = null; this.dash = null; this.roll = null; this.deadT = 0;
+    this.swing = null; this.dash = null; this.roll = null; this.deadT = 0; this.entrance = null; // 進場特寫（entrance.js）
     this.kills = 0; this.parries = 0; this.exp = 0; this.expFrom = 0;
     this.pivot = player.userData.pivot; this.rig = player.userData.rig;
+    this.edges = createOutline(T, { level: lowSpec ? 'phone' : 'desktop', maxMeshes: 1 }); // 菁英的描邊
     // 魔物戰鬥欄位
     for (const f of foes.list) {
-      const s = FOE_STATS[f.kind];
-      Object.assign(f, { hp: s.hp, max: s.hp, st: 'idle', tt: 0, cd: 0, hitT: 0 });
+      Object.assign(f, { st: 'idle', tt: 0, cd: 0, hitT: 0 }); this.dress(f);
       if (f.acts.Death) f.acts.Death.clampWhenFinished = true;
     }
-    // 預兆圈
+    // 預兆（ground-mark.js）：魔物的不夠用時再加一個，每一擊都看得到；三個頭各一個圓
+    this.mark = (color) => createMark({ scene, ground: markAt, color, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
     this.foeRings = [];
-    for (let i = 0; i < 6; i++) { const g = new T.Group(), a = ring(0.92, 1, '#ff4030'), b = disc('#ff4030'); g.add(a, b); a.visible = b.visible = true; g.visible = false; scene.add(g); this.foeRings.push({ g, a, b, used: null }); }
-    this.biteRings = {};
-    for (const k of ['L', 'M', 'R']) { const g = new T.Group(), a = ring(0.92, 1, HEAD_COL[k]), b = disc(HEAD_COL[k]); a.visible = b.visible = true; g.add(a, b); g.visible = false; scene.add(g); this.biteRings[k] = { g, a, b }; }
+    this.biteRings = Object.fromEntries(['L', 'M', 'R'].map((k) => [k, this.mark(HEAD_COL[k])]));
     const hh = heightAt(hall.x, hall.y);
     this.waveG = new T.Group();
     this.waveWater = new T.Mesh(hallDisc(27.5), onFloor(new T.MeshBasicMaterial({ color: '#3aa8d8', transparent: true, opacity: 0 })));
@@ -76,8 +68,9 @@ export class Fight {
 
   // ── UI ──
   ui() {
+    this.bar = createBossBar({ ids: { bar: 'bossbar', count: 'bbars', parts: 'bheads', note: 'bseal' } }); // 位置由 hud-layout.js 決定
     this.el = {
-      hp: $('hpfill'), hpT: $('hptext'), sp: $('spfill'), st: $('pstatus'), boss: $('bossbar'), bHp: $('bhpfill'), bBars: $('bbars'), bHeads: $('bheads'), bSeal: $('bseal'),
+      hp: $('hpfill'), hpT: $('hptext'), sp: $('spfill'), st: $('pstatus'),
       foe: $('foebar'), dmg: $('dmg'), tags: $('headtags'), dead: $('deadview'), result: $('result'), cds: { arc: $('cd-arc'), leap: $('cd-leap') },
     };
     this.pops = [];
@@ -88,7 +81,9 @@ export class Fight {
   }
   pop(text, wp, cls = '') {
     const p = this.pops.find((q) => q.t > 0.9) || this.pops[0];
-    p.t = 0; p.p.copy(wp); p.d.textContent = text; p.d.className = `pop on ${cls}`;
+    // 同一處剛跳過的數字還在：這個往上疊，才不會糊在一起
+    const same = this.pops.filter((q) => q !== p && q.t < 0.35 && q.p.distanceToSquared(wp) < 1).length;
+    p.t = 0; p.p.copy(wp); p.p.y += same * 0.5; p.d.textContent = text; p.d.className = `pop on ${cls}`;
   }
   screen(v, out) {
     const p = v.clone().project(this.camera);
@@ -136,7 +131,7 @@ export class Fight {
     const { back, turn } = rollWay(yaw - a), end = foe ?? (back ? yaw : a);
     // 身體先轉向滾的方向，滾動期間不變，起身時再轉完剩下的角度 rest
     const rest = wrap(turn - (yaw - end));
-    this.dash = { a, dist: d.dist, dur: d.dur, t: d.dur, yaw, back, turn, by: rest - turn };
+    this.sfx?.strike.roll(); this.dash = { a, dist: d.dist, dur: d.dur, t: d.dur, yaw, back, turn, by: rest - turn };
     return true;
   }
   // 翻滾中的一幀：位置、朝向，以及給 hero.js 的姿勢進度
@@ -149,8 +144,8 @@ export class Fight {
     if (d.t <= 0) this.dash = null;
   }
   guard(on) { this.pc.guard(on); }
-  get busy() { return this.pc.busy > 0 || this.pc.dead || !!this.pc.status.stun; }
-  moveMul() { return this.pc.dead || this.pc.status.stun || this.dash ? 0 : this.pc.busy > 0 ? 0.25 : this.pc.speedMul(); }
+  get busy() { return this.pc.busy > 0 || this.pc.dead || this.pc.fx.stunned; }
+  moveMul() { return this.pc.dead || this.pc.fx.stunned || this.dash ? 0 : this.pc.busy > 0 ? 0.25 : this.pc.speedMul(); }
 
   // ── 命中 ──
   resolveSwing(mult, reach, all) {
@@ -159,7 +154,7 @@ export class Fight {
     for (const f of this.foes.list) {
       if (f.st === 'dead' || !f.g.visible) continue;
       const d = Math.hypot(f.x - x, f.y - y);
-      if (d > reach + FOE_BODY[f.kind].r || (!all && angDiff(yaw, dirTo(x, y, f.x, f.y)) > PLAYER.frontArc)) continue;
+      if (d > reach + FOE_BODY[f.kind].r * f.size || (!all && angDiff(yaw, dirTo(x, y, f.x, f.y)) > PLAYER.frontArc)) continue;
       const facing = Math.PI - f.g.rotation.y;
       const rel = angDiff(facing, dirTo(f.x, f.y, x, y));
       const m = foeDamageMul(f.kind, rel, f.st === 'windup');
@@ -167,7 +162,8 @@ export class Fight {
       f.hp -= dmg; any = true; this.lastFoe = f; this.lastFoeT = 3;
       wp.set(f.x, this.ph + 2.2, -f.y);
       this.pop(m < 1 ? `${dmg} 格擋` : m > 1 ? `${dmg}!` : `${dmg}`, wp, m < 1 ? 'block' : m > 1 ? 'crit' : '');
-      this.feedback(f, x, y, m);
+      if (m < 1 && (this.walled = (this.walled ?? 0) + 1) % 12 === 3) this.hud.flash('正面被蟹鉗擋住：繞到側面，或等牠舉鉗再出手');
+      this.feedback(f, x, y, m); this.sfx?.hit(f.kind, m); this.cutAt(f.x, f.y, FOE_BODY[f.kind].r * f.size * 0.8, 1, m > 1);
       if (f.hp <= 0) this.killFoe(f);
       else { this.aggro(f); if (FOE_STATS[f.kind].stagger && m >= 1) { f.st = 'hit'; f.tt = 0.45; this.ringFor(f, false); this.foes.play(f, 'Hit', 0.08); } }
     }
@@ -183,17 +179,28 @@ export class Fight {
       any = true;
       if (part !== 'body') this.boss.headWorld(part, wp); else wp.set(hall.x, this.ph + 4, -hall.y);
       this.pop(part === 'body' ? `${r.dealt}` : `${TRIHEAD.name[part]} ${r.dealt}`, wp, part === 'body' ? '' : 'crit');
-      this.bossResult(r); this.bossFlash = 0.12; // R26：Boss 命中白閃
+      this.bossResult(r); this.bossFlash = 0.12; this.sfx?.hit('boss', part === 'body' ? 1 : 1.5); // R26：Boss 命中白閃
+      this.cutAt(hall.x, hall.y, this.boss.radius * 0.9, 1.5, part !== 'body');
     }
-    if (any) { this.pc.gainSp(); this.sfx?.play('hit'); }
+    if (any) this.pc.gainSp();
   }
+  // 傷口的位置：敵人身上朝向主角的那一側；onCut 由 world.js 接到劍光
+  cutAt(fx, fy, r, up, heavy) {
+    const dx = this.state.x - fx, dy = this.state.y - fy, L = Math.hypot(dx, dy) || 1, k = Math.min(1, r / L);
+    this.onCut?.({ x: fx + dx * k, y: this.ph + up, z: -(fy + dy * k) }, dx / L, -dy / L, heavy);
+  }
+  // 這一隻自己的一份材質：受擊白閃與菁英的顏色只改到牠。原本的夜間輪廓光照樣保留
+  ownMats(f) { f.white ??= createHitFlash(f.g, { own: true }); }
+  // 魔物出現時的體力、大小與顏色；elites（elites.js）決定這次是不是菁英
+  dress(f) {
+    f.elite = !!this.elites?.roll(f); f.size = f.elite ? ELITE.scale : 1; f.hp = f.max = statsOf(f).hp; f.g.scale.setScalar(f.size);
+    if (f.elite && !f.look) { this.ownMats(f); f.look = createEliteLook(); for (const mt of f.white.materials) f.look.add(mt, { glow: true }); this.edges.add(f, f.g, ELITE.line); }
+    if (f.look) { f.look.wear(...(f.elite ? [ELITE.hue, ELITE.shade] : [])); this.edges.show(f, f.elite); }
+  }
+  useElites(elites) { this.elites = elites; for (const f of this.foes.list) if (f.st === 'idle') this.dress(f); }
   // R26 打擊感：命中時魔物停頓（hit-stop）、白閃、擊退；樹人身重只退一點，被格擋時不退
   feedback(f, px, py, m) {
-    f.hs = m > 1 ? 0.1 : 0.07;
-    if (!f.flashMats) { f.flashMats = []; f.g.traverse((o) => { if (o.isMesh && o.material && 'emissive' in o.material) { const was = o.material, prev = was.onBeforeCompile, k0 = was.customProgramCacheKey(), mt = o.material = was.clone(); mt.userData.flash = { value: 0 }; // 材質有 emissiveMap，改 emissive 色看不出來；在光照後直接加白
-      mt.onBeforeCompile = (sh, r) => { prev.call(mt, sh, r); sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
-      mt.customProgramCacheKey = () => k0 + 'foe-flash-r26'; // clone 不帶走原本的著色（夜間輪廓光），要自己接上
-      f.flashMats.push(mt); } }); }
+    f.hs = m > 1 ? 0.1 : 0.07; this.ownMats(f);
     f.flash = 0.14;
     const kb = m < 1 ? 0 : f.kind === 'treefolk' ? 0.12 : (f.kind === 'crab' || f.kind === 'freshcrab') ? 0 : m > 1 ? 0.6 : 0.38, d = Math.hypot(f.x - px, f.y - py) || 1;
     const nx = f.x + (f.x - px) / d * kb, ny = f.y + (f.y - py) / d * kb;
@@ -201,22 +208,24 @@ export class Fight {
   }
   aggro(f) { if (f.st === 'idle' || f.st === 'return') { f.st = 'chase'; } }
   killFoe(f) {
-    f.st = 'dead'; f.tt = 0; f.hp = 0; this.kills++; const gain = foeExp(f.kind); this.exp += gain;
+    f.st = 'dead'; f.tt = 0; f.hp = 0; this.kills++; const gain = foeExp(f.kind) * (f.elite ? ELITE.exp : 1); this.exp += gain;
     this.ringFor(f, false);
-    this.foes.play(f, 'Death', 0.1);
-    this.hud.flash(`擊倒 ${FOE_STATS[f.kind].name}　EXP +${gain.toLocaleString()}`);
-    this.onDrop?.(f.kind, f.x, f.y); this.quest.unlock?.('monsters', f.kind);
+    this.foes.play(f, 'Death', 0.1); this.sfx?.fell();
+    this.hud.flash(`擊倒 ${statsOf(f).name}　EXP +${gain.toLocaleString()}`);
+    this.onDrop?.(f.kind, f.x, f.y, f.elite ? ELITE.drops : null); if (f.elite) { this.elites.fell(f); this.edges.show(f, false); } this.quest.unlock?.('monsters', f.kind);
   }
+  // 魔物蓄力時的預兆；on 為 false 時收掉（被打斷、倒下或放棄）
   ringFor(f, on) {
     let r = this.foeRings.find((q) => q.used === f);
-    if (!on) { if (r) { r.used = null; r.g.visible = false; } return; }
-    if (!r) r = this.foeRings.find((q) => !q.used); if (!r) return null;
-    r.used = f; r.g.visible = true;
+    if (!on) { if (r) { r.used = null; r.cancel(); } return null; }
+    if (!r) { r = this.foeRings.find((q) => !q.used && !q.area); if (!r) this.foeRings.push(r = this.mark()); }
+    r.used = f; r.show(foeArea(f.kind, f.x, f.y, f.yaw, f.size));
     return r;
   }
   hitPlayer(o, srcX, srcY, label) {
     const r = this.pc.incoming({ ...o, facingDiff: angDiff(this.state.yaw, dirTo(this.state.x, this.state.y, srcX, srcY)) });
     const wp = this.player.position.clone().setY(this.ph + 2.3);
+    const say = r.parried ? 'parry' : r.guarded ? 'block' : r.dmg ? 'hurt' : ''; if (say) this.sfx?.strike[say]();
     if (r.dodged) this.pop('迴避', wp, 'ok');
     else if (r.parried) { this.parries++; this.pop('彈開！', wp, 'ok'); }
     else if (r.guarded) this.pop(`格擋 ${r.dmg}`, wp, 'block');
@@ -229,14 +238,14 @@ export class Fight {
     const { x: px, y: py } = this.state, cam = this.camera.position, near = this.lowSpec ? 45 : 130;
     const wp = new T.Vector3();
     for (const f of this.foes.list) {
-      const S = FOE_STATS[f.kind];
-      if (f.flash > 0 || f.flashOn) { f.flashOn = f.flash > 0; f.flash = Math.max(0, f.flash - dt); const e = (f.flash / 0.14) * 0.6; for (const mt of f.flashMats) mt.userData.flash.value = e; }
+      const S = statsOf(f);
+      if (f.flash > 0 || f.flashOn) { f.flashOn = f.flash > 0; f.flash = Math.max(0, f.flash - dt); f.white.set((f.flash / 0.14) * 0.6); }
       if (f.hs > 0 && f.st !== 'dead') { f.hs -= dt; continue; } // hit-stop：這幾十毫秒不動也不計時
       const dp = Math.hypot(px - f.x, py - f.y), dh = Math.hypot(f.x - f.hx, f.y - f.hy);
       if (f.st === 'dead') {
         f.tt += dt;
         if (f.tt > 2.4) f.g.visible = false; else { f.g.visible = true; f.mixer.update(dt); }
-        if (f.tt > 20 && Math.hypot(px - f.hx, py - f.hy) > 60) { f.st = 'idle'; f.hp = f.max; f.x = f.hx; f.y = f.hy; f.cur = null; this.foes.play(f, 'Idle'); f.wait = 2; }
+        if (f.tt > 20 && Math.hypot(px - f.hx, py - f.hy) > 60) { f.st = 'idle'; this.dress(f); f.x = f.hx; f.y = f.hy; f.cur = null; this.foes.play(f, 'Idle'); f.wait = 2; }
         continue;
       }
       const vis = Math.hypot(f.x - cam.x, -f.y - cam.z) < near;
@@ -254,7 +263,7 @@ export class Fight {
           f.st = 'windup'; f.tt = S.tele; face();
           const a = f.acts.Attack, dur = a.getClip().duration;
           this.foes.play(f, 'Attack', 0.1); a.timeScale = (dur * IMPACT) / S.tele;
-          const r = this.ringFor(f, true); if (r) { lay(r, f.x, f.y, S.reach); }
+          this.ringFor(f, true);
         } else {
           face();
           let vx = px - f.x, vy = py - f.y; const L = Math.hypot(vx, vy) || 1; vx /= L; vy /= L;
@@ -263,16 +272,16 @@ export class Fight {
         }
       } else if (f.st === 'windup') {
         f.tt -= dt;
-        const r = this.foeRings.find((q) => q.used === f);
-        if (r) fill(r, 1 - f.tt / S.tele);
+        const r = this.foeRings.find((q) => q.used === f) || this.ringFor(f, true);
+        r.follow(foeArea(f.kind, f.x, f.y, f.yaw, f.size)); r.progress(1 - f.tt / S.tele);
         if (f.tt <= 0) {
-          this.ringFor(f, false);
+          r.used = null; r.land();
           f.acts.Attack.timeScale = 1;
-          const hit = S.aoe ? dp < S.reach : dp < S.reach + 0.4 && angDiff(Math.PI - f.yaw, dirTo(f.x, f.y, px, py)) < 1.1;
+          const hit = r.covers(px, py); // 判定就是地上畫的範圍
           if (S.aoe) this.puff(f);
           if (hit && !dead) {
             const res = this.hitPlayer({ dmg: S.atk, status: S.status ? S.status[0] : null, parryable: !S.aoe }, f.x, f.y, S.name);
-            if (S.status && res.dmg && !res.guarded) for (const s of S.status) this.pc.status[s] = Math.max(this.pc.status[s] || 0, STATUS[s].dur);
+            if (S.status && res.dmg && !res.guarded) for (const s of S.status) this.pc.fx.apply(s);
             if (res.parried) { f.st = 'hit'; f.tt = 1.0; this.foes.play(f, 'Hit', 0.08); f.cd = S.cd; continue; }
           }
           f.st = 'recover'; f.tt = 0.7; f.cd = S.cd;
@@ -296,12 +305,12 @@ export class Fight {
     this.lastFoeT = (this.lastFoeT || 0) - dt;
     const lf = this.lastFoe;
     if (lf && this.lastFoeT > 0 && lf.st !== 'dead' && lf.g.visible) {
-      wp.set(lf.x, groundAt(lf.x, lf.y) + FOE_BODY[lf.kind].top, -lf.y);
+      wp.set(lf.x, groundAt(lf.x, lf.y) + FOE_BODY[lf.kind].top * lf.size, -lf.y);
       const s = this.screen(wp, {});
       this.el.foe.style.display = s.ok ? 'block' : 'none';
       this.el.foe.style.transform = `translate(${s.x - 50}px, ${s.y}px)`;
       this.el.foe.firstElementChild.style.width = `${(lf.hp / lf.max) * 100}%`;
-      this.el.foe.dataset.name = FOE_STATS[lf.kind].name;
+      this.el.foe.dataset.name = statsOf(lf).name;
     } else this.el.foe.style.display = 'none';
   }
   step(f, vx, vy, sp, dt, free = false) {
@@ -330,15 +339,21 @@ export class Fight {
   get bossBusy() { return this.boss.dead ? this.deathT !== undefined && !this.defeatedShown : this.tri.engaged; }
   engage() {
     this.tri.reset(); this.tri.engaged = true; this.boss.quiet = true;
-    this.hud.flash('三頭漩渦　The Maelstrom Of Trihead');
     this.boss.play('Roar', 0.2); this.boss.roars++;
-    this.lines?.reset(); this.lines?.group('opening'); this.lines?.fire('combat_start');
+    this.music?.play('boss1'); this.lines?.reset();
+    if (!this.entrance?.begin()) return this.opening();
+    this.swing = this.dash = this.roll = null; this.pc.busy = 0; this.guard(false); this.early.drop();
+  }
+  // 戰鬥開始的名號與開場台詞；有進場特寫時等特寫結束
+  opening() {
+    this.hud.flash('三頭漩渦　The Maelstrom Of Trihead');
+    this.lines?.group('opening'); this.lines?.fire('combat_start');
   }
   disengage() {
     this.tri.reset(); this.boss.quiet = false;
     for (const k of ['L', 'M', 'R']) if (this.boss.hidden[k]) this.boss.setHead(k, true);
     this.bite = null; this.waveG.visible = false;
-    for (const k in this.biteRings) this.biteRings[k].g.visible = false;
+    for (const k in this.biteRings) this.biteRings[k].cancel();
     this.boss.play('Idle', 0.3);
   }
   bossResult(r) {
@@ -352,7 +367,7 @@ export class Fight {
     if (r.death) L?.fire('body_zero');
     if (r.broke) {
       this.boss.setHead(r.broke, false);
-      if (this.bite?.head === r.broke) { this.biteRings[r.broke].g.visible = false; this.bite = null; this.boss.play('Idle', 0.2); }
+      if (this.bite?.head === r.broke) { this.biteRings[r.broke].cancel(); this.bite = null; this.boss.play('Idle', 0.2); }
       this.hud.flash(r.broke === 'R' ? '右頭破壞！環廳捲浪封印中' : `${TRIHEAD.name[r.broke]}破壞！`);
     }
     if (r.waveCancelled) { this.waveG.visible = false; this.boss.play('Idle', 0.2); this.hud.flash('右頭破壞，捲浪中斷，水沿槽退去'); }
@@ -366,11 +381,11 @@ export class Fight {
       this.boss.play(BITE_CLIP[e.head], 0.15, (a.getClip().duration * IMPACT) / e.tele);
       this.bite = { head: e.head, act: a };
       this.lines?.fire('first_windup'); if (e.head === 'L') this.lines?.fire('left_hiss');
-      const rg = this.biteRings[e.head]; rg.g.visible = true; lay(rg, e.target.x, e.target.y, 3.5); rg.t = 0; rg.tele = e.tele;
+      const rg = this.biteRings[e.head]; rg.show({ x: e.target.x, z: -e.target.y, radius: 3.5 }); rg.t = 0; rg.tele = e.tele;
     } else if (e.type === 'impact') {
-      this.biteRings[e.head].g.visible = false;
+      const rg = this.biteRings[e.head]; rg.land();
       if (this.bite?.head === e.head) this.bite.act.paused = true;
-      if (!this.pc.dead && Math.hypot(this.state.x - e.target.x, this.state.y - e.target.y) < 3.5) {
+      if (!this.pc.dead && rg.covers(this.state.x, this.state.y)) {
         const r = this.hitPlayer({ dmg: TRIHEAD.dmg[e.head], status: TRIHEAD.status[e.head] }, hall.x, hall.y, TRIHEAD.name[e.head]);
         if (r.parried) { this.lines?.fire('parry'); this.tri.parry(e.head); this.hud.flash(`彈開${TRIHEAD.name[e.head]}！趁低垂攻擊`); }
       }
@@ -392,7 +407,7 @@ export class Fight {
   }
   bossDeath() {
     this.bite = null; this.waveG.visible = false;
-    for (const k in this.biteRings) this.biteRings[k].g.visible = false;
+    for (const k in this.biteRings) this.biteRings[k].cancel();
     this.boss.dead = true;
     this.boss.play('Death', 0.2);
     this.deathT = 0;
@@ -428,7 +443,8 @@ export class Fight {
   // ── 主更新 ──
   update(dt, t) {
     const pc = this.pc, st = this.state;
-    pc.tick(dt); this.early.tick();
+    const dot = pc.tick(dt); this.early.tick();
+    if (dot) this.pop(`-${dot}`, this.player.position.clone().setY(this.ph + 2.1), 'dot'); // 中毒、出血每秒一次
     if (pc.guarding && !this.dash) { const a = this.tri.engaged ? dirTo(st.x, st.y, hall.x, hall.y) : this.softLock(); if (a !== null) st.yaw = a; }
     // 揮劍
     const sw = this.swing;
@@ -450,19 +466,17 @@ export class Fight {
       d.t -= dt; if (d.t <= 0) this.dash = null;
     }
     this.rig.rotation.x = this.roll ? this.roll.share * Math.PI * 2 * (this.roll.back ? 1 : -1) : 0;
-    this.updateFoes(dt);
+    this.updateFoes(dt); this.edges.update(dt, this.camera, innerWidth, innerHeight);
     // Boss 接戰
     const dh = Math.hypot(st.x - hall.x, st.y - hall.y);
-    if (!this.tri.engaged && !this.boss.dead && !this.defeated && !pc.dead && dh < 30) this.engage();
+    if (!this.tri.engaged && !this.boss.dead && !this.defeated && !pc.dead && dh < 30 && this.swing?.kind !== 'leap') { this.engage(); if (this.entrance?.entering) return; } // 大招先打完，兩個特寫不重疊
     if (this.tri.engaged && !this.tri.dead && dh > 62) this.disengage();
     if (this.tri.engaged && !this.tri.dead) for (const e of this.tri.update(dt, () => this.biteTarget())) this.bossEvent(e);
     if (this.bite && this.bite.act.paused && this.tri.exposed[this.bite.head] <= 0) { this.bite.act.paused = false; this.bite = null; }
     if (this.bossFlash > 0 || this.bossFlashOn) { this.bossFlashOn = this.bossFlash > 0; this.bossFlash = Math.max(0, this.bossFlash - dt);
-      if (!this.bossMats) { this.bossMats = []; this.boss.g.traverse((o) => { const mt = o.isMesh && o.material; if (mt && 'emissive' in mt && !this.bossMats.includes(mt)) { mt.userData.flash = { value: 0 }; const prev = mt.onBeforeCompile;
-        mt.onBeforeCompile = (sh, r) => { prev?.call(mt, sh, r); sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
-        const k0 = mt.customProgramCacheKey?.bind(mt); mt.customProgramCacheKey = () => (k0 ? k0() : '') + 'boss-flash-r26'; mt.needsUpdate = true; this.bossMats.push(mt); } }); }
-      for (const mt of this.bossMats) mt.userData.flash.value = (this.bossFlash / 0.12) * 0.35; }
-    for (const k in this.biteRings) { const r = this.biteRings[k]; if (r.g.visible) { r.t += dt; fill(r, r.t / r.tele); } }
+      this.bossWhite ??= createHitFlash(this.boss.g); this.bossWhite.set((this.bossFlash / 0.12) * 0.35); }
+    for (const k in this.biteRings) { const r = this.biteRings[k]; if (r.active) r.progress((r.t += dt) / r.tele); r.update(dt); }
+    for (const r of this.foeRings) r.update(dt);
     if (this.waveG.visible) {
       this.waveT += dt; const k = Math.min(1, this.waveT / TRIHEAD.waveCharge);
       this.waveWater.material.opacity = 0.15 + k * 0.35;
@@ -485,7 +499,7 @@ export class Fight {
     for (const p of this.puffs) if (p.t < 1) { p.t += dt; p.m.scale.setScalar(0.5 + p.t * 3.5); p.m.material.opacity = 0.5 * (1 - p.t); if (p.t >= 1) p.m.visible = false; }
     // 玩家死亡與重生
     if (pc.dead) {
-      if (this.deadT === 0) { this.el.dead.classList.add('on'); this.swing = null; this.dash = null; pc.guard(false); if (this.tri.engaged && !this.tri.dead) this.disengage(); }
+      if (this.deadT === 0) { this.el.dead.classList.add('on'); this.swing = null; this.dash = null; pc.guard(false); if (this.tri.engaged && !this.tri.dead) { this.entrance?.lost(); this.disengage(); } }
       this.deadT += dt;
       if (this.deadT > 2.6) { this.deadT = 0; pc.reset(); this.early.drop(); this.el.dead.classList.remove('on'); this.onRespawn?.(); for (const f of this.foes.list) if (f.st !== 'dead' && f.st !== 'idle') { f.st = 'return'; this.ringFor(f, false); } }
     }
@@ -502,22 +516,18 @@ export class Fight {
     e.hp.style.background = pc.hp / PLAYER.hp < 0.3 ? '#e0443a' : pc.hp / PLAYER.hp < 0.6 ? '#e8c440' : '#5bd06a';
     e.hpT.textContent = `${Math.ceil(pc.hp)} / ${PLAYER.hp}`;
     e.sp.style.width = `${(pc.sp / PLAYER.sp) * 100}%`;
-    const sts = Object.keys(pc.status).map((k) => `${STATUS[k].name} ${pc.status[k].toFixed(0)}`);
+    const sts = pc.fx.view().map((s) => `${s.name} ${s.left}`);
     if (pc.guarding) sts.unshift('格擋中');
     const sTxt = sts.join('・'); if (e.st.textContent !== sTxt) e.st.textContent = sTxt;
     for (const k of ['arc', 'leap']) if (e.cds[k]) e.cds[k].textContent = pc.cd[k] > 0 ? pc.cd[k].toFixed(1) : '';
     // Boss 血條
     const tri = this.tri, on = tri.engaged && !tri.dead;
-    e.boss.classList.toggle('on', on || (this.boss.dead && !this.defeatedShown));
-    if (on || this.boss.dead) {
-      const bars = tri.barsLeft(), cur = (tri.hp - (bars - 1) * tri.barSize) / tri.barSize;
-      e.bHp.style.width = `${Math.max(0, cur) * 100}%`;
-      e.bBars.textContent = `×${bars}`;
-      e.bHeads.innerHTML = ['R', 'M', 'L'].map((k) => {
-        const h = tri.heads[k];
-        return `<span style="border-color:${HEAD_COL[k]}" class="${h.broken ? 'broken' : ''}">${TRIHEAD.name[k]} ${h.broken ? `重生 ${Math.ceil(h.t)}s` : `${Math.ceil((h.hp / tri.headMax) * 100)}%`}</span>`;
-      }).join('');
-      e.bSeal.textContent = tri.sealed ? '右頭破壞中：全身攻擊封印' : tri.act?.type === 'wave' ? '蓄力中！破壞右頭可中斷' : '';
+    if (!on && !this.bossBusy) this.bar.render(null);
+    else {
+      const { share, left } = barView({ now: tri.hp, max: tri.cfg.hpMax, bars: tri.cfg.bars });
+      this.bar.render({ name: '三頭漩渦', share, count: `×${left}`,
+        parts: ['R', 'M', 'L'].map((k) => { const h = tri.heads[k]; return { id: k, color: HEAD_COL[k], off: h.broken, text: `${TRIHEAD.name[k]} ${h.broken ? `重生 ${Math.ceil(h.t)}s` : `${Math.ceil((h.hp / tri.headMax) * 100)}%`}` }; }),
+        note: tri.sealed ? '右頭破壞中：全身攻擊封印' : tri.act?.type === 'wave' ? '蓄力中！破壞右頭可中斷' : '' });
     }
     // 頭部標籤：破綻中顯示部位名；重生前三秒在頸根冒泡
     const wp = new T.Vector3(), s = {};
@@ -530,13 +540,13 @@ export class Fight {
       d.style.display = txt && s.ok ? 'block' : 'none';
       if (txt) { d.textContent = txt; d.style.transform = `translate(${s.x - 30}px, ${s.y - 30}px)`; }
     }
-    // 傷害數字
+    // 傷害數字：字級、描邊與淡出同共用 status-hud（第 24 層）
     for (const p of this.pops) {
       if (p.t > 0.9) continue;
       p.t += dt;
       wp.copy(p.p); wp.y += p.t * 1.5; this.screen(wp, s);
-      p.d.style.transform = `translate(${s.x}px, ${s.y}px)`;
-      p.d.style.opacity = s.ok ? String(1 - p.t / 0.9) : '0';
+      p.d.style.transform = `translate(${s.x}px, ${Math.max(40 - p.t * 30, s.y)}px) translate(-50%, -50%)`; // 鏡頭貼近時傷口在畫面上緣之外，數字留在畫面內
+      p.d.style.opacity = s.ok ? floatOpacity(p.t / 0.9) : '0';
       if (p.t > 0.9) p.d.className = 'pop';
     }
   }

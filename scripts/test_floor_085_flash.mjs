@@ -13,15 +13,15 @@ const { Fight } = await import('../docs/demos/floor-085/fight.js');
 const shader = () => ({ uniforms: {}, vertexShader: '', fragmentShader: 'void main(){\n#include <opaque_fragment>\n}' });
 function hit(material) {
   const g = new T.Group(), foe = { g, kind: 'treefolk', trough: true, x: 0, y: 0 }; g.add(new T.Mesh(new T.BoxGeometry(), material));
-  Fight.prototype.feedback.call({}, foe, 0, 1, 1); return foe;
+  Fight.prototype.feedback.call(Object.create(Fight.prototype), foe, 0, 1, 1); return foe;
 }
 test('白閃之後，夜間輪廓光的著色與數值都還在；同種魔物共用的材質不受影響', () => {
   const shared = new T.MeshStandardMaterial(); lightBeast(shared);
   const own = hit(shared).g.children[0].material, sh = shader(); own.onBeforeCompile(sh, null);
   assert.ok(sh.uniforms.peopleEvening, '夜間輪廓光不見了'); assert.match(sh.fragmentShader, /ember/);
-  assert.ok(sh.uniforms.uFlash); assert.match(sh.fragmentShader, /mix\(outgoingLight, vec3\(1\.0\), uFlash\)/);
-  assert.ok(sh.fragmentShader.indexOf('ember') < sh.fragmentShader.indexOf('uFlash);'), '白閃蓋在輪廓光之後');
-  assert.notEqual(own, shared); const clean = shader(); shared.onBeforeCompile(clean, null); assert.ok(!clean.uniforms.uFlash);
+  assert.ok(sh.uniforms.hitFlash); assert.match(sh.fragmentShader, /mix\(outgoingLight,vec3\(1\.\),hitFlash\)/);
+  assert.ok(sh.fragmentShader.indexOf('ember') < sh.fragmentShader.indexOf('hitFlash);'), '白閃蓋在輪廓光之後');
+  assert.notEqual(own, shared); const clean = shader(); shared.onBeforeCompile(clean, null); assert.ok(!clean.uniforms.hitFlash);
 });
 test('著色不同的材質不會共用同一份程式', () => {
   const beast = new T.MeshStandardMaterial(), plain = new T.MeshStandardMaterial(); lightBeast(beast);
