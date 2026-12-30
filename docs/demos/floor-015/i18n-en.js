@@ -419,7 +419,7 @@ export const FROZEN_EN = {
   '距西岸布萊恩港約 70m、距北端沉潮海閘塔約 84m。注意腳下濕鹽苔石道極滑，急漲前請向東西避潮石龕靠攏。': 'About 70m from Brinehold and 84m from Sunken Sluice. Watch your footing on the slick moss causeway, and move toward the cliff niches before the surge.',
   '由此向北可遠眺錨石站營火、海門要塞與後方的沉潮海閘塔。木橋跨過海蝕凹洞，受強側風影響，下方灘地只在低潮時露出通行窗。': 'Anchorpost’s campfires, Seagate Fortress, and Sunken Sluice lie ahead. Expect strong crosswinds across the timber bridge; the flats below open only at low tide.',
   '腳下就是海門拱道，低潮時堤道從這裡穿過去。往北看得到沉潮海閘塔，往南是整條鹽峽、兩岸棧道與懸索吊籠。東端直通錨石站，西端的岩中石階通往西崖牧道。': 'Seagate Arch runs directly below—the low-tide causeway cuts right through it. Sunken Sluice stands to the north; the whole fjord and cableway stretch south. East leads to Anchorpost, west steps climb to the pasture.',
-  '【戰前情報】守層 Boss「斷潮重螯・克萊斯」有三段水位變化（0.2m→0.9m→4.2m）。滿潮時務必退上四座 +5.5m 鹽柱懸台，等牠右爪卡柱 3.2s 再全力反擊！': '[Raid Brief] Crassus the Tide-Breaker shifts water across three stages (0.2m → 0.9m → 4.2m). At high tide, climb the +5.5m suspended platforms and wait for its 3.2s Pillar-Smash stuck claw!',
+  '【戰前情報】守層 Boss「斷潮重螯・克萊斯」會把整座石閘廳打垮。引牠撞上完好的石柱，牠會跌倒露出破綻；海閘決堤後躲在石柱背面避浪；地板塌進潮井後牠會蛻殼，動作更快，但也更怕痛！': '[Raid Brief] Crassus the Tide-Breaker will bring the whole sluice hall down. Lure it into a standing column and it falls open; once the sea gate bursts, shelter from the waves behind the stone; when the floor drops into the tidal well it sheds its shell, faster but softer!',
 
   '路標：往西為懸索渡口（跨度 116m）｜往北為高架木橋 38m｜往東為採鹽曬場': 'Sign: West to Cableway (116m span) | North 38m to Timber Bridge | East to Salt Pans',
   '方向牌：↖ 高架木橋 22m → 北岬錨石站 102m ｜ ↓ 索爾特崖採鹽村 24m': 'Sign: ↖ Timber Bridge 22m → Anchorpost 102m | ↓ Saltledge 24m',
@@ -527,7 +527,7 @@ export const CORE_RUMORS_EN = {
     title: 'Rumor III: Wasn’t There a Fifth Salt Pillar in the Boss Room?',
     source: 'Former Beta Raiders',
     body: '“In the beta, a fifth, thicker salt pillar stood dead center in the Sunken Sluice Boss chamber. You could wedge Crassus behind it and circle safely all day. Come launch, it was gone—nothing left but shattered salt rubble and broken bronze chains on the north wall. Nobody brags about beta strats anymore.”',
-    hint: 'Combat Note: At high tide (Phase 3, 4.2m), Crassus deliberately smashes intact pillars with Pillar-Smash—trapping its crusher claw for a 3.2s ×1.95 Break window!'
+    hint: 'Combat Note: Crassus charges in a straight line. Put a standing column behind you, step aside, and the crash leaves it open to a ×1.95 Break window!'
   }
 };
 

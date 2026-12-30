@@ -594,7 +594,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5096,
+        "line": 5149,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -616,7 +616,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5096,
+        "line": 5149,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -638,7 +638,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5096,
+        "line": 5149,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -660,7 +660,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5096,
+        "line": 5149,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -682,7 +682,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5096,
+        "line": 5149,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -721,12 +721,12 @@
     "sources": [
       {
         "path": "demos/floor-015/game.js",
-        "line": 576,
+        "line": 269,
         "anchor": "function buildCrassusBossRig("
       },
       {
         "path": "demos/floor-015/game.js",
-        "line": 3047,
+        "line": 1130,
         "anchor": "_updateBoss(dt) {"
       }
     ],
@@ -1210,7 +1210,7 @@
       },
       {
         "path": "demos/floor-056/js/characters/geocrawler.js",
-        "line": 113,
+        "line": 122,
         "anchor": "function updateSnake("
       }
     ],
@@ -1232,7 +1232,7 @@
       },
       {
         "path": "demos/floor-056/js/systems/boss.js",
-        "line": 929,
+        "line": 932,
         "anchor": "function updateBoss("
       }
     ],
@@ -1254,7 +1254,7 @@
       },
       {
         "path": "demos/floor-056/js/systems/boss.js",
-        "line": 1097,
+        "line": 1100,
         "anchor": "function updateMinions("
       }
     ],
@@ -1562,7 +1562,7 @@
       },
       {
         "path": "demos/floor-047/js/systems/expansion.js",
-        "line": 697,
+        "line": 704,
         "anchor": "const np = kernel.ExpansionLogic.fishGather"
       }
     ],
