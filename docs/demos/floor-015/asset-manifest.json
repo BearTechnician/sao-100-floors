@@ -156,13 +156,13 @@
       "note": "第 15 層外圈地形、人物與地圖資料"
     },
     "disc/data/map_core.webp": {
-      "revision": "3950d943315b48166bd767a2f14960eb6e0b607a",
-      "bytes": 214906,
-      "sha256": "c3c4314ad552a281d070f1c903d94b82d00ba067f972931107be06a562750c3d",
-      "blob": "be5e52ea9d3fbf1c757d8c65bd11c5e2ff32c9d0",
+      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
+      "bytes": 372280,
+      "sha256": "661fed4edb5bb4a607310f9b85358a4ac64c23ff8b6bf24b9c4c12ceecd0c78a",
+      "blob": "e658229574890fa68dc555bb67f8f234847c02f5",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層外圈地形、人物與地圖資料"
+      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
     },
     "disc/data/people.bin": {
       "revision": "3950d943315b48166bd767a2f14960eb6e0b607a",
@@ -642,6 +642,105 @@
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
       "note": "可操控女劍士夜凜的長劍。以 Claude Code 協助製作"
+    },
+    "models/disc/town_0.glb": {
+      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
+      "bytes": 1963904,
+      "sha256": "908a27a95ce5aa1d976938d52d8460e3d61d788c2d6fa450d59b79ada2ba3b98",
+      "blob": "6985e07b1c17902bb7f8086a88084153ae7e0d4c",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_1.glb": {
+      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
+      "bytes": 2736428,
+      "sha256": "1d4a25af56fb12441896d9724e63226700336262021d55842f049adbb26c96c6",
+      "blob": "fcd85f54ee3db1578f89782b6f5bd87a926f5672",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_10.glb": {
+      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
+      "bytes": 1018032,
+      "sha256": "c821e68948a4856d16c91c0f04c9c757db233439c9d1d33b571155dbe95d312d",
+      "blob": "a5909049dfcb3eee5cad2fe71943f4be98f670a5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_2.glb": {
+      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
+      "bytes": 1951020,
+      "sha256": "5be8d8f108d0fa158bdd478d734fdff1535183cb78563683c7ca804c7bcc459a",
+      "blob": "5f99f88498f7bdec0b0471b96cf5f243e7be7fb7",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_3.glb": {
+      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
+      "bytes": 2610584,
+      "sha256": "f47d8c4aad7c9395b1ed6e500a8eae2f56fa54cf18283a44fcbb9e265d4fb25f",
+      "blob": "9ef132dcee6761a5dd0f31714e700e548bc7eec8",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_4.glb": {
+      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
+      "bytes": 2793288,
+      "sha256": "9db7a141f45815c0257f62d10d21c4e3bb828e7767ba554dfdfe3a3a6da00b2d",
+      "blob": "c05c871d58f278ff2609d8ed27f7492c2d14801f",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_5.glb": {
+      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
+      "bytes": 2498388,
+      "sha256": "a0b4225872672579a60952fb9ff64a46763f54c16938c28cbb9ba60bdaaa9240",
+      "blob": "c09c26a2ec147367dc1ac8c1cf0294cdea2ad1bd",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_6.glb": {
+      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
+      "bytes": 2852940,
+      "sha256": "dadab6f295db787191ac1900ad45c37cb7e002d97777f9e6670230c98fd28f9a",
+      "blob": "a66279aa038a73d0b70c3c2f1989dffe47f3d3ee",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_7.glb": {
+      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
+      "bytes": 2721096,
+      "sha256": "1e4f41123c09f0a7b07351a6a80a641004ea7a58054b279bfd256568211d2c4c",
+      "blob": "ff426c1b02b975edda24f0bf6ada79cae2fd789e",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_8.glb": {
+      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
+      "bytes": 2765024,
+      "sha256": "65dc5befedcae20f4ccc7fe5c428dad3b5ebbcb719065b196cc04c992a01fd80",
+      "blob": "3bfc2a299b8bd18db7e5fda41bbc1df23db2e349",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_9.glb": {
+      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
+      "bytes": 2709208,
+      "sha256": "3df973445be38a991e29c455bea770f57297ad960b57bb87a774241e2d083735",
+      "blob": "72cb929d206988558e8d77c3729d8e5455de63ce",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
     },
     "models/fjord_fishing_boat.glb": {
       "revision": "da09fd4ecde5904e870f5f3b012e253c08cc7366",
