@@ -4,7 +4,9 @@ import { limitTextures } from '../../shared/models/texture-budget.js';
 
 // 村民、路人、魔物、小道具與石窟門用 512；主角、Boss、希爾文、建築與岩壁維持原尺寸
 const SMALLER = /(^|\/)(npc_|foe_|crowd_|grotto-gate-kit)|\/props\//;
-export const capOf = (url) => (SMALLER.test(url) ? 512 : 0);
+// 花、石頭、導板與拉桿的貼圖一張管好幾件，桌機留 1024
+const SHARED = /\/props\/(field-props|sluice-gear)/;
+export const capOf = (url) => (SHARED.test(url) && !globalThis.__f085LowSpec ? 0 : SMALLER.test(url) ? 512 : 0);
 export const glb = limitTextures(new GLTFLoader(), capOf);
 
 // 一進來就同時開始下載全部模型，不必等前一批用完才下載下一批。之後照常呼叫 glb.loadAsync，同一個檔第一次會拿到這裡先載好的那一份
