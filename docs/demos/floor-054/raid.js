@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true · MIT
+// ai_assisted: true · human_reviewed: false · MIT
 // Floor 054 • The party shares one sword lane. All positions are in room metres.
 import * as T from 'three';
 import {L} from './hud.js';
@@ -125,8 +125,11 @@ function company(parent){
   rings(0xffffff,[[0,0,0],[0,.456,.311]],12);
   const contact=bake(contactMat);
   const markerMat=new T.MeshBasicMaterial({color:0x74f5ff,toneMapped:false,side:T.DoubleSide});
-  const marker=new T.Mesh(new T.OctahedronGeometry(.174),markerMat);
-  marker.scale.y=1.46;marker.visible=false;layer.add(marker);
+  // One marker, two outlines: the spinning diamond is the relief coming in,
+  // the still downward spike is the knight the lance has locked.
+  const gem=new T.OctahedronGeometry(.174),spike=new T.ConeGeometry(.23,.58,4).rotateX(PI);
+  const marker=new T.Mesh(gem,markerMat);
+  marker.visible=false;layer.add(marker);
   const dummy=new T.Object3D(),basis=new T.Matrix4(),segment=new T.Matrix4();
   const cloth=new T.Color(),glow=new T.Color(0xff6648);
   function place(part,x,y,z,rx=0,ry=0,rz=0,parent=basis){
@@ -134,15 +137,19 @@ function company(parent){
     segment.multiplyMatrices(parent,dummy.matrix);part.setMatrixAt(part.count++,segment);
   }
   const legBase=new T.Matrix4();
-  function render(members,t,selected,hero,low,anchor,locked){
+  function render(members,t,selected,hero,low,anchor,locked,aimed){
     // Darker steel and shields leave the bright lance and its target readable.
     material.color.setScalar(locked?.63:1);
     layer.visible=true;
     const focus=members.find(m=>m.id===selected&&m.hp>0);
     marker.visible=!!focus;
+    marker.userData.kind=focus?aimed?'lock':'aid':null;
     if(focus){
-      marker.position.set(focus.p.x,2.37+.08*sin(4*t),focus.p.z);
-      marker.rotation.y=t*2;
+      marker.geometry=aimed?spike:gem;
+      markerMat.color.setHex(aimed?0xffc45e:0x74f5ff);
+      marker.scale.y=aimed?1:1.46;
+      marker.position.set(focus.p.x,2.37+(aimed?.05*sin(9*t):.08*sin(4*t)),focus.p.z);
+      marker.rotation.y=aimed?PI/4:t*2;
     }
     for(const part of parts)part.count=0;
     for(const m of members){
@@ -150,28 +157,41 @@ function company(parent){
       const p=m.p,range=dist(p,hero);
       if(range<.8)continue;
       const age=low&&range>7?Math.floor(t*8)/8:t;
-      const walk=m.speed,shift=sin(age*11+m.id)*walk;
+      // Read-only poses for three jobs. Falling back: shield lifted beside the
+      // helm, short quick steps. Covering: shield squared, braced shuffle.
+      // Tending: shield swung clear of the patient, crouched run. They ease
+      // off beside the hero, and a fallen knight never keeps a stale stride.
+      const near=m.down?0:cap((range-.8)/1.4);
+      const back=m.retreat>0?near:0,cover=!back&&m.ward>0?near:0,tend=!back&&m.tending?near:0;
+      const walk=m.down?0:m.speed,shift=sin(age*(11+3*back-3*cover)+m.id)*walk*(1-.4*back-.45*cover);
       const breath=.015*sin(age*2+m.id)+abs(shift)*.049;
       const x=p.x,z=p.z;
       // Reserve ranks lower their shields to keep the line of attack clear.
-      const kneel=m.down?1:m.tending?.65:m.guard?.23:locked&&m.team>2?.54:0;
+      const kneel=m.down?1:m.tending?.65-.4*walk*tend:max(m.guard?.23:locked&&m.team>2?.54:0,.3*cover,.12*back);
       const y=.927+breath-kneel*.308;
       const spin=m.strike>0?sin(cap(1-m.strike/.56)*PI):0;
       const face=m.tending?hero:anchor;
       dummy.rotation.set(0,Math.atan2(face.x-x,face.z-z),0);
       dummy.position.set(x,0,z);dummy.updateMatrix();basis.copy(dummy.matrix);
-      const tilt=kneel*.42+m.hit*.2+.05*walk+.135*spin;
+      const tilt=kneel*.42+m.hit*.2+.05*walk+.135*spin-.2*back*walk+.08*cover;
       for(const part of [torso,mantle]){
         place(part,0,y,0,tilt,spin*.377,.038*shift);
         if(part===mantle)part.setColorAt(part.count-1,cloth.setHex(colors[m.team-1]).lerp(glow,m.hit));
       }
       place(contact,0,.026,0);
-      place(shield,.265,y+.352,.032,-.15-m.guard*.66+.17*shift,-.22,-.096);
+      // Turn the raised shield out at the shoulder so the inner rim clears
+      // the visor through both the hit recoil and the shorter retreat steps.
+      // A braced arm is already forward. Do not add a second full raise
+      // when the lancer locks the covering knight.
+      const brace=m.guard*(1-cover);
+      place(shield,.265,y+.352,.032+.10*cover+.05*cap(brace),
+        -.15-.26*brace+.17*shift-.85*back-.18*cover-.2*tend,
+        -.22+.42*back-.22*cover+1.25*tend,-.096+.28*back+.14*cover-.25*tend);
       place(sword,-.265,y+.352,.04,-.18+1.37*spin-.26*shift+tilt,.15+spin*.65,-.45+.24*spin);
       for(const s of [-1,1]){
         const stride=shift*s;
         const knee=.272+kneel*1.18+.6*max(0,-stride);
-        place(thigh,s*.127,y-.031,0,-knee*.52-.55*stride,0,s*.07);
+        place(thigh,s*.127,y-.031,0,-knee*.52-.55*stride,0,s*(.07+.2*cover));
         legBase.copy(segment);
         place(shin,0,-.399,.015,knee,0,0,legBase);
       }
@@ -185,9 +205,14 @@ function company(parent){
   function dispose(){
     layer.removeFromParent();
     parts.forEach(p=>{p.geometry.dispose();p.dispose()});
-    marker.geometry.dispose();markerMat.dispose();material.dispose();contactMat.dispose();
+    gem.dispose();spike.dispose();markerMat.dispose();material.dispose();contactMat.dispose();
   }
-  return {render,dispose,hide(){layer.visible=false}};
+  // A retry starts from an empty layer: no marker outline or pose from the last attempt.
+  function hide(){
+    layer.visible=marker.visible=false;marker.userData.kind=null;
+    for(const part of parts){part.count=0;part.visible=false}
+  }
+  return {render,dispose,hide};
 }
 
 // A and B alternate striking and relieving the point. C/D guard the broken
@@ -435,7 +460,8 @@ export function createRaid(group,g,fx,boss,partnerName){
       attacker=null;fireTime+=1.43;
     }
     if(move!=='stun')attacker=null;
-    crowd.render(members,t,locked&&target!==hero?target?.id:rescuer?.id,g.p,g.raidLow!==false,boss,locked);
+    const aimed=locked&&target!==hero;
+    crowd.render(members,t,aimed?target?.id:rescuer?.id,g.p,g.raidLow!==false,boss,locked,aimed);
   }
   function formation(state){
     if(partner.down)return {x:partner.p.x,z:partner.p.z,down:true};

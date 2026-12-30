@@ -97,6 +97,7 @@ export async function start(visit=null){
     if(mode!=='idle'||paused||photo.busy)return;
     input.reset();targets.clear();
     photo.open({x:0,z:-4,hide:[stage],title:txt('候鯨舞會','Starfin Ball'),
+      free:(x,z)=>hall.obstacles.every(d=>Math.hypot(x-d.x,z-d.z)>=d.radius+.26),
       victory:!!visit?.replay,crown:visit?.crown,cuffs:visit?.cuffs});
   }
   on($('portrait'),'click',portrait);
@@ -299,7 +300,7 @@ export async function start(visit=null){
       mode==='end'?clamp(age/3.2,0,1):Math.max(0,phase-dt*.72);
     sky.update(time,phase);hall.update(time,beats,phase);
     company.update(time,beats);
-    dance.update(time,encore??(story()?mode:'idle'),age,beats-atEntry);
+    dance.update(time,encore??(story()?mode:'idle'),age,beats-atEntry,reduced.matches);
     aim();lighting.render(camera,beats,phase,mode);redraw=false;
     if(diagnostic)canvas.dataset.metrics=JSON.stringify({time,age,mode,page,phase,player,encore,step:beats-atEntry,
       music:music.inspect(),guests:company.discs.length*2,target:targets.current?.id,dims:Object.values(props.data.assets).map(a=>a.dimensions),instances:props.boxes.size,

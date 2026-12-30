@@ -688,29 +688,74 @@ function reach(a,b,offset,guide,upper,lower,parent) {
 const beat=.46;
 const takeCrown=.79, placeCrown=1.48, releaseCrown=1.94;
 // The two principals occupy the centre. The surrounding
-// waltzes keep a compact, closed frame. Their three-step rise is shared while
-// the turn direction, number of bars per revolution and flourish vary.
+// waltzes share one three-step rise and keep their own turn direction and
+// bars per revolution. On top of that each household dances one of three
+// figures: 0 stays in the closed turn, 1 lifts the front hands for her
+// underarm turn, 2 opens side by side with the inside hands joined.
+export const figures=[0,1,2,0,1,2];
+// World beats at which each couple's six-beat figure begins, every twelve.
+// Two are always mid-figure and no two of a kind begin together.
+const figureStart=[0,0,3,0,6,9], stagger=[0,3,9,6,15,12];
+const reveal=bar=>ease(bar,0,1.5)-ease(bar,4.5,6);
 function circle(actor,age) {
   const k=actor.style.index, side=actor.rain?-1:1;
-  const steps=age/beat;
+  const steps=age/beat, score=steps-stagger[k]-24;
   const dir=k%2 ? -1 : 1;
   const phase=steps*PI/3;
   const rise=sin(phase*2-.8);
   const sway=sin(phase+.23*k);
-  const flourish=.5-.5*cos(phase/2);
-  const angle=dir*(steps*turn/[24,30,36,24,36,30][k]+.157*sway+.193*sin(.5*phase+.71*k))+.93*k;
-  const facing=angle-side*(1.31+.057*rise+.067*flourish);
-  const radius=.382+.024*rise+.017*flourish;
-  const midX=.062*sin(phase*.5),midZ=.061*sin(phase+.63*k);
-  return {x:midX+side*radius*cos(angle), z:midZ-side*radius*sin(angle),
-    yaw:facing,side,join:1,suspend:0,spin:0,sway,waltz:1,phase,angle,midX,midZ,
-    rest:false,trip:0,hesitate:0,accept:0,flourish};
+  const kind=figures[k], bar=((score-figureStart[k])%12+12)%12;
+  const open=kind ? reveal(bar) : 0;
+  const flourish=(.5-.5*cos(phase/2))*(1-open);
+  let angle=dir*(steps*turn/[24,30,36,24,36,30][k]+.157*sway+.193*sin(.5*phase+.71*k))+.93*k;
+  const twirl=kind===1 ? ease(bar,1,5) : 0;
+  const aside=kind===2 ? open : 0;
+  // Step in a little for either figure. Never wider. Any closer and her
+  // raised elbow meets his chest as she turns past him.
+  const radius=.382+.024*rise+.017*flourish-.05*open;
+  let midX=.062*sin(phase*.5), midZ=.061*sin(phase+.63*k)+.07*aside*sin(phase);
+  const quarter=1.31+.057*rise+.067*flourish;
+  const facing=a=>a-side*lerp(quarter,.36,aside)+(actor.rain ? -dir*turn*twirl : 0);
+  // The raised hands meet in front of her right shoulder, outside her hair.
+  // Her arm cannot follow a hand that stays put all the way round her own
+  // head, so she lets go as she turns her back to it, keeps the hand up
+  // beside her and takes his again as she comes round. His stays raised.
+  const lady=households[k][4];
+  const over=[.22*lady-radius,1.85*lady,.34];
+  const apart=!actor.rain||kind!==1 ? 0 : dir<0 ? ease(bar,1.8,2.3)-ease(bar,4.5,5) : ease(bar,1.2,1.6)-ease(bar,4,4.5);
+  let x=midX+side*radius*cos(angle), z=midZ-side*radius*sin(angle), yaw=facing(angle);
+  if(actor.place){
+    // The hall carries each pair around its own tile. Fold that drift in
+    // here so a standing foot is planted on the floor, not on the group.
+    const c=actor.place(score), cs=cos(c.yaw), sn=sin(c.yaw);
+    [x,z]=[c.x+x*cs+z*sn,c.z-x*sn+z*cs];
+    [midX,midZ]=[c.x+midX*cs+midZ*sn,c.z-midX*sn+midZ*cs];
+    yaw+=c.yaw;angle+=c.yaw;
+  }
+  return {x,z,yaw,side,join:1,suspend:0,spin:actor.rain ? sin(PI*twirl) : 0,sway,waltz:1,phase,angle,midX,midZ,
+    rest:false,trip:0,hesitate:0,accept:0,flourish,kind,open,twirl,
+    // [front, back] hand holds. A released hand takes `free`, mirrored by
+    // side, or `aloft` for the front hand she keeps up through her turn.
+    hold:kind===1 ? [1-apart,1-open] : [1-aside,1],aloft:kind===1 ? [-.25,1.84,.27] : null,
+    grip:kind===1 ? [over,null] : kind===2 ? [null,[0,1.04,.25]] : null,
+    raise:kind===1 ? ease(bar,0,1)-ease(bar,5,6) : 0,
+    free:kind===1 ? (actor.rain ? [.36,.93,.1] : [.285,1.0,.03]) : [.52,1.2+.03*rise,.1]};
 }
 
 // Twelve bars after the tower. Hold a wide lane downstage for each lead,
 // then close for turns. The two figures run in opposite directions so a
 // new leader changes the direction of the whole pair, including the feet.
 export const encoreBeats=36;
+// The change of lead in beats since entry: the hands part, the new leader
+// steps out as the other gives way, turns alone, and both close again.
+// secondDance reads these marks, so the table and the motion cannot drift.
+export const handover={release:[11.6,13],step:[12,14],solo:[14,17.65],rejoin:[18,20]};
+// The whole dance as consecutive [name, from, to) for checking.
+export const encoreSegments=[
+  ['lead',0,5],['close',5,9],['turn',9,handover.release[0]],
+  ['release',handover.release[0],handover.step[1]],['solo',handover.solo[0],handover.rejoin[0]],
+  ['rejoin',...handover.rejoin],['unwind',handover.rejoin[1],25],['part',25,28],['bow',28,32.5],['rest',32.5,encoreBeats]
+];
 function secondDance(mode,age,actor){
   const u=min(age/beat,encoreBeats), teach=mode==='teach';
   const {boat,rain}=actor;
@@ -723,7 +768,7 @@ function secondDance(mode,age,actor){
   }
   const invitation=teach?arc(0,1,3,5):0;
   const first=teach?arc(2,5,7,9):arc(0,2,5,7);
-  const answer=arc(12,14,18,20);
+  const answer=arc(...handover.step,...handover.rejoin);
   const finish=ease(u,25,28);
   const lead=(teach?!boat:boat)?first:0;
   const solo=lead+(!boat?answer:0);
@@ -731,7 +776,7 @@ function secondDance(mode,age,actor){
   const waltz=arc(teach?6:4,9,25,28);
   const sway=sin(phase)*waltz;
   const angle=.26*sway+turn*(ease(u,8,12)-ease(u,20,25));
-  const join=arc(teach?7:5,9,11.6,13)+arc(18,20,25,27);
+  const join=arc(teach?7:5,9,...handover.release)+arc(...handover.rejoin,25,27);
   const open=1-join;
   const radius=(teach?.377:.43)+.024*sin(2*phase)*waltz;
   const midX=.179*sway,midZ=.107*sin(2*phase)*waltz;
@@ -740,7 +785,7 @@ function secondDance(mode,age,actor){
   const x=lerp(midX+side*radius*cos(angle),soloX,open);
   const z=lerp(midZ-side*radius*sin(angle),soloZ,open);
   const bow=boat?invitation+arc(28,29.5,30.5,32):arc(28.5,30,31,32.5);
-  const spin=boat&&!teach?ease(u,1.6,4.75):!boat?ease(u,14,17.65):0;
+  const spin=boat&&!teach?ease(u,1.6,4.75):!boat?ease(u,...handover.solo):0;
   const yaw=angle+side*turn*spin-side*lerp(1.33,
     .954+.033*yieldStep-.932*solo-.721*finish,open);
   return {x,z,yaw,side,phase,angle,midX,midZ,join,waltz,sway,solo,finish,
@@ -748,6 +793,16 @@ function secondDance(mode,age,actor){
     invite:invitation, present:yieldStep, teach};
 }
 
+// Stops inside the 24-step figure as [in from, in to, out from, out to].
+// The eyes arrive before the feet stop and the weight settles after. On
+// the way out the eyes lift first, the weight moves to the leaving foot,
+// and only then do the feet travel.
+export const pauses={
+  boat:{gaze:[2.5,3.1,4.9,5.6],halt:[2.78,3.68,5.41,6.9],settle:[3.2,4,5.5,6.2]},
+  rain:{gaze:[8.7,9.3,9.7,10.2],halt:[9,9.7,10,11],settle:[9.4,10,10.1,10.7]},
+  // The guest steps aside and stands while Rain turns alone.
+  aside:{halt:[4.52,5.6,10,11],settle:[4.9,5.7,10.1,10.7]},
+};
 function blocking(mode,age,actor) {
   if(mode==='teach'||mode==='raid')return secondDance(mode,age,actor);
   if(mode==='circle')return circle(actor,age);
@@ -769,21 +824,32 @@ function blocking(mode,age,actor) {
   const exchange=ending && rain ? ease(age,.64,2.08) : 0;
   const figure=step%24;
   const trip=mode==='boat' ? ease(figure,2.1,2.98)-ease(figure,3.34,4.71) : 0;
-  const hesitate=mode==='boat' ? ease(figure,2.78,3.68)-ease(figure,5.41,6.9) : 0;
+  const cue=mode==='boat' ? pauses.boat : mode!=='rain' ? null : role==='guest' ? pauses.aside : pauses.rain;
+  const span=([a,b,c,d]=[0,1,0,1])=>ease(figure,a,b)-ease(figure,c,d);
+  const halt=span(cue?.halt), gaze=span(cue?.gaze), settle=span(cue?.settle);
+  const hesitate=mode==='boat' ? halt : 0;
+  // With Rain the hands come back only after her stop, so she does not
+  // drift towards the guest while she is meant to be standing.
   const solo=mode==='rain' || ending;
   const spin=solo ? ease(figure,5.4,9.44) : 0;
-  const release=solo ? ease(figure,4.52,5.6)-ease(figure,9.38,10.79) : 0;
+  const release=solo ? ease(figure,4.52,5.6)-(mode==='rain' ? ease(figure,10,11.2) : ease(figure,9.38,10.79)) : 0;
   const suspend=max(release,hesitate);
-  const waltz=ending ? ease(age,1.88,2.52) : join;
+  const closed=ending ? ease(age,1.88,2.52) : join;
+  // A halted dancer stands. Travel, sway and rise all wait for the restart.
+  const moving=1-halt, waltz=closed*moving;
   const sway=sin(phase)*(1-trip)*waltz;
   const lead=mode==='boat' ? 1 : -1;
-  const angle=lead*(.48*sway+.18*sin(phase*.5)*waltz+.11*waltz)
-    +PI*ease(figure,12,17.5)+PI*ease(figure,18.1,23.9);
+  // A fixed camera looks straight down the pair axis twice per turn.
+  // In reduced motion keep the rocking step and solo, without orbiting
+  // one dancer directly in front of the other during the invitation.
+  const promenade=actor.steady&&!ending;
+  const angle=(promenade ? .34 : 1)*lead*(.48*sway+.18*sin(phase*.5)*waltz+.11*closed)
+    +(promenade ? 0 : PI*(ease(figure,12,17.5)+ease(figure,18.1,23.9)));
   const accept=mode==='rain' ? ease(age,.82,1.16)-ease(age,1.43,1.96) : 0;
-  const radius=.435+.033*sin(phase*2)-.045*trip+.154*release+.056*hesitate-.086*accept;
+  const radius=.435+.033*sin(phase*2)*moving-.045*trip+.154*release+.056*hesitate-.086*accept;
   const midX=.285*sway, midZ=.157*sin(2*phase)*waltz;
   const x=midX + side*radius*cos(angle), z=midZ - side*radius*sin(angle);
-  const facing=angle-side*(1.19+.063*sin(2*phase)-.32*release);
+  const facing=angle-side*(1.19+.063*sin(2*phase)*moving-.32*release);
   const turnIn=rain ? turn*spin : 0;
   let startX=role==='guest' ? side*.88 : side*1.65;
   let startZ=role==='guest' ? 1.55 : -1.15;
@@ -801,37 +867,87 @@ function blocking(mode,age,actor) {
   return {x:lerp(startX,x,approach), z:lerp(startZ,z,approach),
     yaw:lerp(yaw,facing+turnOffset,approach)+turnIn,
     side,join:join*(1-suspend),suspend,spin:release+sin(exchange*PI),
-    sway,waltz,phase,angle,trip,hesitate,accept,rest:false,
+    sway,waltz,phase,angle,trip,hesitate,accept,rest:false,halt,gaze,settle,
     midX:ending ? lerp(.42,midX,approach) : midX,
     midZ:ending ? lerp(-.229,midZ,approach) : midZ};
 }
 
+// A support interval alternates with one interval of transfer. The
+// surrounding couples keep one full beat of support on each foot.
+export function footfall(age,s,duration=beat) {
+  const local=(age/duration+(s>0 ? 1 : 0))%2;
+  return {planted:local<=1, transfer:ease(local,1,2), anchor:age+(.5-local)*duration};
+}
+// Main pairs take smaller steps through the fast runs. Each two-beat
+// phrase has an even number of weight changes, so the right foot always
+// starts the next one. The last transfer targets the next phrase's mark.
+function cadence(mode,pairIndex) {
+  if(pairIndex<0||mode==='circle'||mode==='idle')return 1;
+  if(mode==='raid'||mode==='teach') {
+    if(pairIndex===1||pairIndex===4||pairIndex===5||pairIndex===10||pairIndex===11)return 3;
+    return pairIndex>=13||pairIndex===2 ? 1 : 2;
+  }
+  if(mode==='end'&&pairIndex<3)return pairIndex===1 ? 3 : 2;
+  const phrase=(pairIndex-(mode==='end'?1:0))%12;
+  return phrase===9||phrase===0||(mode==='end'&&phrase===6) ? 3 : 2;
+}
+function support(mode,age,s) {
+  const pairIndex=Math.floor(age/(2*beat)), origin=pairIndex*2*beat;
+  const count=cadence(mode,pairIndex), duration=beat/count;
+  const {transfer,anchor}=footfall(age-origin,s,duration);
+  const mark=offset=>{
+    if(offset<0) {
+      const step=beat/cadence(mode,pairIndex-1);
+      return {time:origin-.5*step,step};
+    }
+    if(offset>2*beat) {
+      const step=beat/cadence(mode,pairIndex+1);
+      return {time:origin+2*beat+.5*step,step};
+    }
+    return {time:origin+offset,step:duration};
+  };
+  return {transfer,start:mark(anchor),end:mark(anchor+2*duration),duration};
+}
+// Where a foot stands for the interval centred on `when`, in the stage's metres.
+function footMark(actor,mode,when,s,stance,duration) {
+  const at=blocking(mode,max(0,when),actor);
+  const before=blocking(mode,max(0,when-.5*duration),actor), after=blocking(mode,max(0,when+.5*duration),actor);
+  const c=cos(at.yaw), n=sin(at.yaw);
+  // A sideways step lands wider by half the travel, so the body can pass
+  // over the standing foot instead of dragging it along.
+  const across=abs((after.x-before.x)*c-(after.z-before.z)*n);
+  const width=s*min(max(stance*actor.scale,.05*actor.scale+.5*across),.2*actor.scale);
+  at.footX=at.x+width*c;at.footZ=at.z-width*n;
+  return at;
+}
 function footTarget(actor,mode,age,s,pose) {
   const {scale}=actor;
-  const step=age/beat+(s>0 ? 1 : 0);
-  const local=step%2;
   // The supporting foot keeps its previous world-space mark until the
   // weight shifts. Sample the next mark while the other heel is raised.
-  const transfer=ease(local,1,2);
+  const {transfer,start:a,end:b,duration}=support(mode,age,s);
   const lift=sin(PI*transfer);
-  const anchor=age+(.5-local)*beat;
-  const start=blocking(mode,max(0,anchor),actor);
-  const end=blocking(mode,anchor+2*beat,actor);
-  const turnStep=Math.atan2(sin(end.yaw-start.yaw),cos(end.yaw-start.yaw));
   const waiting=(actor.rain || actor.boat) && mode!=='end' && !actor.style;
   const atEase=pose.rest ? 1 : waiting ? 1-ease(age,0,.89) : 0;
-  const width=.101+.021*atEase;
-  const x=lerp(start.x+s*width*scale*cos(start.yaw),end.x+s*width*scale*cos(end.yaw),transfer);
-  const z=lerp(start.z-s*width*scale*sin(start.yaw),end.z-s*width*scale*sin(end.yaw),transfer);
+  const start=footMark(actor,mode,a.time,s,.101+.021*atEase,a.step);
+  const end=footMark(actor,mode,b.time,s,.101+.021*atEase,b.step);
+  const turnStep=Math.atan2(sin(end.yaw-start.yaw),cos(end.yaw-start.yaw));
+  const x=lerp(start.footX,end.footX,transfer);
+  const z=lerp(start.footZ,end.footZ,transfer);
   const target=point(x-pose.x,0,z-pose.z).applyAxisAngle(vertical,-pose.yaw).divideScalar(scale);
   const stepping=min(1,4.5*hypot(end.x-start.x,end.z-start.z)+abs(turnStep));
   const waltz=pose.waltz;
-  target.z+=s*(.023+.026*atEase)+.065*(pose.trip||0);
-  target.y=.102+lift*(.05*stepping+.017*waltz);
-  // Limit heel travel during a fast solo turn or a long approach.
-  target.x=s*clamp(target.x*s,.081,actor.rain ? .179 : .253);
-  target.z=clamp(target.z,-.227,actor.rain ? .124 : .24);
-  const yaw=clamp(Math.atan2(sin(start.yaw+turnStep*transfer-pose.yaw),cos(start.yaw+turnStep*transfer-pose.yaw)),-.52,.52)+s*.11;
+  // The bumped boots belong to the marks, so a standing foot is not
+  // pushed along the floor while the stumble comes and goes.
+  target.z+=s*(.023+.026*atEase)+.065*lerp(start.trip||0,end.trip||0,transfer);
+  target.y=.102+lift*Math.sqrt(duration/beat)*(.05*stepping+.017*waltz);
+  // Last resort for a fast solo turn or a long approach. Inside these
+  // limits the standing foot stays on its mark.
+  target.x=s*clamp(target.x*s,.045,actor.rain ? .33 : .36);
+  target.z=clamp(target.z,-.227,actor.rain ? .15 : .24);
+  // A gown hides the ankle, so her standing foot may stay behind through
+  // most of a spin. His boot is in plain view and keeps the tighter limit.
+  const twist=actor.rain ? 1.15 : .52;
+  const yaw=clamp(Math.atan2(sin(start.yaw+turnStep*transfer-pose.yaw),cos(start.yaw+turnStep*transfer-pose.yaw)),-twist,twist)+s*.11;
   return {target,yaw};
 }
 
@@ -885,7 +1001,9 @@ function poseDancer(actor,t,mode,age,guest) {
   const nod=role==='guest' ? (p.accept||0) : 0;
   // Knees soften on one. The ribcage follows the rise on two and
   // three, then the turn catches up to the planted foot.
-  hips.position.x=weight;
+  const glance=p.gaze ?? p.hesitate ?? 0, settle=p.settle||0;
+  hips.position.x=weight+.034*side*settle;
+  hips.position.z=-.03*settle;
   root.position.set(p.x,0,p.z);
   root.rotation.y=p.yaw;
   if (crown) {
@@ -895,11 +1013,11 @@ function poseDancer(actor,t,mode,age,guest) {
     crown.scale.setScalar(rain!==wearing ? 1 : .0001);
   }
   const feet=limbs.map(({s})=>footTarget(actor,mode,age,s,p));
-  hips.position.y=.895+.003*inhale-.024*waltz*(1-.87*lift)-.029*bow-.009*spin-.038*nod;
+  hips.position.y=.895+.003*inhale-.024*waltz*(1-.87*lift)-.029*bow-.009*spin-.038*nod-.012*settle;
   for (let j=0; j<2; ++j) {
     const target=feet[j].target;
-    const lateral=target.x-limbs[j].s*.095-weight;
-    hips.position.y=min(hips.position.y,target.y+Math.sqrt(.799**2-lateral*lateral-target.z**2));
+    const lateral=target.x-limbs[j].s*.095-hips.position.x;
+    hips.position.y=min(hips.position.y,target.y+Math.sqrt(.799**2-lateral*lateral-(target.z-hips.position.z)**2));
   }
   spine.rotation.set(.014+.012*inhale+.18*bow+.41*nod+.016*flourish*side,.083*roll*waltz+.027*glancing,.072*sway+.026*side*inhale+weight);
   chest.rotation.set(.008+.015*bob-.025*lift*waltz,-.095*side*join-.065*sin(phase-.63)*waltz,.038*roll*waltz);
@@ -908,8 +1026,8 @@ function poseDancer(actor,t,mode,age,guest) {
   const interest=-p.yaw*.36-side*.78*regard+.076*glancing;
   const look=lerp(-side*(.164+.089*cos(phase+.32)),interest,atEase);
   neck.rotation.set(0,look*.32,0);
-  head.rotation.set((rain ? -.061 : .035)+.052*bob+.197*bow+.075*spin+.124*nod,
-    look*.68+.072*sin(t*1.35+side)-.118*side*flourish+.51*(p.hesitate||0),-.064*side-.076*sway);
+  head.rotation.set((rain ? -.061 : .035)+.052*bob+.197*(glance+.53*(p.trip||0))+.075*spin+.124*nod,
+    look*.68+.072*sin(t*1.35+side)-.118*side*flourish+.51*glance,-.064*side-.076*sway);
   if(p.teach)head.rotation.x+=side*.235*(1-p.finish);
   if(p.finish)head.rotation.y+=side*.28*p.finish;
   head.rotation.x+=atEase*((boat ? .24 : .129)*(1-regard)-.023*regard);
@@ -975,20 +1093,31 @@ function poseDancer(actor,t,mode,age,guest) {
       if(p.finish)palm.lerp(point(s*.385,.862,.135),p.finish);
       if(p.teach&&!boat&&outside)palm.lerp(point(-.46,1.58,.237),ease(p.finish,.6,1));
     }
-    if (join>0) {
-      const front=s===side;
+    const front=s===side;
+    const hold=join*(p.hold ? p.hold[front ? 0 : 1] : 1);
+    if (p.hold && hold<1) palm.set(...(front&&p.aloft || [s*p.free[0],p.free[1]+.012*bob,p.free[2]]));
+    if (hold>0) {
       const reachZ=front ? (couple ? .351+.028*sway:.387+.025*sin(phase)) : -.241;
       const height=(front ? 1.304+.072*lift+.065*sway+.119*flourish : 1.166+.036*cos(phase)+.04*flourish)
         -(p.teach?.202:0);
-      const move=point(p.midX-p.x,height,p.midZ-p.z)
-        .add(point(side*.006,0,reachZ).applyAxisAngle(vertical,p.angle))
+      // Palm to palm. Each centre stays on its own side of the shared
+      // point, a hand's thickness apart, instead of inside the other hand.
+      const spot=point(side*.019,height,reachZ), lifted=p.grip?.[front ? 0 : 1];
+      if (lifted) spot.lerp(point(lifted[0]+side*.019,lifted[1],lifted[2]),front ? p.raise : p.open);
+      const move=point(p.midX-p.x,0,p.midZ-p.z).add(spot.applyAxisAngle(vertical,p.angle))
         .applyAxisAngle(vertical,-p.yaw).divideScalar(scale);
-      palm.lerp(move,join);
+      palm.lerp(move,hold);
     }
-    if (circlet) palm.lerp(circlet(s),passing);
+    if (circlet) {
+      // Lift each hand around the outside of its own shoulder. The straight
+      // line to the rim runs through the joint and folds the elbow over.
+      const around=sin(PI*passing);
+      palm.lerp(circlet(s),passing);
+      palm.x+=.13*s*around;palm.z+=.17*around;
+    }
     const shoulder=point(s*actor.shoulder,.141,0).applyQuaternion(chestQ)
       .add(chest.position.clone().applyQuaternion(spine.quaternion)).add(spine.position).add(hips.position);
-    const pole=point(s*(.81-.63*atEase),-.86-.36*atEase,-.72+1.1*passing+.37*atEase);
+    const pole=point(s*(.81-.63*atEase),-.86-.36*atEase,-.72+1.1*passing+.37*atEase+(front ? p.raise||0 : 0));
     hand.rotation.set((glove ? -.22+.25*join : .03)+.12*inhale*(1-join),
       s*(.17+.25*join+.13*roll),s*(.068+.085*inhale*(1-join)));
     hand.rotation.z+=s*atEase*(offer ? .33 : boat ? -.25 : -.147);
@@ -1039,9 +1168,10 @@ export function createDance(scene,encore=null) {
   // Pose the guest first so Rain can follow the current head position.
   const roles=encore==='teach'?['squire','rain','boat']:encore==='raid'?['rain','boat']:['guest','rain','boat'];
   const cast=roles.map(role=>dancer(role,scene,shadow.add));
-  function update(t,mode='idle',age=0,beatsSinceEntry) {
+  function update(t,mode='idle',age=0,beatsSinceEntry,steady=false) {
     if (Number.isFinite(beatsSinceEntry)) age=beatsSinceEntry*beat;
     for (const actor of cast) {
+      actor.steady=steady;
       actor.root.visible=actor.role!=='guest' || mode==='boat' || mode==='rain';
       if (actor.root.visible) poseDancer(actor,t,mode,max(0,age),cast[0]);
     }
@@ -1096,16 +1226,18 @@ function pairShadows(group) {
 
 // Time is in seconds for blinking and breathing. beatTime counts the
 // unwrapped beats of the score (with fractions) for all paired movement.
-export function createCouple(scene,index) {
+// `place(beat)` returns the pair's {x,z,yaw} on the floor for that beat. With
+// it the group itself stays still and every foot is planted in hall space.
+export function createCouple(scene,index,place=null) {
   if(!households[index]) throw new RangeError('Unknown ballroom couple');
   const root=new THREE.Group();
   root.name='waltz-'+index;
   scene.add(root);
   const shadow=pairShadows(root);
   const cast=['rain','boat'].map(role=>dancer(role,root,shadow.add,wardrobe(index,role==='rain')));
-  const stagger=[0,3,9,6,15,12][index];
+  for(const actor of cast) actor.place=place;
   function update(t,beatTime=t/beat){
-    const age=(beatTime+stagger+24)*beat;
+    const age=(beatTime+stagger[index]+24)*beat;
     for(const actor of cast) poseDancer(actor,t+.381*index,'circle',age);
     shadow.update();
   }

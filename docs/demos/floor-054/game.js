@@ -13,6 +13,7 @@ import {windowLift,atPier,toWindow} from './moonlight.js';
 import {fishingPier} from './pier.js';
 import {forecast} from './weather.js';
 import {streetCamera,streetPivot} from './street-camera.js';
+import {southView} from './south-camera.js';
 import {wayfinder} from './signpost.js';
 // ai_assisted: true · human_reviewed: false · vertical slice, F054
 import * as T from 'three';
@@ -134,7 +135,7 @@ async function start(){
   const glow=starlight(sites);
   const study=streetLightStudy({renderer,scene,camera,canvas,group:sites.outside.group,sun,hemi,params});
   const tribute=firstStep(sites.boss.group);
-  const promenade=createPromenade(sites.outside.group,sight);
+  const promenade=createPromenade(sites.outside.group,sight,journal.has);
   const hero=createActor('hero'),npcs={};
   scene.add(hero.root);
   for(const [name,x,z] of [['shuo',florist.x,florist.z],['hemo',3,-5],['baicen',-3,-15],['partner',2,-18],['zhou',3.45,-16.8]]){
@@ -164,7 +165,10 @@ async function start(){
     greeting=2.25;
   }
   let visiting=false,disposed=false,busy=false,input,t=0,lock=false,attack=0,heavy=false,dodge=0,guard=false,step=0,direction=0,speed=0;
-  const ui=createHud(journal,audio,()=>input?.reset());
+  const ui=createHud(journal,audio,()=>input?.reset(),()=>{
+    // A dialog opened by the next key can pause the frame before it repaints the HUD.
+    if(!visiting&&!disposed&&g.site)refreshHud(0);
+  });
   const album=createAlbum(journal.practice);
   function meters(data){
     if(params.has('diagnostics'))canvas.dataset.photo=JSON.stringify({...data,error:renderer.getContext().getError()});
@@ -292,7 +296,12 @@ async function start(){
       cliff?{x:BLUFF.x,y:.032,z:BLUFF.z,heading:-Math.PI/2,title:L('白尾崖','Whitetail Bluff')}:
       {x:0,z:9.8,title:L('月桂城','Laurel City')};
     if(cliff)g.site.site.overlook(camera,t,3.5,journal.world.firstDance);
-    photo.open({...at,crown:life.crown,cuffs:journal.equipped,victory:journal.complete,
+    // On the street's portrait apron respect the player's chosen spot.
+    // The pier and overlook keep their fixed scenic marks.
+    if(!shore&&!cliff&&Math.abs(p.x)<=3.4&&Math.abs(p.z-at.z)<1.25)at.x=p.x;
+    photo.open({...at,venue:shore?'lake':cliff?'bluff':'street',
+      free:(x,z)=>clearOf(g.site.solids,x,z),
+      crown:life.crown,cuffs:journal.equipped,victory:journal.complete,
       hide:[...Object.values(npcs).map(n=>n.root),reunion.recruit.root,sites.outside.group.getObjectByName('f054-coat-17')]});
   }
   cameraButton.onclick=()=>{canvas.focus();portrait()};
@@ -336,6 +345,7 @@ async function start(){
   }
   async function save(key,changes,done){
     if(busy)return;
+    const fighting=g.zone==='boss'&&!journal.complete;
     busy=true;pick.clear();
     let first;
     try{
@@ -355,6 +365,13 @@ async function start(){
     if(key==='pocket'){if(first)audio.play('change')}
     else if(key&&key!=='sheet'&&key!=='glint'&&key!=='drink'&&key!=='rest')audio.play('quest');
     if(!first){
+      if(journal.complete&&((key===null&&changes.scene)||(fighting&&key!=='cleared'))){
+        // Another page won during this visit. Sync the view without
+        // overwriting the completed checkpoint on entry or retreat.
+        g.raidSize=journal.world.raidSize??2;
+        if(journal.world.scene==='boss')arrive('boss','clear');
+        else arrive('outside','home');
+      }
       if(key==='dance'&&!journal.has('raid')&&!journal.has('teach')&&!journal.complete){done?.();return}
       if(key==='brief'||key==='raid'||key==='teach')arrive('outside',journal.has('cleared')?'home':'entry');
       if(key==='cleared'||key==='shared'||key==='split')arrive('outside','home');
@@ -512,12 +529,13 @@ async function start(){
         save('drink',{},()=>{const n=Math.min(stats.hp_max-g.hp,5700);g.hp+=n;ui.number(p,'+'+n,'#a5ffc3');audio.play('gain')});break;
     }
   }
+  function clearOf(blocks,x,z){
+    return !blocks.some(b=>Math.abs(x-b.x)<b.w*.5+.34&&Math.abs(z-b.z)<b.d*.5+.34);
+  }
   function translate(dx,dz,blocks){
     const [w,min,max]=g.site.site.bounds??(g.site.host?[5.67,-5.62,5.7]:g.zone==='outside'?[11.7,-62.9,14]:g.zone==='tower'?[6.7,-34.1,11.7]:[18.5,-17.9,18]);
     function free(x,z){
-      for(const b of blocks){
-        if(Math.abs(x-b.x)<b.w*.5+.34&&Math.abs(z-b.z)<b.d*.5+.34)return false;
-      }
+      if(!clearOf(blocks,x,z))return false;
       if(battle.alive()){
         const k=battle.closest();
         if(Math.hypot(x-k.x,z-k.z)<2.62&&Math.hypot(x-k.x,z-k.z)<Math.hypot(p.x-k.x,p.z-k.z))return false;
@@ -542,7 +560,7 @@ async function start(){
       }
     }
     main.update(dt);
-    const blocks=g.site.machines.update(dt,p,[]).concat(g.site.solids);
+    const blocks=g.site.machines.update(dt,p,main.gateOccupants).concat(g.site.solids);
     if(g.zone==='boss'&&journal.complete)blocks.push(tribute.block);
     if(g.site.host)blocks.push({...g.site.host.root.position,w:.5,d:.5});
     if(g.zone==='outside'&&reunion.recruit.root.visible)blocks.push({...reunion.recruit.root.position,w:.42,d:.42});
@@ -591,6 +609,26 @@ async function start(){
     if(study.framing)study.preview(hero.root,renderView);
     else renderView();
     redraw=false;
+  }
+  function refreshHud(dt){
+    const points=main.points().concat(battle.points()),q=main.objective();
+    const current=blocked()?null:pick.update(points);
+    const info=battle.hud;
+    ui.update(g,camera,dt,points,q,current,info,main.area());
+    cameraButton.hidden=!canPose();
+    const label=g.zone==='inn'?L('旅店相簿','Inn album'):L('紀念合照','Group photo');
+    if(cameraButton.title!==label+'  V'){
+      cameraButton.title=label+'  V';cameraButton.setAttribute('aria-label',label);
+    }
+    pastime.hidden=!safe()||!!g.vista||!!g.fishing||reunion.active;
+    if(!pastime.hidden){
+      const title=L(...activities[nearby()]);
+      if(activityName.textContent!==title){
+        activityName.textContent=title;
+        pastime.title=title+'  B';pastime.setAttribute('aria-label',title);
+      }
+    }
+    return {q,current,info};
   }
   function frame(now){
     if(visiting||disposed)return;
@@ -675,7 +713,7 @@ async function start(){
       if(meeting&&(n===npcs.partner||n===npcs.zhou)){
         const look=T.MathUtils.smoothstep(meetingClock,.04,.74),zhou=n===npcs.zhou;
         n.root.rotation.y=zhou?-.54+.24*look:.09+.65*look;
-        n.update(localTime,talkStep,{guard:zhou&&meetingClock<.58,
+        n.update(localTime,talkStep,{meeting:true,guard:zhou&&meetingClock<.58,
           talk:zhou?meetingClock>.48&&meetingClock<2.5:meetingClock>2.35&&meetingClock<5.6,sheathed:true});
         continue;
       }
@@ -694,6 +732,11 @@ async function start(){
     if(g.zone==='outside'&&['draw','dash','cut'].includes(main.rehearsal)){
       arm.setOptions({distance:7.7,height:2.36});arm.update(pivot,g.yaw,Math.max(pitch,.36),dt);
     }else arm.update(pivot,g.yaw,pitch,dt);arm.apply(camera,hero.root);
+    const gateView=g.zone==='boss'&&southView(camera.position,arm.state.lookAt);
+    if(gateView){
+      camera.position.set(gateView.x,gateView.y,gateView.z);
+      camera.lookAt(gateView.aimX,gateView.aimY,gateView.aimZ);
+    }
     // Lead the eye towards the knight. Keep the arm, controls and
     // compass aligned to the player's heading, even during a side change.
     let lead=0;
@@ -776,23 +819,7 @@ async function start(){
       f.lift.visible=!between&&!above;
     }
     trail.update(dt);lights();glow.update(g,t,document.body.classList.contains('still'));
-    const points=main.points().concat(battle.points()),q=main.objective();
-    const current=blocked()?null:pick.update(points);
-    const info=battle.hud;
-    ui.update(g,camera,dt,points,q,current,info,main.area());
-    cameraButton.hidden=!canPose();
-    const label=g.zone==='inn'?L('旅店相簿','Inn album'):L('紀念合照','Group photo');
-    if(cameraButton.title!==label+'  V'){
-      cameraButton.title=label+'  V';cameraButton.setAttribute('aria-label',label);
-    }
-    pastime.hidden=!safe()||!!g.vista||!!g.fishing||reunion.active;
-    if(!pastime.hidden){
-      const title=L(...activities[nearby()]);
-      if(activityName.textContent!==title){
-        activityName.textContent=title;
-        pastime.title=title+'  B';pastime.setAttribute('aria-label',title);
-      }
-    }
+    const {q,current,info}=refreshHud(dt);
     const track=safe()?'town':field()?'field':battle.alive()?'boss':'tower';
     audio.update(track,dt);
     drawScene();
@@ -800,6 +827,7 @@ async function start(){
       const data={lake:g.site.site.lake,light:study.state,vista:g.vista,reunion:reunion.active,festival:g.festival,climate:g.climate,error:renderer.getContext().getError(),muted:audio.muted,practice:journal.practice,rehearsal:main.rehearsal,stopped:main.stopped,meeting,greeting,crown:life.crown,lock,attack,frame:++frames,t,x:p.x,y:p.y,z:p.z,shakeOn,zone:g.zone,goal:q.id,side:q.side?.id,clear:journal.complete,coat:journal.coatComplete,brief:journal.briefed,action:current?.id,hp:g.hp,sp:g.energy.sp,
         bugs:battle.garden,boss:info,rescue:battle.stage,route:journal.has('raid')?'raid':journal.has('teach')?'teach':'',track:audio.playing,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
         music:track,equipped:journal.equipped,save:journal.world,col:journal.col,yaw:g.yaw};
+      if(g.zone==='boss')data.eye=camera.position.toArray();
       canvas.dataset.metrics=JSON.stringify(data);
     }
     if(!visiting&&!disposed)raf=requestAnimationFrame(frame);

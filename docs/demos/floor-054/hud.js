@@ -19,7 +19,7 @@ const paths={
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
 const label=(el,name)=>{el.title=name;el.setAttribute('aria-label',name)};
 const write=(s,t)=>{const el=$(s);if(el.textContent!==t)el.textContent=t};
-export function createHud(journal,audio,reset){
+export function createHud(journal,audio,reset,onLanguageChange=()=>{}){
   const team=document.createElement('div');
   team.id='formation';team.hidden=true;$('#hud').append(team);
   const dialog=$('#dialog'),world=$('#world'),answers=$('#answers'),toast=$('#toast');
@@ -40,7 +40,7 @@ export function createHud(journal,audio,reset){
   }
   languages();
   $('#sound').onclick=()=>{muted=!audio.toggle();$('#sound').innerHTML=icon(muted?'mute':'sound');languages();world.focus()};
-  $('#lang').onclick=()=>{english=!english;languages();world.focus()};
+  $('#lang').onclick=()=>{english=!english;languages();world.focus();onLanguageChange()};
   const marks=Array.from({length:48},(_,i)=>{
     const el=document.createElement('span');
     el.textContent=i%6?'':['N','NE','E','SE','S','SW','W','NW'][i/6];

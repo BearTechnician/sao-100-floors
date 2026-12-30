@@ -28,6 +28,11 @@ export async function journey() {
     slot.close(); slot = temporary(); loaded = await slot.load(); practice = true;
   }
   let doc = loaded.doc;
+  // A save slot is shared, a fight belongs to this page. Only a committed
+  // entry or a reload of that encounter can establish our party size.
+  const initial=doc?.floor054_world;
+  let fightingSize=initial?.scene==='boss'&&initial.checkpoint==='entry'
+    ? initial.raidSize??2 : null;
   const cleared = data => data?.progression?.cleared_bosses?.includes(54) === true;
   const has = k => !!getFlag(doc,flag(k)) || (k==='cleared'&&cleared(doc));
   return {
@@ -43,6 +48,7 @@ export async function journey() {
     get coatComplete(){return endings.some(has)},
     close(){slot.close()},
     async record(key, changes = {}) {
+      const entering=key===null&&changes.scene==='boss'&&changes.checkpoint==='entry';
       const result = await slot.patch(w=>{
         const known = name=>!!w.flag(flag(name)) || (name==='cleared'&&cleared(w.get()));
         // Test both decisions against the transaction's latest flags, including other tabs.
@@ -53,7 +59,17 @@ export async function journey() {
           if(key==='remove'&&slot!==guards)return false;
           return w.equip('accessory',key==='wear'?guards:null);
         }
+        // A stale fighter may also attempt to consume a potion. Stop that
+        // action before deducting inventory or marking anything as visited.
+        if(fightingSize!==null&&!has('cleared')&&known('cleared'))return false;
         if (key && known(key)) return false;
+        // Check the latest document on every attempt. The two combat-only
+        // transitions (start and retreat) are invalid after any victory,
+        // even if an unrelated autosave has already refreshed this page.
+        if(key===null&&changes.scene&&known('cleared')){
+          const retreat=changes.scene==='tower'&&changes.checkpoint==='door';
+          if(entering||retreat||!has('cleared'))return false;
+        }
         if (endings.includes(key) && endings.some(known)) return false;
         if (key==='brief' && briefed(known)) return false;
         // The partner is local to this outing. Never mint a second quest
@@ -79,10 +95,11 @@ export async function journey() {
         // The arch records a completed handoff. Neither worker's fitting is a prerequisite.
         if ((key==='sample' || key==='cleared') && routes.filter(known).length!==1) throw Error('Missing prerequisite');
         const state = {...w.world(), ...changes};
-        if('raidSize' in changes&&(![2,6,36].includes(changes.raidSize)||key!==null||changes.scene!=='boss'||changes.checkpoint!=='entry'))throw Error('Invalid raid size');
+        if('raidSize' in changes&&(![2,6,36].includes(changes.raidSize)||!entering))throw Error('Invalid raid size');
         if('result' in changes&&key!=='cleared')throw Error('Unexpected battle result');
         if(key==='cleared'){
-          const size=world.raidSize??2;
+          const size=fightingSize??world.raidSize??2;
+          if(![2,6,36].includes(size))throw Error('Invalid raid size');
           const result=changes.result??(size===2?{size,playerLast:true,playerDamage:25200,aiDamage:0}:null);
           if(!result||result.size!==size||typeof result.playerLast!=='boolean'||
             ![result.playerDamage,result.aiDamage].every(n=>Number.isSafeInteger(n)&&n>=0)||
@@ -90,6 +107,8 @@ export async function journey() {
             size===2&&result.aiDamage!==0)throw Error('Invalid contribution');
           const {playerLast,playerDamage,aiDamage}=result;
           const exp=Math.round(2000*playerDamage/25200*(playerLast?1.15:1));
+          // Legacy duo saves without a contribution table also omit raidSize.
+          if(fightingSize!==null && (changes.result || world.raidSize!==undefined))state.raidSize=size;
           state.result={size,playerLast,playerDamage,aiDamage,exp};
         }
         const {discovered=[]}=changes;
@@ -132,6 +151,10 @@ export async function journey() {
         throw Error(result.reason||result.status);
       }
       doc = result.doc;
+      if(has('cleared'))fightingSize=null;
+      else if(result.value && changes.scene){
+        fightingSize=entering ? doc.floor054_world.raidSize??2 : null;
+      }
       return result.value;
     }
   };

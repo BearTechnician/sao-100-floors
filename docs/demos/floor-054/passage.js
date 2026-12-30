@@ -8,7 +8,9 @@ export async function visitHall({lang,muted,low,replay,encore,onKeep,crown,cuffs
   const oldClass=document.body.className,oldTitle=document.title;
   const parked=document.createDocumentFragment();
   for(const el of document.body.children)if(el.tagName==='DIALOG'&&el.open)el.close();
-  const page=[...document.body.children].filter(el=>el.tagName!=='SCRIPT');
+  // HTML inserted by the hall also owns top-level whitespace and comments.
+  // Park these nodes too, leaving the running module scripts in place.
+  const page=[...document.body.childNodes].filter(node=>node.nodeName!=='SCRIPT');
   parked.append(...page);
   const canvas=document.createElement('canvas'), loading=document.createElement('div');
   canvas.id='world';canvas.tabIndex=0;
@@ -23,7 +25,7 @@ export async function visitHall({lang,muted,low,replay,encore,onKeep,crown,cuffs
     return await result;
   }finally{
     hall?.dispose();
-    for(const el of [...document.body.children])if(el.tagName!=='SCRIPT')el.remove();
+    for(const node of [...document.body.childNodes])if(node.nodeName!=='SCRIPT')node.remove();
     main.media='all';ball.media='not all';
     document.body.className=oldClass;document.title=oldTitle;
     document.body.append(parked);

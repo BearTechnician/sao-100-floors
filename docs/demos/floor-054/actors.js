@@ -10,6 +10,16 @@ const TAU = 2 * PI;
 const v = (x, y, z) => new T.Vector3(x, y, z);
 const mix = T.MathUtils.lerp;
 const smooth = T.MathUtils.smoothstep;
+// Idle clock per role: [phase, tempo, weight shift in metres, shifts per second x TAU].
+// Breathing, sway and glances drift apart instead of running in unison.
+const tempo = {hero:[0,1,0,0], partner:[1.2,1.09,.022,1.27], zhou:[2.61,.93,.01,.79], oak:[4.4,.86,.018,.61],
+  shuo:[.8,1.04,.007,.97], hemo:[1.6,.97,.009,1.13], baicen:[3.9,.9,.008,.71]};
+// The player's rig, set by its own update. Residents look at it and need
+// no extra argument from game.js. Photo doubles replace it while they pose.
+let focus = null;
+// One frame is one update of the player's rig, which game.js runs last.
+let frame = 0;
+const wrap = a => Math.atan2(sin(a),cos(a));
 const colors = {
   hero:    ['#344581','#1d2543','#e33a29','#48344a','#f4bd74','#f2daca','#438185'],
   zhou:    ['#b93245','#392039','#e3aa47','#402037','#eead58','#e8b28c','#ac6127'],
@@ -183,7 +193,9 @@ export function createActor(kind='hero',guest=null) {
   const mouth = bone(head,'Mouth',0,-.007,.126);
   const brows=[-1,1].map(s=>bone(head,'Brow'+s,s*.047,.091,.121));
   const corners=[-1,1].map(s=>bone(mouth,'Lip'+s,s*.019,.003,0));
-  const expression=features({eyes,wink,mouth,brows,corners,kind});
+  const pupils=[bone(eyes,'PupilL',0,0,0),bone(wink,'PupilR',0,0,0)];
+  const [phase,pace,shift,shiftRate]=guest&&!hero?[guest.phase??tempo[kind][0],1,0,0]:tempo[kind];
+  const expression=features({eyes,wink,mouth,brows,corners,pupils,kind,seed:Object.keys(tempo).indexOf(kind)+phase+(guest?7.3:0)});
   const cape = bone(chest,'socket_cape_root',0,.125,-.1);
   const scarf = bone(cape,'Scarf',.045,.067,-.065);
   const tassel = bone(scarf,'Fringe',.077,-.23,-.135);
@@ -641,12 +653,14 @@ export function createActor(kind='hero',guest=null) {
       [1.592,.031,.008,.124,x],[1.606,.027,.007,.124,x],[1.611,0,0,.124,x]],12,
       p=>{p.z-=(p.x-x)*s*.33;});
     const ix=s*.043;
-    oval(lid,lash,ix,eyeY,.13,.019,.021,.005,12,6);
-    oval(lid,iris,ix,eyeY-.002,.134,.016,.017,.004,12,6);
-    oval(lid,lash,ix,eyeY+.005,.137,.010,.012,.003,9,5);
-    oval(lid,hero&&kind==='zhou'?'#ffc453':'#8be1d6',ix,eyeY-.013,.137,.008,.003,.001,7,4);
-    oval(lid,'#fffef6',ix-.007,eyeY+.008,.141,.005,.005,.002,7,4);
-    oval(lid,ivory,ix+.008,eyeY-.007,.14,.0025,.0025,.001,6,3);
+    // Iris, pupil and catchlights ride one bone inside each lid for the gaze.
+    const ball=pupils[s<0?1:0];
+    oval(ball,lash,ix,eyeY,.13,.019,.021,.005,12,6);
+    oval(ball,iris,ix,eyeY-.002,.134,.016,.017,.004,12,6);
+    oval(ball,lash,ix,eyeY+.005,.137,.010,.012,.003,9,5);
+    oval(ball,hero&&kind==='zhou'?'#ffc453':'#8be1d6',ix,eyeY-.013,.137,.008,.003,.001,7,4);
+    oval(ball,'#fffef6',ix-.007,eyeY+.008,.141,.005,.005,.002,7,4);
+    oval(ball,ivory,ix+.008,eyeY-.007,.14,.0025,.0025,.001,6,3);
     ribbon(lid,lash,[[s*.015,1.598,.135,.001],[s*.031,1.61,.136,.003],
       [s*.05,1.612,.137,.004],[s*.069,1.606,.128,.004],[s*.084,1.613,.113,.0002]],6);
     ribbon(lid,lash,[[s*.055,1.576,.132,.001],[s*.065,1.578,.126,.0015],[s*.074,1.586,.117,.0003]],5);
@@ -928,8 +942,57 @@ export function createActor(kind='hero',guest=null) {
     upper.setFromEuler(target.set(pitch,.071*s,0));
     foot.quaternion.slerp(q.copy(lower).invert().multiply(upper),amount);
   }
-  const social=hero?gestures({limbs,chest,head}):null;
+  const social=hero?gestures({limbs,chest,head,kind}):null;
   let gait=0, movement=0, wave=0, parry=0;
+  // Attention. The root stays with its single writer: a turn commanded there
+  // is replayed below it as eyes, head, chest, then hips. `turn` is the hips
+  // yaw still owed, `home` the last heading set while the player was away.
+  const crowd=!!guest&&!hero, crownBand=lead?head.getObjectByName('FloralWreath'):null;
+  const swivel=new T.Quaternion(), upright=v(0,1,0), spot=v(0,0,0);
+  let since=0, heading=NaN, home=0, turn=0, chase=0, away=9, stare=0, heed=0, mind=0, lookC=0, lookH=0, lookE=0, lookN=0;
+  let seen=frame, live=false, kept=null;
+  function attend(dt,talk,engaged,rest) {
+    const yawNow=root.rotation.y;
+    let dist=Infinity, bearing=0;
+    if(!lead&&focus&&focus.visible&&focus.parent&&root.parent){
+      const a=focus.matrixWorld.elements, b=root.matrixWorld.elements;
+      dist=Math.hypot(a[12]-b[12],a[14]-b[14]);
+      bearing=Math.atan2(a[12]-b[12],a[14]-b[14]);
+    }
+    // game.js turns a resident inside 3.8 m and during a reply (4.6 m).
+    // Between 3.9 m and 4.9 m the body keeps what it last chose.
+    const near=dist<4.9;
+    if(yawNow!==heading&&!(near&&heading===heading))home=yawNow;
+    const cut=!dt||heading!==heading||spot.distanceToSquared(root.position)>1;
+    if(!cut&&engaged&&(!lead||talk)){turn=wrap(turn-(yawNow-heading));chase=wrap(chase-(yawNow-heading))}
+    heading=yawNow;spot.copy(root.position);
+    if(dist<3.9||talk)away=0;
+    else if(!near)away+=dt;
+    if(cut||!engaged){
+      // A cut or a pause owes nothing to the last look. A walk, a drawn
+      // sword or a guard sheds it within a few frames.
+      const keep=cut?0:Math.exp(-dt*16);
+      turn*=keep;chase*=keep;lookC*=keep;lookH*=keep;lookN*=keep;lookE*=keep;heed*=keep;mind=0;
+      return turn*rest;
+    }
+    const ease=k=>1-Math.exp(-dt*k);
+    const want=lead||away<.7?0:wrap(home-yawNow);
+    chase+=wrap(want-chase)*ease(5.5);
+    turn+=wrap(chase-turn)*ease(4.2);
+    // Follow with the eyes inside a cone, let go behind the shoulder.
+    const side=wrap(bearing-yawNow-turn);
+    // Someone who lingers out of reach is watched for a few seconds, then let
+    // go until they step closer or leave.
+    if(dist<3.9||talk||dist>6.6)stare=0;else if(mind)stare+=dt;
+    mind=dist<(mind?6.6:5.7)&&Math.abs(side)<(mind?1.95:1.5)&&stare<3.5?1:0;
+    const aim=mind?side:0;
+    heed+=(mind-heed)*ease(6);
+    lookC+=(T.MathUtils.clamp(aim*.24,-.24,.24)-lookC)*ease(4.5);
+    lookN+=(T.MathUtils.clamp(aim-lookC,-.8,.8)-lookN)*ease(11);
+    lookH+=(lookN-lookH)*ease(9);
+    lookE+=(T.MathUtils.clamp(aim-lookC-lookH,-.4,.4)-lookE)*ease(22);
+    return turn*rest;
+  }
   function update(t,dt,state={}) {
     const {speed=0,attack=0,heavy=false,dodge=0,guard=false,hit=0,talk=false}=state;
     if(hero){
@@ -937,10 +1000,24 @@ export function createActor(kind='hero',guest=null) {
       blade.visible=!stowed;
       if(hilt)hilt.scale.setScalar(stowed?1:.00001);
     }
+    // Two writers in one frame (homecoming.stage, then a reply from game.js):
+    // the later one decides, from the state the frame began with. Without it
+    // the first resets `since` and cancels the turn every frame. `live` stays
+    // false where no player rig ticks, so nothing is rolled back there.
+    if(lead)frame++;
+    const again=live&&frame===seen;
+    live=frame!==seen;seen=frame;
+    if(again)[wave,since,heading,home,turn,chase,away,stare,heed,mind,lookC,lookH,lookE,lookN]=kept;
+    else kept=[wave,since,heading,home,turn,chase,away,stare,heed,mind,lookC,lookH,lookE,lookN];
     movement=mix(movement,speed,1-Math.exp(-dt*17));
-    wave=talk&&!dt?1:mix(wave,talk?1:0,1-Math.exp(-dt*10));
+    // A paused frame shows the state it asked for: no arm frozen mid-wave
+    // behind a dialogue.
+    wave=!dt?(talk?1:0):mix(wave,talk?1:0,1-Math.exp(-dt*10));
+    since=talk?(dt?since+dt:.5):0;
+    if(lead&&root.visible&&root.parent)focus=root;
     parry=mix(parry,guard?1:0,1-Math.exp(-dt*25));
-    t+=guest?.phase??(shuo?.8:hemo?1.6:porter?3.9:rain?1.2:kind==='zhou'?2.61:0);
+    const clock=t+phase;
+    t=t*pace+phase;
     if(lead){
       const travel=Math.hypot(root.position.x-previous.x,root.position.z-previous.z);
       const moving=dt>0&&speed>.001&&travel<2;
@@ -953,31 +1030,44 @@ export function createActor(kind='hero',guest=null) {
       brake=mix(brake,!moving?movement:0,1-Math.exp(-dt*15));
     }else gait+=dt*(guest?4.47:7.2+movement*4.3);
     const breath=sin(t*3.2);
+    const busy=Math.min(1,4*Math.max(parry,sin(PI*attack),sin(PI*dodge)));
     const walk=movement*(1-parry*.6)*(1-sin(PI*attack)*.8)*(1-sin(PI*dodge)*.8);
     const stride=sin(gait)*walk;
     const rest=(1-movement)*(1-parry)*(1-hit)*(1-sin(PI*dodge))*(1-sin(PI*attack));
+    const twist=crowd?0:attend(dt,talk,!!state.sheathed&&speed<.05&&!attack&&!guard&&!dodge,rest);
+    const sway=shift*rest*sin(t*shiftRate);
+    const crowned=!!crownBand&&crownBand.scale.x>.5;
     const dip=sin(PI*dodge);
     const wind=smooth(attack,0,.23)-smooth(attack,.24,.48);
     const strike=smooth(attack,.255,.54)-smooth(attack,.56,.95);
     const lunge=sin(PI*smooth(attack,.205,.833));
     hips.position.y=.903;
-    hips.rotation.set(.023*walk+.1*dip,.088*stride-.147*wind+.105*strike,-.024*stride);
+    hips.position.x=sway;
+    hips.rotation.set(.023*walk+.1*dip,.088*stride-.147*wind+.105*strike+twist,-.024*stride-1.2*sway);
     spine.rotation.set(.035+.139*walk+.59*dip+.199*lunge-.31*hit+.016*breath,
-      -.07*stride-.256*wind+.29*strike,.11*hit-.085*dip);
+      -.07*stride-.256*wind+.29*strike,.11*hit-.085*dip+1.2*sway);
     chest.rotation.set(.023*breath,-.165*stride-.31*wind+.33*strike,.018*stride+(porter? .076:0));
     if (hero) chest.rotation.y+=rest*.157;
-    head.rotation.set(-.083*walk+.11*hit-.032*breath+.077*wave*sin(t*7),.131*stride+.071*sin(t*1.1)+.48*wind-.59*strike,
-      wave*.074*sin(t*2.4));
+    // The wreath sits still: a crowned nod is slower and a third as deep.
+    const nod=rest*wave*(crowned?.026*sin(t*3.5):.077*sin(t*7));
+    head.rotation.set(-.083*walk+.11*hit-.032*breath+nod,.131*stride+.071*sin(t*1.1)+.48*wind-.59*strike,
+      rest*wave*.074*sin(t*2.4));
     if(locks) {
       locks.rotation.set(.088+.14*walk+.073*cos(t*3.2)+.23*strike,
         .11*sin(t*2.41)-.2*stride,.081*sin(t*1.73)+.115*stride-.14*strike);
     }
     // A brief look to a companion or stall, never during a sword swing.
-    const glance=smooth(sin(t*.97),.45,.95)*rest;
+    const glance=smooth(sin(t*.97),.45,.95)*rest*(1-heed);
     head.rotation.y+=glance*(rain?.34:kind==='zhou'?-.39:guest?.32:-.13);
     head.rotation.z+=(rain?.118:.053)*glance;
     chest.rotation.z+=.021*rest*sin(t*1.61);
-    expression.update(t,{talk,hit,wave});
+    if(!crowd){
+      chest.rotation.y+=lookC*rest;
+      neck.rotation.y=.35*lookH*rest;
+      head.rotation.y+=.65*lookH*rest;
+      head.rotation.z-=.07*lookH*rest;
+    }
+    expression.update(clock,{talk,hit,wave,look:lookE*rest/.4,busy});
     if(hero){
       const settle=rest*sin(1.64*t);
       chest.rotation.y+=.043*settle;
@@ -1018,7 +1108,7 @@ export function createActor(kind='hero',guest=null) {
       const kneeFlex=(.32+.73*Math.max(0,cos(phase)))*walk;
       thigh.rotation.set(
         -.066-.594*stride*s-kneeFlex*.51-.67*reach+.22*back-.64*dip-.26*parry,
-        s*.053,s*(.069+.15*parry+.115*lunge+.19*dip));
+        s*.053,s*(.069+.15*parry+.115*lunge+.19*dip)+1.2*sway-sway/.797);
       knee.rotation.set(.134+kneeFlex+.71*reach+.13*back+1.23*dip+.45*parry,0,0);
       foot.rotation.x=-(thigh.rotation.x+knee.rotation.x)*(.97-.36*walk)+.12*back;
       foot.rotation.z=-thigh.rotation.z*.9;
@@ -1033,6 +1123,12 @@ export function createActor(kind='hero',guest=null) {
       if(hero) {
         arm.rotation.z+=rest*(right?-.097:-.077);
         if(!right) elbow.rotation.x-=rest*(.31+.056*breath);
+        // The shield is a child of the wrist. Flexing it inward pulls the
+        // plate through the glove even though its heading is compensated.
+        if(!right&&kind==='zhou'){
+          const tilt=state.meeting ? .36*parry : 0;
+          hand.rotation.x=(.16*rest+tilt)*(1-(state.pack||0));
+        }
       } else if(guest){
         if(right){
           arm.rotation.x-=.56*wave;
@@ -1047,9 +1143,12 @@ export function createActor(kind='hero',guest=null) {
         const lead=shuo?right:!right;
         const gesture=wave*(lead?1:.19);
         const lift=hemo?.72:shuo?1.14:.28;
-        arm.rotation.x-=gesture*(porter?.56:.71);
-        arm.rotation.z+=s*gesture*(porter?.46:.683);
-        elbow.rotation.x-=gesture*(1.59+.24*cos(t*6))+(1-gesture)*lift;
+        // Under the half shawl the upper arm stays below the hem and the
+        // forearm carries the hand up in front of it.
+        const draped=shawl&&shawl.scale.x>.5?1:0;
+        arm.rotation.x-=gesture*mix(porter?.56:.71,.34,draped);
+        arm.rotation.z+=s*gesture*mix(porter?.46:.683,.2,draped);
+        elbow.rotation.x-=gesture*(mix(1.59,2.02,draped)+.24*cos(t*6))+(1-gesture)*lift;
         elbow.rotation.y-=s*(1-gesture)*(porter?.31:shuo?.93:.69);
         hand.rotation.z=s*gesture*.4*sin(t*8.3);
         continue;
@@ -1060,14 +1159,19 @@ export function createActor(kind='hero',guest=null) {
         arm.rotation.y+=-.24*wind+.221*strike+.13*parry;
         elbow.rotation.x+=-.31*wind-.2*strike-.75*parry;
       } else {
-        arm.rotation.x+=-.53*wind+.52*strike-.43*parry;
-        arm.rotation.y-=parry*.61;
-        arm.rotation.z+=s*(.23*lunge+.49*strike+.11*parry);
-        arm.rotation.z-=.41*parry;
-        elbow.rotation.x-=1.05*parry;
+        // At the gate Zhou braces at his side while speaking. Leave the
+        // sword cue, combat guard and the shield attachment unchanged.
+        const greeting=kind==='zhou'&&state.meeting;
+        const brace=greeting ? .18*parry : parry;
+        arm.rotation.x+=-.53*wind+.52*strike-.43*brace;
+        arm.rotation.y-=brace*.61;
+        arm.rotation.z+=s*(.23*lunge+.49*strike+.11*brace);
+        arm.rotation.z-=.41*brace;
+        elbow.rotation.x-=1.05*brace;
+        if(greeting)arm.rotation.z+=.24*parry;
       }
     }
-    if(hero&&wave>.001&&rest>.001&&state.sheathed) social.greet(limbs[0],t,rest*wave);
+    if(hero&&wave>.001&&rest>.001&&state.sheathed) social.greet(limbs[0],t,rest*wave,since,crowned);
     const lowest=Math.min(soleHeight(limbs[0].foot),soleHeight(limbs[1].foot));
     hips.position.y+=.002-lowest+(lead?0:.03*walk*stride*stride);
     if(kind==='zhou'){
@@ -1075,7 +1179,9 @@ export function createActor(kind='hero',guest=null) {
       hand.userData.shield.scale.setScalar(1);
       q.identity();
       for(let b=hand;b!==root;b=b.parent)q.premultiply(b.quaternion);
-      hand.userData.shield.quaternion.setFromEuler(target.set(.08,-.28*parry+1.34*(state.pack||0),-.08*walk-.14*(state.pack||0))).premultiply(q.invert());
+      // The plate keeps its heading on the body while the hips finish a turn.
+      hand.userData.shield.quaternion.setFromEuler(target.set(.08,-.28*parry+1.34*(state.pack||0),-.08*walk-.14*(state.pack||0)))
+        .premultiply(swivel.setFromAxisAngle(upright,twist)).premultiply(q.invert());
     }
     if (sword) {
       // Align the wrist to a root-space swing arc, independent of locomotion
@@ -1113,6 +1219,7 @@ export function createActor(kind='hero',guest=null) {
   function pose(p,frame) {
     if(blade)blade.visible=false;
     limbs[1].hand.userData.shield?.scale.setScalar(.00001);
+    limbs[1].hand.rotation.x=0;
     social?.pose(p,frame);
   }
   return {root,equip,update,blade,base,tip,dispose,pose,face:expression.face};

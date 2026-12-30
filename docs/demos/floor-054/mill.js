@@ -211,10 +211,13 @@ function shellFan(root){
       }else{
         const a=i*TAU/8+PI/8,out=impact?1-impact:0
         const radius=.19+(impact?out*1.61:0)
-        arm.position.set(radius*sin(a),.6+.13*bloom*(1-lunge)+.44*sin(PI*out)-.39*out,radius*cos(a)-.10)
-        arm.rotation.set((-.86+.27*bloom)*(1-lunge)*(1-out),a,s*(.13+out*.72),'YXZ')
+        // Odd petals form a longer, lower skirt. The inner tips dip first and
+        // the skirt follows, so both rings are flat on the landing tick.
+        const skirt=i%2*bloom,dip=impact?lunge:T.MathUtils.smoothstep(lunge,.36*(i%2),.64+.36*(i%2))
+        arm.position.set(radius*sin(a),.6+(.13*bloom-.08*skirt)*(1-dip)+.44*sin(PI*out)-.39*out,radius*cos(a)-.10)
+        arm.rotation.set((-.86+.27*bloom+.24*skirt)*(1-dip)*(1-out),a,s*(.13+out*.72),'YXZ')
         const size=impact?impact**1.55:bloom
-        arm.scale.set(1.13*size,size,(1.21+.16*lunge)*size)
+        arm.scale.set(1.13*size,size,(1.21+.16*dip+.13*skirt*(1-dip))*size)
       }
       arm.updateMatrix();petals.setMatrixAt(i,arm.matrix)
     }
@@ -316,20 +319,44 @@ function rollerShell(carapace,material){
   const flank=belly.bake(carapace,enamel(.67,.04),false)
   flank.name='捲瓣甲 · 側腹'
   flank.visible=false
-  return (push,release,lean)=>{
+  // Two dark lips ride 2 cm proud of the three widest ventral plates, clear of
+  // the ribs. They draw back to a rim at the flank with the roll and shut over
+  // the pale plates before it rights itself.
+  const sag=(x,width=.385)=>.104-.166*Math.sqrt(1-(x/width)**2)
+  const lips=[-1,1].map(s=>{
+    const lip=new Part()
+    // Each half runs from the middle plate to the narrower one beside it.
+    for(const end of [-1,1]) for(let i=0;i<5;i++){
+      const x=.3-.055*i,z=-.09+.2*end
+      const a=[-s*.055*i,sag(x),-.09],b=[a[0]-s*.055,sag(x-.055),-.09]
+      const c=[b[0],sag(x-.055,.344),z],d=[a[0],sag(x,.344),z]
+      lip.panel(0x195462,...(end*s<0?[a,b,c,d]:[d,c,b,a]))
+    }
+    lip.tube(gold,-s*.275,sag(.025)-.006,-.09,.016,.4,AZ,.016,4)
+    const m=lip.bake(joint(carapace,s*.3,0,0),material,false)
+    m.name='捲瓣甲 · 腹緣'
+    return m
+  })
+  return (push,release,lean,gape)=>{
     scoops.rotation.x=.33-.46*push+.16*release
     scoops.scale.set(1+.41*release,1+.36*push-.42*lean,1+.29*push)
     scoops.position.z=.37+.19*release
     flank.visible=lean>0
     flank.scale.y=lean
     flank.material.emissive.setHex(0xffab34).multiplyScalar(.28*lean)
+    for(const m of lips){
+      m.visible=lean>0
+      // Narrowing alone would stand the lip on edge. Lower it as well so the
+      // gold edge stays on the curve, and flatten it together with the plates.
+      m.parent.scale.set(1-.82*gape,lean*sag(.025+.2255*gape)/sag(.025),1)
+    }
   }
 }
 
 export function createBeetle(pusher=false,charger=false) {
   const root=new T.Group(), carapace=joint(root), shell=new Part(), eyes=new Part()
   const coat=enamel(.3,.28), legMat=enamel(.45,.15), legs=[],fan=pusher?null:shellFan(root)
-  const dig=charger?diggingLegs(root,legMat):null
+  const dig=charger?diggingLegs(root,legMat):null,feelers=[]
   const roll=pusher?rollerShell(carapace,coat):null
   footprint(root,1.85,1.96)
   shell.oval(black,0,.34,-.09,.45,.34,.59)
@@ -351,8 +378,20 @@ export function createBeetle(pusher=false,charger=false) {
     }
     shell.bar(jade,.16*s,.39,.54,.24*s,.39,.73,.063,.047)
     shell.bar(gold,.24*s,.39,.73,.08*s,.47,.84,.048,.008)
-    shell.bar(black,.2*s,.49,.45,.42*s,.84,.67,.016,.009)
-    shell.oval(ember,.42*s,.84,.67,.038,.038,.038)
+    // The rushing beetle hinges both feelers at the brow. The other two
+    // variants keep them fused to the shell.
+    const stalk=charger?new Part():shell
+    if(charger){
+      stalk.pose.makeTranslation(-.2*s,-.49,-.45)
+      stalk.bar(bronze,.2*s,.49,.45,.223*s,.527,.473,.036)
+    }
+    stalk.bar(black,.2*s,.49,.45,.42*s,.84,.67,charger?.022:.016,charger?.012:.009)
+    stalk.oval(ember,.42*s,.84,.67,...(charger?[.05,.05,.05]:[.038,.038,.038]))
+    if(charger){
+      const feeler=stalk.bake(joint(carapace,.2*s,.49,.45),coat,false)
+      feeler.name='花庭甲 · 觸鬚'
+      feelers.push(feeler)
+    }
     // A pale cutting edge on each mandible makes the direction of the wind-up visible.
     shell.bar(0x2a474d,.28*s,.35,.52,.34*s,.24,.74,.064,.044)
     shell.bar(gold,.34*s,.24,.74,.18*s,.24,.978,.044,.013)
@@ -385,22 +424,26 @@ export function createBeetle(pusher=false,charger=false) {
     }
     legs.push(limbs.bake(root,legMat))
   }
-  return {root,update(t,dt,{speed=0,attack=0,impact=0,hit=0,charge=0,stun=0,push=0,release=0,tilt=0}={}){
+  return {root,update(t,dt,{speed=0,attack=0,impact=0,hit=0,charge=0,stun=0,push=0,release=0,tilt=0,gape=0}={}){
     const fold=T.MathUtils.smoothstep(charge,.14,.88)
     const bloom=T.MathUtils.smoothstep(attack,0,.61)
     const lunge=impact||T.MathUtils.smoothstep(attack,.72,1)
     fan?.(bloom,impact,fold,lunge)
     dig?.(charge,fold,speed,t)
     const stagger=Math.min(1,stun*3)
-    carapace.scale.y=1-.36*fold-.09*stagger-.15*lunge
+    // Only the rush can end against the column. Its two tripods buckle, then
+    // push the shell up one after the other while the daze runs out.
+    const slump=legs.map((_,i)=>dig?T.MathUtils.smoothstep(stun,.6-.3*i,.9-.3*i):0)
+    const sunk=(slump[0]+slump[1])/2,sway=stagger*(dig?.35+.65*sunk:1)
+    carapace.scale.y=1-.36*fold-.09*stagger-.15*lunge-.1*sunk
     carapace.rotation.x=.19*lunge-.28*hit+.18*fold-.12*stagger-.075*bloom*(1-lunge)
-    carapace.rotation.z=.215*stagger*sin(t*17)
-    carapace.position.x=.06*stagger*cos(t*17)
-    carapace.position.y=.02*sin(5*t)+.05*lunge+.028*speed+.027*stagger+.073*fold+.084*bloom*(1-lunge)
+    carapace.rotation.z=.215*sway*sin(t*17)+.26*(slump[1]-slump[0])
+    carapace.position.x=.06*sway*cos(t*17)
+    carapace.position.y=.02*sin(5*t)+.05*lunge+.028*speed+.027*stagger+.073*fold+.084*bloom*(1-lunge)-.06*sunk
     carapace.position.z=.22*lunge-.17*fold-.055*stagger
     if(pusher){
       const lean=Math.abs(tilt)
-      roll(push,release,lean)
+      roll(push,release,lean,gape)
       carapace.rotation.x+=.32*push-.26*lean-.17*release
       carapace.rotation.z+=tilt*1.43
       carapace.position.x+=tilt*.38
@@ -410,10 +453,22 @@ export function createBeetle(pusher=false,charger=false) {
     for(const [i,leg] of legs.entries()){
       // Pull the knees in first, then lock both tripods against the ground.
       const tuck=1-(1-charge)**3
-      leg.scale.set(1-.39*tuck+.16*stagger+.21*bloom,1-.35*fold-.16*stagger,1-.39*tuck)
+      const down=slump[i],heave=sin(PI*down)
+      leg.scale.set(1-.39*tuck+.16*stagger+.21*bloom+.15*down,1-.35*fold-.16*stagger-.28*down+.14*heave,1-.39*tuck)
       leg.rotation.y=.09*stagger*sin(t*13+i*PI)
       leg.position.z=speed*.12*cos(19*t+i*PI)-.092*fold
       leg.position.y=speed*.088*max(0,sin(19*t+i*PI))
+    }
+    // The edge of awareness never passes .268. The rush enters at .27 on
+    // the tick that paints the red line, so the feelers snap shut only then.
+    const perk=T.MathUtils.smoothstep(charge,0,.12)
+    const lock=charge>.269?.25+.75*T.MathUtils.smoothstep(charge,.27,.4):0
+    for(const [i,f] of feelers.entries()){
+      const s=i?1:-1
+      // Grow against the flattening shell so the closed tips stay above the brow.
+      f.parent.scale.setScalar(1+.6*perk+.55*fold)
+      f.parent.rotation.set(-.55*perk*(1-lock)-.1*lock+.5*stagger,0,
+        s*(.56*perk*(1-lock)+(.87-.07*fold)*lock-.35*stagger)+.1*sway*sin(t*17+i*PI))
     }
     gaze.material.color.set(stun>0?0x87d9ff:charge>.5?0xff5624:0xffffff)
     coat.emissive.set(stun>0?0x49c4af:0xff8726)

@@ -146,9 +146,30 @@ function register({ id, name, model, format, stage, floors: ranges }) {
   }
 }
 
+// A single stale catalog can affect several floors. List every moved link
+// before checking the full inventory, including all non-location fields.
+export function movedAnchors(saved, current) {
+  const byId = new Map(saved.map(m => [m.id, m]))
+  const moved = []
+  for (const { id, sources } of current) {
+    const prior = byId.get(id)?.sources
+    if (!prior || !sources) continue
+    for (const { path, anchor, line } of sources) {
+      const from = prior.find(s => s.path === path && s.anchor === anchor)
+      if (from && from.line !== line) moved.push({ id, path, from: from.line, to: line })
+    }
+  }
+  return moved
+}
+
 export function build() {
   const models = inventory()
-  assert.deepEqual(models, json('models'), 'Run node docs/creature-library/sync.mjs before rebuilding')
+  const saved = json('models')
+  const moved = movedAnchors(saved, models)
+  const hint = 'Run node docs/creature-library/sync.mjs before rebuilding'
+  if (moved.length) throw Error([hint, ...moved.map(({ id, path, from, to }) =>
+    id + ' ' + path + ' L' + from + ' → L' + to)].join('\n'))
+  assert.deepEqual(models, saved, hint)
   const assets = [...modelRows(models), trial()].map(register)
   assert.equal(new Set(assets.map(a => a.asset_id)).size, assets.length, 'Duplicate asset ID')
   for (const asset of assets) assert.match(asset.asset_id, /^[a-z][a-z0-9_]{0,63}$/)

@@ -422,5 +422,7 @@ export function story(g,journal,ui,sfx,save,visit,attend){
     return [L('月桂城','Laurel City'),L('安全區　／　花冠鋪','SAFE ZONE')];
   }
   function dispose(){relay?.dispose();runner?.dispose();rails?.dispose();steps?.dispose()}
-  return {get relayActive(){return !!relay?.moving()},points,objective,reset,update,area,epilogue,dispose,get rehearsal(){return rehearsal},get stopped(){return !!retreat}};
+  return {get relayActive(){return !!relay?.moving()},
+    get gateOccupants(){return g.zone==='tower'?relay?.occupants:undefined},
+    points,objective,reset,update,area,epilogue,dispose,get rehearsal(){return rehearsal},get stopped(){return !!retreat}};
 }
