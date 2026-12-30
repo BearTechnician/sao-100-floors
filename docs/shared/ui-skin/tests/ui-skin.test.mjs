@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SKINS, KEY, DEFAULT_ACCENT, isSkin, inkOn, firstSkin, createUiSkin } from '../skin.js';
+import { SKINS, KEY, skinKey, DEFAULT_ACCENT, isSkin, inkOn, firstSkin, createUiSkin } from '../skin.js';
 import { glyph, glyphNames } from '../glyphs.js';
 
 const css = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -50,7 +50,7 @@ test('turns on after its sheets load, steps the menu sheet aside, and switches',
   assert.equal(menu.disabled, true);
   assert.equal(skin.use('holo'), true);
   assert.equal(p.style['--us-accent'], '#4fd2f7');
-  assert.equal(p.storage.data[KEY], 'holo');
+  assert.equal(p.storage.data[skinKey('page')], 'holo');
   assert.deepEqual(p.document.buttons.map((b) => b.set), ['false', 'true']);
   assert.equal(skin.use('holo'), false);
   assert.equal(skin.use('gone'), false);
@@ -68,15 +68,30 @@ test('a pick made in another tab arrives here; other keys do not matter', async 
   const p = page();
   const skin = createUiSkin(p); await skin.ready;
   p.tell('win:storage', { key: 'else', newValue: 'holo' }); assert.equal(skin.id, 'white');
-  p.tell('win:storage', { key: KEY, newValue: 'holo' }); assert.equal(skin.id, 'holo');
+  p.tell('win:storage', { key: skinKey('page'), newValue: 'holo' }); assert.equal(skin.id, 'holo');
+});
+
+test('each floor keeps its own pick, and two pages of one floor share it', async () => {
+  const shared = page().storage;
+  const at = (path, floor) => { const p = page(); p.document.defaultView.location.pathname = path; return { p, skin: createUiSkin({ ...p, storage: shared, floor }) }; };
+  const f15 = at('/sao-100-floors/demos/floor-015/index.html'), f24 = at('/sao-100-floors/demos/floor-024/');
+  await f15.skin.ready; await f24.skin.ready;
+  f15.skin.use('holo');
+  assert.deepEqual(shared.data, { [`${KEY}.015`]: 'holo' });
+  f24.p.tell('win:storage', { key: skinKey(15), newValue: 'holo' });
+  assert.equal(f24.skin.id, 'white');
+  assert.equal(at('/sao-100-floors/demos/floor-024/').skin.id, 'white');
+  assert.equal(at('/sao-100-floors/demos/floor-015/boss.html').skin.id, 'holo');
+  assert.equal(at('/elsewhere/', '15').skin.id, 'holo');
+  assert.equal(skinKey(7), skinKey('007'));
 });
 
 test('picking the skin shown by ?skin= keeps it for next time', async () => {
   const p = page({ search: '?skin=holo' });
   const skin = createUiSkin(p); await skin.ready;
-  assert.equal(p.storage.data[KEY], undefined);
+  assert.equal(p.storage.data[skinKey('page')], undefined);
   skin.use('holo');
-  assert.equal(p.storage.data[KEY], 'holo');
+  assert.equal(p.storage.data[skinKey('page')], 'holo');
 });
 
 test('a sheet that does not load leaves the page as it was', async (t) => {
@@ -100,9 +115,9 @@ test('without holo.css the white look still works and is the only one', async (t
     assert.equal(skin.id, 'white');
     assert.equal(p.document.documentElement.dataset.uiSkin, 'white');
     assert.equal(skin.next(), false);
-    p.tell('win:storage', { key: KEY, newValue: 'holo' });
+    p.tell('win:storage', { key: skinKey('page'), newValue: 'holo' });
     assert.equal(skin.id, 'white');
-    assert.equal(p.storage.data[KEY], undefined);
+    assert.equal(p.storage.data[skinKey('page')], undefined);
   }
   assert.equal(console.warn.mock.callCount(), 2);
 });

@@ -3,4 +3,4 @@
 import { createUiSkin } from '../../shared/ui-skin/skin.js';
 
 export const ACCENT = { white: '#f7a51c', holo: '#4fd2f7' };
-export const floorSkin = (options) => createUiSkin({ accent: ACCENT, panel: 'open', ...options });
+export const floorSkin = (options) => createUiSkin({ floor: 15, accent: ACCENT, panel: 'open', ...options });

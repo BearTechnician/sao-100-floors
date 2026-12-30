@@ -1,13 +1,13 @@
 // ai_assisted: true · human_reviewed: false
 // Two looks for the shared interface (S54): "white" floating bars and "holo" projection. One call puts them over the
-// shared menu (S02), status layer (S36) and touch HUD (S08), whose code stays as it is. The player's pick is kept for
-// the whole tower; each floor only brings its own colour.
+// shared menu (S02), status layer (S36) and touch HUD (S08), whose code stays as it is. Each floor has its own switch
+// and its own colour: a pick made on one floor changes no other.
 
 export const SKINS = [
   { id: 'white', name: ['白色浮列', 'White bars'] },
   { id: 'holo', name: ['全息投影', 'Hologram'] }
 ];
-export const KEY = 'aincrad-ui.skin.v1';
+export const KEY = 'aincrad-ui.skin.v1'; // and the floor after it, see skinKey()
 export const DEFAULT_ACCENT = '#f7a51c';
 
 export const isSkin = (id) => SKINS.some((s) => s.id === id);
@@ -24,19 +24,24 @@ export function inkOn(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 ? '#1d1503' : '#ffffff';
 }
 
+/** Where a floor keeps the player's pick: 15, '15' and '015' are the same floor. */
+export const skinKey = (floor) => `${KEY}.${/^\d+$/.test(String(floor)) ? String(floor).padStart(3, '0') : floor}`;
+const floorOf = (path = '') => /\/floor-(\d{3})(?:\/|$)/.exec(path)?.[1] ?? 'page';
+
 /** Which skin to open with: the address bar (?skin=holo), then what the player chose, then the floor's own default. */
 export function firstSkin({ search = '', saved = null, fallback = 'white' } = {}) {
   const asked = new URLSearchParams(search).get('skin');
   return [asked, saved, fallback].find(isSkin) ?? 'white';
 }
 
-const read = (store) => { try { return store?.getItem(KEY) ?? null; } catch { return null; } };
-const write = (store, id) => { try { store?.setItem(KEY, id); return true; } catch { return false; } };
+const read = (store, key) => { try { return store?.getItem(key) ?? null; } catch { return null; } };
+const write = (store, key, id) => { try { store?.setItem(key, id); return true; } catch { return false; } };
 const page = () => { try { return globalThis.localStorage; } catch { return null; } };
 
 /**
  * @param {object} [config]
  * @param {string|{white?:string,holo?:string}} [config.accent]  the floor's colour, or one for each skin
+ * @param {string|number} [config.floor]    whose pick this is; read from the address (/floor-015/) when left out
  * @param {'white'|'holo'} [config.fallback]  used until the player has chosen
  * @param {'sheet'|'open'} [config.panel]     'sheet' lays menu pages on one panel; 'open' for pages made of .us-* cards
  * @param {string} [config.lang]              'zh' or 'en', for the switch
@@ -44,12 +49,12 @@ const page = () => { try { return globalThis.localStorage; } catch { return null
  * @param {string} [config.search]            default location.search
  * @param {(id:string)=>void} [config.onChange]
  */
-export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', panel = 'sheet', lang = 'zh', onChange, ...env } = {}) {
+export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', panel = 'sheet', lang = 'zh', floor, onChange, ...env } = {}) {
   const doc = env.document ?? globalThis.document, root = doc.documentElement, view = doc.defaultView;
-  const store = env.storage === undefined ? page() : env.storage;
+  const store = env.storage === undefined ? page() : env.storage, key = skinKey(floor ?? floorOf(view?.location?.pathname));
   const before = { skin: root.dataset.uiSkin, panel: root.dataset.uiPanel, style: ['--us-accent', '--us-on-accent'].map((k) => [k, root.style.getPropertyValue(k)]) };
   const added = [], muted = [];
-  let id = firstSkin({ search: env.search ?? view?.location?.search ?? '', saved: read(store), fallback });
+  let id = firstSkin({ search: env.search ?? view?.location?.search ?? '', saved: read(store, key), fallback });
   let on = false, disposed = false, plain = false; // plain: holo.css did not come, white is all there is
 
   const colour = () => (typeof accent === 'string' ? accent : accent?.[id]) || DEFAULT_ACCENT;
@@ -124,7 +129,7 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
   /** Changes the look and remembers it. Returns false for the skin already on, or a name there is none for. */
   function use(next) {
     if (disposed || !isSkin(next) || (plain && next !== 'white')) return false;
-    write(store, next);
+    write(store, key, next);
     return change(next);
   }
   const next = () => use(SKINS[(place() + 1) % SKINS.length].id);
@@ -144,7 +149,7 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
     const b = e.target.closest?.('[data-ui-skin-set],[data-ui-skin-next]');
     if (b) b.dataset.uiSkinSet ? use(b.dataset.uiSkinSet) : next();
   };
-  const elsewhere = (e) => { if (e.key === KEY && isSkin(e.newValue)) change(e.newValue); }; // chosen in another tab
+  const elsewhere = (e) => { if (e.key === key && isSkin(e.newValue)) change(e.newValue); }; // the same floor in another tab
   doc.addEventListener('click', press);
   view?.addEventListener('storage', elsewhere);
 

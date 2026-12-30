@@ -19,7 +19,7 @@ human_reviewed: false
 
 ![手機直式](preview/phone.jpg)
 
-樓層只帶自己的主色。玩家選的款式全塔共用，在一層換了，其他接入的樓層也會跟著換。來源：第 15 層。
+樓層只帶自己的主色。每層有自己的切換開關，選擇也分開記住：在一層換了，其他樓層不會跟著變。來源：第 15 層。
 
 ## 和其他共用模組的分工
 
@@ -37,7 +37,7 @@ human_reviewed: false
 
 | 檔案 | 內容 |
 | --- | --- |
-| `skin.js` | `createUiSkin(config)`、`SKINS`、`KEY`、`DEFAULT_ACCENT`、`isSkin`、`inkOn`、`firstSkin`。 |
+| `skin.js` | `createUiSkin(config)`、`SKINS`、`KEY`、`skinKey`、`DEFAULT_ACCENT`、`isSkin`、`inkOn`、`firstSkin`。 |
 | `skin.css` | 變數、元件，以及 `white` 的外觀。 |
 | `holo.css` | `holo` 的外觀，要放在 `skin.css` 後面。 |
 | `glyphs.js` | 12 個實心圖示：`glyph(名稱)`、`paintGlyphs(根節點)`、`glyphNames`。可以不用。 |
@@ -69,7 +69,8 @@ const settingsHtml = () => skin.control() + settingsPanel(prefs);
 | 參數 | 說明 |
 | --- | --- |
 | `accent` | 主色。一個顏色，或兩款各一個：`{ white:'#f7a51c', holo:'#4fd2f7' }`。主色上的字會自動選深色或白色。 |
-| `fallback` | 玩家還沒選過時用哪一款，預設 `white`。 |
+| `floor` | 哪一層的選擇，例如 `15`。省略時從網址的 `/floor-015/` 判斷；同一層的多個頁面（探索頁、Boss 頁）因此共用同一個選擇。 |
+| `fallback` | 本層玩家還沒選過時用哪一款，預設 `white`。 |
 | `panel` | `sheet`（預設）：選單內容放在一整張面板上，適合現有頁面。`open`：不放面板，適合整頁都用下方元件組成的樓層。 |
 | `lang` | `zh` 或 `en`，影響切換開關的字。 |
 | `onChange(id)` | 換款之後呼叫。畫在 canvas 上的東西可以在這裡重畫。 |
@@ -88,7 +89,7 @@ const settingsHtml = () => skin.control() + settingsPanel(prefs);
 
 頁面上任何按鈕也能切換：`data-ui-skin-next`（換下一款）、`data-ui-skin-set="holo"`（指定一款）。`data-ui-skin-next` 按鈕的提示文字由模組寫。
 
-決定順序：網址 `?skin=` → 玩家選過的（`localStorage` 的 `aincrad-ui.skin.v1`）→ `fallback`。網址只供預覽，不會存起來。
+決定順序：網址 `?skin=` → 玩家在本層選過的（`localStorage` 的 `aincrad-ui.skin.v1.015`，結尾是樓層）→ `fallback`。網址只供預覽，不會存起來。
 
 ## 畫面元件
 
@@ -127,7 +128,7 @@ const settingsHtml = () => skin.control() + settingsPanel(prefs);
 ## 驗法
 
 1. `node --test "docs/shared/ui-skin/tests/*.test.mjs"`。
-2. 開 `example.html`，用切換開關來回切換，重新整理後仍是剛才選的那款；另一個分頁同時改變。
+2. 開 `example.html`，用切換開關來回切換，重新整理後仍是剛才選的那款；同一頁的另一個分頁同時改變。再開另一個接入的樓層，款式不受影響。
 3. 在自己的樓層用 `?skin=white` 和 `?skin=holo` 各看一次每個選單分頁，確認字都讀得到。
 4. 用開發者工具的 Block request 擋掉 `skin.css`，選單應維持原本的外觀並可正常操作；只擋 `holo.css` 時應固定為 `white`。
 5. 手機直式、橫式、鍵盤焦點各看一次。

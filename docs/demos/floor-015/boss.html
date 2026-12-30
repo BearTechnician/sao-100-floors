@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="../../shared/ui-skin/skin.css?v=1" />
   <link rel="stylesheet" href="../../shared/ui-skin/holo.css?v=1" />
   <link rel="stylesheet" href="./ui-base.css?v=1" />
-  <link rel="stylesheet" href="./boss-ui.css?v=1" />
+  <link rel="stylesheet" href="./boss-ui.css?v=2" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Floor 015 Boss 3D 實機試玩：斷潮重螯・克萊斯 | SAO 100 Floors" />
@@ -54,35 +54,6 @@
     <!-- 3D Projected Damage Numbers Layer -->
     <div id="damage-layer" aria-hidden="true"></div>
 
-    <!-- Top-Right Canon SAO Circular Medallion Orbs -->
-    <header class="util-bar" aria-label="系統快捷列">
-      <span class="fps-badge" id="hud-fps" title="即時幀率">60 FPS</span>
-      <span class="timer-readout" id="hud-timer" hidden>00:00</span>
-      <div class="util-row">
-      <button type="button" class="us-orb" id="btn-quality" aria-label="切換畫質與流暢模式" title="畫質模式：電影 / 平衡 / 極速">🎬</button>
-      <button type="button" class="us-orb" id="btn-skin" data-ui-skin-next aria-label="切換介面風格">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 8 12 13 3 8ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
-      </button>
-      <button type="button" class="us-orb" id="btn-lang" aria-label="Switch Language / 切換語言" title="中文 / English">EN</button>
-      <button type="button" class="us-orb" id="btn-mute" aria-label="切換音效" aria-pressed="false" title="切換音效">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-          <path id="audio-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.5a9.5 9.5 0 0 1 0 13"></path>
-        </svg>
-        <span id="mute-label" hidden>AUDIO ON</span>
-      </button>
-      <a class="us-orb" id="link-world-top" href="./index.html" aria-label="返回布萊恩港完整 3D 地圖" title="返回第 15 層完整 3D 世界">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>
-        </svg>
-      </a>
-      <a class="us-orb" id="link-home-top" href="../../" aria-label="返回 100 層觀測塔" title="返回 100 層觀測塔">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <path d="M12 3l8 6v12H4V9l8-6z"/><path d="M9 21v-6h6v6"/>
-        </svg>
-      </a>
-      </div>
-    </header>
 
     <!-- Live SAO Progressive NerveGear HUD -->
     <div id="hud-layer">
@@ -287,6 +258,35 @@
       </div>
     </div>
   </main>
+    <!-- Top right: round buttons. Outside <main>, whose layer lies under the touch controls -->
+    <header class="util-bar" aria-label="系統快捷列">
+      <span class="fps-badge" id="hud-fps" title="即時幀率">60 FPS</span>
+      <span class="timer-readout" id="hud-timer" hidden>00:00</span>
+      <div class="util-row">
+      <button type="button" class="us-orb" id="btn-quality" aria-label="切換畫質與流暢模式" title="畫質模式：電影 / 平衡 / 極速">🎬</button>
+      <button type="button" class="us-orb" id="btn-skin" data-ui-skin-next aria-label="切換介面風格">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 8 12 13 3 8ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
+      </button>
+      <button type="button" class="us-orb" id="btn-lang" aria-label="Switch Language / 切換語言" title="中文 / English">EN</button>
+      <button type="button" class="us-orb" id="btn-mute" aria-label="切換音效" aria-pressed="false" title="切換音效">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path id="audio-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.5a9.5 9.5 0 0 1 0 13"></path>
+        </svg>
+        <span id="mute-label" hidden>AUDIO ON</span>
+      </button>
+      <a class="us-orb" id="link-world-top" href="./index.html" aria-label="返回布萊恩港完整 3D 地圖" title="返回第 15 層完整 3D 世界">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>
+        </svg>
+      </a>
+      <a class="us-orb" id="link-home-top" href="../../" aria-label="返回 100 層觀測塔" title="返回 100 層觀測塔">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M12 3l8 6v12H4V9l8-6z"/><path d="M9 21v-6h6v6"/>
+        </svg>
+      </a>
+      </div>
+    </header>
 
   <script type="module">
     import { devMode, floorQuery, openProgress, progressSettled, readProgress } from './progress.js';

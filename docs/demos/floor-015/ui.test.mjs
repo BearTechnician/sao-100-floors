@@ -50,3 +50,9 @@ test('every colour name the floor sheets use is one the skins or the floor defin
   const known = new Set([...set(skins), ...set(mine), '--us-accent', '--us-on-accent', '--us-ring']);
   assert.deepEqual([...new Set([...mine.matchAll(/var\((--us-[\w-]+)/g)].map((m) => m[1]))].filter((v) => !known.has(v)), []);
 });
+
+test('the boss page buttons, the skin switch among them, lie above its start and end screens', () => {
+  const css = read('boss-ui.css'), z = (sel) => Number(new RegExp(`^\\${sel} \\{[^}]*z-index: (\\d+)`, 'm').exec(css)?.[1]);
+  assert.ok(boss.indexOf('class="util-bar"') > boss.indexOf('</main>'), 'inside <main> the touch controls would cover them');
+  assert.ok(z('.util-bar') > z('.modal-backdrop'), `${z('.util-bar')} over ${z('.modal-backdrop')}`);
+});
