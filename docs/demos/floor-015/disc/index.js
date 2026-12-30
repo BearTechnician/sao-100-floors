@@ -3,6 +3,7 @@
 // ai_assisted: true
 import * as THREE from 'three';
 import { KIT_LAYER_NAMES } from './kit-layers.js';
+import { finishPerimeter } from './perimeter.js';
 import { createKitMaterial, createKitUniforms } from './kit-material.js';
 import { loadTextureArray } from './tex-array.js';
 import { loadField, field, fieldHeight, fieldControl, fieldSlope, walkHeight, deckAt, blocked, pushOut, siteAt, DISC_R, CORE_R } from './field.js';
@@ -57,7 +58,7 @@ export class DiscWorld {
     U.uKitA.value = tx.albedo; U.uKitN.value = tx.normal; this.textures = [tx.albedo, tx.normal, ...leaves]; this._sharp = LITE || !tx.compressed; // 沒有壓縮格式時，換上的會是同樣大小的另一份
     step(0.45, '紋理');
     const maps = buildFieldTextures(r);
-    this.terrain = new DiscTerrain(r, U, maps); this.water = new DiscWater(U, maps); this.flora = new DiscFlora(r, U, maps, leaves);
+    this.terrain = new DiscTerrain(r, U, maps); this.textures.push(this.terrain.contact); this.water = new DiscWater(U, maps); this.flora = new DiscFlora(r, U, maps, leaves);
     step(0.6, '地形');
     this.placer = await new DiscPlacer({ data: DATA, models: MODELS, kitU: U, material: createKitMaterial(U), thin: sight.patch(createKitMaterial(U), true), breakables: this.breakables = new Breakables(e) }).load();
     await this.placer.registerScenes(); this.core = new CoreSwap(this.placer, e); step(0.9, '聚落');
@@ -90,6 +91,7 @@ export class DiscWorld {
   /** 由外圈取代舊的遠景環、假海面與剪影；雲海與天際霧牆保留 */
   _takeOver() {
     const e = this.engine, v = e.vista; e.scene.add(this.group);
+    if (v?.wallMesh) finishPerimeter(v.wallMesh.material, this.U);
     if (v?.root) { const keep = new Set([v.cloudSea, v.wallMesh].filter(Boolean)); for (const o of v.root.children) { const g = o.geometry?.type, p = o.geometry?.parameters; if (keep.has(o) || (g === 'CircleGeometry' && p.radius > 5000) || (g === 'CylinderGeometry' && p.radiusTop > 4000)) continue; o.visible = false; } }
     e.reflectedDetails.push(this.water.group, this.flora.group, this.placer.group); e._shadowDirty = true; e.menuDirty = true;
     if (e.orbit) e.orbit.maxDistance = 5200;
@@ -240,7 +242,12 @@ export class DiscWorld {
 
   /** 最近的六盞燈火以逐像素光照亮牆面與地板 */
   _lamps(p) {
-    const e = this.engine, A = this.placer.lights, U = this.U.uLampP.value; if (this._lt && e.elapsed - this._lt < 0.3 && e.elapsed >= this._lt) return; this._lt = e.elapsed || 0.001; const best = this._lb ??= new Float64Array(12);
+    const e = this.engine, A = this.placer.lights, U = this.U.uLampP.value;
+    if (this._lt && e.elapsed-this._lt<.3 && e.elapsed>=this._lt &&
+        (p.x-this._lx)**2+(p.z-this._lz)**2<4 && A.length===this._nl) return;
+    this._lt = e.elapsed || .001;
+    this._lx = p.x; this._lz = p.z; this._nl = A.length;
+    const best = this._lb ??= new Float64Array(12);
     for (let i = 0; i < 6; i++) { best[i * 2] = 60 * 60; best[i * 2 + 1] = -1; }
     for (let k = 0; k < A.length; k++) { const a = A[k], d = (a[0] - p.x) ** 2 + (a[1] - p.y) ** 2 * 2 + (a[2] - p.z) ** 2; if (d >= best[10]) continue; let i = 5; while (i && best[i * 2 - 2] > d) { best[i * 2] = best[i * 2 - 2]; best[i * 2 + 1] = best[i * 2 - 1]; i--; } best[i * 2] = d; best[i * 2 + 1] = k; }
     for (let i = 0; i < 6; i++) { const a = A[best[i * 2 + 1]]; if (a) U[i].set(a[0], a[1], a[2], Math.min(2.2, a[3] || 1) * (1 - (best[i * 2] / 3600) ** 2)); else U[i].w = 0; }
@@ -250,7 +257,7 @@ export class DiscWorld {
     if (!this.ready) return; const e = this.engine, cam = e.camera; cam.updateMatrixWorld(); this._sync();
     const p = cam.position, d2 = p.x * p.x + p.z * p.z, h = e.renderer.domElement.height;
     const isOrbit = e.camMode === 'orbit' || p.y > 160;
-    this.terrain.update(cam); this.water.update(cam); this.flora.group.visible = true; this.flora.update(cam);
+    this.terrain.updateContact(p, this.placer.beds); this.terrain.update(cam); this.water.update(cam); this.flora.group.visible = true; this.flora.update(cam,this.terrain);
     for (const m of this.flora.rings) m.visible = d2 > (CORE_R - 130) ** 2 && p.y < 420; // 腳邊草環只在外圈附近出現
     if (this.flora.imp) { const showImp = isOrbit || d2 >= 320 * 320; for (const m of this.flora.imp) m.visible = showImp; }
     const shadowDirty = shadowDirtyOverride !== undefined ? Boolean(shadowDirtyOverride) : (e._shadowPass !== false && (Boolean(e._shadowDirty) || Boolean(e.renderer?.shadowMap?.needsUpdate) || (e.playerPos && Number.isFinite(e._lastShadowX) ? Math.hypot(e.playerPos.x - e._lastShadowX, e.playerPos.z - e._lastShadowZ) > 5.5 : true)));

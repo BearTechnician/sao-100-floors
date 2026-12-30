@@ -365,7 +365,10 @@ export class Floor015WorldEngine {
     this.followCam = createFollowCamera({
       distance: 9.5,
       height: 1.85,
-      minDistance: 1.8,
+      // Let a close hit retract past the player fade. A 1.8 m lower
+      // limit put the eye on the far side of narrow rock shelves.
+      // Keep a positive look vector even under a centimetre-scale overhang.
+      minDistance: 0.03,
       wallGap: 0.45,
       bodyMargin: 0.45,
       probeRadius: 0.22,
@@ -2260,6 +2263,7 @@ export class Floor015WorldEngine {
   _castCameraRay(origin, dir, far) {
     const want = far;
     if (outside(origin.x, origin.z)) far = Math.min(far, castCliff(origin, dir, far)); // the rock face as it is drawn
+    if (this.disc?.placer?.cameraLimit) far = this.disc.placer.cameraLimit(origin, dir, far);
     const rock = far;
     const step = 0.75;
     for (let d = step; d <= far; d += step) {
@@ -5628,8 +5632,9 @@ export class Floor015WorldEngine {
     const px = this.playerPos.x, py = this.playerPos.y, pz = this.playerPos.z;
     const discReady = Boolean(this.disc?.ready);
     const ci = this._camIdle;
+    const shellVersion = this.disc?.placer?.shellVersion ?? 0;
     const st = this.followCam.state;
-    const camSettled = Boolean(st?.pivot)
+    const camSettled = Boolean(st?.pivot) && ci.shellVersion === shellVersion
       && Math.abs(px - ci.px) < 1e-4 && Math.abs(py - ci.py) < 1e-4 && Math.abs(pz - ci.pz) < 1e-4
       && Math.abs(yaw - ci.yaw) < 1e-4 && Math.abs(pitch - ci.pitch) < 1e-4
       && dist === ci.dist && h === ci.h && cut === ci.cut && discReady === ci.discReady
@@ -5644,6 +5649,7 @@ export class Floor015WorldEngine {
       ci.px = px; ci.py = py; ci.pz = pz;
       ci.yaw = yaw; ci.pitch = pitch; ci.dist = dist; ci.h = h;
       ci.cut = cut; ci.discReady = discReady;
+      ci.shellVersion = shellVersion;
       ci.lastArm = prevArm;
       ci.at = this.elapsed;
     }

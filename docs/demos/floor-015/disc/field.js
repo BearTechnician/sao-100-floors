@@ -283,6 +283,17 @@ export function addCollider(c) {
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) stagePair(g, i * 8192 + j, id);
   field.colCount = g.count; field.sealed = false;
 }
+export function collidersNear(x,z,r) {
+  const result = new Set();
+  for (let i=Math.floor((x-r)/CS); i<=Math.floor((x+r)/CS); i++) {
+    for (let j=Math.floor((z-r)/CS); j<=Math.floor((z+r)/CS); j++) {
+      const list = field.cols.get(i*8192+j);
+      if (list) for (const c of list) result.add(c);
+    }
+  }
+  return result;
+}
+
 /** 將半徑 rad 的角色推出障礙；out＝[x, z]，回傳是否碰到 */
 export function pushOut(x, z, y, rad, out, h = 1.6) {
   if (!Number.isFinite(x) || !Number.isFinite(z)) { out[0] = x; out[1] = z; return false; }

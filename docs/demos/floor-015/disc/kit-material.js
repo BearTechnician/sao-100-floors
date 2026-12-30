@@ -2,6 +2,7 @@
 // 頂點屬性：aTint（色調／2、AO）、aKit（層、鹽霜、燈光烘焙、自發光）。uv 為 u16 正規化，範圍 ±32 tile。
 // ai_assisted: true · human_reviewed: false
 import * as THREE from 'three';
+import { rockSurface } from './rock-surface.js';
 import { KIT_LAYERS, KIT_INDEX, KIT_CLASS } from './kit-layers.js';
 import { applyAir } from './air.js';
 import { SHELTER_GLSL, shelterUniforms } from './shelter.js';
@@ -14,9 +15,13 @@ export function createKitUniforms() {
 }
 const VERT_PARS = /* glsl */`
 attribute vec4 aTint; attribute vec4 aKit;
-varying vec2 vKUv; varying vec4 vKTint; varying vec3 vKMix; flat varying float vKLayer; varying vec3 vKPos; varying vec3 vKNrm;
+flat varying vec3 vKDye; varying vec2 vKUv; varying vec4 vKTint; varying vec3 vKMix; flat varying float vKLayer; varying vec3 vKPos; varying vec3 vKNrm;
 `;
 const VERT_MAIN = /* glsl */`
+vKDye = vec3(0.);
+#ifdef USE_BATCHING_COLOR
+  vKDye = mod(floor(vColor.b / vec3(65536.,256.,1.)),256.) / 255.;
+#endif
 vKUv = uv * ${KIT_UV_RANGE.toFixed(1)} - ${(KIT_UV_RANGE / 2).toFixed(1)}; vKTint = vec4(aTint.rgb * 2.0, aTint.a); vKMix = aKit.yzw / 255.0; vKLayer = aKit.x;
 { vec4 kp = vec4(transformed, 1.0); vec3 kn = objectNormal;
 #ifdef USE_BATCHING
@@ -30,19 +35,21 @@ vKUv = uv * ${KIT_UV_RANGE.toFixed(1)} - ${(KIT_UV_RANGE / 2).toFixed(1)}; vKTin
 const FRAG_PARS = /* glsl */`
 precision highp sampler2DArray;
 uniform sampler2DArray uKitA; uniform sampler2DArray uKitN; uniform vec4 uKitP[${KIT_LAYERS.length}]; uniform vec3 uLampColor; uniform float uTide, uLampPower, uGlow, uWindowGlow, uWet, uTime; uniform vec4 uLampP[6], uCaveP;
-varying vec2 vKUv; varying vec4 vKTint; varying vec3 vKMix; flat varying float vKLayer; varying vec3 vKPos; varying vec3 vKNrm;
+flat varying vec3 vKDye; varying vec2 vKUv; varying vec4 vKTint; varying vec3 vKMix; flat varying float vKLayer; varying vec3 vKPos; varying vec3 vKNrm;
+${rockSurface}
 float kHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float kNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(kHash(i), kHash(i + vec2(1, 0)), f.x), mix(kHash(i + vec2(0, 1)), kHash(i + vec2(1, 1)), f.x), f.y); }
 vec3 kPerturb(vec3 eye, vec3 n, vec2 st, vec3 t) {
   vec3 q0 = dFdx(eye), q1 = dFdy(eye); vec2 s0 = dFdx(st), s1 = dFdy(st); vec3 a = cross(q1, n), b = cross(n, q0); vec3 T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float d = max(dot(T, T), dot(B, B)); float k = d == 0.0 ? 0.0 : inversesqrt(d);
   return normalize(T * (t.x * k) + B * (t.y * k) + n * t.z);
 }
-${SHELTER_GLSL}float kRain = 0.0;
+${SHELTER_GLSL}float kRain = 0.0, kCover = 0.0;
 vec4 kAlb; vec3 kTn; float kPool = 0.0, kNap = 0.0, kSalt, kWet, kThin = 0.0, kOxide = 0.0; vec3 kGlowC = vec3(0.0); vec2 kInst = vec2(1.0, 0.0); // 逐實例：環境遮蔽、燈光
 `;
 const FRAG_MAP = /* glsl */`
 {
-  kRain = uWet * (1. - roofed(vKPos)); // 屋頂下的石板與木板不被雨打濕
+  kCover = roofed(vKPos);
+  kRain = uWet * (1. - kCover); // 屋頂下的石板與木板不被雨打濕
   float kl = floor(vKLayer + 0.5); kAlb = texture(uKitA, vec3(vKUv, kl)); vec2 nxy = texture(uKitN, vec3(vKUv, kl)).rg * 2.0 - 1.0; kTn = vec3(nxy.x, -nxy.y, sqrt(max(0.04, 1.0 - dot(nxy, nxy))));
   vec4 kp = uKitP[int(kl)]; float kr = mix(kp.x, kp.y, kAlb.a); vec3 c = kAlb.rgb * vKTint.rgb;
   float kd = distance(cameraPosition, vKPos), kcl = kp.w; vec3 kN = normalize(vKNrm); vec2 kws = abs(kN.y) > 0.6 ? vKPos.xz : vec2(vKPos.x + vKPos.z, vKPos.y); vec2 kdx = dFdx(vKUv), kdy = dFdy(vKUv);
@@ -127,6 +134,7 @@ const FRAG_MAP = /* glsl */`
       kr = mix(0.73, 0.24, band);
     } else {
       c = mix(c, relief * vKTint.rgb, 0.48) * mineral;
+      weatherRock(vKPos, kN, kd, kRain, c, kr);
     }
   }
   // Stagger courses on slate and shakes. Use the original roof UVs so a
@@ -150,6 +158,63 @@ const FRAG_MAP = /* glsl */`
     float sky = smoothstep(-.15,.8,reflect(-eye,kN).y);
     c = mix(c,c*vec3(.58,.74,.83)+vec3(.09,.14,.19)*sky,glass*.72);
     kr = mix(.63,.19,glass);
+  }
+  // Regional cloth, cut stone and glazing share a dye, not a global tint.
+  if (vKDye.r > 0.) {
+    vec3 pigment = vKDye / max(max(vKDye.r,vKDye.g),vKDye.b);
+    if (kl == ${KIT_INDEX.canvas}.0 || kl == ${KIT_INDEX.crest_cloth}.0) {
+      bool heraldry = kl == ${KIT_INDEX.crest_cloth}.0;
+      float light = dot(c,vec3(.30,.59,.11));
+      vec3 warp = vec3(.13)+1.75*pigment;
+      float ink = heraldry ? smoothstep(.38,.62,kAlb.a) : .44;
+      // Standards already have a raised brass emblem. Keep the field clear.
+      bool standard = vKMix.x>0. && vKMix.x<.004;
+      if (standard) { ink=.86; warp=vec3(.034)+pigment*1.32; }
+      float plain = smoothstep(.49,.95,light);
+      c = mix(c,warp*max(light,.048),ink*(.84-.38*plain));
+      // Filter the gold lozenges and paired selvage bands before subpixel scale.
+      vec2 repeatUV = vKUv * vec2(6.,2.);
+      vec2 cell = abs(fract(repeatUV)-.5);
+      float width = length((abs(kdx)+abs(kdy))*vec2(6.,2.));
+      float visible = standard ? 0. : 1.-smoothstep(.055,.29,width);
+      float motif = abs(cell.x + 3.*cell.y - .38);
+      float seam = abs(cell.y-.21);
+      float gold = 1.-smoothstep(.012,.045+width,min(motif,3.*seam));
+      float stripe = 1.-smoothstep(.205,.225+width,cell.y);
+      c *= 1.-.16*visible*stripe;
+      c = mix(c,vec3(.62,.39,.117)*(.62+.38*vKTint.a),gold*visible*ink);
+      kr = mix(kr,.44,gold*visible*ink);
+      kNap = max(kNap,.65);
+    } else if (kl == ${KIT_INDEX.roof_slate}.0 || kl == ${KIT_INDEX.roof_shingle}.0 ||
+               kl == ${KIT_INDEX.boat_paint}.0 || kl == ${KIT_INDEX.carved_frieze}.0) {
+      c *= .78+.4*pigment;
+    } else if (kl == ${KIT_INDEX.window_leaded}.0 || kl == ${KIT_INDEX.stained_glass}.0) {
+      vec2 lead = abs(fract(vKUv*3.)-.5);
+      float enamel = 1.-smoothstep(.29,.34,lead.x+lead.y);
+      c = mix(c, c*(.4+1.15*pigment)+vKDye*.06,enamel);
+    } else if (kl == ${KIT_INDEX.ashlar}.0 || kl == ${KIT_INDEX.dressed_stone}.0 ||
+               kl == ${KIT_INDEX.plaster_aged}.0 || kl == ${KIT_INDEX.rubble_wall}.0) {
+      c *= .93+.125*pigment;
+    }
+  }
+  // Cold-rolled panels and salt-weathered iron: preserve directional grain
+  // and a readable blue-grey return in the shadow of the industrial towers.
+  if (kl == ${KIT_INDEX.iron_plate}.0 || kl == ${KIT_INDEX.fallen_plate}.0) {
+    float run = .46*kNoise(kws*vec2(2.4,.36)+patina*.38)+.54*kAlb.a;
+    float rust = smoothstep(.49,.83,run+.32*kOxide);
+    vec3 iron = max(c*vec3(.86,1.12,1.3),vec3(.052,.061,.068)*(.6+.7*kAlb.a));
+    c = mix(iron,vec3(.145,.068,.037)*(.57+.75*kAlb.a),rust*.64);
+    kr = mix(.36+.25*kAlb.a,.88,rust);
+    kOxide = max(kOxide,rust);
+  }
+  // Differentiate mortar, cut faces and damp stone plinths on the vertical plane.
+  if (kl == ${KIT_INDEX.ashlar}.0 || kl == ${KIT_INDEX.dressed_stone}.0 ||
+      kl == ${KIT_INDEX.rubble_wall}.0 || kl == ${KIT_INDEX.ashlar_dark}.0) {
+    float edge = smoothstep(.16,.59,dot(kTn.xy,kTn.xy));
+    float seep = (1.-abs(kN.y))*smoothstep(.44,.82,kAlb.a-patina*.44);
+    c *= mix(vec3(1.07,1.025,.965),vec3(.62,.71,.76),seep*.67+edge*.32);
+    kr = mix(kr,.48,seep*kRain);
+    kTn.xy *= 1.+.24*edge;
   }
   float up = smoothstep(-0.2, 0.75, kN.y); kSalt = 0.0;
   if (vKMix.x > 0.004) { vec2 sp = abs(vKNrm.y) > 0.6 ? vKPos.xz : vec2(vKPos.x + vKPos.z, vKPos.y); float sn = kNoise(sp * 2.3) * 0.55 + kNoise(sp * 7.1) * 0.3 + kNoise(sp * 19.0) * 0.15; kSalt = smoothstep(1.0 - vKMix.x * 1.15, 1.12 - vKMix.x * 0.95, sn * 0.72 + up * 0.28); vec4 s = texture(uKitA, vec3(sp * 0.42, ${KIT_INDEX.salt_granular.toFixed(1)})); c = mix(c, s.rgb * 0.94, kSalt * 0.92); kr = mix(kr, 0.78, kSalt); kTn = mix(kTn, vec3(0.0, 0.0, 1.0), kSalt * 0.6); }
@@ -197,10 +262,11 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
           float nearPane = 1.-smoothstep(3.,9.,distance(cameraPosition,vKPos));
           float frost = kNoise(vKUv*72.);
           float core = smoothstep(.24,.98,nv);
-          vec3 pane = mix(vec3(.49,.18,.035),vec3(1.,.68,.29),core);
+          vec3 pane = mix(vec3(.62,.195,.035),vec3(1.,.68,.29),core);
           pane *= (1.+nearPane*(frost-.5)*.39)*(1.-.68*lead*nearPane);
           diffuseColor.rgb *= pane*.42;
-          totalEmissiveRadiance += pane*uGlow*1.72;
+          float wick = .96+.04*sin(7.7*uTime+dot(floor(vKPos),vec3(.2,.5,.4)));
+          totalEmissiveRadiance += pane*uGlow*1.85*wick;
         } else totalEmissiveRadiance += (floor(vKLayer + 0.5) == ${KIT_INDEX.window_leaded.toFixed(1)} ? kAlb.rgb * vec3(1.0, 0.62, 0.26) * uWindowGlow * 3.0 * step(kAlb.a, 0.45) : floor(vKLayer + 0.5) == ${KIT_INDEX.stained_glass.toFixed(1)} ? kAlb.rgb * vec3(1.0, 0.86, 0.66) * (0.10 + uWindowGlow * 2.6) * step(kAlb.a, 0.45) : kThin == 0.6 ? kGlowC * uGlow * 1.15 : diffuseColor.rgb * uGlow * 6.0) * vKMix.z;
         if (kThin != 0.6) totalEmissiveRadiance += kGlowC * uGlow * 1.8;
         {
@@ -213,7 +279,7 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
             float r2 = dot(ld,ld);
             if (r2 >= 225.) continue;
             float f = 1.-r2/225.;
-            float energy = uLampP[i].w*f*f/(1.+r2*.22);
+            float energy = uLampP[i].w*f*f/(1.+r2*.24);
             ld *= inversesqrt(r2+.01);
             float facing = max(0.,dot(ln,ld));
             ls += energy*(.17+.83*facing);
@@ -245,6 +311,22 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
         reflectedLight.indirectDiffuse *= mix(0.27, 1.0, ao); reflectedLight.directDiffuse *= mix(1.0, ao, 0.35);
         // Warm the sun-facing facets, preserve cooler light in cast shadow.
         // Mask the soft grazing response with the same crevice AO as the base.
+        // Keep oxidised metal in shade readable even under a dark sky map.
+        if (metalnessFactor>.45) {
+          vec3 env = vec3(.052,.069,.093)*(.48+.52*nv);
+          reflectedLight.indirectSpecular += env*metalnessFactor*ao*sqrt(diffuseColor.rgb);
+        }
+        // Follow the rotated shelter, fading sunlight through the entrance.
+        // Leave the lamp emission and local reflections intact.
+        if (kCover>0.) {
+          vec2 delta = vKPos.xz - uRoofAt.xz;
+          float depth = uRoofBox.w - dot(delta,uRoofDir.yx);
+          float room = kCover * smoothstep(.15,7.5,depth);
+          float occlusion = room * (uRoofAt.w>10. ? .23 : .48);
+          reflectedLight.directDiffuse *= 1.-occlusion;
+          reflectedLight.directSpecular *= 1.-occlusion;
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * ao * room * vec3(.039,.051,.073);
+        }
         float facingSky = clamp((geometryNormal * mat3(viewMatrix)).y*.5+.5,0.,1.);
         float wrap = 1.-saturate(dot(geometryNormal,geometryViewDir));
         float rim = wrap*wrap*wrap * smoothstep(.2,.94,ao);
@@ -257,7 +339,7 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'f015-disc-kit-15'; return m;
+  m.customProgramCacheKey = () => 'f015-disc-kit-21'; return m;
 }
 /** 將 kit GLB 的一個 mesh 轉成執行期幾何：位置還原成 float32，其餘維持壓縮格式。 */
 export function toKitGeometry(mesh) {
