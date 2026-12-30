@@ -5,6 +5,8 @@ import { dyes } from './regional-craft.js';
 import { abutments } from './harbor-fittings.js';
 import { marketDeck, oldQuaySolid } from './market-stairs.js';
 import { southQuay, rockWalls, onSouthQuay } from './south-quay.js';
+import { seatPans, panBase } from './salt-terrace.js';
+import { sceneCliffs, castSceneCliffs } from './scene-cliffs.js';
 import { castCliff } from './cliff.js';
 import * as THREE from 'three';
 import { loadPacks } from './pack.js';
@@ -31,13 +33,20 @@ export class DiscPlacer {
   _fluid(cls, prop) { return /fall/.test(cls) ? 'fall' : /water/.test(cls) ? (prop ? 'clear' : 'pool') : 'kit'; }
   async load() {
     const [index, props, place, solid] = await Promise.all([json(new URL('packs.json', this.models)), json(new URL('props.json', this.data)), json(new URL('place.json', this.data)), json(new URL('solid.json', this.data))]); this.index = index; this.props = props; this.place = place;
+    this.lib = new KitLibrary(await loadPacks(index.props.map((f) => new URL(f, this.models).href))); const out = [], N = place.names; for (const n in props) if (!props[n].c) { const c = autoSolid(n, this.lib); if (c) props[n].c = c; }
     this.marked = new Map();
     solid.at = solid.at.filter(e => !oldQuaySolid(index.scenes.market.at,e));
-    this.lib = new KitLibrary(await loadPacks(index.props.map((f) => new URL(f, this.models).href))); const out = [], N = place.names; for (const n in props) if (!props[n].c) { const c = autoSolid(n, this.lib); if (c) props[n].c = c; }
     // solid.json：貼著實際模型補上的障礙（props 為道具局部座標，at 為世界座標）
     for (const n in solid.props) if (props[n]) props[n].c = [...(props[n].c || []), ...solid.props[n].map(thin)];
     this._solid({ c: solid.at.filter(e => !isPlazaRiser(index.scenes.plaza.at, e)).map(thin) }, IDENT);
-    for (const [k, x, y, z, ry, s] of place.inst) { matOf(x, y, z, ry, s, M); this._expand(N[k], M, 1, 0, out); this._solid(props[N[k]], M); }
+    seatPans(place, fieldHeight);
+    const basin = panBase();
+    for (const [k, x, y, z, ry, s] of place.inst) {
+      matOf(x, y, z, ry, s, M);
+      this._expand(N[k], M, 1, 0, out);
+      this._solid(props[N[k]], M);
+      if (N[k] === 'pan_low') this._solid(basin, M);
+    }
     for (const [n, a, ao, lamp] of southQuay.inst) { m12(a, M); this._expand(n, M, ao, lamp, out); this._solid(props[n], M); }
     this._solid({ c: [...southQuay.solid, ...rockWalls(castCliff, fieldHeight)], w: southQuay.walk }, IDENT);
     this._batch(this.lib, out, true, 'disc-world'); this.npcs = place.npc.map(([role, x, y, z, ry, site]) => ({ role, x, y, z, ry, site })); this._dynamics(); return this;
@@ -81,6 +90,7 @@ export class DiscPlacer {
   async loadScene(key) {
     if (this.scenes[key]) return this.scenes[key].ready; const S = this.scenes[key] = { key }; S.ready = (async () => {
       const o = this.index.scenes[key], d = await this._sceneData(key), lib = S.lib = new KitLibrary(await loadPacks(o.files.map((f) => new URL(f, this.models).href))); const [x, , z, ry] = o.at; matOf(x, 0, z, ry, 1, M); const base = M.clone(), items = [], far = [], props = [];
+      S.cliffs = sceneCliffs(lib, o.at);
       for (const [label, G] of lib.models) for (const cls in G) (cls.startsWith('far-') ? far : items).push({ n: label, cls, m: base.toArray(), dye: dyes[key], ao: 1, lamp: 0 });
       for (const [n, a, ao, lp] of d.i) { T.fromArray(a); const w = new THREE.Matrix4().multiplyMatrices(base, T), G = this.lib.models.get(n); if (G) for (const cls in G) props.push({ n, cls, m: w.toArray(), dye: dyes[key], ao: ao / 255, lamp: lp / 255 }); for (const e of this.props[n]?.e || []) this.lights.push([...v.set(e[0], e[1], e[2]).applyMatrix4(w).toArray(), e[3]]); }
       let hung = 0;
@@ -114,6 +124,13 @@ export class DiscPlacer {
     for (const b of this.boats) { const afloat = tide > b.ground + 0.5, y = afloat ? tide - 0.05 + Math.sin(t * 0.9 + b.ph) * 0.07 : b.ground + 0.15; E.set(afloat ? Math.sin(t * 0.7 + b.ph) * 0.022 : 0.02, b.ry, afloat ? Math.sin(t * 0.83 + b.ph * 1.7) * 0.035 : 0.12 * Math.sign(Math.sin(b.ph * 5))); this._setDyn(b, M.compose(v.set(b.x, y, b.z), Q.setFromEuler(E), S)); }
     for (const g of this.gondolas) { const w = (t * 2.6 / g.len + g.t) % 1, k = w < 0.5 ? w * 2 : 2 - w * 2, u = k * k * (3 - 2 * k), sag = Math.sin(u * Math.PI) * g.len * 0.035, h = u * (1 - 0), a = g.a, b = g.b; g.x = a[0] + (b[0] - a[0]) * h; g.y = a[1] + (b[1] - a[1]) * h - sag; g.z = a[2] + (b[2] - a[2]) * h; E.set(0, Math.atan2(b[0] - a[0], b[2] - a[2]), Math.sin(t * 0.8 + g.t * 9) * 0.03); this._setDyn(g, M.compose(v.set(g.x, g.y, g.z), Q.setFromEuler(E), S)); }
     for (const w of this.sails) { matOf(w.x, w.y, w.z, w.ry, w.s, M); this._setDyn(w, M.multiply(T.makeRotationZ(t * w.spd + w.ph))); }
+  }
+  cameraLimit(origin, direction, far) {
+    for (const key of SCENE_KEYS) {
+      const shell = this.scenes[key]?.cliffs;
+      if (shell) far = Math.min(far, castSceneCliffs(shell, origin, direction, far));
+    }
+    return far;
   }
   update(camera, h) {
     for (const k in this.scenes) { const S = this.scenes[k]; if (!S.batches) continue; const d = Math.hypot(camera.position.x - S.at[0], camera.position.z - S.at[1]), near = d < (S.isNear ? 470 : 430); S.isNear = near; for (const b of S.near) b.off = !near; for (const b of S.far) b.off = near; }

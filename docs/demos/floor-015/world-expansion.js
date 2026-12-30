@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { ageForeign, weatherLandmark } from './world-ground.js';
+import { perimeterGeometry } from './disc/perimeter.js';
 import { coreSwap } from './disc/core-swap.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -330,7 +331,7 @@ export function buildCircularDiscVista(scene, mats, skyUniforms) {
 
   // 1e. Colossal Ø 8.6 km (R = 4,300m) Aincrad Perimeter Steel Ring Wall + Swirling Cloud Sea Below!
   // Seen through 4.3 km of sea haze: dense at the foot, fading into the sky so the horizon has no hard band.
-  const wallGeo = new THREE.CylinderGeometry(4300, 4290, 900, 96, 6, true);
+  const wallGeo = perimeterGeometry();
   const wallAlpha = new Float32Array(wallGeo.attributes.position.count * 4).fill(1);
   for (let i = 0; i < wallGeo.attributes.position.count; i++) {
     const up = wallGeo.attributes.position.getY(i) / 900 + 0.5;
@@ -413,6 +414,7 @@ export function buildCircularDiscVista(scene, mats, skyUniforms) {
 
   return {
     root: vistaRoot,
+    wallMesh,
     outerWaterMesh,
     outerUniforms,
     update(elapsed, waterY, fog = null) {

@@ -90,6 +90,73 @@ export function roofCaps(m,[P,N,,,L,I],mesh) {
 
 export function fittingsByTrade(name,mesh) {
   const iron = K.iron_forged, brass = K.bronze, oak = K.timber_dark;
+  // A pin has a recessed base and a smaller polished face. Keep every
+  // fitting inside the source bounds so that LOD and culling stay valid.
+  const pin=(x,y,z,r,h,layer=brass)=>rod(mesh,layer,[x,y,z],[x,y,z+h],r,6,r*.63);
+  if (name==='notice_board') {
+    // Ship's wheel on the empty pediment, clear of the paper notices.
+    const at=(i,r,z)=>[r*Math.cos(i*Math.PI/4),2.49+r*Math.sin(i*Math.PI/4),z];
+    for(let i=0;i<8;i++) {
+      rod(mesh,brass,at(i,.237,.095),at(i+1,.237,.095),.021);
+      rod(mesh,iron,at(i,.04,.078),at(i,.319,.078),.017);
+      pin(...at(i,.236,.101),.024,.03);
+    }
+    pin(0,2.49,.031,.098,.083,iron);
+    pin(0,2.49,.111,.063,.042);
+    for (const side of [-1,1]) {
+      const x=side*1.133;
+      for (const y of [.94,2.03]) {
+        mesh.face(iron,[x-.077,y-.055,.089],[x+.077,y-.055,.089],
+          [x+.077,y+.055,.089],[x-.077,y+.055,.089]);
+        pin(x,y,.079,.034,.035);
+      }
+      rod(mesh,brass,[side*.32,2.49,.057],[side*.85,2.49,.057],.016,5,.004);
+    }
+  }
+  if (name==='bench') {
+    for (const side of [-1,1]) {
+      rod(mesh,oak,[side*.59,.23,0],[side*.36,.414,0],.038,4);
+      for(const y of [.235,.355]) pin(side*.645,y,.11,.022,.026,iron);
+    }
+  }
+  if (name==='chest') {
+    // Domed brass lockplate and four broad strap rivets.
+    for(const x of [-.292,.292]) for(const y of [.066,.344]) pin(x,y,.255,.018,.018);
+    pin(0,.286,.244,.055,.021);
+    pin(0,.298,.264,.013,.007,iron);
+    mesh.face(iron,[-.01,.26,.269],[.01,.26,.269],[.004,.295,.269],[-.004,.295,.269]);
+    for(const s of [-1,1]) rod(mesh,iron,[s*.055,.285,.259],[s*.267,.285,.259],.014,4,.005);
+  }
+  if (name==='crate') {
+    for(const x of [-.343,.343]) for(const y of [.059,.56]) {
+      const u=x>0 ? -1 : 1, v=y>.3 ? -1 : 1;
+      const a=[x-.044*u,y-.043*v,.313], b=[x+.122*u,a[1],.313], c=[a[0],y+.12*v,.313];
+      mesh.face(iron,a,...(u*v>0?[b,c]:[c,b]));
+      pin(x,y,.307,.016,.009);
+    }
+  }
+  if (name==='s_hullhouse') {
+    // Lash each pair of recovered boat ribs to a single longitudinal spar.
+    rod(mesh,oak,[0,4.72,7.26],[0,4.72,11.51],.136,9);
+    for(const z of [8.5,9.9,11.3]) {
+      for (const side of [-1,1]) {
+        rod(mesh,oak,[side*.48,4.63,z],[0,4.81,z],.085);
+        for(let k=0;k<3;k++) {
+          const x=.22+.049*k;
+          rod(mesh,K.rope,[side*x,4.83-x*.36,z],[side*(x+.046),4.814-x*.36,z],.114,9);
+        }
+      }
+      rod(mesh,iron,[0,4.72,z-.063],[0,4.72,z+.063],.152,9);
+    }
+    // Strap hinges, clench nails and a pull ring on the plank door.
+    for (const y of [.84,2.18]) {
+      rod(mesh,iron,[-.71,y,7.469],[-.08,y,7.469],.039,4,.013);
+      pin(-.53,y,7.456,.027,.058);
+    }
+    pin(.4,1.45,7.438,.062,.073,iron);
+    const at=i=>[.4+.079*Math.cos(i*Math.PI/4),1.38+.079*Math.sin(i*Math.PI/4),7.512];
+    for(let i=0;i<8;i++)rod(mesh,brass,at(i),at(i+1),.012,5);
+  }
   if (name==='well') {
     // Winch drum, cranked axle, wound line and the bucket suspended below.
     const shaft = (x,y,r,l)=>rod(mesh,l,[x,1.98,0],[y,1.98,0],r,10);

@@ -2211,6 +2211,7 @@ export class Floor015WorldEngine {
   _castCameraRay(origin, dir, far) {
     const want = far;
     if (outside(origin.x, origin.z)) far = Math.min(far, castCliff(origin, dir, far)); // the rock face as it is drawn
+    if (this.disc?.placer?.cameraLimit) far = this.disc.placer.cameraLimit(origin, dir, far);
     const rock = far;
     const step = 0.75;
     for (let d = step; d <= far; d += step) {

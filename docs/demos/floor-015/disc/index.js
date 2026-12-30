@@ -3,6 +3,7 @@
 // ai_assisted: true
 import * as THREE from 'three';
 import { KIT_LAYER_NAMES } from './kit-layers.js';
+import { finishPerimeter } from './perimeter.js';
 import { createKitMaterial, createKitUniforms } from './kit-material.js';
 import { loadTextureArray } from './tex-array.js';
 import { loadField, field, fieldHeight, fieldControl, fieldSlope, walkHeight, deckAt, blocked, pushOut, siteAt, DISC_R, CORE_R } from './field.js';
@@ -86,6 +87,7 @@ export class DiscWorld {
   /** 由外圈取代舊的遠景環、假海面與剪影；雲海與天際霧牆保留 */
   _takeOver() {
     const e = this.engine, v = e.vista; e.scene.add(this.group);
+    if (v?.wallMesh) finishPerimeter(v.wallMesh.material, this.U);
     if (v?.root) { const keep = new Set([v.cloudSea, v.wallMesh].filter(Boolean)); for (const o of v.root.children) { const g = o.geometry?.type, p = o.geometry?.parameters; if (keep.has(o) || (g === 'CircleGeometry' && p.radius > 5000) || (g === 'CylinderGeometry' && p.radiusTop > 4000)) continue; o.visible = false; } }
     e.reflectedDetails.push(this.water.group, this.flora.group, this.placer.group); e._shadowDirty = true; e.menuDirty = true;
     if (e.orbit) e.orbit.maxDistance = 5200;

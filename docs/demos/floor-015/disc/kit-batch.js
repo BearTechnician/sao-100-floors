@@ -1,6 +1,7 @@
 // 大量靜態物件的批次繪製：同一份幾何、同一個材質，以 multi-draw 一次送出。自行做網格剔除、細節等級與陰影清單。
 // ai_assisted: true · human_reviewed: false
 import { KIT_INDEX as L } from './kit-layers.js';
+import { deepenPan } from './salt-terrace.js';
 import { standardsPack } from './standards.js';
 import { trimQuay, isQuay } from './market-stairs.js';
 import { fittings } from './harbor-fittings.js';
@@ -46,8 +47,9 @@ export class KitLibrary {
     for (const p of packs) {
       P.set(p.views[0], v * 4); N.set(p.views[1], v * 4); U.set(p.views[2], v * 2); C.set(p.views[3], v * 4); K.set(p.views[4], v * 4);
       for (const m of p.items) {
+        if (m.label==='pan_low' && m.cls==='kit') deepenPan(m,P,v+m.v0);
+        if (m.label==='s_hullhouse') dressHull(m,v+m.v0,P,U,K);
         const a = v + m.v0, s = q, src = p.views[5], see = THIN_PROPS.has(m.label);
-        if (m.label==='s_hullhouse') dressHull(m,a,P,U,K);
         for (let k = 0; k < m.ni; k++) { const w = I[q++] = src[m.i0 + k] + a; if (see) thin[w] = 1; }
         const part = details.get(m);
         if (part) {

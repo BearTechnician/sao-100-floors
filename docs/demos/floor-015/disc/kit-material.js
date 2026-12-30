@@ -2,6 +2,7 @@
 // 頂點屬性：aTint（色調／2、AO）、aKit（層、鹽霜、燈光烘焙、自發光）。uv 為 u16 正規化，範圍 ±32 tile。
 // ai_assisted: true · human_reviewed: false
 import * as THREE from 'three';
+import { rockSurface } from './rock-surface.js';
 import { KIT_LAYERS, KIT_INDEX, KIT_CLASS } from './kit-layers.js';
 import { applyAir } from './air.js';
 export const KIT_UV_RANGE = 64;
@@ -34,6 +35,7 @@ const FRAG_PARS = /* glsl */`
 precision highp sampler2DArray;
 uniform sampler2DArray uKitA; uniform sampler2DArray uKitN; uniform vec4 uKitP[${KIT_LAYERS.length}]; uniform vec3 uLampColor; uniform float uTide, uLampPower, uGlow, uWindowGlow, uWet, uTime; uniform vec4 uLampP[6], uCaveP;
 flat varying vec3 vKDye; varying vec2 vKUv; varying vec4 vKTint; varying vec3 vKMix; flat varying float vKLayer; varying vec3 vKPos; varying vec3 vKNrm;
+${rockSurface}
 float kHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float kNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(kHash(i), kHash(i + vec2(1, 0)), f.x), mix(kHash(i + vec2(0, 1)), kHash(i + vec2(1, 1)), f.x), f.y); }
 vec3 kPerturb(vec3 eye, vec3 n, vec2 st, vec3 t) {
@@ -128,6 +130,7 @@ const FRAG_MAP = /* glsl */`
       kr = mix(0.73, 0.24, band);
     } else {
       c = mix(c, relief * vKTint.rgb, 0.48) * mineral;
+      weatherRock(vKPos, kN, kd, uWet, c, kr);
     }
   }
   // Stagger courses on slate and shakes. Use the original roof UVs so a
@@ -321,7 +324,7 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'f015-disc-kit-18'; return m;
+  m.customProgramCacheKey = () => 'f015-disc-kit-19'; return m;
 }
 /** 將 kit GLB 的一個 mesh 轉成執行期幾何：位置還原成 float32，其餘維持壓縮格式。 */
 export function toKitGeometry(mesh) {
