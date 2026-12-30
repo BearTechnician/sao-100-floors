@@ -709,13 +709,19 @@ test('fallback readonly 時交易失敗，回呼只跑一次，回報 readonly',
   assert.equal(r.status, 'readonly');
 });
 
-test('重新開始、匯入的交易失敗時走降級流程，保留原主檔並回報失敗', async () => {
+test('重新開始、匯入的交易失敗時不降級，保留原主檔與正式後端並回報失敗，下一次 patch 照常寫進主檔', async () => {
   for (const mode of ['replace', 'import']) {
     const a = mapOf(sample('ORIGINAL'));
     const raw = await a.read();
     const l = countingLegacy(JSON.stringify(createDefault(15, 'STALE')));
-    let notes = 0;
-    const adapter = { read: (k) => a.read(k), async update(fn) { fn(await a.read()); throw new Error('AbortError'); } };
+    let notes = 0, fail = true;
+    const adapter = {
+      read: (k) => a.read(k),
+      async update(fn, k) {
+        if (fail) { fail = false; fn(await a.read()); throw new Error('AbortError'); }
+        return a.update(fn, k);
+      },
+    };
     const s = quiet(adapter, { legacy: l, onStorageIssue: () => notes++ });
     const f = JSON.stringify(sample('IMPORT'));
     const r = mode === 'replace'
@@ -723,11 +729,20 @@ test('重新開始、匯入的交易失敗時走降級流程，保留原主檔�
       : await s.importFile({ text: async () => f, size: f.length }, { confirmed: true });
     assert.equal(r.ok, false, mode);
     assert.equal(r.status, 'unavailable');
-    assert.equal(notes, 1);
-    assert.equal((await s.storageStatus()).backend, 'memory');
+    assert.equal(notes, 0);
+    assert.equal((await s.storageStatus()).backend, 'custom');
+    assert.equal((await s.storageStatus()).persistent, true);
     assert.equal(await a.read(), raw, '原主檔沒變');
     assert.equal(JSON.parse(l.key).player.handle, 'STALE', '沒有鏡像');
-    assert.equal((await s.load()).doc.player.handle, 'ORIGINAL', '記憶體以原主檔為基準');
+    assert.equal((await s.load()).doc.player.handle, 'ORIGINAL', '仍從原主檔讀回原本進度');
+    let p;
+    await muted(async () => { p = await s.patch((w) => w.setFlag('flag_f024_after_fail', true)); });
+    assert.equal(p.ok, true, mode);
+    assert.equal(p.persistent, true, mode);
+    assert.equal(p.backend, 'custom', mode);
+    assert.equal(notes, 0, mode);
+    assert.equal(JSON.parse(await a.read()).world_flags.flag_f024_after_fail, true, '下一次 patch 真的寫進正式主檔');
+    assert.equal(JSON.parse(await a.read()).player.handle, 'ORIGINAL', '寫入的是原主檔不是失敗的匯入');
   }
 });
 
@@ -2642,11 +2657,11 @@ const oddErrors = {
 for (const [label, odd] of Object.entries(oddErrors)) {
   test(`後端丟出轉不成文字的錯誤（${label}）：降級做完，之後的寫入不寫進壞掉的後端`, async () => {
     const map = new Map();
-    let fail = true;
+    let failLeft = 2;
     const adapter = {
       async read(k = SLOT) { return map.get(k) ?? null; },
       async update(fn, k = SLOT) {
-        if (fail) { fail = false; throw odd(); }
+        if (failLeft > 0) { failLeft--; throw odd(); }
         const out = fn(map.get(k) ?? null);
         for (const [kk, v] of out?.puts || []) map.set(kk, v);
         return out?.result;
