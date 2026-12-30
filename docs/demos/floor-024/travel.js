@@ -1,8 +1,10 @@
 // Quick travel between places the player has walked to, and to the training yard. Works in map coordinates. No DOM and no Three.js here.
+import { byDevice } from '../../shared/status-hud/keys.js';
+
 const fade = .2, black = .1, patience = 10, reading = 4; // seconds
 const reach = 2.6, close = 10; // metres
 const reasons = {
-  duel:'決鬥中不能傳送', boss:'守層戰中不能傳送', trial:'先按 Esc 結束挑戰',
+  duel:'決鬥中不能傳送', boss:'守層戰中不能傳送', trial:byDevice('先按 Esc 結束挑戰','先結束挑戰'),
   down:'倒下時不能傳送', combat:'離開敵人 8 秒後再試'
 };
 // A place with `gate` uses its teleport gate and that name instead of a stone.

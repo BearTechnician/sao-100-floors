@@ -41,7 +41,7 @@
 
 介面送出的事件是 `{id, phase}`，代號用 RFC-0004，`phase` 不寫就是 `fire`。回答是 `accepted`、`rejected` 或 `unsupported`。面板打開、視窗失焦時要放開所有按住的輸入。
 
-`render` 的狀態：`party`、`place`、`board`、`crossing`、`objective`、`warning`、`message`、`status`、`ready`、`prompt {target, label}`、`dialog`、`canReset`、`sound`、`combat`（技能、連擊、數字、招式名）、`book`、`mapOpen`、`mapNote`、`travel`、`minimap`，以及預留的 `hp {now, max}`。本層還沒有生命值，所以 `hp` 目前不會出現，共用版的血條也就不顯示。
+`render` 的狀態：`party`、`place`、`board`、`crossing`、`objective`、`warning`、`message`、`status`、`ready`、`prompt {target, label}`、`fold`（戰鬥中是 `field` 或 `chief`，平常 null）、`boardShort`（手機用的短天氣）、`dialog`、`canReset`、`sound`、`combat`（技能、連擊、數字、招式名）、`book`、`mapOpen`、`mapNote`、`travel`、`minimap`，以及預留的 `hp {now, max}`。本層還沒有生命值，所以 `hp` 目前不會出現，共用版的血條也就不顯示。
 
 三個提供者：
 

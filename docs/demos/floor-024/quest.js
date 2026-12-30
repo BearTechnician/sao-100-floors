@@ -104,7 +104,7 @@ export function progress2(storage) {
 export function investigation(player, world, {name,spots}, clock, visible, chime, store) {
   const state = progress(store);
   const state2 = progress2(store);
-  let open = null, board = '';
+  let open = null, board = '', boardShort = '';
   function focus() {
     const id = nearby(player,spots);
     return id && visible(id) ? id : null;
@@ -115,8 +115,8 @@ export function investigation(player, world, {name,spots}, clock, visible, chime
     const [x,y] = spots.recorder.center;
     if (state.done) return state2.obtained ? '舊水閘 → 蘆葦淺灘北端 → 水閘石階'
       : Math.hypot(player.x-x,player.z+y) < 40 ? '附近查看禾恩或裁判桌取得路線圖' : '出北橋門 → 東北步橋 → '+name+' · 找禾恩';
-    return [!state.has('logbook') && '條紋棚下的航簿',
-      !state.has('buoy') && '南岸紅色浮標'].filter(Boolean).join(' ／ ');
+    const book = !state.has('logbook') && '翻看條紋棚下的航簿', buoy = !state.has('buoy') && '拉近南岸的紅色浮標';
+    return book && buoy ? '到晨曦漁港'+book+'，再'+buoy : '在晨曦漁港'+(book || buoy);
   }
   // Where the current objective is, for the minimap arrow.
   function goal() {
@@ -131,6 +131,7 @@ export function investigation(player, world, {name,spots}, clock, visible, chime
     const info = trip.time + ' JST · ' + (trip.reasons.length
       ? trip.reasons.join('、') + '停航' : '正常發船') + ' · 西岸石道可步行';
     board = sky + ' · ' + trip.wind + ' m/s ｜ ' + info;
+    boardShort = sky + (trip.reasons.length ? ' · 渡船停航' : ' · 渡船正常'); // for a phone: the hour and the reasons are on the board at the harbour
     return trip;
   }
   function inspect() {
@@ -163,7 +164,7 @@ export function investigation(player, world, {name,spots}, clock, visible, chime
     update, inspect, goal,
     close() { if (!open) return false; open = null; },
     resetDamaged:() => state.resetDamaged(),
-    view:() => ({board,objective:objective(),warning:state.warning || state2.warning,canReset:state.damaged,
+    view:() => ({board,boardShort,objective:objective(),warning:state.warning || state2.warning,canReset:state.damaged,
       prompt:target ? {target,label:labels[target]} : null,dialog:open}),
     target:() => target, paused:() => Boolean(open), done:() => state.done, done2:() => state2.obtained,
     clues:() => ({logbook:state.has('logbook'),buoy:state.has('buoy'),route:state2.obtained}),
