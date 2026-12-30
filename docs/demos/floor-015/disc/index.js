@@ -224,7 +224,9 @@ export class DiscWorld {
     else if (waterY > y + 0.1) { k = 'salt_mud'; zh = '淺灘'; f = 0.42; }
     else if (g < 19) { const wet = fieldSlope(x, z, 2) < 0.12; k = wet ? 'salt_mud' : 'basalt'; zh = wet ? '退潮泥灘' : '潮痕岩坡'; f = wet ? 0.46 : 0.6; }
     else if (fieldControl(x, z, 0) > 0.35) { zh = '夯土路'; f = 0.76; } else if (fieldControl(x, z, 1) > 0.3) { zh = '田地'; f = 0.66; } else if (fieldControl(x, z, 2) > 0.4) { k = 'wood'; zh = '林地松針'; f = 0.7; } else if (fieldSlope(x, z, 2) > 0.6) { zh = '岩坡'; f = 0.62; }
-    const o = out || {}; o.zone = p ? p.zone : g < 19 ? 'disc_gorge' : x < 0 ? 'disc_west' : 'disc_east';
+    // Choose the sound before translating the HUD surface name.
+    const footing = zh==='草地' || zh==='林地松針' || zh==='田地' ? 'grass' : zh==='夯土路' ? 'soil' : k;
+    const o = out || {}; o.footing = footing; o.zone = p ? p.zone : g < 19 ? 'disc_gorge' : x < 0 ? 'disc_west' : 'disc_east';
     const pName = p ? (isEn() ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : p.name) : '';
     o.zoneZh = p
       ? say(`${p.name}（海拔 ${p.elev} m${p.safe ? '・安全圈' : ''}）`, `${pName} (Elev. ${p.elev}m${p.safe ? ' · Safe Zone' : ''})`)
