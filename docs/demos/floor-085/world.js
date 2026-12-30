@@ -18,6 +18,7 @@ import { mergeGeometries, mergeVertices } from '../floor-010/vendor/utils/Buffer
 import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, buildBountyDress, buildGrottoFerns, buildPassageDress, buildGodRays, buildPass12Dress } from './set-pieces.js';
 import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud } from './hud.js';
+import { mapWorld } from './map-world.js';
 import { Collider, nearestFree } from './collide.js';
 import { Kit, LIFT, heroPool, blobShadow, hallDisc, onFloor } from './kit.js';
 import { loadModels, modelFiles, placeBuildings, Foes, Boss } from './models.js';
@@ -475,6 +476,7 @@ const sylvern = new Sylvern({ scene, quest, hud, state, lowSpec, sfx, music });
 story.onSylvern = (k) => { if (k === 'leave') story.afterClose = () => sylvern.leave(); };
 // R24 旅店：收費、HP 回滿、藥水效果結束、存檔，並把倒下後的復活點設在主城
 hud.goals = () => { const g = story.target(); return [...(g ? [{ x: g.x, y: g.y }] : []), ...sideGoals(quest, life.spots, state)]; };
+hud.goalLine = () => (quest.step.id === 'done' ? '' : `${quest.step.goal}（${quest.step.where}）`);
 hud.pois = () => minimapPois(quest); // R25：小地圖標記（任務人物兼生活技能老師、希爾文棲架、商販、旅店）
 quest.innRest = () => {
   if (fight.pc.hp >= PLAYER.hp) return 'full';
@@ -1035,7 +1037,7 @@ function frame() {
     const by = (id, r) => { const n = NODES.find((m) => m.id === id); return Math.max(0, Math.min(1, (r - Math.hypot(state.x - n.x, state.y - n.y)) / 40)); };
     weather.update(dt, { hour: gameHour(state.night), covered: inTunnel || by('hall', 60) > 0 || by('sluice', 60) > 0, mist: by('shroud', 110), light: { fog: scene.fog, sun, hemi, sky: skyset.sky.material.color, ridges: skyset.ridges.children } }); sfx.rain(weather.rain);
   }
-  if (dist < 40 && hud.discover(node.id) && hud.open) hud.drawBig();
+  if (dist < 40) hud.discover(node.id);
   if (dist < 40) quest.unlock('zones', node.id);
   if (dist < 40 && state.lastNode !== node.id) store.setItem(KEYS.place, state.lastNode = node.id);
   music.update(dt);
@@ -1056,6 +1058,7 @@ frame();
   await sendTextures({ list, send: (x) => renderer.initTexture(x), at: (n, all) => loading.count(n, all), wait: () => loading.say('') });
   await loading.begin('draw', list.length ? 1 : 0, '顯示卡在準備，第一次來會久一點');
   await warmShaders({ list, compile: (o) => post.as(() => renderer.compile(o, camera, scene)), programs: () => renderer.info.programs, at: (n, all) => loading.count(n, all) }); }
+hud.setWorld(mapWorld({ collider, placed: blds.placed, forest: trees.kinds.map((k) => ({ kind: k.near[0].name.split(':')[0], arr: k.arr })) }));
 await loading.say('就快好了');
 covered = false; settledAt = performance.now(); dynres.reset(settledAt); // 載入時間不算卡頓
 frame(); requestAnimationFrame(() => loading.end());
