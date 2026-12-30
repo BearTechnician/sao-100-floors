@@ -3265,7 +3265,7 @@
       "name": "斷潮重螯・克萊斯",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:91ee1421d6818bc65e92ce698cca04751a165fd6d682502fb147478ac37b74c8",
+      "source_version": "sha256:c2620ee9e117f048ea6ce9444464ed244911a0d68e6261a1e02c7ec7e502b586",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3309,12 +3309,12 @@
       "sources": [
         {
           "path": "demos/floor-015/game.js",
-          "line": 576,
+          "line": 267,
           "anchor": "function buildCrassusBossRig("
         },
         {
           "path": "demos/floor-015/game.js",
-          "line": 3047,
+          "line": 1126,
           "anchor": "_updateBoss(dt) {"
         }
       ]

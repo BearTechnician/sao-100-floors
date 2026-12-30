@@ -721,12 +721,12 @@
     "sources": [
       {
         "path": "demos/floor-015/game.js",
-        "line": 576,
+        "line": 267,
         "anchor": "function buildCrassusBossRig("
       },
       {
         "path": "demos/floor-015/game.js",
-        "line": 3047,
+        "line": 1126,
         "anchor": "_updateBoss(dt) {"
       }
     ],
