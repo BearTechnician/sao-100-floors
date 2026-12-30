@@ -5,7 +5,8 @@
  * rideable high-altitude cableway, 5 NPCs, 5 quests (incl. @bruceko Lotti), 5 monster species,
  * 6 canonical items, tavern rumors, and seamless Boss Chamber portal -> ./boss.html.
  */
-
+import { guardEye } from './disc/scene-cliffs.js';
+import { liftFor } from './camera-lift.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
@@ -365,7 +366,7 @@ export class Floor015WorldEngine {
     this.followCam = createFollowCamera({
       distance: 9.5,
       height: 1.85,
-      minDistance: 1.8,
+      minDistance: 0.03, // Allow retraction under narrow overhangs.
       wallGap: 0.45,
       bodyMargin: 0.45,
       probeRadius: 0.22,
@@ -673,7 +674,8 @@ export class Floor015WorldEngine {
       this.useMirrorReflection = false;
       this._ensurePostPipeline();
     } else if (mode === 'balanced') {
-      this.drs?.configure(1.0);
+      // Windows display scaling (125 %, 150 %) makes one CSS pixel cover more than one screen pixel: draw them all, up to 1080p in total.
+      this.drs?.configure(1.0, 2_100_000, 2);
       applyShadowConfig(1024, 88);
       this.useMirrorReflection = false;
     } else {
@@ -2172,11 +2174,11 @@ export class Floor015WorldEngine {
     if (id === 'squall_showers') { type = 'rain'; intensity = 0.68; }
     else if (id === 'brine_valley_fog') { type = 'fog'; intensity = 0.72; }
     else if (id === 'gale_overcast') { type = 'rain'; intensity = 0.25; }
-    if (type === 'rain' && this.disc?.inHollow?.(this.playerPos)) { type = 'clear'; intensity = 0; } // 墓室與礦坑裡不下雨
+    const roof = !!this.disc?.inHollow?.(this.playerPos); // 屋頂下的雨滴由 disc/shelter.js 逐顆擋掉，這裡只收起鏡頭上的水珠
     const firstPerson = this.camMode === 'first';
     const reduceMotion = document.body.classList.contains('still');
     const windSpeed = w?.wind ?? 6;
-    const key = `${type}|${intensity}|${windSpeed}|${firstPerson}|${reduceMotion}`;
+    const key = `${type}|${intensity}|${windSpeed}|${firstPerson}|${reduceMotion}|${roof}`;
     if (key === this._lastNearWeatherKey) return;
     this._lastNearWeatherKey = key;
     this.nearWeather.setOptions({
@@ -2185,7 +2187,7 @@ export class Floor015WorldEngine {
       windDeg: 270,
       windSpeed,
       firstPerson,
-      droplets: true,
+      droplets: !roof,
       reduceMotion
     });
   }
@@ -2257,12 +2259,25 @@ export class Floor015WorldEngine {
     }
   }
 
+  /** 背後空間不足時平滑抬高視角；空間足夠就回到玩家選的角度 */
+  _cameraLift(yaw, dt) {
+    const st = this.followCam.state, lift = this._lift ??= { now: 0, goal: 0, at: -1 };
+    if (this.camMode !== 'third' || this.ridingCage || !st.pivot || !(this.camDist > 2.6)) lift.goal = 0;
+    else if (this.elapsed - lift.at > 0.12 || this.elapsed < lift.at) {
+      lift.at = this.elapsed;
+      lift.goal = st.arm < 2.6 || lift.goal > 0 ? liftFor(st.pivot, yaw, this.camPitch, this.followCam.options) : 0;
+    }
+    lift.now += (lift.goal - lift.now) * (1 - Math.exp(-7 * dt));
+    if (Math.abs(lift.goal - lift.now) < 1e-3) lift.now = lift.goal;
+    return lift.now;
+  }
+
   _castCameraRay(origin, dir, far) {
     const want = far;
     if (outside(origin.x, origin.z)) far = Math.min(far, castCliff(origin, dir, far)); // the rock face as it is drawn
-    const rock = far;
+    const rock = this.disc?.placer?.cameraLimit(origin, dir, far) ?? far;
     const step = 0.75;
-    for (let d = step; d <= far; d += step) {
+    for (let d = step; d <= rock; d += step) {
       const sx = origin.x + dir.x * d;
       const sy = origin.y + dir.y * d;
       const sz = origin.z + dir.z * d;
@@ -4598,14 +4613,15 @@ export class Floor015WorldEngine {
     this.rainLines.visible = w.rain;
     if (w.rain) {
       const posArr = this.rainLines.geometry.attributes.position.array;
-      const hollows = this.disc?.ready ? this.disc._hollowsNear(this.playerPos) : null;
+      const dry = this.disc?.ready ? this.disc.dryTest(this.playerPos) : null;
       for (let i = 0; i < this._rainPts.length; i++) {
         const pt = this._rainPts[i];
         pt.y -= dt * 36;
         if (pt.y < -4) pt.y = 36;
         const bx = this.playerPos.x + pt.x;
         const bz = this.playerPos.z + pt.z;
-        const by = hollows?.length && this.disc.sheltered(hollows, bx, bz) ? -500 : this.playerPos.y + pt.y - 6;
+        let by = this.playerPos.y + pt.y - 6;
+        if (dry && (dry(bx, by, bz) || dry(bx + 0.55, by - 2.2, bz))) by = -500;
         posArr[i * 6] = bx; posArr[i * 6 + 1] = by; posArr[i * 6 + 2] = bz;
         posArr[i * 6 + 3] = bx + 0.55; posArr[i * 6 + 4] = by - 2.2; posArr[i * 6 + 5] = bz;
       }
@@ -5024,7 +5040,6 @@ export class Floor015WorldEngine {
       ), 'warn');
     }
 
-    // Safe area passive HP recovery
     if (surf.safe && this.state.hp < this.state.hpMax) {
       this.state.hp = Math.min(this.state.hpMax, this.state.hp + dt * 48);
     }
@@ -5623,12 +5638,13 @@ export class Floor015WorldEngine {
     const dist = cut ? 3.1 : this.camDist;
     const h = cut ? 1.45 : 1.85;
     const yaw = cut ? this.playerYaw + 0.5 : this.camYaw;
-    const pitch = cut ? 0.04 : this.camPitch;
+    const pitch = cut ? 0.04 : this.camPitch + this._cameraLift(yaw, dt);
     const px = this.playerPos.x, py = this.playerPos.y, pz = this.playerPos.z;
     const discReady = Boolean(this.disc?.ready);
     const ci = this._camIdle;
+    const shellVersion = this.disc?.placer?.shellVersion ?? 0;
     const st = this.followCam.state;
-    const camSettled = Boolean(st?.pivot)
+    const camSettled = Boolean(st?.pivot) && ci.shellVersion === shellVersion
       && Math.abs(px - ci.px) < 1e-4 && Math.abs(py - ci.py) < 1e-4 && Math.abs(pz - ci.pz) < 1e-4
       && Math.abs(yaw - ci.yaw) < 1e-4 && Math.abs(pitch - ci.pitch) < 1e-4
       && dist === ci.dist && h === ci.h && cut === ci.cut && discReady === ci.discReady
@@ -5643,12 +5659,17 @@ export class Floor015WorldEngine {
       ci.px = px; ci.py = py; ci.pz = pz;
       ci.yaw = yaw; ci.pitch = pitch; ci.dist = dist; ci.h = h;
       ci.cut = cut; ci.discReady = discReady;
+      ci.shellVersion = shellVersion;
       ci.lastArm = prevArm;
       ci.at = this.elapsed;
     }
     this.followCam.apply(this.camera, this.camMode === 'third' ? this.playerGroup : null);
 
     this.feel.apply(this.camera, dt, this.burst.cutting);
+    if (st?.pivot && st.arm < 1.8 && this.disc?.ready) {
+      guardEye(this.camera.position,st.pivot,this.followCam.options.cast,
+        this._eyeProbe ??= new THREE.Vector3());
+    }
   }
 
   _emitHud() {
