@@ -82,8 +82,9 @@ export function innShotAt(t) {
  * `place`: his place in the arena { x, y, z, yaw }; `go(self, dx, dz)` moves him along the ground.
  * modes: idle (waits for somebody) > come > talk > ask (the player decides) > lead > host (in the arena). On the way he stops once: show, until shown().
  */
-export function createGuide({ start, place, go }) {
-  const me = { ...start, yaw: Math.atan2(-MEET.x, 47.6 - MEET.z), pace: 0, mode: 'idle', line: 0 };
+/** `there`: the player has met him before, so he waits in the arena. */
+export function createGuide({ start, place, go, there = false }) {
+  const me = { ...start, yaw: Math.atan2(-MEET.x, 47.6 - MEET.z), pace: 0, mode: 'idle', line: 0, ...(there && { ...place, mode: 'host' }) };
   const way = [...WAY, [place.x, place.z]];
   let next = 0; let left = 0; let stuck = 0; let waiting = false; let called = -99; let time = 0; let events = [];
   const say = (text) => { events.push({ type: 'say', text }); left = readingTime(text); };

@@ -98,10 +98,11 @@ const ASK_THERE = { x: 0, y: GUARDS[0].y, z: GUARDS[0].z + 1.1 };   // before th
  * onList({ round } | null) shows the last eight and who comes next; closeList(true) begins the bout. onFilm also gets { result: { col } } and { crowd: 1 | -1 } at the end of the trial.
  * onWay({ x, y, turn, edge, far, plain } | null): where on the screen the arrow to the next goal stands, every frame; waySpace() = the pixels it may use.
  * onMap({ x, z, heading, yaw, far, way, asked, goals } | null): the small map, every frame, null where there is none; miniMap() = is it switched on?; onTip({ title, text, where }): a new goal, or help.
+ * `saved`: { world, col } of quests/progress.js, where the player goes on; onKeep(state, { spend, won }): the floor has changed, keep it.
  * `calm()`: does the player want little motion? Then the film has no camera flights either.
  */
 export async function startFloor31Game(viewer, {
-  onStateChange, onDialogue, onAction, onMenu, onPrompt, onPlace, onDuel, onFilm, onChoice, onKnock, onBoard, boardSpace, onList, onWay, waySpace, onMap, onTip, miniMap, touchScreen, film: filmFirst, playerName, isMenuOpen, behindFade, mayEnter, doorLocks, hasFlag, skills, onSkill, calm,
+  onStateChange, onDialogue, onAction, onMenu, onPrompt, onPlace, onDuel, onFilm, onChoice, onKnock, onBoard, boardSpace, onList, onWay, waySpace, onMap, onTip, miniMap, touchScreen, film: filmFirst, saved, onKeep, playerName, isMenuOpen, behindFade, mayEnter, doorLocks, hasFlag, skills, onSkill, calm,
 } = {}) {
   const { contract } = await viewer.ready;
   const camera = viewer.getCamera();
@@ -129,10 +130,12 @@ export async function startFloor31Game(viewer, {
   // `faction`: the side that likes how the player has won; `joined`: the one they have joined, 'Order', 'Neutral', 'Black Market' or null; `considering`: those they think about
   // `col`: the player's money; `earned`: has there ever been any?
   const state = { morality: 0, col: 0, earned: false, faction: null, outcome: null, round: 'semi', goals: [], night: 'idle', side: null, terms: 'basic', joined: null, considering: [], lodging: null, goal: '', linmoSeen: false, lastAction: 'Arrived', quest: 'available', ironworks: 'available' };
-  const drain = createDrainQuest({ locked: () => !!doorLocks?.(), mayTake: () => state.morality <= -20 || state.outcome === 'dirty' });
+  const past = saved?.world ?? {}; Object.assign(state, { col: saved?.col ?? 0, earned: !!saved?.col || !!past.outcome, morality: past.karma ?? 0, outcome: past.outcome ?? null, faction: LIKED_BY[past.outcome] ?? null, round: past.round ?? 'semi', linmoSeen: !!past.signed });
+  const drain = createDrainQuest({ locked: () => !!doorLocks?.(), mayTake: () => state.morality <= -20 || state.outcome === 'dirty', saved: past.drain });
 
-  const iron = createIronQuest({ locked: () => !!doorLocks?.(), mentored: () => !!hasFlag?.(MENTORED), karma: () => state.morality });
-  const night = createNight({ outcome: () => state.outcome, karma: () => state.morality, caseOpen: () => iron.stage === 'truth', tunnel: () => drain.stage !== 'available', purse: () => state.col, where: whereToSleep });
+  const iron = createIronQuest({ locked: () => !!doorLocks?.(), mentored: () => !!hasFlag?.(MENTORED), karma: () => state.morality, saved: past.iron });
+  state.quest = drain.stage; state.ironworks = iron.stage;
+  const night = createNight({ outcome: () => state.outcome, karma: () => state.morality, caseOpen: () => iron.stage === 'truth', tunnel: () => drain.stage !== 'available', purse: () => state.col, where: whereToSleep, saved: past.night });
   /** The place to sleep in which the player is now, see quests/lodging.js. */
   function whereToSleep() { if (room) return lodgingOfRoom(room.door.room); return Math.hypot(position.x - CAMP_REST.x, position.z - CAMP_REST.z) < (night.dark ? CAMP_REACH : TALK_REACH) && Math.abs(position.y - CAMP_REST.y) < 1.5 ? 'camp' : null; }
   const questOf = (step) => (night.has(step) ? night : iron.has(step) ? iron : drain);
@@ -151,7 +154,7 @@ export async function startFloor31Game(viewer, {
   placeZhou();
   // Lin Mo walks: he is not one of the crowd while somebody plays.
   viewer.showPeople('linmo', false); town.setPeople(standing());
-  const guide = createGuide({ start: town.near(MEET.x, MEET.z, 0.1, 2), place: LIN_MO, go: town.move });
+  const guide = createGuide({ start: town.near(MEET.x, MEET.z, 0.1, 2), place: LIN_MO, go: town.move, there: past.met });
   viewer.getScene().add(guideBody.group);
 
   const player = avatar.group;
@@ -191,7 +194,10 @@ export async function startFloor31Game(viewer, {
   let place = null;
   let nextLook = 0;
 
-  const emitState = () => { findGoals(); listBoard.show(state.round, !!state.outcome, playerName); Object.assign(state, { night: night.stage, side: night.side, terms: night.side ? night.sides.termsOf(night.side) : 'basic', joined: night.sides.code, considering: night.sides.codes, lodging: night.lodging, boughtNews: night.bought, goal: aimed?.text ?? '' }); onStateChange?.({ ...state }); };
+  const emitState = () => { findGoals(); listBoard.show(state.round, !!state.outcome, playerName); Object.assign(state, { night: night.stage, side: night.side, terms: night.side ? night.sides.termsOf(night.side) : 'basic', joined: night.sides.code, considering: night.sides.codes, lodging: night.lodging, boughtNews: night.bought, goal: aimed?.text ?? '' }); onStateChange?.({ ...state }); keep(); };
+  /** Everything of this floor that lasts goes to the shared save as soon as it changes; what is paid goes with what it was paid for. */
+  let owed = { spend: 0, won: false };
+  function keep() { const money = owed; owed = { spend: 0, won: false }; onKeep?.({ karma: state.morality, met: guide.me.mode === 'host', signed: state.linmoSeen, outcome: state.outcome, round: state.round, night: night.save(), iron: iron.save(), drain: drain.save(), read: [...seen] }, money); }
   function setAction(label) {
     state.lastAction = label;
     onAction?.(label);
@@ -351,7 +357,7 @@ export async function startFloor31Game(viewer, {
     if (disposed || state.outcome || !Object.hasOwn(choices, outcome)) return false;
     const { morality } = choices[outcome];
     Object.assign(state, { outcome, faction: LIKED_BY[outcome], col: state.col + PRIZE, earned: true, morality: THREE.MathUtils.clamp(state.morality + morality, -100, 100) });   // on top of what the quests did
-    setAction(`${outcome} trial outcome`);
+    owed.won = true; setAction(`${outcome} trial outcome`);
     return true;
   }
 
@@ -547,7 +553,7 @@ export async function startFloor31Game(viewer, {
       else if (e.type === 'knock') onKnock?.(e.at);
       else if (e.type === 'joined') setAction(`Joined: ${SIDES[e.side].faction}`);
       else if (e.type === 'time') setHour(e.hour);
-      else if (e.type === 'pay') state.col -= e.col;
+      else if (e.type === 'pay') { state.col -= e.col; owed.spend += e.col; }
       else if (e.type === 'work') doStep('messenger', drain);
       else if (e.type === 'board') openBoard();
       else if (e.type === 'upstairs') toRoom(upstairs, 'inn-upstairs', lieDown);
@@ -607,11 +613,11 @@ export async function startFloor31Game(viewer, {
   // ---------- the notice board, see quests/notices.js and rooms/notice-board.js ----------
 
   let board = null;              // { n: the paper being read, t: 0 = the camera of a walk, 1 = in front of the board, closing, size }
-  const seen = new Set();        // ids of the papers read so far
+  const seen = new Set(past.read);   // ids of the papers read so far
   function openBoard() { board = { n: 0, t: 0, closing: false, size: '' }; busy = true; movement.clear(); setTarget(null); readNotice(0); }
   function readNotice(n) {
     if (!board || board.closing || !NOTICES[n]) return;
-    board.n = n; seen.add(NOTICES[n].id); night.read(NOTICES[n].clue); room.interior.machine.board.pick(n); board.size = '';
+    board.n = n; seen.add(NOTICES[n].id); night.read(NOTICES[n].clue); keep(); room.interior.machine.board.pick(n); board.size = '';
     onBoard?.({ n, seen: [...seen], spots: null });
   }
   /** Before the view goes back the page takes its words away. */
@@ -1063,6 +1069,7 @@ export async function startFloor31Game(viewer, {
     /** The list of the last eight: close it, or begin the bout. */
     closeList,
     /** The way to the next goal on the small map; `follow(id)`: which quest that is. */
+    setCol(col) { if (disposed || col === state.col) return; Object.assign(state, { col, earned: true }); emitState(); },   // another floor or tab may have used the purse
     showWay, follow(id) { choice = id; findGoals(); emitState(); return aimed?.id === id; },
     attack, parry, dodge,
     /** One of the three shared sword skills, by its id in floor-001/palette.js. */

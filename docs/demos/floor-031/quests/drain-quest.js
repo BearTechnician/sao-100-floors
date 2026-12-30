@@ -18,10 +18,10 @@ export const QUEST_NOTES = {
   leaked: ['已完成：暗留生機', '鐵閘已開，少年手上有了逃生圖與開鎖工具。', 'The sluice is up, and the boy has a map and tools.'],
 };
 
-/** `locked()`: do the doors of the floor keep their conditions? `mayTake()`: is the player welcome in the black market? */
-export function createDrainQuest({ locked = () => false, mayTake = () => true } = {}) {
-  let stage = 'available';
-  let open = false;
+/** `locked()`: do the doors of the floor keep their conditions? `mayTake()`: is the player welcome in the black market? `saved`: what save() has returned. */
+export function createDrainQuest({ locked = () => false, mayTake = () => true, saved = null } = {}) {
+  let stage = Object.hasOwn(QUEST_NOTES, saved?.stage ?? '') ? saved.stage : 'available';
+  let open = saved?.open === true || ['opened', 'breached', 'leaked'].includes(stage);
   const say = (zh, en, more = {}) => ({ text: `${zh} ${en}`, karma: 0, ...more });
   const steps = {
     messenger: {
@@ -66,7 +66,7 @@ export function createDrainQuest({ locked = () => false, mayTake = () => true } 
     },
   };
   return {
-    get stage() { return stage; },
+    get stage() { return stage; }, save: () => ({ stage, open }),
     get open() { return open; },
     /** Would the messenger give it to the player now? */
     get offered() { return stage === 'available' && !(locked() && !mayTake()); },

@@ -252,6 +252,15 @@ try {
     await walkTo({ x: 1.4, z: -1.6 }, 'the bed', { run: false, reach: 0.9 }); await say('睡覺', 'the prompt to sleep'); await room('greystone-inn'); assert.equal(await stage(), 'done'); assert.equal(await page('window.__FLOOR31_VIEWER__.getStoryTime()'), 'morning');
     await press('KeyJ'); await until(`document.querySelector('dialog[open]')?.textContent.includes('你加入了')`, 'the journal to name the side');
   });
+  // 2026-12-30: the floor keeps its state in the shared save.
+  await step('the page opened again: the same state, no film, no second prize 重新整理後進度相同，不再領賞', async () => {
+    const facts = async () => { const { outcome, morality, col, joined, considering, lodging, night, round } = await game('getState()'); return { outcome, morality, col, joined, considering, lodging, night, round }; };
+    const doc = () => page(`import('../../shared/aincrad-save/save.js').then(async ({ openSave }) => { const s = openSave({ floor: 31, readOnly: true }); const { doc } = await s.load(); s.close(); return { col: doc.player.col, exp: doc.player.exp, claims: doc.reward_claims, flags: Object.keys(doc.world_flags).sort() }; })`);
+    const before = await facts(); await wait(300); const kept = await doc(); assert.deepEqual([kept.col, kept.exp, kept.claims.f031], [2400, 6000, ['trial-of-swords']]); assert.ok(kept.flags.includes(`flag_f031_trial_${before.outcome}_win`) && kept.flags.some((flag) => flag.startsWith('flag_f031_side_')));
+    await page('window.__OLD__ = true'); await send('Page.reload'); await until('!window.__OLD__ && !!window.__FLOOR31_VIEWER__ && document.readyState === "complete"', 'the page again', 90); await page('window.__FLOOR31_VIEWER__.ready.then(() => true)'); await page(`document.getElementById('link-start').click()`);
+    await until(`!!window.__FLOOR31_GAME__ || !!document.querySelector('.sao-ls-skip')`, 'the login', 20); await page(`document.querySelector('.sao-ls-skip')?.click()`); await until('!!window.__FLOOR31_GAME__', 'the floor again', 60);
+    assert.equal(await page('window.__FLOOR31_GAME__.debug.film()'), null, 'whoever has met Lin Mo needs no introduction'); assert.deepEqual(await facts(), before); assert.equal(await page(`window.__FLOOR31_GAME__.debug.settleTrial('dirty')`), false); await wait(300); assert.deepEqual(await doc(), kept);
+  });
   console.log(`${steps} steps played`);
 } catch (error) {
   console.error(`NOT OK after ${steps} steps:`, error.message); process.exitCode = 1;

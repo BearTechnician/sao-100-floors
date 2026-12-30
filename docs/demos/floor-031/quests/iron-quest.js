@@ -17,12 +17,12 @@ export const IRON_NOTES = {
   avenged: ['已完成：焚毀帳冊', '走私帳冊已成灰。得到「周家鋪印黑鐵錠」。周翊正在避風頭。', 'The smugglers’ ledger is ash. You keep a black iron ingot with the Zhou stamp. Zhou Yi is lying low.'],
 };
 
-/** `locked()`: do conditions hold on this floor? `mentored()`: is Zhou Yi won over? `karma()`: the player's karma. */
-export function createIronQuest({ locked = () => false, mentored = () => true, karma = () => 0 } = {}) {
-  let stage = 'available';
-  let ring = false;       // found in the rubble
-  let clue = null;        // how the fire was explained: 'talk', 'craft' or 'dig'
-  let bay = false;        // the right bay is known
+/** `locked()`: do conditions hold on this floor? `mentored()`: is Zhou Yi won over? `karma()`: the player's karma. `saved`: what save() has returned. */
+export function createIronQuest({ locked = () => false, mentored = () => true, karma = () => 0, saved = null } = {}) {
+  let stage = Object.hasOwn(IRON_NOTES, saved?.stage ?? '') ? saved.stage : 'available';
+  let ring = stage !== 'available' && (stage !== 'investigate' || saved.ring === true);   // found in the rubble
+  let clue = ['available', 'investigate'].includes(stage) ? null : ['talk', 'craft', 'dig'].includes(saved.clue) ? saved.clue : 'talk';   // how the fire was explained
+  let bay = !!clue && (clue !== 'talk' || saved.bay === true);   // the right bay is known
   const say = (zh, en, more = {}) => ({ text: `${zh} ${en}`, karma: 0, ...more });
   const solve = (how, zh, en) => { clue = how; bay = how !== 'talk'; stage = 'infiltrate'; return say(zh, en, { action: 'Clue found' }); };
   const searching = () => stage === 'investigate' && ring;
@@ -87,7 +87,7 @@ export function createIronQuest({ locked = () => false, mentored = () => true, k
     },
   };
   return {
-    get stage() { return stage; },
+    get stage() { return stage; }, save: () => ({ stage, ring, clue, bay }),
     /** Would Zhou Yi tell the player about it now? */
     get offered() { return stage === 'available' && !(locked() && !mentored()); },
     has: (step) => Object.hasOwn(steps, step),

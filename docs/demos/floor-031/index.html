@@ -463,6 +463,7 @@
     #film p { position: absolute; z-index: 1; left: 24px; right: 24px; bottom: calc(11vh + 18px); margin: 0; text-align: center; color: var(--ivory); font-size: clamp(16px, 2.4vw, 24px); line-height: 1.6; letter-spacing: 0.06em; text-shadow: 0 1px 3px #000, 0 0 14px #000; }
     #film button { position: absolute; z-index: 1; right: max(16px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); min-width: 76px; min-height: 44px; border: 1px solid rgba(235, 231, 223, 0.6); border-radius: 999px; background: rgba(10, 16, 24, 0.7); color: var(--ivory); font: inherit; font-size: 14px; cursor: pointer; }
     body.film :is(#hud-layer, .th-root, #dialogue-toast) { visibility: hidden; }
+    #save-note { position: fixed; z-index: 60; top: 64px; left: 50%; width: max-content; max-width: min(440px, calc(100vw - 32px)); margin: 0; padding: 10px 14px; transform: translateX(-50%); border: 1px solid #e08a4a; border-radius: 6px; background: rgba(38, 20, 12, 0.96); color: #fff; font-size: 14px; line-height: 1.55; pointer-events: none; } #save-note[hidden] { display: none; }
     #notice { position: fixed; z-index: 45; top: 108px; left: 50%; width: min(420px, calc(100vw - 40px)); transform: translate(-50%, -10px); padding: 14px 18px; border: 1px solid var(--gold); border-radius: 8px; background: rgba(16, 20, 26, 0.94); color: var(--ivory); text-align: center; opacity: 0; pointer-events: none; transition: 260ms ease; }
     #notice.visible { opacity: 1; transform: translate(-50%, 0); }
     #notice small { display: block; color: var(--gold); font-size: 13px; letter-spacing: 0.12em; } #notice b { display: block; margin: 4px 0; font-size: 18px; } #notice span { font-size: 14px; }
@@ -530,6 +531,7 @@
       <footer><button type="button" data-board="last" aria-label="上一張">‹</button><output></output><button type="button" data-board="next" aria-label="下一張">›</button><button type="button" data-board="close"><kbd>F</kbd>離開</button></footer></aside>
   </section>
   <div id="notice" role="status" aria-live="polite"></div>
+  <p id="save-note" role="alert" hidden></p>
   <div id="hud-bottom">
     <nav class="bar-group" id="path-bar" aria-label="相連地點 Paths" hidden></nav>
     <div class="bar-group">
@@ -551,6 +553,8 @@
     import { knock } from './quests/knock.js';
     import { nightNote } from './quests/night-visit.js';
     import { inCol, sideFlags, SIDES } from './quests/factions.js';
+    import { createProgress, REWARD } from './quests/progress.js';
+    import { openSave } from '../../shared/aincrad-save/save.js';
     import { BOARD_TITLE, NOTICES, turnTo } from './quests/notices.js';
     import { bracket, ENTRANTS, LIST_LINES, nameOf, ROUNDS, TIPS } from './quests/tournament.js';
     import { crowdSound } from './quests/crowd-sound.js';
@@ -1078,7 +1082,7 @@
       status.render({ place: at ? `${at.name_zh}　${at.name_en}` : '第 31 層野外　Floor 31' });
     }
 
-    // The opening film: every time the page is opened and the floor entered, since nothing of the story is kept either; again from the journal.
+    // The opening film: until one has met Lin Mo; again from the journal.
     const filmLayer = document.getElementById('film'); const filmText = filmLayer.querySelector('p'); const filmShade = filmLayer.querySelector('.shade'); const crown = filmLayer.querySelector('.crown');
     let filmSeen = false;   // on this visit
     let playerName = '';    // from the login
@@ -1098,13 +1102,14 @@
       if (now.horn) horn(); if (now.crowd && !prefs.muted) crowdSound(now.crowd, prefs.effects / 100);
       if (crown.hidden === !!now.result) {
         crown.hidden = !now.result; if (!now.result) return;
-        const facts = document.createElement('dl'); for (const [name, value] of [['賞金', inCol(now.result.col)], ['獎品', '試劍會獎盃']]) facts.append(element('dt', name), element('dd', value));
+        const facts = document.createElement('dl'); for (const [name, value] of [['賞金', inCol(now.result.col)], ['經驗值', `${REWARD.exp.toLocaleString('en-US')} EXP`], ['獎品', '試劍會獎盃']]) facts.append(element('dt', name), element('dd', value));
         crown.replaceChildren(element('header', '一年一度試劍會'), element('strong', nameOf('me', playerName)), element('em', '冠軍'), facts);
       }
     }
     filmLayer.querySelector('button').addEventListener('click', () => game?.skipFilm());
     // The announcement on the plaza, and how to walk.
     function showArrival() {
+      if (sliceState.outcome) { showGuide(); return; }   // no news for whoever has won it
       const parts = ['small', 'b', 'span'].map((tag, i) => { const e = document.createElement(tag); e.textContent = NOTICE[i]; return e; });
       const notice = document.getElementById('notice'); notice.replaceChildren(...parts); notice.classList.add('visible'); horn();
       clearTimeout(noticeTimer); noticeTimer = setTimeout(() => notice.classList.remove('visible'), 5200);
@@ -1185,10 +1190,19 @@
       return status === 'open';
     }
 
+    // The shared save, see quests/progress.js. ?dev=1 begins afresh and keeps nothing.
+    const saveNote = document.getElementById('save-note'); let saveNoteTimer = 0;
+    function tellSave(words) { saveNote.textContent = words; saveNote.hidden = false; clearTimeout(saveNoteTimer); saveNoteTimer = setTimeout(() => { saveNote.hidden = true; }, 12000); }
+    const session = openSave({ floor: 31, onStorageIssue: ({ notice }) => tellSave(notice.zh), onReplaced: () => location.reload() });
+    const progress = createProgress(session, { say: tellSave, onCol: (col) => game?.setCol(col) });
+    addEventListener('pagehide', () => session.close(), { once: true });
+    addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
+
     function startGame() {
       if (gamePromise) return gamePromise;
       firstArrival = true;
-      gamePromise = startFloor31Game(viewer, {
+      gamePromise = progress.load().then((saved) => startFloor31Game(viewer, {
+        saved, onKeep: progress.keep,
         isMenuOpen: () => sheet.open,
         behindFade,
         mayEnter,
@@ -1213,7 +1227,7 @@
         onBoard: showBoard, boardSpace,
         onList: showList, onWay: showWay, waySpace, onMap: showMini, onTip: showTip, miniMap: () => prefs.radar, touchScreen: () => !!touch,
         onKnock: (at) => { if (!prefs.muted) knock(at, prefs.effects / 100); },
-        film: !filmSeen, playerName,
+        film: !filmSeen && !saved.world?.met, playerName,
         onStateChange(state) {
           Object.assign(sliceState, state);
           showObjective(); showPurse();
@@ -1223,7 +1237,7 @@
           sliceState.lastAction = label;
           statsEl.textContent = `seed=${FLOOR_META.seed} · ${label}`;
         },
-      }).then((instance) => {
+      })).then((instance) => {
         game = instance;
         document.body.classList.add('playable');
         hudLayer.inert = false;
