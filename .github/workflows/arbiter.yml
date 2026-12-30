@@ -19,15 +19,15 @@ permissions:
   contents: write
   issues: write
   pull-requests: write
-  id-token: write
 
 jobs:
   call-arbiter:
-    uses: waterdolphinkiller/issue-arbiter-skill/.github/workflows/arbiter-reusable.yml@main
+    uses: waterdolphinkiller/issue-arbiter-skill/.github/workflows/arbiter-reusable.yml@a6f7e9a85dddd815833a534172d44753a50c389c
     with:
       default_stage: growth
       fetch_depth: 100
-      skill_ref: main
+      skill_ref: a6f7e9a85dddd815833a534172d44753a50c389c
+      dry_run: true
       issue_number: ${{ inputs.issue_number || '' }}
     secrets:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
