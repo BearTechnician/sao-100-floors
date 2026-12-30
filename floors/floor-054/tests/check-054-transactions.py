@@ -6,7 +6,7 @@
 
     實走        正常鍵鼠操作得到的結果
     注入        用頁面腳本把存檔內容寫進隔離資料夾，或直接呼叫 journey.record 重播交易
-    模擬錯誤    攔截 IndexedDB，讓一次寫入失敗，或讓持久儲存整個打不開
+    模擬錯誤    攔截 IndexedDB，讓一次存檔失敗（寫入與共用存檔自動再試的那一次都擋下），或讓持久儲存整個打不開
     唯讀探針    用頁面腳本讀隔離資料夾裡的 IndexedDB 與 localStorage，只讀不寫
 
     python -B floors/floor-054/tests/check-054-transactions.py --shots ../results/I1/shots
@@ -471,16 +471,20 @@ def dance(new):
 
 
 # --- I1.3 ----------------------------------------------------------------
+# 共用存檔遇到儲存錯誤會當場再試一次，兩次都失敗才回報給樓層。
+TRIES = 2
+
+
 def refuse(run, label, n):
-    """Arm one failed write, press the button, show nothing was written."""
+    """Arm one refused save (the write and its one built-in retry), press the button, show nothing was written."""
     before, shown = run.snap()["save"], run.state()
-    run.page.evaluate("window.__f054fail=1")
+    run.page.evaluate(f"window.__f054fail={TRIES}")
     run.choose(label)
     run.speaker("進度尚未寫入")
     assert run.answers() == ["重試", "重讀上次存檔"], run.answers()
     run.wait(f"d.frame>={run.state()['frame'] + 2}")        # the metrics are a frame behind the dialog on a fast GPU
     d = run.mark(f"refused-{n}", "模擬錯誤")
-    assert run.page.evaluate("[window.__f054fail,window.__f054failed]") == [0, n]
+    assert run.page.evaluate("[window.__f054fail,window.__f054failed]") == [0, TRIES * n]
     assert run.snap()["save"] == before, "a refused write left bytes behind"
     assert (d["col"], d["coat"], d.get("side")) == (shown["col"], shown["coat"], shown.get("side")), (d, shown)
     return fields(before)
