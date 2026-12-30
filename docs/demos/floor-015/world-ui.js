@@ -15,11 +15,11 @@ import {
 } from './progress.js';
 import { phoneReady } from './phone-ready.js';
 import { HEROES } from './hero-cast.js';
-import { detail } from './interaction-sounds.js';
 import { createCraftDialog, enhanceLevel, enhanceMult, yieldOf, HAND_BONUS, MAX_ENHANCE } from './world-crafts.js';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 import { initSaoVfx } from '../../sao-vfx.js';
 import { Floor015WorldEngine } from './world-engine.js';
+import { detail } from './interaction-sounds.js';
 import { createFloor15Puzzle, stallForNpc } from './floor-systems.js';
 import { mountPuzzlePanel } from '../../shared/puzzles/puzzle-panel.js';
 import { discMapHtml, bindMap, loadPlaceNames, discGroups, drawDiscRadar, drawDiscOverview } from './disc/map.js';
