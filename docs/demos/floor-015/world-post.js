@@ -76,6 +76,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
   const walkers = { walk: { value: null }, walkM: { value: new THREE.Matrix4() }, uWalk: { value: 0 } };
   const uDusk = { value: 0.0 }, uExposure = { value: 1 }, uShaft = { value: 0.05 }, uBounce = { value: 0.85 }, uSunView = { value: new THREE.Vector4() };
   const uMoodTint = { value: new THREE.Vector3(1.0, 1.0, 1.0) };
+  const uLamps = { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uLampAir = { value: 0 }, uNight = { value: 0 };
   const uAirLift = { value: new THREE.Vector3(0.004, 0.007, 0.014) };
   const uBloomStrength = { value: 0.30 };
   const uVignette = { value: 0.26 };
@@ -234,6 +235,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       varying vec2 coord;
       uniform sampler2D picture, depth, light, bounce;
       uniform vec2 texel, halfTexel, stretch, frustum;
+      uniform vec4 uLamps[6]; uniform float uLampAir, uNight;
       uniform float uBounce; uniform vec4 uSunView; uniform sampler2D near, walk; uniform mat4 nearM, toWorld, walkM; uniform float uWalk;
       #include <packing>
       uniform float dusk;
@@ -320,7 +322,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         float touch = mix(touching(here, smoothstep(0.02, 0.22, dot(face, uSunView.xyz))), 1.0, smoothstep(1.0, 3.0, crease)); c *= mix(vec3(1.0), mix(vec3(0.80, 0.95, 1.18), vec3(1.0), 0.3) * touch, smoothstep(1.0, 0.6, touch) * 0.999 + 0.001 * step(touch, 0.999));
         vec4 near_ = around(zAt(coord), -vec2(abs(rx.z) < abs(lx.z) ? rx.z : lx.z, abs(uy.z) < abs(dy.z) ? uy.z : dy.z));
         // Occlusion belongs to the sky's light: sunlit surfaces keep most of their brightness.
-        float peak = max(c.r, max(c.g, c.b)), ao = mix(pow(near_.a, 3.5), 1.0, 0.40 * smoothstep(0.14, 0.60, peak));
+        float peak = max(c.r, max(c.g, c.b)), ao = mix(pow(near_.a, 3.2), 1.0, 0.40 * smoothstep(0.14, 0.60, peak));
         // Its reach grows with distance; over several metres the materials already know their own shade, so far hollows keep some light.
         ao = mix(0.34 * smoothstep(8.0, 40.0, -here.z), 1.0, ao);
         // Under water the depth picture shows the sea bed, so its shade must not be drawn on the surface.
@@ -335,9 +337,25 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
           vec3 L3 = vec3(0.3, 0.5, 0.2); float here_ = dot(c, L3), ahead = 0.0; for (int i = 1; i < 5; i++) { vec2 q = coord + toSun * texel * float(i * i) * 2.6; ahead += 0.25 * (texture2D(depth, q).r > 0.99999 ? dot(min(texture2D(picture, q).rgb, vec3(3.0)), L3) : here_); } // only sky is compared with sky: a gap between dark leaves is no cloud edge
           float white = smoothstep(0.50, 0.92, min(c.r, c.b) / max(0.01, max(c.r, max(c.g, c.b)))), form = clamp((here_ - ahead / (1.0 + 0.62 * max(0.0, ahead - 0.55))) * 2.6, -0.26, 0.46);
           c *= mix(vec3(1.0), form > 0.0 ? 1.0 + form * vec3(1.0, 0.90, 0.72) : 1.0 + form * vec3(1.0, 0.85, 0.62), white * step(v.y, 0.95)); c = c * (1.0 - 0.54 * smoothstep(0.84, 0.985, s)) + vec3(1.0, 0.86, 0.62) * (smoothstep(0.99965, 0.99988, s) * 5.0 + 1.3 * exp(-(1.0 - s) * 1500.0)) * step(0.05, uSunView.w); }
+        // Damp evening air around a lantern: light scattered along the eye ray, solved exactly for each of the six nearest lamps.
+        if (uLampAir > 0.0) {
+          float reach = length(here); vec3 dir = mat3(toWorld) * (here / reach); float glow = 0.0;
+          for (int i = 0; i < 6; i++) { if (uLamps[i].w <= 0.0) continue; vec3 v = uLamps[i].xyz - toWorld[3].xyz; float b = dot(v, dir), side = sqrt(max(dot(v, v) - b * b, 0.03));
+            glow += uLamps[i].w * (atan((reach - b) / side) + atan(b / side)) / side * exp(-side * 0.30); }
+          c += vec3(1.0, 0.50, 0.17) * glow * uLampAir;
+        }
         c += sunCol * vec3(1.0, 0.90, 0.74) * halo.a * uShaft;
         c += (halo.rgb * 0.42 + wide * 0.036) * (uBloomStrength + 0.16 * dusk);
 
+        // A clear day is exposed for the sunlit walls: streets in the shade stay a good stop darker, and the sky is pale, not poster blue.
+        bool sky_ = texture2D(depth, coord).r > 0.99999; float day_ = (1.0 - smoothstep(0.0, 0.4, dusk)) * (1.0 - uNight);
+        float night_ = uNight, l_ = dot(c, vec3(0.3, 0.55, 0.15));
+        if (sky_) { c = mix(c, vec3(l_) * vec3(1.03, 1.0, 1.02) * 1.10, 0.62 * day_); c = mix(c, mix(vec3(l_), c, 0.75) * vec3(0.36, 0.41, 0.50), night_); }
+        else {
+          c *= mix(vec3(1.0), mix(vec3(0.82, 0.74, 0.65), vec3(0.76, 0.74, 0.71), smoothstep(0.05, 0.40, l_)), day_); // open shade is grey-brown, not blue
+          c = mix(c, vec3(0.50, 0.485, 0.485), day_ * 0.55 * (1.0 - exp(-max(-here.z - 35.0, 0.0) * 0.0022))); // the far end of a street lies in bright air
+          c *= mix(vec3(1.0), mix(vec3(0.30, 0.36, 0.47), vec3(0.82, 0.64, 0.47), smoothstep(0.01, 0.12, l_) * smoothstep(1.05, 1.75, c.r / max(c.b, 0.005))), night_); // after sunset only lamplight stays warm and bright
+        }
         c = pow(f015Film(c * uExposure), vec3(0.45455));
 
         // Cool air-blue shadow lift + mood white-balance + subtle optical lens vignette
@@ -373,6 +391,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       uDangerPulse,
       uExposure,
       uShaft,
+      uLamps, uLampAir, uNight,
       sunCol: air.sunCol
     }
   );
@@ -401,7 +420,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         vec2 along = run / max(1e-4, max(abs(run.x), abs(run.y))) * texel;
         vec3 near_ = 0.5 * (texture2D(picture, coord + along * 0.5).rgb + texture2D(picture, coord - along * 0.5).rgb), wide = 0.5 * near_ + 0.25 * (texture2D(picture, coord + along * 1.6).rgb + texture2D(picture, coord - along * 1.6).rgb);
         float lw_ = lum(wide); vec3 soft = lw_ < lo || lw_ > hi ? near_ : wide;
-        vec3 crisp = clamp(m + (m - 0.25 * (n + s + e + w)) * 0.05 * (1.0 - smoothstep(0.10, 0.45, span)), min(m, min(min(n, s), min(e, w))) - 0.03, max(m, max(max(n, s), max(e, w))) + 0.03);
+        vec3 crisp = clamp(m + (m - 0.25 * (n + s + e + w)) * 0.42 * (1.0 - smoothstep(0.10, 0.45, span)), min(m, min(min(n, s), min(e, w))) - 0.03, max(m, max(max(n, s), max(e, w))) + 0.03);
         gl_FragColor = vec4(mix(crisp, soft, edge), 1.0);
       }
     `, { picture: { value: flat.texture }, texel });
@@ -428,6 +447,8 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
   return {
     uDusk,
     uShaft,
+    /** The lamps next to the camera (vec4: place, strength), how bright the air around them glows, and how dark the sky is (0-1). */
+    setLamps(list, air = 0, dark = uNight.value) { list.forEach((v, i) => uLamps.value[i]?.copy(v)); uLampAir.value = air; uNight.value = dark; },
     uBloomStrength,
     uBounce,
     uDangerPulse,
@@ -439,6 +460,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       uDangerPulse.value = Math.max(0, Math.min(1, v));
     },
     setMood(mood = 'afternoon') {
+      uNight.value = mood === 'night' ? 1 : 0;
       if (mood === 'dusk') {
         uDusk.value = 1.0;
         uMoodTint.value.set(1.035, 0.985, 0.945);
@@ -451,6 +473,12 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         uAirLift.value.set(0.010, 0.009, 0.020);
         uBloomStrength.value = 0.32;
         uVignette.value = 0.26;
+      } else if (mood === 'night') {
+        uDusk.value = 1.0;
+        uMoodTint.value.set(1.0, 1.0, 1.0);
+        uAirLift.value.set(0.004, 0.006, 0.012);
+        uBloomStrength.value = 0.42;
+        uVignette.value = 0.46;
       } else if (mood === 'warning') {
         uDusk.value = 0.72;
         uMoodTint.value.set(1.055, 0.925, 0.915);

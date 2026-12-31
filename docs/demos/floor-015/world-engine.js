@@ -284,7 +284,7 @@ const DODGE_TIME = HERO_MOVES.dodge.forward.dur; // seconds a roll lasts, and no
 const FINE = !LITE && (navigator.deviceMemory ?? 4) >= 8; // room for shadow maps of 4096
 const FAR_SHADOW_R = 430; // half the width of the town-wide shadow, metres
 const SKY_CLEAR = { crisp_fjord_sun: 1, brine_valley_fog: 0.5, squall_showers: 0.12, gale_overcast: 0.2 };
-const CLEAR_DAY_HOUR = 13.5; // the sun stands to the south-west and strikes the clock gate the player faces on arrival
+const NIGHT_HOUR = 21.5, CLEAR_DAY_HOUR = 13.5; // the sun stands to the south-west and strikes the clock gate the player faces on arrival
 
 /** Named places of the central gorge (the outer ring keeps its own list) */
 const CORE_PLACES = Object.values(LANDMARKS).filter((l) => !l.disc);
@@ -2567,10 +2567,10 @@ export class Floor015WorldEngine {
       }
       return;
     }
-    if (this.lightingMood !== 'afternoon') return;
+    if (this.lightingMood !== 'warning' && this.aincradSky.lighting.night > 0.5) { this.sun.intensity = Math.min(this.sun.intensity, 0.55); this.hemi.intensity = 0.30; return; } if (this.lightingMood !== 'afternoon') return;
     // Clear sky: strong warm sun, blue shade. Closed sky: the sun fades and grey light comes from everywhere.
     const k = this._clear;
-    this.sun.intensity = 1.1 + 5.5 * k;
+    this.sun.intensity = (1.1 + 5.5 * k) * THREE.MathUtils.smoothstep(this.aincradSky.lighting.sunDir.y, -0.04, 0.12); // the evening sun fades as it sets
     this.sun.color.lerp(this._breakSun, 0.8);
     this.hemi.intensity = 1.25 - 0.45 * k;
     this.hemi.color.copy(this._overcastFill).lerp(this._skyFill, k);
@@ -2603,7 +2603,7 @@ export class Floor015WorldEngine {
       afternoon: { zh: '晴朗午後', dusk: 0.0, warn: 0.0, zenith: 0x3a546b, mid: 0x7490a6, horizon: 0xb8c6d0, fog: 0x7f9fc2, sun: 0xeaf3ff, sunInt: 2.95, hemiSky: 0x9fb8cc, hemiGnd: 0x2b323b, hemiInt: 0.78, sunDir: [0.52, 0.42, 0.74] },
       dawn:      { zh: '晨曦薄霧', dusk: 0.42, warn: 0.0, zenith: 0x1a3366, mid: 0x6b84b8, horizon: 0xf0b58e, fog: 0xc29c8c, sun: 0xffcc96, sunInt: 2.85, hemiSky: 0xf4c7a8, hemiGnd: 0x4a403a, hemiInt: 0.58, sunDir: [-0.68, 0.258, -0.58] },
       dusk:      { zh: '黃昏金雲', dusk: 1.0, warn: 0.0, zenith: 0x1c2850, mid: 0x5d678e, horizon: 0xe08a5c, fog: 0x8c7a88, sun: 0xff8d52, sunInt: 2.60, hemiSky: 0x7a96e0, hemiGnd: 0x2d2438, hemiInt: 0.52, sunDir: [0.58, 0.225, 0.72] },
-      warning:   { zh: '紅蓮警戒', dusk: 0.72, warn: 1.0, zenith: 0x24070e, mid: 0x56101e, horizon: 0x8a1524, fog: 0x52121d, sun: 0xff4c5e, sunInt: 2.55, hemiSky: 0xd9384a, hemiGnd: 0x281218, hemiInt: 0.52, sunDir: [0.0, 0.34, -0.88] }
+      warning:   { zh: '紅蓮警戒', dusk: 0.72, warn: 1.0, zenith: 0x24070e, mid: 0x56101e, horizon: 0x8a1524, fog: 0x52121d, sun: 0xff4c5e, sunInt: 2.55, hemiSky: 0xd9384a, hemiGnd: 0x281218, hemiInt: 0.52, sunDir: [0.0, 0.34, -0.88] }, night: { zh: '入夜燈火', dusk: 1.0, warn: 0.0, zenith: 0x04070f, mid: 0x0b1424, horizon: 0x1b2636, fog: 0x141c28, sun: 0x8fa8d8, sunInt: 0.55, hemiSky: 0x33456a, hemiGnd: 0x0c0d12, hemiInt: 0.30, sunDir: [0.40, 0.62, 0.60] } // the lamps light the town; hours and moon come from the shared sky
     };
     const m = MOODS[mood] || MOODS.afternoon;
     this.lightingMood = mood;
@@ -2626,7 +2626,7 @@ export class Floor015WorldEngine {
       this.scene.backgroundIntensity = 0.92;
       if (this.skyMesh) this.skyMesh.visible = false;
     }
-    const hourMap = { afternoon: CLEAR_DAY_HOUR, dawn: mood === 'dawn' ? this._lowSunHour(6.2, 0.3) : 6.2, dusk: mood === 'dusk' ? this._lowSunHour(17.9, -0.3) : 17.6, warning: 20.5 };
+    const hourMap = { afternoon: CLEAR_DAY_HOUR, dawn: mood === 'dawn' ? this._lowSunHour(6.2, 0.3) : 6.2, dusk: mood === 'dusk' ? this._lowSunHour(17.9, -0.3) : 17.6, warning: 20.5, night: NIGHT_HOUR };
     if (hourMap[mood] != null) {
       this.aincradClock.setHours(hourMap[mood]);
       if (this.aincradSky) {
@@ -3103,7 +3103,7 @@ export class Floor015WorldEngine {
     }
     const near = (x, z, R) => (x - p.x) ** 2 + (z - p.z) ** 2 < R * R;
     for (const m of this.monsters) if (m.alive && m.mesh?.visible && near(m.pos.x, m.pos.z, 45)) S.add(m.pos.x, m.pos.y, m.pos.z, 0.75, 1.3, k, G);
-    for (const q of this.disc?.crowd?.active || []) if (near(q.wx ?? q.x, q.wz ?? q.z, 42)) S.add(q.wx ?? q.x, q.wy ?? q.y0, q.wz ?? q.z, 0.33, q.milk ? 0.9 : 1.65, k);
+    for (const q of this.disc?.crowd?.active || []) if (near(q.wx ?? q.x, q.wz ?? q.z, 42)) S.add(q.wx ?? q.x, q.wy ?? q.y0, q.wz ?? q.z, 0.33, q.milk ? 0.9 : 1.65, k); for (const q of this.townCrowd?.listAll() || []) if (near(q.x, q.z, 42)) S.add(q.x, q.y, q.z, q.kid ? 0.25 : 0.33, q.kid ? 1.15 : 1.65, k);
     for (const q of this.disc?.herd?.live || []) if (near(q.x, q.z, 50)) S.add(q.x, q.y, q.z, q.K.r * q.s, q.K.h * q.s * 0.8, k, G);
     S.end();
   }
@@ -6202,7 +6202,7 @@ export class Floor015WorldEngine {
     if (this.useCinemaPipeline && this.postPipeline && !this.postPipeline.isBroken?.()) {
       if (!LITE && this.sun) {
         const w = this.walkerShadows ??= new WalkerShadows(this.renderer), on = this._shadowPass ? THREE.MathUtils.smoothstep(this.sun.intensity, 0.2, 1.2) : 0;
-        w.draw(this.camera, this.playerPos, this._shadowDir, on, [this.playerGroup, this.disc?.crowd?.group, ...this.monsters.map((m) => m.mesh)]);
+        w.draw(this.camera, this.playerPos, this._shadowDir, on, [this.playerGroup, this.disc?.crowd?.group, ...(this.townCrowd?.casters || []), ...this.monsters.map((m) => m.mesh)]);
         this.postPipeline.setWalkers(w);
       }
       mainDrawCalls = this.postPipeline.render();
@@ -6348,7 +6348,7 @@ export class Floor015WorldEngine {
         this.camera.lookAt(p.lookAt[0], p.lookAt[1], p.lookAt[2]);
         this.camera.updateMatrixWorld(true);
         if (this.aincradSky) {
-          const targetHr = id === 'dusk_vista' || this.lightingMood === 'dusk' ? this._lowSunHour(17.9, -0.3) : this.lightingMood === 'dawn' ? this._lowSunHour(6.2, 0.3) : CLEAR_DAY_HOUR;
+          const targetHr = id === 'dusk_vista' || this.lightingMood === 'dusk' ? this._lowSunHour(17.9, -0.3) : this.lightingMood === 'dawn' ? this._lowSunHour(6.2, 0.3) : this.lightingMood === 'night' ? NIGHT_HOUR : CLEAR_DAY_HOUR;
           this.aincradClock.setHours(targetHr);
           this.aincradSky.update(this.aincradClock.ms, 0);
           this.aincradSky.refreshLighting?.({ environment: false });

@@ -1349,9 +1349,9 @@ function renderTools() {
     [0, '暫停'], [1, '1× 即時'], [30, '30× 預設'], [60, '60× 探索'], [300, '300× 觀潮']
   ];
   const moods = en ? [
-    ['afternoon', 'Nordic Sun'], ['dawn', 'Dawn Mist'], ['dusk', 'Amber Dusk'], ['warning', 'Crimson Alert']
+    ['afternoon', 'Nordic Sun'], ['dawn', 'Dawn Mist'], ['dusk', 'Amber Dusk'], ['night', 'Lantern Night'], ['warning', 'Crimson Alert']
   ] : [
-    ['afternoon', '北歐晴日'], ['dawn', '晨曦薄霧'], ['dusk', '黃昏金雲'], ['warning', '紅蓮警戒']
+    ['afternoon', '北歐晴日'], ['dawn', '晨曦薄霧'], ['dusk', '黃昏金雲'], ['night', '入夜燈火'], ['warning', '紅蓮警戒']
   ];
   const qualModes = en ? [
     ['cinema', 'Cinema 4×AO'], ['balanced', 'Balanced 60fps'], ['fast', 'Fast / Battery']

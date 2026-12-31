@@ -16,6 +16,7 @@ const MOODS = {
   afternoon: { glow: [0.24, 0.175, 0.10], mist: 0.0016, height: 10 },
   dawn: { glow: [0.26, 0.15, 0.06], mist: 0.0046, height: 12 },
   dusk: { glow: [0.42, 0.17, 0.03], mist: 0.0036, height: 11 },
+  night: { glow: [0.02, 0.03, 0.05], mist: 0.0030, height: 11 },
   warning: { glow: [0.24, 0.03, 0.03], mist: 0.0040, height: 12 }
 };
 

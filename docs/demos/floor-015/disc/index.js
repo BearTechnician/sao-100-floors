@@ -16,7 +16,7 @@ import { DiscPlacer, SCENE_KEYS } from './placer.js';
 import { CoreSwap } from './core-swap.js';
 import { DiscCrowd } from './crowd.js';
 import { DiscStory } from './quests.js';
-import { airUniforms } from './air.js';
+import { airUniforms } from './air.js'; import { lampLevel } from './lamp-hours.js'; import { skylight } from '../world-skylight.js';
 import { listShelters, nearestShelter, roofed, aimShelter, keepRainOut } from './shelter.js';
 import { sight } from '../sight.js';
 import { LITE, createCrashGuard } from '../phone-lite.js';
@@ -26,7 +26,7 @@ import { LANDMARKS } from '../world-data.js';
 import { isEn, say, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN, trFrozen } from '../i18n-en.js';
 
 const DATA = new URL('./data/', import.meta.url), MODELS = new URL('../models/disc/', import.meta.url), TEX = new URL('../textures/disc/', import.meta.url);
-const NICHE_Y = 20.6, WADE = 1.5, LAMP = { afternoon: 0.10, dawn: 0.75, dusk: 1.5, warning: 1.7 };
+const NICHE_Y = 20.6, WADE = 1.5;
 const STONE = new Set(['plaza', 'cave', 'fort', 'ruins', 'stones', 'lighthouse', 'tower', 'shrine', 'chapel', 'graves', 'barrow', 'quarry']);
 const _p = new Float64Array(2);
 /** 可走的最外緣 */
@@ -83,7 +83,7 @@ export class DiscWorld {
   async _sharpen() {
     const e = this.engine; if (this._sharp || e._disposed || e.qualityMode === 'fast' || (e.qualityMode !== 'cinema' && (navigator.deviceMemory ?? 8) < 8)) return; this._sharp = true;
     try {
-      const tx = await loadTextureArray({ renderer: e.renderer, base: TEX.href, names: KIT_LAYER_NAMES, size: 1024, anisotropy: 4, threads: 3 }); if (e._disposed || !this.ready) { tx.albedo.dispose(); tx.normal.dispose(); return; }
+      const tx = await loadTextureArray({ renderer: e.renderer, base: TEX.href, names: KIT_LAYER_NAMES, size: 1024, anisotropy: 8, threads: 3 }); if (e._disposed || !this.ready) { tx.albedo.dispose(); tx.normal.dispose(); return; }
       const old = [this.U.uKitA.value, this.U.uKitN.value]; e.renderer.initTexture(tx.albedo); e.renderer.initTexture(tx.normal); this.U.uKitA.value = tx.albedo; this.U.uKitN.value = tx.normal; this.textures.splice(0, 2, tx.albedo, tx.normal); for (const t of old) t.dispose(); performance.mark('disc:高解析'); e.menuDirty = true;
     } catch (err) { console.warn('[Floor015] keeping 512 px disc textures:', err); }
   }
@@ -235,10 +235,10 @@ export class DiscWorld {
   }
 
   // ---- 每幀 ----
-  setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'cinema' ? 1 : mode === 'fast' ? 0.36 : 0.4; b.minPx = mode === 'fast' ? 5 : 2.6; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); this.herd?.setQuality(mode); this.U.uRelief.value = LITE || mode === 'fast' ? 0 : 1; if (mode !== 'fast' && this.ready && !this._sharp) this._sharpen().then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch(() => {}); }
+  setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'cinema' ? 1 : mode === 'fast' ? 0.20 : 0.20; b.minPx = mode === 'fast' ? 5 : 3.2; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); this.herd?.setQuality(mode); this.U.uRelief.value = LITE || mode === 'fast' ? 0 : 1; if (mode !== 'fast' && this.ready && !this._sharp) this._sharpen().then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch(() => {}); }
 
   _sync() {
-    const e = this.engine, U = this.U; U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0; const pp = e.playerPos; aimShelter(nearestShelter(this._shelters(), e.camera.position)); keepRainOut(e.nearWeather?.group); const cv = field.meta.scenes.cave, inCave = Math.hypot(pp.x - cv[0], pp.z - cv[2]) < 48 && pp.y < 70; const L = Math.max(LAMP[e.lightingMood] ?? 0.35, inCave ? 1.5 : 0); this._lamps(pp); U.uLampPower.value += (L - U.uLampPower.value) * 0.08; U.uWindowGlow.value = 0.25 + (U.uLampPower.value - 0.35) * 1.3;
+    const e = this.engine, U = this.U; U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0; const pp = e.playerPos; aimShelter(nearestShelter(this._shelters(), e.camera.position)); keepRainOut(e.nearWeather?.group); const cv = field.meta.scenes.cave, inCave = Math.hypot(pp.x - cv[0], pp.z - cv[2]) < 48 && pp.y < 70; const sky = e.aincradSky?.lighting, dark = e.lightingMood === 'warning' ? 0 : sky?.night ?? 0, L = Math.max(e.lightingMood === 'warning' ? 1.7 : lampLevel(sky?.sunDir.y ?? 0.5, e.aincradClock?.time?.hours ?? 13), inCave ? 1.5 : 0); this._lamps(e.camera.position); U.uLampPower.value += (L - U.uLampPower.value) * 0.08; U.uWindowGlow.value = 0.25 + (U.uLampPower.value - 0.35) * 1.3; skylight.uTownLamp.value = 10 * U.uPool.value * U.uLampPower.value * THREE.MathUtils.smoothstep(U.uLampPower.value, 0.3, 1.2); e.postPipeline?.setLamps?.(U.uLampP.value, (0.008 + 0.022 * dark) * Math.max(0, U.uLampPower.value - 0.5) / 1.5, dark);
     airUniforms.uAirSun.value.copy(e.sun.position).sub(e.sun.target.position).normalize(); airUniforms.uCloudT.value = e.elapsed * 0.0052; airUniforms.uCloudK.value = e.lightingMood === 'afternoon' ? 1 : 0.5;
   }
 

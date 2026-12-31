@@ -589,7 +589,7 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3997,
+        "line": 3952,
         "anchor": "if (typeId === 'brine_hermit')"
       },
       {
@@ -611,7 +611,7 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4049,
+        "line": 4004,
         "anchor": "if (typeId === 'reef_monitor')"
       },
       {
@@ -633,7 +633,7 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4071,
+        "line": 4026,
         "anchor": "if (typeId === 'cable_osprey')"
       },
       {
@@ -655,7 +655,7 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4092,
+        "line": 4047,
         "anchor": "if (typeId === 'hollow_lobster')"
       },
       {
@@ -677,7 +677,7 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3964,
+        "line": 3919,
         "anchor": "function buildMonsterRig("
       },
       {

@@ -193,7 +193,7 @@ export class DiscTerrain {
         .replace('#include <map_fragment>', '{ vec3 dc; shadeDisc(dc); float cr = length(vP.xz); if (cr < ' + (CORE_R + 170).toFixed(1) + ') { float k = 1.0 - smoothstep(' + (CORE_R - 1).toFixed(1) + ', ' + (CORE_R + 165).toFixed(1) + ', cr + (vn3(vec3(vP.x * 0.03, 0.0, vP.z * 0.03)) - 0.5) * 70.0 * smoothstep(' + CORE_R.toFixed(1) + ', ' + (CORE_R + 40).toFixed(1) + ', cr)); dc *= mix(vec3(1.0), vec3(0.36, 0.34, 0.31), k * (1.0 - smoothstep(3.0, 9.0, vP.y))); } diffuseColor.rgb = dc; } /* 灘地由核心的深泥色漸變到外圈淺砂 */')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
         .replace('#include <aomap_fragment>', /* glsl */`
-          { vec3 sky = skyOpen(vP, gN); gAo *= mix(.25, 1., sky.x); reflectedLight.indirectDiffuse *= gAo; }
+          { vec3 sky = skyOpen(vP, gN); gAo *= mix(.25, 1., sky.x); reflectedLight.indirectDiffuse *= gAo; reflectedLight.indirectDiffuse += diffuseColor.rgb * lampPool() * max(gN.y, 0.0); }
           reflectedLight.directDiffuse *= mix(.57,1.,gAo);
           reflectedLight.directSpecular *= gShine;
           reflectedLight.indirectSpecular *= mix(.35,1.,gShine)*gAo;
@@ -214,7 +214,7 @@ export class DiscTerrain {
           }
         `);
     };
-    m.customProgramCacheKey = () => 'f015-disc-terrain-22'; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.name = 'disc-terrain'; this.mesh.matrixAutoUpdate = false;
+    m.customProgramCacheKey = () => 'f015-disc-terrain-24'; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.name = 'disc-terrain'; this.mesh.matrixAutoUpdate = false;
     // 高度極值金字塔
     this.levels = []; let S = 1 << LEAF, k = N / S, lo = new Float32Array(S * S).fill(1e9), hi = new Float32Array(S * S).fill(-1e9); const H = field.H; 
     // 每塊的高低範圍要多算外圍一格：塊邊的頂點會和鄰格內插，陡坡上一格就差十幾公尺，漏算時往下看整塊岩壁會被當成在畫面外

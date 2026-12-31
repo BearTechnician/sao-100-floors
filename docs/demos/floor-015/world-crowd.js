@@ -6,6 +6,7 @@ import { routeFrom, fit, createTownCrowd } from '../../shared/town-life/index.js
 import { getFloor15WalkableHeight, getFloor15ModelLoader } from './world-assets.js';
 import { PRIO, NERYS_RADIUS, FLOOR_SEP_Y, createSeededRng } from './npc-walk.js';
 import { followStep } from './crowd-follow.js';
+import { dressCrowd, castWalk } from './crowd-cloth.js';
 import { townWalks } from './town-plan.js';
 import { wardWalks } from './town-wards.js';
 
@@ -19,8 +20,11 @@ const STREETS = [
   { id: 'north-lane', points: [[-75.5, -15.0], [-69.0, -16.5], [-69.0, -32.0], [-104.0, -32.0]], weight: 35 },
   ...townWalks, ...wardWalks
 ];
-// [light cloth, dark cloth]: salt-washed linen, oilskin and wool
-const OUTFITS = [['D9D0BC', '3C4A58'], ['C9B28F', '4A3B2E'], ['B9C4C6', '2F3D46'], ['D8C6A8', '5A4632'], ['A9B5A0', '37433A'], ['CDB9A6', '6A3E36'], ['BFC7D0', '3A3F55']];
+// Women and men take turns, so the two bodies of the phone fit the same places in the list.
+const BODIES = [body('folk_matron', { female: true }), body('folk_porter'), body('folk_flower', { female: true }), body('folk_merchant'), body('folk_kid_girl_low', { neck: 0.78, kid: true, female: true }), body('folk_elder_man_low', { elder: true }), body('folk_herbalist', { female: true }), body('folk_fisher')];
+const PHONE = [body('crowd_f1', { female: true }), body('crowd_m1')], FRAMES = 12;
+// [linen, dyed cloth]: salt-washed linen; woad, madder, weld, moss, plum, russet and sea green
+const OUTFITS = [['D9D0BC', '3E5A78'], ['C9B28F', '8A4238'], ['B9C4C6', '7C6A38'], ['D8C6A8', '56683E'], ['A9B5A0', '5E4662'], ['CDB9A6', '86583A'], ['BFC7D0', '33625E']];
 
 export function createBrineholdCrowd(engine) {
   const standingCoreClear = (x, z, rad = 0.50) => {
@@ -62,15 +66,13 @@ export function createBrineholdCrowd(engine) {
   let here = false;
   const town = createTownCrowd({
     scene: engine.scene, routes,
-    models: {
-      laptop: [body('crowd_f1'), body('crowd_m1'), body('crowd_f2'), body('crowd_m2'), body('folk_kid_girl_low', { neck: 0.78, kid: true }), body('folk_elder_man_low')],
-      phone: [body('crowd_f1'), body('crowd_m1')]
-    },
+    models: { laptop: BODIES, phone: PHONE },
+    frames: FRAMES, shader: dressCrowd,
     load: (url) => getFloor15ModelLoader().loadAsync(url),
     ground: (x, z, last) => getFloor15WalkableHeight(x, z, (last || 32) + 0.6),
     quality: () => (small || engine.qualityMode === 'fast' ? 'phone' : 'laptop'),
     caps: { laptop: 16, phone: 7 }, pool: 16,
-    outfits: OUTFITS,
+    outfits: OUTFITS, hair: ['1E1814', '3B2A1E', '6A3F22', '8C4A2A', '8A6A42'],
     rng,
     walk: { pairs: 0, room: 1.9, meander: 0.25 },
     shown: () => here,
@@ -113,16 +115,16 @@ export function createBrineholdCrowd(engine) {
   const _prevActiveIds = new Set();
   const _curActiveIds = new Set();
   const _spot = new THREE.Object3D();
-  const _binCounts = new Int32Array(6);
+  const _binCounts = new Int32Array(BODIES.length);
 
   const describe = (m) => {
-    const k = m.kind % (small ? 2 : 6);
+    const list = small ? PHONE : BODIES, b = list[m.kind % list.length];
     return {
       index: m.index,
       kind: m.kind,
       kid: !!m.kid,
-      elder: !small && k === 5,
-      female: k === 0 || k === 2 || !!m.kid,
+      elder: !!b.elder,
+      female: !!b.female || !!m.kid,
       x: m._wx ?? m.x,
       y: m.h ?? 32,
       z: m._wz ?? -m.y
@@ -142,9 +144,7 @@ export function createBrineholdCrowd(engine) {
     const phone = small || engine.qualityMode === 'fast';
     const far = phone ? 32 : 50;
     const cap = phone ? 7 : 16;
-    const modelNames = phone
-      ? ['crowd_f1', 'crowd_m1']
-      : ['crowd_f1', 'crowd_m1', 'crowd_f2', 'crowd_m2', 'folk_kid_girl_low', 'folk_elder_man_low'];
+    const bodies = phone ? PHONE : BODIES;
 
     // Match the exact `cap` nearest drawn members selected by createTownCrowd
     _drawnMembers.length = 0;
@@ -183,7 +183,7 @@ export function createBrineholdCrowd(engine) {
 
     for (let i = 0; i < _drawnMembers.length; i++) {
       const m = _drawnMembers[i];
-      const bin = m.kind % modelNames.length;
+      const bin = m.kind % bodies.length;
       const instIdx = _binCounts[bin]++;
       const rad = m.kid ? 0.25 : 0.35;
       const wy0 = m.h ?? 32;
@@ -253,7 +253,7 @@ export function createBrineholdCrowd(engine) {
       m._step += (dt * speed) / 1.2; // legs follow the ground he really covers
       m._grow = Math.min(1, m._grow + dt * 2.5);
 
-      const mesh = town.meshes.get(modelNames[bin]);
+      const mesh = town.meshes.get(bodies[bin].name);
       if (mesh && instIdx < mesh.count) {
         const edge = Math.min(1, (far - m._dPlayer) / 6);
         _spot.position.set(wx, wy, wz);
@@ -300,7 +300,7 @@ export function createBrineholdCrowd(engine) {
   }
 
   return {
-    routes,
+    routes, meshes: town.meshes,
     get around() { return here ? town.around() : 0; },
     /** Zero-GC read-only snapshot of currently active drawn Brinehold passers-by (for multi-group avoidance). */
     listAll() {
@@ -347,10 +347,14 @@ export function createBrineholdCrowd(engine) {
           : null;
         town.update(p, engine.aincradClock.time.hours, dt, undefined, others);
         syncAndDeconflict(p, dt);
+        for (const mesh of town.meshes.values()) if (!mesh.customDepthMaterial) castWalk(mesh, FRAMES);
       }
     },
+    /** The drawn bodies, for the live shadows of everyone who moves. */
+    get casters() { return here ? [...town.meshes.values()] : []; },
     dispose() {
       deactivateAllRegistry();
+      for (const mesh of town.meshes.values()) mesh.customDepthMaterial?.dispose();
       town.dispose();
     }
   };

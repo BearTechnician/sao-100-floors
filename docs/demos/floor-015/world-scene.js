@@ -181,7 +181,7 @@ async function loadGroundTextures(fallbackMap, fallbackNormal) {
 function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: 0.9, side: THREE.FrontSide });
   mat.name = slabOnTop ? 'f015_gorge_rock' : 'f015_gorge_shore';
-  mat.customProgramCacheKey = () => `f015-gorge-v24-${slabOnTop ? 'rock' : 'shore'}`;
+  mat.customProgramCacheKey = () => `f015-gorge-v26-${slabOnTop ? 'rock' : 'shore'}`;
   mat.onBeforeCompile = (sh) => {
     for (const key in ground) sh.uniforms[key] = { value: ground[key] };
     Object.assign(sh.uniforms, skylight);
@@ -324,7 +324,7 @@ function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
         `#include <aomap_fragment>
         { // Look out from in front of the wall: a hollow under the rim still sees the gorge, and the sunlit beach and far side light it.
           vec3 wn = normalize(vWn), so = skyOpen(vWp + vec3(wn.x, 0.0, wn.z) * 2.2, wn); float open = max(so.x, 0.62 * vMask.w * (1.0 - 0.5 * max(wn.y, 0.0)));
-          reflectedLight.indirectDiffuse *= mix(1.0, vMask.w, 0.55) * mix(0.34, 1.0, open);
+          reflectedLight.indirectDiffuse *= mix(1.0, vMask.w, 0.55) * mix(0.34, 1.0, open); reflectedLight.indirectDiffuse += diffuseColor.rgb * lampPool() * max(wn.y, 0.0);
           #if NUM_DIR_LIGHTS > 0
           reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[0].color * (vec3(0.080, 0.070, 0.058) * so.y * (1.0 - 0.72 * max(wn.y, 0.0)) + vec3(0.200, 0.172, 0.140) * min(skyWall, 0.8) * (0.4 + 0.6 * open)) * mix(0.35, 1.0, vMask.w);
           #endif

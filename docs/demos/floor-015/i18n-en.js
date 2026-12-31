@@ -107,6 +107,7 @@ export const LIGHTING_EN = {
   afternoon: 'Nordic Daylight',
   dawn: 'Dawn Mist',
   dusk: 'Amber Dusk',
+  night: 'Lantern Night',
   warning: 'Crimson Alert'
 };
 

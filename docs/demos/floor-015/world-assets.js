@@ -27,6 +27,7 @@ import { wardPave, inWards, onWardStreet, wardFlat, wardStep, GUILD_FORT } from 
 import { TOWN, inTown, inMarketStreet, townFlat, townStep } from './town-plan.js';
 import { buildBrinehold } from './world-brinehold.js';
 import { outside, fieldHeight, walkHeight, deckAt } from './disc/field.js';
+import { skylight, LAMP_GLSL } from './world-skylight.js';
 
 export const BLOOM_LAYER = 1;
 
@@ -1747,10 +1748,10 @@ export function buildFloor15Terrain(mats) {
   });
 
   mat.userData.terrainUniforms = terrainUniforms;
-  mat.customProgramCacheKey = () => 'floor015-terrain-pbr-wetness-v7';
+  mat.customProgramCacheKey = () => 'floor015-terrain-pbr-wetness-v11';
 
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, terrainUniforms);
+    Object.assign(shader.uniforms, terrainUniforms, skylight);
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -1793,7 +1794,7 @@ export function buildFloor15Terrain(mats) {
         uniform sampler2D uSaltRoughMap;
         uniform sampler2D uMudDiffMap;
         uniform sampler2D uMudRoughMap;
-        ${GROUND_GLSL}
+        ${GROUND_GLSL}${LAMP_GLSL}
 
         varying vec3 vF15WorldPos;
         varying vec3 vF15WorldNormal;
@@ -2006,12 +2007,13 @@ export function buildFloor15Terrain(mats) {
           f15FenRough = mix( mix( mix( 0.86, 0.52, 1.0 - mire.a ), 0.97, tus ), 0.10, f15Pool );
           f15Gn = mix( f15Gn, mix( nM, nT, tus ) * ( 1.0 - f15Pool ), f15FenMask );
         }
-        // Town ground: cobbled where people walk most, trodden earth elsewhere
+        // Town ground: swept cobbles in the city; the small hamlets keep trodden earth between theirs
         vec4 f15Town = vec4( uTownCol, 0.9 );
         if ( f15TownMask > 0.01 ) {
           vec2 nP, nE;
           vec4 pv = gPaving( f15Wp.xz, nP ), ea = gTile( 2.0, f15Wp.xz / 3.0, nE ) * vec4( 0.70, 0.62, 0.53, 1.0 );
           float bareT = smoothstep( 0.40, 0.56, f15Med * 0.62 + f15Fine * 0.24 + ( 1.0 - f15TownMask ) * 0.5 );
+          bareT *= clamp( max( max( f15InWindmill, f15InReefCove ), max( f15InNwHamlet, max( f15InNeCamp, f15InSeVill ) ) ), 0.0, 1.0 );
           f15Town = mix( pv, ea * vec4( vec3( mix( 0.80, 1.12, f15Broad ) ), 1.0 ), bareT );
           f15Gn = mix( f15Gn, mix( nP, nE, bareT ), f15TownMask );
         }
@@ -2074,6 +2076,7 @@ export function buildFloor15Terrain(mats) {
 
         diffuseColor.rgb = f15Albedo;`
       )
+      .replace('#include <opaque_fragment>', 'outgoingLight += lampAt( vF15WorldPos ) * diffuseColor.rgb * max( vF15WorldNormal.y, 0.0 );\n#include <opaque_fragment>')
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
@@ -2541,14 +2544,14 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
       ctx.translate(((wx + 137) / 82) * n, ((wz + 41) / 86) * n);
       ctx.scale((rx / 82) * n, (rz / 86) * n);
       const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      gr.addColorStop(0, `rgba(34,38,48,${strength})`);
-      gr.addColorStop(0.55, `rgba(42,48,60,${strength * 0.42})`);
+      gr.addColorStop(0, `rgba(34,38,48,${strength * 0.6})`);
+      gr.addColorStop(0.55, `rgba(42,48,60,${strength * 0.18})`);
       gr.addColorStop(1, 'rgba(48,54,64,0)');
       ctx.fillStyle = gr;
       ctx.fillRect(-1, -1, 2, 2);
       ctx.restore();
     }
-    // Contact grounding AO under every Brinehold house, tower, forge, colonnade, stalls & benches
+    // Contact shade under the houses, tower and forge that stand on this deck
     spot(-96, 18, 9.5, 9.0, 0.62);   // Tidemark Inn
     spot(-98, -27.2, 8.8, 7.6, 0.60); // Klaus Brine-Smithy
     spot(-91.5, -21, 5.2, 3.0, 0.50); // Dual-bath forge
@@ -2559,51 +2562,7 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     spot(-118, 22, 7.6, 7.4, 0.58);  // SW House
     spot(-80, -24, 7.2, 6.8, 0.56);  // NE House
     spot(-126, -32, 7.2, 7.2, 0.62); // Clocktower
-    spot(-120, 0, 3.4, 12.6, 0.55);  // Teleport Colonnade
     spot(-108, 0, 8.2, 8.2, 0.34);   // Teleport Dais rim shadow
-    spot(-86, 6, 3.2, 3.2, 0.42);    // Market cart
-    spot(-101, -9.2, 3.4, 2.2, 0.44); // Bench N
-    spot(-101, 9.2, 3.4, 2.2, 0.44);  // Bench S
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.NoColorSpace;
-    return tex;
-  })();
-
-  const plazaLightPools = (() => {
-    const n = 1024;
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = n;
-    const ctx = cv.getContext('2d');
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, n, n);
-    ctx.globalCompositeOperation = 'lighter';
-    function pool(wx, wz, r, f, warm = true) {
-      ctx.save();
-      ctx.translate(((wx + 137) / 82) * n, ((wz + 41) / 86) * n);
-      ctx.scale((r / 82) * n, (r / 86) * n);
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      if (warm) {
-        g.addColorStop(0, `rgba(255,214,148,${f})`);
-        g.addColorStop(0.38, `rgba(255,158,76,${f * 0.52})`);
-        g.addColorStop(1, 'rgba(210,78,38,0)');
-      } else {
-        g.addColorStop(0, `rgba(115,218,255,${f})`);
-        g.addColorStop(0.42, `rgba(56,164,235,${f * 0.48})`);
-        g.addColorStop(1, 'rgba(24,96,178,0)');
-      }
-      ctx.fillStyle = g;
-      ctx.fillRect(-1, -1, 2, 2);
-      ctx.restore();
-    }
-    [
-      [-112, -10], [-112, 10], [-98, -10], [-98, 10],
-      [-86, -12], [-86, 12], [-70, -10], [-70, 10],
-      [-60, -16], [-60, 16], [-62, 30], [-62, -28],
-      [-88, 34], [-104, 34], [-114, -7.2], [-114, 7.2],
-      [-63, -8.2], [-63, 8.2]
-    ].forEach(([lx, lz]) => pool(lx, lz, 6.2, 0.58, true));
-    pool(-91.5, -21, 9.5, 0.85, true);  // Forge molten salt glow
-    pool(-95, 22, 8.5, 0.62, true);     // Tidemark Inn doorway
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.NoColorSpace;
     return tex;
@@ -2613,13 +2572,9 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     key: 'plaza-ao-pools',
     extra: (sh) => {
       sh.uniforms.uPlazaAO = { value: plazaAO };
-      sh.uniforms.uPlazaLit = { value: plazaLightPools };
-      sh.uniforms.uDusk = mats.duskUniform;
-      sh.fragmentShader = `uniform sampler2D uPlazaAO, uPlazaLit; uniform float uDusk;\n${sh.fragmentShader
+      sh.fragmentShader = `uniform sampler2D uPlazaAO;\n${sh.fragmentShader
         .replace('diffuseColor.rgb = pave.rgb;', `vec2 pUv = clamp( vec2( ( vPlazaSite.x + 137.0 ) / 82.0, 1.0 - ( vPlazaSite.z + 41.0 ) / 86.0 ), 0.002, 0.998 );
-          diffuseColor.rgb = pave.rgb * texture2D( uPlazaAO, pUv ).rgb;`)
-        .replace('#include <opaque_fragment>', `outgoingLight += texture2D( uPlazaLit, pUv ).rgb * diffuseColor.rgb * ( 0.16 + 0.88 * uDusk );
-          #include <opaque_fragment>`)}`;
+          diffuseColor.rgb = pave.rgb * texture2D( uPlazaAO, pUv ).rgb;`)}`;
     }
   });
 
