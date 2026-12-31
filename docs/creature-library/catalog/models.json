@@ -501,12 +501,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 535,
+        "line": 540,
         "anchor": "function buildGulls("
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 562,
+        "line": 567,
         "anchor": "update(t, raining)"
       }
     ],
@@ -523,12 +523,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 843,
+        "line": 848,
         "anchor": "const crab = new THREE.Group()"
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 920,
+        "line": 925,
         "anchor": "update(t, state, anomaly)"
       }
     ],
@@ -545,12 +545,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 881,
+        "line": 886,
         "anchor": "const hound = new THREE.Group()"
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 920,
+        "line": 925,
         "anchor": "update(t, state, anomaly)"
       }
     ],
@@ -594,7 +594,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5239,
+        "line": 5256,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -616,7 +616,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5239,
+        "line": 5256,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -638,7 +638,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5239,
+        "line": 5256,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -660,7 +660,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5239,
+        "line": 5256,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -682,7 +682,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5239,
+        "line": 5256,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
