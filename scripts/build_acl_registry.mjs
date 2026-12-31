@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Evidence inventory only. Never writes a species record or a release approval.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -154,9 +154,18 @@ export function movedAnchors(saved, current) {
   for (const { id, sources } of current) {
     const prior = byId.get(id)?.sources
     if (!prior || !sources) continue
-    for (const { path, anchor, line } of sources) {
-      const from = prior.find(s => s.path === path && s.anchor === anchor)
-      if (from && from.line !== line) moved.push({ id, path, from: from.line, to: line })
+    // Reserve all unchanged occurrences before pairing the rest in source order.
+    // Only consume the copy: build() still compares both complete inventories.
+    const remaining = prior.slice()
+    function take({ path, anchor, line }, matchLine) {
+      const index = remaining.findIndex(s =>
+        s.path === path && s.anchor === anchor && (!matchLine || s.line === line))
+      if (index !== -1) return remaining.splice(index, 1)[0]
+    }
+    const unmatched = sources.filter(source => !take(source, true))
+    for (const source of unmatched) {
+      const from = take(source, false)
+      if (from) moved.push({ id, path: source.path, from: from.line, to: source.line })
     }
   }
   return moved
