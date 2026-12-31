@@ -40,6 +40,7 @@ human_reviewed: false
 | `skin.js` | `createUiSkin(config)`、`SKINS`、`KEY`、`skinKey`、`DEFAULT_ACCENT`、`isSkin`、`inkOn`、`firstSkin`。 |
 | `skin.css` | 變數、元件，以及 `white` 的外觀。 |
 | `holo.css` | `holo` 的外觀，要放在 `skin.css` 後面。 |
+| `talk.css` | 選用。NPC 對話的外觀，放在 `holo.css` 後面，見「NPC 對話」。 |
 | `bridge.css` | 選用。給沿用 `floor-001/interface.css` 的樓層，見「既有樓層搬遷」。 |
 | `check.js` | 選用，開發時用：在瀏覽器主控台檢查自己樓層的頁面，見「既有樓層搬遷」。 |
 | `glyphs.js` | 12 個實心圖示：`glyph(名稱)`、`paintGlyphs(根節點)`、`glyphNames`。可以不用。 |
@@ -78,7 +79,7 @@ const settingsHtml = () => skin.control() + settingsPanel(prefs);
 | `lean` | 預設 `true`。`false`：`holo` 在寬螢幕不側傾，適合有影片、canvas 或下拉選單的頁面。 |
 | `lang` | `zh` 或 `en`，影響切換開關的字。 |
 | `onChange(id)` | 換款之後呼叫。畫在 canvas 上的東西可以在這裡重畫。 |
-| `storage` | 預設 `localStorage`；`null` 表示不記住。 |
+| `storage` | 預設 `localStorage`；`null` 表示不記住，也不跟著其他分頁改變。 |
 
 回傳：
 
@@ -114,6 +115,32 @@ const settingsHtml = () => skin.control() + settingsPanel(prefs);
 | `us-confirm`＋`us-confirm-choice` | 確認視窗的內容 |
 | `us-lean-l`、`us-lean-r` | `holo` 在寬螢幕時往內側傾；`white` 沒有作用 |
 
+## NPC 對話
+
+選用。多連結一個檔案，再照下面的結構寫 HTML，對話就會跟著兩款外觀換：
+
+```html
+<link rel="stylesheet" href="../../shared/ui-skin/talk.css">
+
+<section class="us-talk talking">
+  <p class="us-talk-line" aria-live="polite"><b>守門人：</b><span>風很大，走慢一點。</span></p>
+  <div class="us-talk-answers" role="group">
+    <button type="button" class="us-answer on">上一層是什麼樣子？<small>打聽消息</small></button>
+    <button type="button" class="us-answer quiet">先告辭了</button>
+  </div>
+</section>
+```
+
+| class | 用途 |
+| --- | --- |
+| `us-talk` | 外層，鋪滿有定位的上層元素。`talking`：正在對話；沒有時，`us-talk-line` 是路過時的一句話，位置較高。 |
+| `us-talk-line` | 台詞，`<b>` 是說話的人。預設是場景上的字幕，每次換句時重新加上 `in` 會淡入。 |
+| `us-talk-answers`＋`us-answer` | 右側的回答。`on`：目前選到的；`quiet`：繼續、道別這類較小的按鈕；`<small>` 是補充說明，手機上不顯示。 |
+| `panel` | 加在 `us-talk` 上，台詞改放在底部橫幅。亮場景或長文字比較好讀。 |
+| `us-talk-face` | 選用的頭像，只在 `panel` 顯示，放在 `us-talk-line` 前面。沒有頭像就不要放，或加 `hidden`。 |
+
+這裡只有外觀。開關對話、按鍵、焦點、分頁與任務都由樓層處理；之後的共用對話介面（議題 958 的 N06）可以直接沿用這份樣式。`example.html` 有兩種排法可以試。樓層在 `body` 放了別的底部提示時，對話中要自己藏起來。
+
 樓層自訂的東西請用變數上色，換款時才會跟著變：`--us-accent` 主色、`--us-on-accent` 主色上的字、`--us-hot` 選取的純色底、`--us-pick` 選取的漸層底、`--us-on` 這兩種選取底上的字、`--us-sheet` 卡片底、`--us-window` 不透明視窗底、`--us-inset` 凹槽底、`--us-ink`／`--us-ink-2` 卡片上的字、`--us-rule` 分隔線、`--us-light` 場景上的字、`--us-shade` 場景上字的陰影（`holo` 是深色描邊）、`--us-mark`／`--us-mark-ink` 重點底與字、`--us-font`／`--us-serif` 字型。
 
 ## 注意
@@ -123,12 +150,12 @@ const settingsHtml = () => skin.control() + settingsPanel(prefs);
 - 樓層對 `.ac-menu` 的舊樣式若比本模組優先，會留下舊外觀。接入時把只改外觀的規則移除，保留版面規則。
 - **`#window` 之類的 ID 選擇器一定會蓋過本模組**，和樣式表的順序無關。例如 `#window nav button`、`#window .ac-settings .ac-line`。接入前先在樓層的 CSS 搜尋 `#window`，把只改外觀的規則刪掉，或把 `#window` 換成 `.ac-menu`。某個地方換款後沒有變，就用開發者工具看是哪一條規則生效。
 - 選單面板預設寬 `clamp(500px, 45vw, 860px)`，1280 寬的畫面約 576px，扣掉內距剩 528px。有雙欄、表格或地圖的頁面可以在自己的 CSS 加寬：`.ac-menu { --us-panel-w: min(860px, 70vw); }`。視窗寬度在 1080px 以下時面板會自動填滿，不看這個值。
-- **主色太淺或太深時，`white` 要另外選一個**。實測太淺的主色（`#e8f4ff`、`#ffe95c`）用在卡片上的重點字，對比不到 4.5；太深的（`#143a8c`、`#7a1020`）用在場景上的重點字，只有約 2。`holo` 的底色與字色都由主色換算，同樣的顏色在全白和全黑的場景上，面板與選取底上的字都在 4.5 以上。用 `accent: { white, holo }` 分開給，或從下方「主色參考」挑。
+- **主色太淺或太深時，`white` 要另外選一個**。實測太淺的主色（`#e8f4ff`、`#ffe95c`）用在卡片上的重點字，對比不到 4.5；太深的（`#143a8c`、`#7a1020`）用在場景上的重點字，只有約 2。`holo` 的底色與字色都由主色換算，同樣的顏色在全白和全黑的場景上，卡片、視窗與純色選取底上的字都在 4.5 以上；但少數地方仍會低於 4.5：最淺的主色在選取漸層的右端約 4.2，太深的主色在未選取的標籤與卡片裡的凹槽約 3.8～4.4。用 `accent: { white, holo }` 分開給，或從下方「主色參考」挑。
 - **主色偏綠或偏紅時**，選中的東西容易和血量、警示色混淆。除了顏色，請同時用外框、圖示或明暗區分。
 - `us-hp-fill` 可以用 `width` 或 `transform:scaleX()` 更新。
 - 字型用頁面已載入的 Saira 與 Noto Sans TC，本模組不下載字型；沒有時使用系統字型。
 - 顏色混合使用 `color-mix()`，需要 2023 年之後的瀏覽器（Chrome 111、Safari 16.2、Firefox 113）。
-- `prefers-reduced-motion` 或 `<body class="still">` 時停止動畫。樓層若用別的記號減少動態（例如 `.calm`），請同步加上 `still`。
+- `prefers-reduced-motion` 或 `<body class="still">` 時停止動畫，`animationend` 也就不會發生；要自動消失的東西（例如 `us-toast`）請用計時器移除。樓層若用別的記號減少動態（例如 `.calm`），請同步加上 `still`。
 - 不要把 `skin.css` 放進 `@layer`：未分層的樓層樣式一定會贏過它。要分層的是樓層自己的 reset。
 
 ## 主色參考
@@ -189,7 +216,7 @@ s.checkPage();                                           // 換到別的分頁�
 
 ## 失敗時
 
-`skin.css` 載不到時，頁面保留原本的外觀，`menu.css` 不會被停用，`ready` 為 `false`。只有 `holo.css` 載不到時，固定用 `white`，切換沒有作用。兩種情形主控台都有一則警告。瀏覽器不准存資料時仍可切換，只是下次開啟會回到預設。
+`skin.css` 載不到時，頁面保留原本的外觀，`menu.css` 不會被停用，`ready` 為 `false`。檔案有回應但內容是空的也算載不到。只有 `holo.css` 載不到時，固定用 `white`，`control()` 是空字串，玩家原本存的選擇不會被改掉。兩種情形主控台都有一則警告。瀏覽器不准存資料時仍可切換，只是下次開啟會回到預設。
 
 ## 驗法
 
