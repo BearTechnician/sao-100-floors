@@ -8,6 +8,7 @@ import { fittings } from './harbor-fittings.js';
 import { LITE } from '../phone-lite.js';
 import * as THREE from 'three';
 import { loadPacks } from './pack.js';
+import { stripCrown } from './crowns.js';
 import { THIN_PROPS } from '../sight.js';
 import { snuffCones } from './fixtures.js';
 import { chartFlows, poolContacts } from './brine.js';
@@ -47,14 +48,14 @@ export class KitLibrary {
       nv += part.vertices.length;
       ni += part.indices.length;
     }
-    const P = new Uint16Array(nv * 4), N = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), C = new Uint8Array(nv * 4), K = new Uint8Array(nv * 4), thin = new Uint8Array(nv), I = new Uint32Array(ni); let v = 0, q = 0; this.models = new Map();
+    const P = new Uint16Array(nv * 4), N = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), C = new Uint8Array(nv * 4), K = new Uint8Array(nv * 4), thin = new Uint8Array(nv), I = new Uint32Array(ni); let v = 0, q = 0; this.models = new Map(); this.crowns = new Map();
     for (const p of packs) {
       P.set(p.views[0], v * 4); N.set(p.views[1], v * 4); U.set(p.views[2], v * 2); C.set(p.views[3], v * 4); K.set(p.views[4], v * 4);
       for (const m of p.items) {
         if (m.label==='pan_low' && m.cls==='kit') deepenPan(m,P,v+m.v0);
         if (m.label==='s_hullhouse') dressHull(m,v+m.v0,P,U,K);
         const a = v + m.v0, s = q, src = p.views[5], see = THIN_PROPS.has(m.label);
-        for (let k = 0; k < m.ni; k++) { const w = I[q++] = src[m.i0 + k] + a; if (see) thin[w] = 1; } snuffCones(m.label, I, s, q, K);
+        for (let k = 0; k < m.ni; k++) { const w = I[q++] = src[m.i0 + k] + a; if (see) thin[w] = 1; } snuffCones(m.label, I, s, q, K); stripCrown(m, this.crowns, P, K, I, s, q);
         if (m.label==='saltworks' && m.cls.startsWith('waterfall')) {
           chartFlows(m,P,U,K,I,s,q,this.outlets);
         }
@@ -143,10 +144,12 @@ export class KitLibrary {
 const texSize = (n) => { let s = Math.ceil(Math.sqrt(n * 4) / 4) * 4; return Math.max(s, 4); };
 const _m = new THREE.Matrix4(), _q = new THREE.Matrix4(), _v = new THREE.Vector3(), fr = new THREE.Frustum(), _pv = new THREE.Matrix4();
 /** 介面與 BatchedMesh 相同的繪製物件；項目於建立時固定，matrix 可逐項更新（dynamic）。 */
+// 推遠一點點，正式上色時的深度比較才不會因捨入而落空
+const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
 export class KitBatch extends THREE.Mesh {
   /** items: [{ m: Matrix4|number[16], n: label, cls, ao, lamp }] */
   constructor(lib, material, items, { cell = 80, cast = true, minPx = 2.6, dynamic = false, name = 'disc-batch' } = {}) {
-    super(lib.geometry, material); this.lib = lib; this.name = name; this.isBatchedMesh = true; this.frustumCulled = false; this.castShadow = cast; this.receiveShadow = true; this.matrixAutoUpdate = false; this.dynamic = dynamic; this.minPx = minPx; this.quality = 1; this.shadowR = 90; this.lodBias = 0.5; this._dirty = true; this._inited = false; this._shadowInited = false;
+    super(lib.geometry, material); this.lib = lib; this.name = name; this.isBatchedMesh = true; this.depthFirst = !dynamic; this.frustumCulled = false; this.castShadow = cast; this.receiveShadow = true; this.matrixAutoUpdate = false; this.dynamic = dynamic; this.minPx = minPx; this.quality = 1; this.shadowR = 90; this.lodBias = 0.5; this._dirty = true; this._inited = false; this._shadowInited = false;
     const n = this.count = items.length, S = texSize(Math.max(1, n)), M = new Float32Array(S * S * 4), cs = Math.ceil(Math.sqrt(Math.max(1, n))), col = new Float32Array(cs * cs * 4);
     this._matricesTexture = new THREE.DataTexture(M, S, S, THREE.RGBAFormat, THREE.FloatType); this._colorsTexture = new THREE.DataTexture(col, cs, cs, THREE.RGBAFormat, THREE.FloatType); this._colorsTexture.colorSpace = THREE.ColorManagement.workingColorSpace;
     this.cx = new Float32Array(n); this.cy = new Float32Array(n); this.cz = new Float32Array(n); this.cr = new Float32Array(n); this.st = new Uint32Array(n * 3); this.ct = new Uint32Array(n * 3); this.items = dynamic ? items : null; this.pre = dynamic ? new Array(n) : null;
@@ -245,7 +248,19 @@ export class KitBatch extends THREE.Mesh {
     if (needShadow) { if (shadowChanged && S.n) S.ids.needsUpdate = true; this._shadowInited = true; }
     this._bind(L); this.visible = L.n + S.n > 0;
   }
-  onBeforeRender(renderer, scene, camera) { this.lib.watch(renderer); this._bind(this.lists.main); if (camera !== this.main) this._multiDrawCount = 0; }
-  onBeforeShadow() { this._bind(this.lists.shadow); }
-  dispose() { this._matricesTexture.dispose(); this._colorsTexture.dispose(); for (const l of Object.values(this.lists)) l.ids.dispose(); }
+  onBeforeRender(renderer, scene, camera, geometry) {
+    this.lib.watch(renderer); this._bind(this.lists.main); if (camera !== this.main) { this._multiDrawCount = 0; return; }
+    // 先只畫深度：材質很貴，被別棟房屋擋住的牆面就不再上色
+    if (!this.depthFirst || !this._multiDrawCount) return;
+    this.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, this.matrixWorld); renderer.renderBufferDirect(camera, scene, geometry, depthOnly, this, null);
+  }
+  /** 遠距陰影專用清單：以 (x, z) 為中心、半徑 R 內的構件，全用最粗的模型；只在遠距陰影重畫時建立。 */
+  listFar(x, z, R, minR = 0.9) {
+    const F = this.lists.far ??= this._list(this.count); F.n = 0; if (this.lib.loading || !this.castShadow || this.off) return 0;
+    const ids = F.ids.image.data;
+    for (let i = 0; i < this.count && F.n < F.cap; i++) { const r = this.cr[i]; if (r < minR || this.gone?.[i] || Math.abs(this.cx[i] - x) > R + r || Math.abs(this.cz[i] - z) > R + r) continue; F.starts[F.n] = this.st[i * 3 + 2]; F.counts[F.n] = this.ct[i * 3 + 2]; ids[F.n++] = i; }
+    F.ids.needsUpdate = true; if (F.n) this.visible = true; return F.n;
+  }
+  onBeforeShadow(renderer, object, camera, shadowCamera) { this._bind(shadowCamera?.userData.far ? this.lists.far || this.lists.shadow : this.lists.shadow); }
+  dispose() { this.dispatchEvent({ type: 'dispose' }); this._matricesTexture.dispose(); this._colorsTexture.dispose(); for (const l of Object.values(this.lists)) l.ids.dispose(); }
 }

@@ -4,6 +4,9 @@ import { standard } from './standards.js';
 import { roofCaps, fittingsByTrade } from './metalwork.js';
 import { landing, isQuay } from './market-stairs.js';
 import { joinery } from './joinery.js';
+import { roofEdges } from './roof-edges.js';
+// 城裡的房屋在模型裡就已逐片鋪瓦，不必在載入時補屋簷
+const SLATED = /^s_(clockgate|courtblock|grandinn|guildfort|guildhall|markethall|terrace|westgate)$/;
 import { KIT_INDEX } from './kit-layers.js';
 
 const iron = KIT_INDEX.iron_forged, bronze = KIT_INDEX.bronze;
@@ -200,7 +203,7 @@ export function fittings(item, lite = false, views = null) {
       const len = Math.hypot(...n), normal = n.map(t => Math.round(t * 127 / len));
       const start = vertices.length, w = Math.hypot(...u), h = Math.hypot(...v);
       const scale = quay ? (layer === KIT_INDEX.rope ? 0.24 : layer === KIT_INDEX.planks_deck ? 2.4 : 2) : layer === KIT_INDEX.carved_frieze ? 2 : layer === KIT_INDEX.ashlar_dark ? 3.2 : 1;
-      const tint = layer === KIT_INDEX.canvas ? dye : layer === bronze ? [245, 207, 148, 242] : [145, 140, 132, 222];
+      const tint = mesh.tint ?? (layer === KIT_INDEX.canvas ? dye : layer === bronze ? [245, 207, 148, 242] : [145, 140, 132, 222]);
       for (const [p, s, t] of [[a,0,0],[b,w,0],[c,w,h],[d,0,h]]) {
         if (p) vertices.push({ p, normal, layer, s: s / scale, t: t / scale, tint });
       }
@@ -217,6 +220,7 @@ export function fittings(item, lite = false, views = null) {
   if (dress) {
     joinery(item, views, mesh);
     fittingsByTrade(item.label,mesh);
+    if (/^s_/.test(item.label) && !SLATED.test(item.label)) roofEdges(item, views, mesh);
     if (/^(s_|house_|cottage_|barn|tavern|shrine|watchtower)/.test(item.label)) roofCaps(item,views,mesh);
   }
   if (!vertices.length) return null;

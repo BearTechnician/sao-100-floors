@@ -1,36 +1,43 @@
 // ai_assisted: true · human_reviewed: false
 /**
- * SAO 100 Floors — Floor 015 Linear Depth Contact AO + Golden-Angle Bloom Pipeline
- * Modeled directly after Floor 041's lightweight 3-pass film composite architecture:
- *   Pass 1: Single geometry pass into HalfFloat render target + DepthTexture
- *   Pass 2: 1/4-resolution 4-tap highlight extraction into linear light buffer
- *   Pass 3: 14-tap golden-angle spiral Contact AO (IGN jitter + depth-slope normal reconstruction)
- *           + 10-tap golden-angle soft Bloom (highlight-protected against salt-flat washout)
- *           + soft HDR shoulder rolloff + sRGB gamma + Hermite S-curve + air-blue shadow lift + vignette
+ * SAO 100 Floors — Floor 015 light and film pipeline
+ *   Pass 1: the world into a linear half-float target (MSAA where the driver allows it) + depth
+ *   Pass 2: quarter size: highlights for the bloom (RGB, with mipmaps) and sunlit air marched through the shadow maps (A)
+ *   Pass 3: half size: occlusion (A) and one bounce of light (RGB) with a visibility bitmask, then a 4x4 clean-up
+ *           (Therrien, Levesque, Gilet 2023, "Screen Space Indirect Lighting with Visibility Bitmask")
+ *   Pass 4: light shafts, two-scale bloom, the floor's film curve (world-grade.js), sRGB, mood, vignette
  *
- * Strictly native Three.js r170 + WebGL 2 + raw GLSL (zero EffectComposer overhead, zero double scene pass).
+ * Strictly native Three.js r170 + WebGL 2 + raw GLSL (no EffectComposer, no second scene pass).
  */
 
 import * as THREE from 'three';
+import { FILM } from './world-grade.js';
 
 export const BLOOM_LAYER = 1;
 
 export function createFloor15PostPipeline(renderer, scene, camera) {
   if (!renderer.capabilities.isWebGL2) return null;
 
-  const samples = 0; // Avoid MSAA + DepthTexture incomplete FBO issues on mobile/Safari/ANGLE WebGL2 drivers
   const supportsFloatRt = !!(
     renderer.extensions.has('EXT_color_buffer_float') ||
     renderer.extensions.has('EXT_color_buffer_half_float')
   );
   const rtType = supportsFloatRt ? THREE.HalfFloatType : THREE.UnsignedByteType;
-  const surface = new THREE.WebGLRenderTarget(2, 2, {
-    type: rtType,
-    samples,
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter
-  });
-  surface.depthTexture = new THREE.DepthTexture(2, 2, THREE.UnsignedIntType);
+  const makeSurface = (samples) => {
+    const t = new THREE.WebGLRenderTarget(2, 2, { type: rtType, samples, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    t.depthTexture = new THREE.DepthTexture(2, 2, THREE.UnsignedIntType);
+    return t;
+  };
+  const complete = (t) => {
+    const gl = renderer.getContext(), prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(t);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    renderer.setRenderTarget(prev);
+    return ok;
+  };
+  // Some drivers refuse multisampling together with a depth texture: ask once, before anything is built on it.
+  let surface = makeSurface(4);
+  if (!complete(surface)) { surface.depthTexture.dispose(); surface.dispose(); surface = makeSurface(0); }
 
   let broken = false;
   let needsFboCheck = true;
@@ -38,38 +45,40 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
   const light = new THREE.WebGLRenderTarget(2, 2, {
     type: rtType,
     depthBuffer: false,
-    minFilter: THREE.LinearFilter,
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
     magFilter: THREE.LinearFilter
   });
+
+  const halfTarget = () => new THREE.WebGLRenderTarget(2, 2, { type: rtType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const rawBounce = halfTarget(), bounce = halfTarget(), halfTexel = { value: new THREE.Vector2(1 / 640, 1 / 360) };
 
   const texel = { value: new THREE.Vector2(1 / 1280, 1 / 720) };
   const stretch = { value: new THREE.Vector2(1, 1) };
   const frustum = { value: new THREE.Vector2(camera.near, camera.far) };
-  // Project the existing key direction into the quarter-size bloom target.
-  // Its unused alpha stores sky visibility along the direction to the sun.
-  const sunScreen = { value: new THREE.Vector3() };
-  const key = new THREE.Vector3(), aim = new THREE.Vector3();
-  let sun;
-  function projectSun() {
-    const uv=sunScreen.value;
-    uv.set(0,0,0);
-    if (!sun?.parent) sun=scene.children.find(n=>n.isDirectionalLight && n.castShadow);
-    if (!sun?.visible || !sun.intensity) return;
-    key.setFromMatrixPosition(sun.matrixWorld).sub(aim.setFromMatrixPosition(sun.target.matrixWorld)).normalize();
-    const elevation=key.y;
-    key.transformDirection(camera.matrixWorldInverse);
-    if (key.z>=-.12) return;
-    const x = -.5*camera.projectionMatrix.elements[0]*key.x/key.z;
-    const y = -.5*camera.projectionMatrix.elements[5]*key.y/key.z;
-    const strength = THREE.MathUtils.smoothstep(elevation,.01,.22)
-      * (1-THREE.MathUtils.smoothstep(Math.max(Math.abs(x),Math.abs(y)),.48,.88));
-    uv.set(.5+x,.5+y,strength*Math.min(1,sun.intensity*.25));
+  // The sun's two shadow maps: sharp around the player, coarse over the town. Marching them gives real shafts of light.
+  const air = { near: { value: null }, far: { value: null }, nearM: { value: new THREE.Matrix4() }, farM: { value: new THREE.Matrix4() },
+    toWorld: { value: new THREE.Matrix4() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Vector3() } };
+  const aim = new THREE.Vector3();
+  let sun, farSun;
+  function lightAir() {
+    if (!sun?.parent) [sun, farSun] = scene.children.filter((n) => n.isDirectionalLight && n.castShadow);
+    const col = air.sunCol.value.set(0, 0, 0), a = sun?.shadow.map?.texture, b = farSun?.shadow.map?.texture;
+    air.near.value = a || b || null; air.far.value = b || a || null;
+    uSunView.value.w = 0;
+    if (!sun?.visible || !a || !sun.shadow.intensity) return;
+    air.nearM.value.copy(sun.shadow.matrix); air.farM.value.copy((b ? farSun : sun).shadow.matrix);
+    air.toWorld.value.copy(camera.matrixWorld);
+    air.sunDir.value.copy(sun.position).sub(aim.copy(sun.target.position)).normalize();
+    aim.copy(air.sunDir.value).transformDirection(camera.matrixWorldInverse); uSunView.value.set(aim.x, aim.y, aim.z, 1);
+    col.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(sun.intensity * THREE.MathUtils.smoothstep(air.sunDir.value.y, 0.0, 0.12));
   }
-  const uDusk = { value: 0.0 };
-  const uMoodTint = { value: new THREE.Vector3(1.016, 1.0, 0.976) };
-  const uAirLift = { value: new THREE.Vector3(0.018, 0.026, 0.056) };
-  const uBloomStrength = { value: 0.165 };
-  const uVignette = { value: 0.34 };
+  const walkers = { walk: { value: null }, walkM: { value: new THREE.Matrix4() }, uWalk: { value: 0 } };
+  const uDusk = { value: 0.0 }, uExposure = { value: 1 }, uShaft = { value: 0.05 }, uBounce = { value: 0.85 }, uSunView = { value: new THREE.Vector4() };
+  const uMoodTint = { value: new THREE.Vector3(1.0, 1.0, 1.0) };
+  const uAirLift = { value: new THREE.Vector3(0.004, 0.007, 0.014) };
+  const uBloomStrength = { value: 0.30 };
+  const uVignette = { value: 0.26 };
   const uDangerPulse = { value: 0.0 };
 
   const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -97,61 +106,145 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
     return { passScene, mat };
   }
 
-  // Pass 2: 1/4-res highlight extractor (catches HDR lantern/resonance glows + sunlit rims)
+  // Pass 2: highlights for the bloom, and the light the sun leaves in the air between the eye and the wall
   const bloomPassObj = makePass(
     /* glsl */ `
+      #include <packing>
       varying vec2 coord;
-      uniform sampler2D picture, depth;
-      uniform vec3 sunScreen;
-      uniform vec2 texel, frustum;
-      float skyLight() {
-        if (sunScreen.z<=0.) return 0.;
-        vec2 ray=sunScreen.xy-coord;
-        float reach=1.-smoothstep(.1,.82,length(ray));
-        if (reach<=0.) return 0.;
-        // March toward distant openings. Depth stops a near wall, sail or
-        // canopy from becoming a source of light. Fade at the viewport edge.
-        float openSky=0.;
-        for (int i=0;i<14;i++) {
-          float t=(float(i)+.5)/14.;
-          vec2 uv=coord+ray*t*.58;
-          vec2 edge=min(uv,1.-uv);
-          if (min(edge.x,edge.y)<=0.) break;
-          float d=texture2D(depth,uv).r;
-          float z=frustum.x*frustum.y/(frustum.y+d*(frustum.x-frustum.y));
-          openSky+=smoothstep(.0,.055,min(edge.x,edge.y))*smoothstep(80.,245.,z)*(1.-t*.6);
+      uniform sampler2D picture, depth, near, far;
+      uniform mat4 nearM, farM, toWorld;
+      uniform vec3 sunDir, sunCol;
+      uniform vec2 texel, frustum, stretch;
+      float lit(vec3 p) {
+        vec3 q = (nearM * vec4(p, 1.0)).xyz;
+        vec2 e = abs(q.xy - 0.5);
+        if (max(e.x, e.y) < 0.49) return step(q.z - 0.0008, unpackRGBAToDepth(texture2D(near, q.xy)));
+        q = (farM * vec4(p, 1.0)).xyz; e = abs(q.xy - 0.5);
+        if (max(e.x, e.y) < 0.49) return step(q.z - 0.0012, unpackRGBAToDepth(texture2D(far, q.xy)));
+        return 1.0;
+      }
+      float sunlitAir() {
+        if (sunCol.r + sunCol.g <= 0.0) return 0.0;
+        float d = texture2D(depth, coord).r;
+        float z = frustum.x * frustum.y / (frustum.y + d * (frustum.x - frustum.y));
+        vec3 eye = toWorld[3].xyz, ray = mat3(toWorld) * vec3((coord - 0.5) * stretch, -1.0);
+        float unit = length(ray), reach = min(z * unit, 190.0); ray /= unit;
+        float c = dot(ray, sunDir);
+        // Forward scattering: a wide haze plus a tight glow around the sun.
+        float phase = 0.05 + 0.30 * pow(max(0.0, 0.5 + 0.5 * c), 4.0) + 1.5 * pow(max(0.0, c), 24.0);
+        float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        float sum = 0.0, before = 0.0;
+        for (int i = 0; i < 20; i++) {
+          float k = (float(i) + jitter) / 20.0, t = reach * k * k * 0.75 + reach * k * 0.25;
+          sum += lit(eye + ray * t) * (t - before) * exp(-t * 0.0065);
+          before = t;
         }
-        return sunScreen.z*reach*openSky/9.8;
+        return sum * phase;
       }
       void main() {
         vec3 acc = vec3(0.0);
         for (int i = 0; i < 4; i++) {
           vec2 p = vec2(float(i - (i / 2) * 2), float(i / 2)) * 2.0 - 1.0;
-          vec3 c = max(texture2D(picture, coord + texel * p).rgb, vec3(0.0));
-          float lum = dot(c, vec3(0.32, 0.52, 0.16));
-          float w = smoothstep(0.56, 0.96, lum);
-          // Cap extreme HDR emissives so bloom stays velvety rather than harsh
-          vec3 softC = c / (1.0 + c * 0.28);
-          acc += softC * w;
+          vec3 c = min(max(texture2D(picture, coord + texel * p).rgb, vec3(0.0)), vec3(12.0));
+          float lum = max(max(c.r, c.g), c.b);
+          acc += c / (1.0 + c * 0.16) * smoothstep(0.62, 1.7, lum);
         }
-        gl_FragColor = vec4(acc * 0.25, skyLight());
+        gl_FragColor = vec4(acc * 0.25, min(sunlitAir() * 0.01, 4.0));
       }
     `,
-    { picture: { value: surface.texture }, depth: {value:surface.depthTexture}, sunScreen, texel, frustum }
+    { picture: { value: surface.texture }, depth: { value: surface.depthTexture }, texel, frustum, stretch, ...air }
   );
 
-  // Pass 3: Depth-reconstructed 14-tap Contact AO + 10-tap golden-angle soft Bloom + film color curve
+  const VIEW = /* glsl */ `
+      varying vec2 coord;
+      uniform vec2 texel, halfTexel, stretch, frustum;
+      uniform sampler2D depth;
+      // A half-size pixel looks at the corner between four full-size ones. Rounding used to pick the upper row on one line and
+      // the lower on the next, which drew faint straight lines across flat ground: always take the same one, at its own centre.
+      vec2 centre(vec2 uv) { return (floor(uv / texel + 0.25) + 0.5) * texel; }
+      float zAt(vec2 uv) { uv = centre(uv); return frustum.x * frustum.y / (frustum.y + texture2D(depth, uv).r * (frustum.x - frustum.y)); }
+      vec3 eye(vec2 uv) { uv = centre(uv); return vec3((uv - 0.5) * stretch, -1.0) * zAt(uv); }
+  `;
+  const bouncePassObj = makePass(
+    /* glsl */ `
+      ${VIEW}
+      uniform sampler2D picture;
+      vec3 slope(vec3 p, vec2 delta) {
+        vec3 a = eye(coord + delta) - p, b = p - eye(coord - delta);
+        return abs(a.z) < abs(b.z) ? a : b;
+      }
+      float count(uint v) { v = v - ((v >> 1u) & 0x55555555u); v = (v & 0x33333333u) + ((v >> 2u) & 0x33333333u); return float((((v + (v >> 4u)) & 0x0F0F0F0Fu) * 0x01010101u) >> 24u); }
+      void main() {
+        float z = zAt(coord);
+        if (z > 420.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+        vec3 p = eye(coord), n = normalize(cross(slope(p, vec2(texel.x, 0.0)), slope(p, vec2(0.0, texel.y)))), v = normalize(-p);
+        p += n * z * 0.0012;
+        ivec2 cell = ivec2(gl_FragCoord.xy) & 3; int id = cell.x + cell.y * 4;
+        // 16 directions and 16 step offsets in a 4x4 tile: the clean-up pass averages exactly one tile.
+        float order = float((id * 7 + cell.y * 3) & 15), shift = (float((id * 11 + 5) & 15) + 0.5) / 16.0;
+        float reach = clamp(z * 0.22, 1.0, 16.0), thick = 0.22 + reach * 0.10; vec3 light = vec3(0.0); float open = 0.0;
+        for (int s = 0; s < 2; s++) {
+          float turn = (order / 16.0 + float(s) * 0.5) * 3.14159265; vec2 dir = vec2(cos(turn), sin(turn));
+          vec3 plane = normalize(cross(vec3(dir, 0.0), v)), flatN = n - plane * dot(n, plane); float len = length(flatN);
+          float tilt = -sign(dot(flatN, cross(v, plane))) * acos(clamp(dot(flatN / max(len, 1e-4), v), -1.0, 1.0));
+          uint hidden = 0u;
+          for (int side = 0; side < 2; side++) {
+            float sgn = side == 0 ? 1.0 : -1.0;
+            for (int i = 0; i < 7; i++) {
+              float k = (float(i) + shift) / 7.0; k = k * k + 0.012;
+              vec2 uv = coord + dir * sgn * max(k * reach / z / stretch, texel * (1.5 + float(i)));
+              if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
+              vec3 d = eye(uv) - p; float dist = length(d); vec3 l = d / max(dist, 1e-4);
+              if (dist > reach * 2.0) continue;
+              vec2 h = acos(clamp(vec2(dot(l, v), dot(normalize(d - v * thick), v)), -1.0, 1.0));
+              h = clamp((-sgn * h - tilt + 1.5707963) / 3.14159265, 0.0, 1.0); if (sgn > 0.0) h = h.yx;
+              uint a = uint(h.x * 32.0), w = uint(ceil((h.y - h.x) * 32.0)); if (w == 0u || a > 31u) continue;
+              uint bits = (w > 31u ? 0xFFFFFFFFu : ((1u << w) - 1u)) << a, fresh = bits & ~hidden; hidden |= bits;
+              float facing = dot(n, l);
+              if (fresh != 0u && facing > 0.0) light += min(max(texture2D(picture, uv).rgb, vec3(0.0)), vec3(2.5)) * facing * count(fresh) / 32.0;
+            }
+          }
+          open += 1.0 - count(hidden) / 32.0;
+        }
+        float fade = smoothstep(420.0, 240.0, z);
+        gl_FragColor = vec4(light * 0.5 * fade, mix(1.0, pow(clamp(open * 0.5 * 1.12, 0.0, 1.0), 1.35), fade));
+      }
+    `,
+    { picture: { value: surface.texture }, depth: { value: surface.depthTexture }, texel, halfTexel, frustum, stretch }
+  );
+  const cleanPassObj = makePass(
+    /* glsl */ `
+      ${VIEW}
+      uniform sampler2D raw;
+      void main() {
+        float z = zAt(coord); vec4 sum = texture2D(raw, coord) * 0.05; float w = 0.05;
+        for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+          vec2 uv = coord + (vec2(float(x), float(y)) - 1.5 + 0.001) * halfTexel;
+          float g = exp(-abs(zAt(uv) - z) / (0.012 * z + 0.03)); sum += texture2D(raw, uv) * g; w += g;
+        }
+        gl_FragColor = sum / w;
+      }
+    `,
+    { raw: { value: rawBounce.texture }, depth: { value: surface.depthTexture }, texel, halfTexel, frustum, stretch }
+  );
+
+  // Pass 4: light around each point, shafts, bloom and the film curve
   const compositePassObj = makePass(
     /* glsl */ `
       varying vec2 coord;
-      uniform sampler2D picture, depth, light;
-      uniform vec2 texel, stretch, frustum;
+      uniform sampler2D picture, depth, light, bounce;
+      uniform vec2 texel, halfTexel, stretch, frustum;
+      uniform float uBounce; uniform vec4 uSunView; uniform sampler2D near, walk; uniform mat4 nearM, toWorld, walkM; uniform float uWalk;
+      #include <packing>
       uniform float dusk;
       uniform vec3 uMoodTint, uAirLift;
-      uniform float uBloomStrength, uVignette, uDangerPulse;
+      uniform float uBloomStrength, uVignette, uDangerPulse, uExposure, uShaft;
+      uniform vec3 sunCol;
+      ${FILM}
 
+      vec2 centre(vec2 uv) { return (floor(uv / texel + 0.25) + 0.5) * texel; }
       float zAt(vec2 uv) {
-        float d = texture2D(depth, uv).r;
+        float d = texture2D(depth, centre(uv)).r;
         return frustum.x * frustum.y / (frustum.y + d * (frustum.x - frustum.y));
       }
 
@@ -159,72 +252,84 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         return vec3((uv - 0.5) * stretch, -1.0) * zAt(uv);
       }
 
-      vec3 slope(vec3 p, vec2 delta) {
-        vec3 a = eye(coord + delta) - p;
-        vec3 b = p - eye(coord - delta);
-        return abs(a.z) < abs(b.z) ? a : b;
+      // The half-size light is spread over the full picture, but never across an edge in depth.
+      vec4 around(float z) {
+        vec2 q = coord / halfTexel - 0.5, i = floor(q), f = q - i; vec4 sum = vec4(0.0), best = vec4(0.0, 0.0, 0.0, 1.0); float w = 0.0, nearest = 1e9;
+        for (int k = 0; k < 4; k++) {
+          vec2 o = vec2(float(k - (k / 2) * 2), float(k / 2)), uv = (i + o + 0.5) * halfTexel, b = mix(1.0 - f, f, o);
+          float far = abs(zAt(uv) - z), g = (b.x * b.y + 0.02) * exp(-far / (0.02 * z + 0.02)); vec4 v = texture2D(bounce, uv);
+          sum += v * g; w += g; if (far < nearest) { nearest = far; best = v; }
+        }
+        // Thin things may have no half-size sample of their own: take the one closest in depth, never an invented value.
+        return (sum + best * 0.02) / (w + 0.02);
       }
 
-      float contact(vec3 p) {
-        if (-p.z > 108.0) return 1.0;
-        vec3 n = normalize(cross(slope(p, vec2(texel.x, 0.0)), slope(p, vec2(0.0, texel.y))));
-        float r = clamp(-p.z * 0.076, 0.24, 2.15);
-        float occlusion = 0.0;
-        float initial = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00583)))) * 3.0;
-        vec2 dir = vec2(cos(initial), sin(initial));
-        for (int i = 0; i < 14; i++) {
-          float s = (float(i) + 1.0) / 14.0;
-          vec2 xy = coord + dir * (0.057 + s * s * 0.943) * r / (-p.z * stretch);
-          vec3 d = eye(xy) - p;
-          float dist = max(0.00001, length(d));
-          occlusion += max(0.0, dot(n, d) / dist - 0.108) * (1.0 - smoothstep(0.0, r, dist));
-          dir = mat2(-0.73739, 0.67549, -0.67549, -0.73739) * dir;
+      // Contact shadow: a short walk through the depth picture towards the sun closes the gap that the shadow map's bias
+      // leaves under feet, benches, sills and doors. Only where the map says the sun arrives.
+      float touching(vec3 p, float facing) {
+        float z = -p.z; if (uSunView.w <= 0.0 || z > 60.0 || facing <= 0.0) return 1.0;
+        vec3 q = (nearM * toWorld * vec4(p, 1.0)).xyz;
+        float lit = 1.0; // the map's own shade already took the sun away here
+        if (max(abs(q.x - 0.5), abs(q.y - 0.5)) < 0.49) {
+          lit = 0.0; vec2 cell = 1.0 / vec2(textureSize(near, 0));
+          for (int i = 0; i < 4; i++) lit += 0.25 * (1.0 - smoothstep(0.0003, 0.0009, q.z - unpackRGBAToDepth(texture2D(near, q.xy + (vec2(float(i / 2), float(i - i / 2 * 2)) * 2.0 - 1.0) * cell))));
         }
-        return 1.0 - min(0.62, occlusion * 0.148) * (1.0 - smoothstep(52.0, 108.0, -p.z));
+        if (lit <= 0.0) return 1.0;
+        float len = 0.28 + z * 0.018, jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), hit = 0.0;
+        for (int i = 0; i < 12; i++) {
+          float k = (float(i) + 0.35 + jitter * 0.65) / 12.0; vec3 s = p + uSunView.xyz * len * k; if (s.z > -0.1) break;
+          vec2 uv = s.xy / (-s.z) / stretch + 0.5; if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
+          float gap = -s.z - zAt(uv), least = 0.012 + z * 0.0035;
+          if (gap > least && gap < 0.10 + len * 0.7) { hit = max(hit, (1.0 - k * 0.55) * smoothstep(least, least * 2.2, gap)); if (hit > 0.5) break; }
+        }
+        // People and beasts: their own small map, nine soft taps.
+        float body = 0.0;
+        if (uWalk > 0.0) {
+          q = (walkM * toWorld * vec4(p, 1.0)).xyz;
+          if (max(abs(q.x - 0.5), abs(q.y - 0.5)) < 0.49) for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) {
+            vec2 t = q.xy * 1024.0 - 0.5 + vec2(float(x), float(y)) * 0.9, f = fract(t), u = (floor(t) + 0.5) / 1024.0; float b = q.z - 0.0006;
+            body += mix(mix(step(unpackRGBAToDepth(texture2D(walk, u)), b), step(unpackRGBAToDepth(texture2D(walk, u + vec2(1.0 / 1024.0, 0.0))), b), f.x),
+              mix(step(unpackRGBAToDepth(texture2D(walk, u + vec2(0.0, 1.0 / 1024.0))), b), step(unpackRGBAToDepth(texture2D(walk, u + 1.0 / 1024.0)), b), f.x), f.y) / 9.0;
+          }
+        }
+        return 1.0 - max(hit * smoothstep(60.0, 40.0, z), body * uWalk) * lit * 0.66 * facing;
       }
 
       void main() {
         vec3 c = max(texture2D(picture, coord).rgb, vec3(0.0));
 
-        // 10-tap golden-angle (2.39996 rad) spiral soft bloom
-        vec4 halo = texture2D(light, coord)*2.;
+        // Tight glow around the light, then a wide one from the mipmaps that fills the lens.
+        vec4 halo = texture2D(light, coord) * 2.0;
+        vec3 wide = vec3(0.0);
         for (int j = 0; j < 10; j++) {
           float a = float(j) * 2.39996;
-          halo += texture2D(light, coord + vec2(cos(a), sin(a)) * texel * (4.0 + float(j) * 1.55));
+          vec2 dir = vec2(cos(a), sin(a)) * texel;
+          halo += texture2D(light, coord + dir * (3.0 + float(j) * 1.3));
+          wide += textureLod(light, coord + dir * (14.0 + float(j) * 11.0), 3.2).rgb;
         }
-        halo /= 12.;
-        vec3 glow=halo.rgb;
+        halo /= 12.0;
 
-        // 14-tap depth-reconstructed cool crevice Contact AO
-        vec3 pos=eye(coord);
-        float ao = contact(pos);
-        c *= mix(vec3(0.93, 0.96, 1.0), vec3(1.0), ao) * ao;
+        // Corners of a surface that turns its edge to the camera are left out: one depth sample cannot tell its two sides apart.
+        vec3 here = eye(coord), rx = eye(coord + vec2(texel.x, 0.0)) - here, lx = here - eye(coord - vec2(texel.x, 0.0)), uy = eye(coord + vec2(0.0, texel.y)) - here, dy = here - eye(coord - vec2(0.0, texel.y));
+        float crease = max(abs(rx.z - lx.z), abs(uy.z - dy.z)) / (0.004 * -here.z + 0.004);
+        vec3 face = normalize(cross(abs(rx.z) < abs(lx.z) ? rx : lx, abs(uy.z) < abs(dy.z) ? uy : dy));
+        float touch = mix(touching(here, smoothstep(0.02, 0.22, dot(face, uSunView.xyz))), 1.0, smoothstep(1.0, 3.0, crease)); c *= mix(vec3(1.0), mix(vec3(0.80, 0.95, 1.18), vec3(1.0), 0.3) * touch, smoothstep(1.0, 0.6, touch) * 0.999 + 0.001 * step(touch, 0.999));
+        vec4 near_ = around(zAt(coord));
+        // Occlusion belongs to the sky's light: sunlit surfaces keep most of their brightness.
+        float peak = max(c.r, max(c.g, c.b)), ao = mix(pow(near_.a, 2.9), 1.0, 0.40 * smoothstep(0.14, 0.60, peak));
+        c = c * ao + near_.rgb * c / (peak + 0.10) * uBounce;
 
-        // Keep nearby faces clear and let warm light veil distant stone.
-        float scatter = halo.a*smoothstep(3.,32.,-pos.z)*(1.-.72*smoothstep(85.,300.,-pos.z));
-        c += vec3(.126,.094,.054)*scatter;
+        // The sky around the sun keeps its drawing: its brightest part is folded back before the film curve.
+        if (texture2D(depth, coord).r > 0.99999) { float over = max(0.0, max(c.r, max(c.g, c.b)) - 0.55); c /= 1.0 + 0.62 * over; vec3 v = normalize(eye(coord)); float s = max(dot(v, uSunView.xyz), 0.0); c = c * (1.0 - 0.52 * smoothstep(0.86, 0.985, s)) + vec3(1.0, 0.86, 0.62) * (smoothstep(0.99965, 0.99988, s) * 5.0 + 0.9 * exp(-(1.0 - s) * 900.0)) * step(0.05, uSunView.w); }
+        c += sunCol * vec3(1.0, 0.90, 0.74) * halo.a * uShaft;
+        c += (halo.rgb * 0.42 + wide * 0.036) * (uBloomStrength + 0.16 * dusk);
 
-        // Soft highlight-protected additive glow (keeps salt flats & sunlit clouds crisp)
-        vec3 cBounded = c / (1.0 + c * 0.34);
-        c += glow * (uBloomStrength + 0.22 * dusk) * (1.0 - clamp(cBounded, 0.0, 1.0) * 0.78);
-
-        // Roll off by the brightest channel, preserving the hue of a lantern
-        // or a sunlit salt face. The old per-channel curve exceeded 1.0.
-        float peak = max(max(c.r,c.g),c.b);
-        float over = max(0.,peak-.54);
-        float shoulder = .54 + over/(1.+over/.46);
-        c *= min(1.,shoulder/max(peak,.0001));
-        c = mix(c,vec3(shoulder),.33*smoothstep(1.25,5.,peak));
-
-        // Linear -> sRGB gamma + anime-film Hermite S-curve contrast
-        c = pow(max(vec3(0.0), c), vec3(0.45455));
-        // Preserve the hue of shaded wood and skin through contact AO and the film curve.
-        float mid = smoothstep(0.055, 0.38, dot(c, vec3(0.2126, 0.7152, 0.0722)));
-        c = mix(c, c * c * (3.0 - 2.0 * c), mix(0.04, 0.31, mid));
+        c = pow(f015Film(c * uExposure), vec3(0.45455));
 
         // Cool air-blue shadow lift + mood white-balance + subtle optical lens vignette
         c += uAirLift * (1.0 - c) * (1.0 - 0.52 * dusk);
         c *= uMoodTint;
+        c = mix(c, c * c * (3.0 - 2.0 * c), 0.24);
         vec2 r = coord - 0.5;
         float r2 = dot(r, r);
         c *= (1.0 + uVignette * 0.095) - uVignette * r2;
@@ -242,6 +347,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       picture: { value: surface.texture },
       depth: { value: surface.depthTexture },
       light: { value: light.texture },
+      bounce: { value: bounce.texture }, halfTexel, uBounce, uSunView, near: air.near, nearM: air.nearM, toWorld: air.toWorld, ...walkers,
       frustum,
       dusk: uDusk,
       texel,
@@ -250,7 +356,10 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       uAirLift,
       uBloomStrength,
       uVignette,
-      uDangerPulse
+      uDangerPulse,
+      uExposure,
+      uShaft,
+      sunCol: air.sunCol
     }
   );
 
@@ -263,6 +372,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
     if (surface.width !== w || surface.height !== h) {
       surface.setSize(w, h);
       light.setSize(Math.max(2, Math.ceil(w / 4)), Math.max(2, Math.ceil(h / 4)));
+      const hw = Math.max(2, Math.ceil(w / 2)), hh = Math.max(2, Math.ceil(h / 2)); rawBounce.setSize(hw, hh); bounce.setSize(hw, hh); halfTexel.value.set(1 / hw, 1 / hh);
       texel.value.set(1 / w, 1 / h);
       needsFboCheck = true;
     }
@@ -274,7 +384,14 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
 
   return {
     uDusk,
+    uShaft,
+    uBloomStrength,
+    uBounce,
     uDangerPulse,
+    /** Edge smoothing of the first pass. Drivers that refused it at the start stay without. */
+    setSamples(n) {
+      if (surface.samples && surface.samples !== n) { surface.samples = n; surface.dispose(); }
+    },
     setDangerPulse(v = 0) {
       uDangerPulse.value = Math.max(0, Math.min(1, v));
     },
@@ -282,27 +399,27 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       if (mood === 'dusk') {
         uDusk.value = 1.0;
         uMoodTint.value.set(1.035, 0.985, 0.945);
-        uAirLift.value.set(0.022, 0.016, 0.044);
-        uBloomStrength.value = 0.19;
+        uAirLift.value.set(0.010, 0.007, 0.022);
+        uBloomStrength.value = 0.34;
         uVignette.value = 0.38;
       } else if (mood === 'dawn') {
         uDusk.value = 0.42;
         uMoodTint.value.set(1.028, 0.998, 0.968);
-        uAirLift.value.set(0.024, 0.024, 0.052);
-        uBloomStrength.value = 0.175;
-        uVignette.value = 0.34;
+        uAirLift.value.set(0.010, 0.009, 0.020);
+        uBloomStrength.value = 0.32;
+        uVignette.value = 0.26;
       } else if (mood === 'warning') {
         uDusk.value = 0.72;
         uMoodTint.value.set(1.055, 0.925, 0.915);
         uAirLift.value.set(0.032, 0.010, 0.018);
-        uBloomStrength.value = 0.22;
+        uBloomStrength.value = 0.34;
         uVignette.value = 0.44;
       } else {
         uDusk.value = 0.0;
-        uMoodTint.value.set(1.016, 1.0, 0.976);
-        uAirLift.value.set(0.018, 0.026, 0.056);
-        uBloomStrength.value = 0.155;
-        uVignette.value = 0.34;
+        uMoodTint.value.set(1.0, 1.0, 1.0);
+        uAirLift.value.set(0.004, 0.007, 0.014);
+        uBloomStrength.value = 0.30;
+        uVignette.value = 0.26;
       }
     },
     target: surface, // the scene is drawn here, so its shaders are built against this target
@@ -312,6 +429,8 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
     isBroken() {
       return broken;
     },
+    /** Shadows of everyone who moves (world-walkers.js) */
+    setWalkers(w) { walkers.walk.value = w.map.value; walkers.walkM.value.copy(w.matrix.value); walkers.uWalk.value = w.on.value; },
     render() {
       if (broken) {
         const callsBefore = renderer.info.render.calls;
@@ -340,9 +459,14 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         renderer.render(scene, camera);
         const mainDrawCalls = renderer.info.render.calls - callsBeforeMain;
 
-        projectSun();
+        lightAir();
+        uExposure.value = renderer.toneMappingExposure;
         renderer.setRenderTarget(light);
         renderer.render(bloomPassObj.passScene, orthoCam);
+        renderer.setRenderTarget(rawBounce);
+        renderer.render(bouncePassObj.passScene, orthoCam);
+        renderer.setRenderTarget(bounce);
+        renderer.render(cleanPassObj.passScene, orthoCam);
 
         renderer.setRenderTarget(null);
         renderer.render(compositePassObj.passScene, orthoCam);
@@ -361,9 +485,9 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
     dispose() {
       surface.depthTexture?.dispose();
       surface.dispose();
-      light.dispose();
+      light.dispose(); rawBounce.dispose(); bounce.dispose();
       quad.dispose();
-      bloomPassObj.mat.dispose();
+      bloomPassObj.mat.dispose(); bouncePassObj.mat.dispose(); cleanPassObj.mat.dispose();
       compositePassObj.mat.dispose();
     }
   };

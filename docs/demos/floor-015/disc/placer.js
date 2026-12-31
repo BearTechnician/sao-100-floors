@@ -33,7 +33,7 @@ const autoSolid = (n, lib) => {
 const thin = (e) => (e.length === 5 ? { k: 'cyl', c: [e[0], e[1]], r: e[2], y: [e[3], e[4]] } : { k: 'seg', a: [e[0], e[1]], b: [e[2], e[3]], t: e[4], y: [e[5], e[6]] });
 export class DiscPlacer {
   /** thin：零件庫用的材質，細物件會讓出視線。會挖洞的材質讓顯示卡少做遮擋剔除，所以主場景的建築與會動的物件用一般的 material。 */
-  constructor({ data, models, kitU, material, thin = material, breakables = null }) { this.breakables = breakables; this.fixtures = new Fixtures(kitU); this.thin = thin; this.data = data; this.models = models; this.kitU = kitU; this.material = material; this.group = new THREE.Group(); this.group.name = 'disc-placed'; this.group.add(this.fixtures.group); this.batches = []; this.lights = []; this.npcs = []; this.boats = []; this.spots = []; this.scenes = {}; this._sceneJsonCache = Object.create(null); this.mats = { pool: createPoolMaterial(kitU), clear: createPoolMaterial(kitU, { salt: 0 }), fall: createFallMaterial(kitU) }; }
+  constructor({ data, models, kitU, material, thin = material, breakables = null, onCrowns = null }) { this.onCrowns = onCrowns; this.breakables = breakables; this.fixtures = new Fixtures(kitU); this.thin = thin; this.data = data; this.models = models; this.kitU = kitU; this.material = material; this.group = new THREE.Group(); this.group.name = 'disc-placed'; this.group.add(this.fixtures.group); this.batches = []; this.lights = []; this.npcs = []; this.boats = []; this.spots = []; this.scenes = {}; this._sceneJsonCache = Object.create(null); this.mats = { pool: createPoolMaterial(kitU), clear: createPoolMaterial(kitU, { salt: 0 }), fall: createFallMaterial(kitU) }; }
   async _sceneJson(key) {
     if (this._sceneJsonCache[key]) return this._sceneJsonCache[key];
     const d = await json(new URL('scene_' + key + '.json', this.data));
@@ -107,7 +107,7 @@ export class DiscPlacer {
   }
   _batch(lib, items, prop, name, opt = {}) {
     const by = { kit: [], pool: [], clear: [], fall: [] }; for (const i of items) by[this._fluid(i.cls, prop)].push(i); const made = [];
-    for (const k in by) if (by[k].length) { const b = new KitBatch(lib, k === 'kit' ? (prop ? this.thin : this.material) : this.mats[k], by[k], { cast: k === 'kit', name: `${name}-${k}`, ...opt }); if (k !== 'kit') b.renderOrder = 3; this.batches.push(b); this.group.add(b); made.push(b); if (prop) { this.breakables?.collect(by[k], b); this.fixtures?.collect(by[k]); } } return made;
+    for (const k in by) if (by[k].length) { const crowns = k === 'kit' && lib.crowns.size ? this.onCrowns?.(lib.crowns, by[k]) : null; const b = new KitBatch(lib, k === 'kit' ? (prop ? this.thin : this.material) : this.mats[k], by[k], { cast: k === 'kit', name: `${name}-${k}`, ...opt }); if (crowns) b.addEventListener('dispose', crowns); if (k !== 'kit') b.renderOrder = 3; this.batches.push(b); this.group.add(b); made.push(b); if (prop) { this.breakables?.collect(by[k], b); this.fixtures?.collect(by[k]); } } return made;
   }
   async loadScene(key) {
     if (this.scenes[key]) return this.scenes[key].ready; const S = this.scenes[key] = { key }; S.ready = (async () => {

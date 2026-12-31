@@ -1741,7 +1741,7 @@ export function buildFloor15Terrain(mats) {
   });
 
   mat.userData.terrainUniforms = terrainUniforms;
-  mat.customProgramCacheKey = () => 'floor015-terrain-pbr-wetness-v6';
+  mat.customProgramCacheKey = () => 'floor015-terrain-pbr-wetness-v7';
 
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, terrainUniforms);
@@ -2019,6 +2019,16 @@ export function buildFloor15Terrain(mats) {
 
         f15Albedo = mix( f15Albedo, f15Causeway, f15CausewayMask );
         f15Rough = mix( f15Rough, 0.54, f15CausewayMask );
+
+        // Low banks on the grassy tops: earth with roots and half-buried stones, grass hanging over the lip.
+        float f15Bank = smoothstep( 0.10, 0.30, f15Slope ) * ( 1.0 - smoothstep( 0.62, 0.86, f15Slope ) ) * smoothstep( 21.0, 25.0, f15Y ) * ( 1.0 - f15TownMask );
+        if ( f15Bank > 0.01 ) {
+          float across = f15Wp.x - f15Wp.z, cob = f15Noise( vec2( across * 1.9, f15Y * 3.1 ) ), grit = f15Noise( vec2( across * 9.0, f15Y * 11.0 ) ), root = f15Noise( vec2( across * 5.0, f15Y * 0.9 ) );
+          vec3 soil = vec3( 0.108, 0.078, 0.050 ) * ( 0.55 + 0.75 * grit ) * ( 0.75 + 0.5 * root );
+          soil = mix( soil, vec3( 0.200, 0.180, 0.150 ) * ( 0.65 + 0.6 * grit ), smoothstep( 0.62, 0.70, cob ) );
+          soil = mix( soil, uGrassCol * 0.55, smoothstep( 0.50, 0.75, f15Noise( vec2( across * 3.3, f15Y * 1.3 + 7.0 ) ) ) * 0.7 );
+          f15Albedo = mix( f15Albedo, soil, f15Bank * 0.94 ); f15Rough = mix( f15Rough, 0.97, f15Bank );
+        }
 
         // 5. Dynamic Tide Waterline & 0.8m Capillary Wetness Band (wetness_roughness_multiplier = 0.42)
         float f15WaveLap = sin( f15Wp.x * 0.24 + f15Wp.z * 0.19 + uTime * 1.7 ) * 0.05;

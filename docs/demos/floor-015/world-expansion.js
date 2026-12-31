@@ -499,7 +499,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
     deferredRemaining++;
   };
   const hareSpots = [
-    { name: 'f15_bud_hares_nw', x: -154.9, z: -116, yaw: 0.6, herd: null },
+    { name: 'f15_bud_hares_headland', x: -57.7, z: 36.3, yaw: 0, herd: null },
     { name: 'f15_bud_hares_se', x: 142, z: 118, yaw: 2.24, herd: null }
   ];
 

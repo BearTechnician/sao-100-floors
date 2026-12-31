@@ -644,103 +644,148 @@
       "note": "可操控女劍士夜凜的長劍。以 Claude Code 協助製作"
     },
     "models/disc/town_0.glb": {
-      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
-      "bytes": 1963904,
-      "sha256": "908a27a95ce5aa1d976938d52d8460e3d61d788c2d6fa450d59b79ada2ba3b98",
-      "blob": "6985e07b1c17902bb7f8086a88084153ae7e0d4c",
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 2852588,
+      "sha256": "7ffa5e91ee01e6751ee126f0f30ea79d0bd05a3504af58ff2f457c65619985c8",
+      "blob": "4acc5357651942e25472377f15d1ce2fbef4cb7c",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
     },
     "models/disc/town_1.glb": {
-      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
-      "bytes": 2736428,
-      "sha256": "1d4a25af56fb12441896d9724e63226700336262021d55842f049adbb26c96c6",
-      "blob": "fcd85f54ee3db1578f89782b6f5bd87a926f5672",
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 2625536,
+      "sha256": "268d428fae5fe285191a13288830392baccbcbebb27bd41e0892d29676858916",
+      "blob": "a0249ef8c52a68b248d368048e3d8e1415e17365",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
     },
     "models/disc/town_10.glb": {
-      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
-      "bytes": 1018032,
-      "sha256": "c821e68948a4856d16c91c0f04c9c757db233439c9d1d33b571155dbe95d312d",
-      "blob": "a5909049dfcb3eee5cad2fe71943f4be98f670a5",
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 2570000,
+      "sha256": "37e6804579b610927b552c63642051ad3e1f6abe70b0cc19cc671377daef693a",
+      "blob": "6e7719f7c5591f91ebbe40d70952166ab1014bfd",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_11.glb": {
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 2280772,
+      "sha256": "a359a6ee4b2ae9820c9f377aae314d12332c1b4b78a4ba0a5c1c9d23c98fbbf8",
+      "blob": "ecce74326f2aa8c490802cc80f090117c681ec15",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_12.glb": {
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 2489716,
+      "sha256": "8c96437ea6d11032b5a4296b4b0f605aab3c8cc6d3309b3878e179fb3b0ca4cd",
+      "blob": "dcc2df96ad82f869dc417551b3a6510a1ab9118b",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_13.glb": {
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 2353860,
+      "sha256": "d669ae735e90262378fb4ec7ee15c5cfa012bfd28ba4fa277ee28b24d018496f",
+      "blob": "cd84791d6fda74194f7fe7c2ca4d88c956c5a0ed",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_14.glb": {
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 2530744,
+      "sha256": "311878bc4b060951c056373623664ddf4aa331f1359bfc418e5874727a4aa1be",
+      "blob": "8382b451b24e6858371fc3bd3656e0c5ef161d34",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+    },
+    "models/disc/town_15.glb": {
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 1399744,
+      "sha256": "15d1905eb8de32dc42698da938e51811ad82b3e9afafa13389523abcd860d293",
+      "blob": "73b583866e87c57783df9d2cbf256af202365089",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
     },
     "models/disc/town_2.glb": {
-      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
-      "bytes": 1951020,
-      "sha256": "5be8d8f108d0fa158bdd478d734fdff1535183cb78563683c7ca804c7bcc459a",
-      "blob": "5f99f88498f7bdec0b0471b96cf5f243e7be7fb7",
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 2706272,
+      "sha256": "d52522e100fdb32de1e437c74cc4854b14025efea3284c5b49972fff62bf66fe",
+      "blob": "6fce1181020d25b62f3ec21b19b9e67e652b2e07",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
     },
     "models/disc/town_3.glb": {
-      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
-      "bytes": 2610584,
-      "sha256": "f47d8c4aad7c9395b1ed6e500a8eae2f56fa54cf18283a44fcbb9e265d4fb25f",
-      "blob": "9ef132dcee6761a5dd0f31714e700e548bc7eec8",
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 600084,
+      "sha256": "10b023aa739ac48e76658c065067738904f39788de1af3d72fc41a52199d7b4b",
+      "blob": "040605f1c140df34d973af552e9c56811e8b7980",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
     },
     "models/disc/town_4.glb": {
-      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
-      "bytes": 2793288,
-      "sha256": "9db7a141f45815c0257f62d10d21c4e3bb828e7767ba554dfdfe3a3a6da00b2d",
-      "blob": "c05c871d58f278ff2609d8ed27f7492c2d14801f",
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 2952608,
+      "sha256": "7464cf64c6a4a3a0a483a4f3963a8c0ac4ba88237d7c0a4ad1bc16bd028bd015",
+      "blob": "3ab907422530b80edddc67ea1ef2b1b07123fb9f",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
     },
     "models/disc/town_5.glb": {
-      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
-      "bytes": 2498388,
-      "sha256": "a0b4225872672579a60952fb9ff64a46763f54c16938c28cbb9ba60bdaaa9240",
-      "blob": "c09c26a2ec147367dc1ac8c1cf0294cdea2ad1bd",
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 1265512,
+      "sha256": "a075f72dda553615fc24c42cffe0f404b1f53ab7596243ee256bc6ca61265d6d",
+      "blob": "d21f32b2a2f3490d94e416d957031830dc4cb185",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
     },
     "models/disc/town_6.glb": {
-      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
-      "bytes": 2852940,
-      "sha256": "dadab6f295db787191ac1900ad45c37cb7e002d97777f9e6670230c98fd28f9a",
-      "blob": "a66279aa038a73d0b70c3c2f1989dffe47f3d3ee",
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 2541072,
+      "sha256": "31f460e9c7487ba71c0b2310560db2881b0a674daf0f9e6d80e37fd6534cdb14",
+      "blob": "2d68738be715444bf9d3c18faf41bf463b8c4bc1",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
     },
     "models/disc/town_7.glb": {
-      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
-      "bytes": 2721096,
-      "sha256": "1e4f41123c09f0a7b07351a6a80a641004ea7a58054b279bfd256568211d2c4c",
-      "blob": "ff426c1b02b975edda24f0bf6ada79cae2fd789e",
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 1735460,
+      "sha256": "c603c4ca129becc1c2b631c4cb5f0529065ff8f82adcfb4a1c7d65c0a0da8157",
+      "blob": "3f460c320a4c88b27794b7199a26324cbf14818e",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
     },
     "models/disc/town_8.glb": {
-      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
-      "bytes": 2765024,
-      "sha256": "65dc5befedcae20f4ccc7fe5c428dad3b5ebbcb719065b196cc04c992a01fd80",
-      "blob": "3bfc2a299b8bd18db7e5fda41bbc1df23db2e349",
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 2845788,
+      "sha256": "8b6c45c8a0268e435216d87527673286b1b29f7fda9f909056eb1512dcfb1bd9",
+      "blob": "d7477223f7b81b0990b89a718385b8d45ef96a4e",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
     },
     "models/disc/town_9.glb": {
-      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
-      "bytes": 2709208,
-      "sha256": "3df973445be38a991e29c455bea770f57297ad960b57bb87a774241e2d083735",
-      "blob": "72cb929d206988558e8d77c3729d8e5455de63ce",
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 2718256,
+      "sha256": "668db36aaf6fabb96ad1a996b871849695e1a42e59ecb20915d1067a1c04e121",
+      "blob": "acd7b6d428d706c6b24cfc6daaeb7c7ec01cbbf9",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
     },
     "models/fjord_fishing_boat.glb": {
       "revision": "da09fd4ecde5904e870f5f3b012e253c08cc7366",
@@ -1031,52 +1076,58 @@
       "note": "第 15 層模型與道具，以 Hunyuan3D-2.1 生成並經 Blender 整理"
     },
     "textures/disc/ashlar_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 425198,
-      "sha256": "6c0905b4013d1fbb775f79f42d9065e385b19b6462ff1817b8cde8bd39cf62ce",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "方石牆。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 305584,
+      "sha256": "570d20d2ad788baa0ce1e7df8ddc5076df252384e64306b8fcd3b81320339e97",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 large_sandstone_blocks_01（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "9ca878a5f62fa4338cf12b97993a523e8980cd41"
     },
     "textures/disc/ashlar_dark_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 288746,
-      "sha256": "0698946a69e591fba86e9e0026dc49b693ce8695413594b95079cbb0fa54304a",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "深色方石牆。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 254982,
+      "sha256": "ecc910eda113591bcf327e34fe87bccdf41d604cac0c0df5efd4cec45a510176",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 medieval_blocks_03（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "5986e6d402c9fe3e975017fe340448ae645947a8"
     },
     "textures/disc/ashlar_dark_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 454160,
-      "sha256": "f2e546dbcb499ab8d31ae20275579bc5f051ef89fd43c41cae099151b3c0b809",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "深色方石牆（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 478934,
+      "sha256": "e3a68fe4b30b262ffdcb4dce8951cdf6ed18b3e10ea29bcb81696f531e89547d",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 medieval_blocks_03（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "2a6df1d6f933620da004919691fb5d285c584401"
     },
     "textures/disc/ashlar_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 455778,
-      "sha256": "cf44c5b30383ff7f8ba951bcbc071f989fcec35e348a1f01c1df69612dfd72dd",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "方石牆（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 448670,
+      "sha256": "9d70efc90da62e87ae9696435107616c088b86e20e6532bbb9e230dbcf264296",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 large_sandstone_blocks_01（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "acdc82796cd886ce834364e1dd5c567b6c72d26f"
     },
     "textures/disc/bark_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 263854,
-      "sha256": "14e42a74ce125538745ec4d202d6d9b36fb74d899770403c0607cec2de99ae4b",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "樹皮。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 193978,
+      "sha256": "7f42c766eccc8c5dd5a4d0dbeeda5f6a7111ae499fb300dbd20fb69219d2274c",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 pine_bark（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "fb669d13fe66f0534b659ce102279983b381e36c"
     },
     "textures/disc/bark_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 475528,
-      "sha256": "40492d625878c8bce554911296f9230653ae3e3c2e95389d1b2a42e342394725",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "樹皮（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 405966,
+      "sha256": "09b896b8955d3974a387d664ea5efd040428581d8bc8fdab50f3b7ba804b806d",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 pine_bark（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "e32ab6f0d994dc49ec74a76119d57e4b33d109dc"
     },
     "textures/disc/boat_paint_a.webp": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
@@ -1111,36 +1162,40 @@
       "note": "青銅（法線貼圖）。以 Claude Code 協助製作"
     },
     "textures/disc/burlap_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 453680,
-      "sha256": "b9bde49c00e3ff01a0f15c8b870f8c1148022e6463a97602843d5596bf184606",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "麻布。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 418074,
+      "sha256": "6bd382dc61c6f2e5438365dad87d723514b4d91b0e1ed6b13f95050050185467",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 hessian_230（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "76a0c2263945e88e5686d9c1d49c7352058426b4"
     },
     "textures/disc/burlap_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 468926,
-      "sha256": "838bb45bbf6e045904a1c9f82b4fca5afc0373b9feac094036d32b5b60451b52",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "麻布（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 409390,
+      "sha256": "22e879d0b3d0025f6f597e275c12cea31934bf5e22ef440c662ce78f680030e9",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 hessian_230（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "942b15420ad0707b4b2e616e1c09de5be28f193e"
     },
     "textures/disc/canvas_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 206596,
-      "sha256": "7d5179612aba7aab062d44c359fb97ace5d5a67d9251a410117c1060fee497c7",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "帆布。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 389096,
+      "sha256": "c4d50c9c9320d9dadbdd7a5c1e3379aa9dd067eaa08e2138f085068bcdcd050f",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 rough_linen（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "98e2bf0bdf9f794e1f12590aefb5b97f9d5ec37e"
     },
     "textures/disc/canvas_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 333376,
-      "sha256": "985600e320bff954747849e0aaf1ee49c55b245760cd50809b00dfb6793dd0fa",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "帆布（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 445058,
+      "sha256": "e357e3cb910911d411831adbf954cc1344718fa82f35f1f456a113341b1d01c0",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 rough_linen（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "15d83e491ea9af86d1804638095d3c1b3ff9afbb"
     },
     "textures/disc/carved_frieze_a.webp": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
@@ -1159,52 +1214,58 @@
       "note": "雕花石飾帶（法線貼圖）。以 Claude Code 協助製作"
     },
     "textures/disc/cliff_dark_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 289816,
-      "sha256": "5f1021467c4d0f1948e9d99f15b4667c50ccf4d8fcda6cda58c02fdc6cfd1da9",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "深色崖壁岩石。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 183502,
+      "sha256": "98e2e57c362245bf69eea00766c2cac7144c4a43cb8d7f4e2dda697be9d4b8ff",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 rock_face_03（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "2c2ec410c57a8e213b020ea7a16ff039abda6c4c"
     },
     "textures/disc/cliff_dark_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 462552,
-      "sha256": "3a951b1a2e5bb46cd94f6e290180c1956bc0604123849f5bad04fc68b804de37",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "深色崖壁岩石（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 447326,
+      "sha256": "ad2964a09a625c5c6f4f2f21ff00ffbfec4947b91b86a84687054c5ce0b29597",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 rock_face_03（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "0df7180b57ab24dd35e401d870354fde046fd49b"
     },
     "textures/disc/cliff_pale_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 446976,
-      "sha256": "8bfaec6827e81b325a697a6a5f784a58ffed069c177cb199a9f6566e26466b29",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "淺色崖壁岩石。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 247088,
+      "sha256": "79d93edbee8a2d74be024e2cffd90c330351c45b6539c877e49d792d8ea90ad0",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 marble_cliff_03（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "c57fad86fd11d5a7fe7a236ad604732914f74bc2"
     },
     "textures/disc/cliff_pale_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 453876,
-      "sha256": "d820ad21a142bf73d6e342c24b44de9096b653be2e142c72618ec455c3f5912e",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "淺色崖壁岩石（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 314072,
+      "sha256": "44ae29a73a7d28d5b8abe2325a83afcf91459cbe9a185f569ff7fd30d3c12bfd",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 marble_cliff_03（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "4dc53640a4c75458e8b0be78f3996ca85c364c71"
     },
     "textures/disc/cobble_rough_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 328416,
-      "sha256": "7689c9a9e83e1ac1cbd6ef8772a9890916efb48951e34531e8f3beb67f38c8ea",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "粗鵝卵石。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 248842,
+      "sha256": "a79b0ef16f758334a2e4a21d42263535e84bae66af5ded9010637e8fa75ecda9",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 cobblestone_floor_04（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "29fd6cfddd61e524cdca1a99ab2ff2c5abe8f059"
     },
     "textures/disc/cobble_rough_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 461632,
-      "sha256": "20e0c3843e7cfd3273b3933eed992eed20cb5a67b601184ae5e68c57f0de5628",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "粗鵝卵石（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 342774,
+      "sha256": "931f27795dcb5082c224889e1d7ae5e32928b19e2d1be6840d88c1beb2873205",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 cobblestone_floor_04（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "d19804e53fa93f785f45001fd2eab7de4f9aacad"
     },
     "textures/disc/copper_kettle_a.webp": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
@@ -1255,36 +1316,40 @@
       "note": "鹽晶（法線貼圖）。以 Claude Code 協助製作"
     },
     "textures/disc/dirt_path_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 445020,
-      "sha256": "1434b2d51ccb09f67bce85dd292bec3aad6c47786febf62586be374fb5b0f05f",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "泥土路。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 264564,
+      "sha256": "9935f0327e84473a9f86b50321c98945f8b5da954fe812f6666da6cf0ca74647",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 dirt_floor（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "f9aefb8686ee7a13cf29c2b35b88d4b40264be1f"
     },
     "textures/disc/dirt_path_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 479780,
-      "sha256": "4983b4b2839578e858049cc7c278c89ba7a66409934bc216770b3c163e2fe1c5",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "泥土路（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 485152,
+      "sha256": "121edfda17b3be2868ce585e30cd38cad3608f6a221231a136ed56abcc297b1a",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 dirt_floor（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "46c143840f3a2d6d9797c605452f39d93a02349f"
     },
     "textures/disc/dressed_stone_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 418836,
-      "sha256": "c98e08c87a5e5dea83b6ccac015334be6ed299cc1924dfae611254c79eb8f61b",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "修整石材。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 236662,
+      "sha256": "408fc9191dd9b89d815082a45d4a30f692b8154a7d73e931f68b8dc796ce2612",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 rock_08（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "fd25713a87f87bb98a3cc8bb4f44b092ae87048f"
     },
     "textures/disc/dressed_stone_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 471802,
-      "sha256": "b32f8d7d4268dde8faf8d35da31eab5b9e256b990cebe3405511a3595aef2b7f",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "修整石材（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 369054,
+      "sha256": "92e819c25620a46c0c8f2ddcc1a8d06bf87eadad7d5c2f54f446717a109c3565",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 rock_08（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "324f9eafe4db2b2fca0656fb09c9bc5f545c3178"
     },
     "textures/disc/fallen_plate_a.webp": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
@@ -1319,20 +1384,22 @@
       "note": "田土（法線貼圖）。以 Claude Code 協助製作"
     },
     "textures/disc/flagstone_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 272750,
-      "sha256": "7650085eb47361f9e3cdbf90396ee13c24e62b9d0758216eba2b4bc6ad9ae3fd",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "石板地。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 228942,
+      "sha256": "7d912d7e87e9933ee4ef989ea4df73951cdbb1719a060f329998ab8c71f2506f",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 monastery_stone_floor（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "e5432c718873027ddc327a4889cc88b0b957f051"
     },
     "textures/disc/flagstone_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 479932,
-      "sha256": "a7de5c329239884bf0b322043c8828079c280c158eb560da8ee030f28ad5bba5",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "石板地（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 397402,
+      "sha256": "68f214cb23298b9f0f4a12624c531d32f94eb57dd720ef7729980e8575d23c09",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 monastery_stone_floor（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "0222c55a248044d4e27dd1a38bfece9b8a390923"
     },
     "textures/disc/forest_floor_a.webp": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
@@ -1351,36 +1418,40 @@
       "note": "林地（法線貼圖）。以 Claude Code 協助製作"
     },
     "textures/disc/grass_dry_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 469676,
-      "sha256": "51f167b2ccd19f00d6292f43f949fa5cdf2ab3405eb9cd6aaeafeccfc747f62f",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "枯草地。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 344238,
+      "sha256": "81fdd247e6269cf729e2d7777cab7157afa1c76ce9b3d11ccc0fcbc669d4ecc3",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 grass_ground（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "9dd411669b59c82c9fcf33b551367a0e2aecd043"
     },
     "textures/disc/grass_dry_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 469836,
-      "sha256": "da03c55853638cfd48ae501dbdfed5d08b2869a527b1989124b144c9df651fc2",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "枯草地（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 479708,
+      "sha256": "64f772b0f7afd380514159ce362dd8dd0111096e64522d6b22492b060d262df9",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 grass_ground（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "044993cc6bfb99d062fe684ce24f5b9f3dc359d4"
     },
     "textures/disc/grass_turf_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 472346,
-      "sha256": "a14f848d694a193a2086ef47ec226b34be0580f5053e45167787ac9358a27b12",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "草皮。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 402314,
+      "sha256": "2f09e0de9401fe94f55d2cda65946963c317791262c8f484de49888988c1ee0e",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 leafy_grass（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "fcec25c66cfc432fa37c9afd72c4fc4d9e277c9d"
     },
     "textures/disc/grass_turf_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 469472,
-      "sha256": "11695bdc8043020f4265f9c85ed616eb0b19b0076eb1bcf66aff6a7f41a845ff",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "草皮（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 500458,
+      "sha256": "f96a789da1d45d93492a476aafa728ac9b0b362ea339ff4746eb7a6074740561",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 leafy_grass（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "c9a647dcf2169618cd2b83b8f913bb602ac2c33f"
     },
     "textures/disc/heath_a.webp": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
@@ -1543,20 +1614,22 @@
       "note": "告示紙（法線貼圖）。以 Claude Code 協助製作"
     },
     "textures/disc/paving_blocks_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 306830,
-      "sha256": "f8a8a59374f54937b08f5fe16a1ec9c01d724f9ca4991738ee317565e22573f7",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "鋪路石磚。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 381482,
+      "sha256": "5930c180b1559c9b8b74daa9cf2f5030b71eb7e82f4eabd9eb2fa7efc2115500",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 medieval_blocks_03（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "07b31fa5c8871a8db95a8b8ac53d903b2dbfc2cf"
     },
     "textures/disc/paving_blocks_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 449448,
-      "sha256": "a27fe86c7d7ed5048ecb781316fc756536ea43703aff5671fdb47be96d3471f1",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "鋪路石磚（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 480174,
+      "sha256": "0b1d91e2c27c1e3f0f0d594217c803429b9bda0e3162d7673930c1a154eed82a",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 medieval_blocks_03（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "823646082bbe093b655a4f4e70648aaef21670aa"
     },
     "textures/disc/people/alchemist_a.webp": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
@@ -1895,36 +1968,40 @@
       "note": "素面（法線貼圖）。以 Claude Code 協助製作"
     },
     "textures/disc/planks_deck_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 322546,
-      "sha256": "867901ce68f46e6553a2d87dbfd7e226d078ad87b2a16a99ac59432ed50b4fcc",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "甲板木板。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 301184,
+      "sha256": "39fc233ef6f1611749d54528a3f9749e864959f2a4105bdaf0884c321f1d8466",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 weathered_brown_planks（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "dd9ea01dc166b6cf2ece1efcd03a660963f7af59"
     },
     "textures/disc/planks_deck_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 182216,
-      "sha256": "f038329553d45786b759e12ac9dcaa9b19769bc1eadef5d58f4cb1152794364c",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "甲板木板（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 263496,
+      "sha256": "ea15da162a5dd68bbe61bcc62f8df7d137c9d26e4f46c9e518970d265f41e959",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 weathered_brown_planks（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "2f138c80a1dd2371eca55e48fce1bcf832f49237"
     },
     "textures/disc/plaster_aged_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 294206,
-      "sha256": "9aef921c815ac21b4b95d8bdc3f1987e6c45939b178d66206daccc2d6f1a1643",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "舊灰泥牆。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 158770,
+      "sha256": "e98582048a2dea176a5a122811f39291eb3582c83ed730649fcb3b08947e0f72",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 white_rough_plaster 與 plastered_wall（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "90814dd66615d1e90732a16446eef1dec82e3274"
     },
     "textures/disc/plaster_aged_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 430036,
-      "sha256": "de746d313b0343915d065c574730117b64080019038139abd06b99d0eccbf4c6",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "舊灰泥牆（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 423358,
+      "sha256": "1b2f7366ca3c48180c780fb891000bda48dc856f5b568f8b42c21b11adc9881e",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 white_rough_plaster 與 plastered_wall（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "992f4dfdff2b13351f8d211558d9912e2b2b4bac"
     },
     "textures/disc/rock_rubble_a.webp": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
@@ -1943,36 +2020,40 @@
       "note": "碎石（法線貼圖）。以 Claude Code 協助製作"
     },
     "textures/disc/roof_shingle_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 393910,
-      "sha256": "14dcdcee9a470a597b15ed4d45de0b184bca81bd1ebf4685b2f138e3f8739c15",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "木瓦屋頂。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 301894,
+      "sha256": "d524de1145198ae62cfe1c4383bca22a8f960e6520d97f9f23cebcab415f1998",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 clay_roof_tiles_03（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "cdcefcca1acfca5aa96b0a538c072213b45753f9"
     },
     "textures/disc/roof_shingle_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 474010,
-      "sha256": "a6cc61d937e6bac0f7983fdd533a0d65568524a6b1c720e488b4a8191fa819b3",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "木瓦屋頂（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 316982,
+      "sha256": "4dae252864bc68390de62f3deb013ed72c0f179097f41be482fec375a982e3b0",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 clay_roof_tiles_03（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "3c763484bf1c348799931aa0e0942517a97e691c"
     },
     "textures/disc/roof_slate_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 377776,
-      "sha256": "d67aebb52edcb846f04cf353ddb7305bc5bed74fa044fe1a81d74fa5f6d361c4",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "石板瓦屋頂。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 128464,
+      "sha256": "80848ccfd05ef943123ad436ce8e0338ef382aaa3a5e8db4146ad1d8708c4c3a",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 roof_slates_03（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "38983d351b19e3b274b7b53e60165a409cb23578"
     },
     "textures/disc/roof_slate_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 427848,
-      "sha256": "b17d1fa32b8e446aaa1994ce2b67b8eccb05c452456cdcd710e3fc26e456b3c5",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "石板瓦屋頂（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 191002,
+      "sha256": "9b876452038c3c12c1aff775af547b90d8a65d71203c90f72a77bf878455d697",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 roof_slates_03（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "1cbca2d6217be6d7096964c335e28e38935bdc54"
     },
     "textures/disc/rope_a.webp": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
@@ -1991,20 +2072,22 @@
       "note": "繩索（法線貼圖）。以 Claude Code 協助製作"
     },
     "textures/disc/rubble_wall_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 415916,
-      "sha256": "c175d2e6e5c8f890c6f28f6f7170c3ff8ee47a435f3b91845f18743c95928b1a",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "毛石牆。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 256284,
+      "sha256": "c822810050e9bd0ab5cf5b3d2c4f1faf284921c1a71b2b21dd647c92fe4aa7a9",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 medieval_blocks_05（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "41d48028ec9b197bf4fba604a6598366e754a4fb"
     },
     "textures/disc/rubble_wall_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 434254,
-      "sha256": "8610bb14c92f3afcc2588342b157dd1c6b9f9db7ee7b302a4e18ebc7437f9c37",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "毛石牆（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 440014,
+      "sha256": "a93b97d4c381dc935ace9008dbd3025235ada7ba0194576c44931054c85eb5ed",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 medieval_blocks_05（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "7aa6be46c4cddbd60cad8ee71ffca54e32aab6c5"
     },
     "textures/disc/rug_a.webp": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
@@ -2176,36 +2259,58 @@
       "note": "可操控女劍士夜凜的五官與服裝花紋貼圖。以 Claude Code 協助製作"
     },
     "textures/disc/thatch_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 464492,
-      "sha256": "e8c4fe7cc7370e163d20449f272b6cb609d884bbcd6a4870472ffeb0ad650fd6",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "茅草屋頂。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 401918,
+      "sha256": "7319deb91ddb1ae5f261f67d9d0588a37f2a67b71b3d82725922407a65ffbb02",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 reed_roof_04（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "f075d864e8cfdb2326dcf5116fe2eece689171e8"
     },
     "textures/disc/thatch_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 484690,
-      "sha256": "375ef1d6d44e07b3d8782a9bac109b0c9bebcae58b6bc8b63e844f846046f598",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "茅草屋頂（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 482650,
+      "sha256": "3e8453334c7ba99e9187ccbeeaa88f42328de2e5c6492adc63421adb8b3813f8",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 reed_roof_04（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "cf0b54df71367bed81d2887b21d74373e90daa36"
     },
     "textures/disc/timber_dark_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 329288,
-      "sha256": "5b8f38bd9881d8efa3dbdad97b31ba99265e67f6e72667fec4ba5a979607a1a7",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "深色木材。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 234410,
+      "sha256": "1c137a4b9c2171ba071970a7ffc555cb7905b7d472c00c3362e0b6f17360c629",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 rough_wood（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "df0a17b28ecb9241be3f83985c4e574966bff516"
     },
     "textures/disc/timber_dark_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 233810,
-      "sha256": "e98f9d6937b3de631b6c17f959d5de8871c2bd22fd3bf49db59606edf7d0a1cb",
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 329034,
+      "sha256": "8473a2ea10d73fe8c71a546c9351624d5cebdd4f77087f67ceb284928b36c84d",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 rough_wood（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "4818cb2d66007590c21c7dfbe38958e1a5d7204a"
+    },
+    "textures/disc/twigs_a.webp": {
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 95906,
+      "sha256": "cc82b01553b420247d3698cc3f24ed1e2cae8bf6b401bd7c961212065dda2bda",
+      "blob": "1236c02616d6e2d12d76133a0ae09e5c4662a913",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "深色木材（法線貼圖）。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+    },
+    "textures/disc/twigs_n.webp": {
+      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
+      "bytes": 85080,
+      "sha256": "c388f40a54b777c1231a5ad7000881e1afc41dd7c6fa918d57e24eb06c51c876",
+      "blob": "a2a34121c3a019242b2e978781fd623c96f9ebb0",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
     },
     "textures/disc/wattle_fence_a.webp": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
@@ -2256,36 +2361,40 @@
       "note": "鉛條玻璃窗（法線貼圖）。以 Claude Code 協助製作"
     },
     "textures/disc/wood_light_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 312460,
-      "sha256": "d3d482418efa16d962ae5815ddcc07d395c2fc972a3949f97e32e76943bad607",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "淺色木材。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 195382,
+      "sha256": "e944b253d3e5e49ffca7a3caf40e73f44b2d30d53bf1794d734f1feab6db0f52",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 old_planks_02（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "fb8222ff0e8c15178bd5ef6e6ea65da830699d7b"
     },
     "textures/disc/wood_light_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 209676,
-      "sha256": "64c130c186478657ea990f35d3cf653ba4ececd75913653db598df20ef947750",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "淺色木材（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 255394,
+      "sha256": "5552d1cba1eac0c2990dcf876a290251ff8334cff512e06d7d927c858e36e2cd",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 old_planks_02（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "c91a8ddeeb0e71639bcba58fcd5322352c6936f5"
     },
     "textures/disc/wood_weathered_a.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 319240,
-      "sha256": "2304f044ba3b2de24b87e4e1f734dc1077332f4eb8af48c6a0383aed28fdd3ec",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "風化木材。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 304030,
+      "sha256": "13c385766b9825c3f336f6d7afecdb7e18833f480596458773da91395a3e3953",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 rough_wood（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "657bc5e41e3472e1e2a250b0bf69a219384709a5"
     },
     "textures/disc/wood_weathered_n.webp": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 228162,
-      "sha256": "ea2a28eab3a1fb9a3c8605d1ff40de5e6711d4b42a58815a6afa8a8bbea0d7fd",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "風化木材（法線貼圖）。以 Claude Code 協助製作"
+      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
+      "bytes": 329034,
+      "sha256": "8473a2ea10d73fe8c71a546c9351624d5cebdd4f77087f67ceb284928b36c84d",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "改自 Poly Haven 的 rough_wood（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
+      "blob": "4818cb2d66007590c21c7dfbe38958e1a5d7204a"
     },
     "textures/fishing_shore.webp": {
       "revision": "82b338feb68de57da0c76c965a8302769431569c",

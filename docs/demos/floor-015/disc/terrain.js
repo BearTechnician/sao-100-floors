@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { field, FIELD_N as N, CELL, DISC_R, CORE_R } from './field.js';
 import { KIT_INDEX as K, KIT_LAYERS } from './kit-layers.js';
 import { applyAir } from './air.js';
+import { SKYLIGHT_GLSL, skylight } from '../world-skylight.js';
 import { rockSurface } from './rock-surface.js';
 import { protectEdges } from './rock-profile.js';
 import { reliefMask } from './cliff.js';
@@ -70,6 +71,7 @@ void tap(float l, vec2 uv, vec2 dx, vec2 dy, float k, out vec4 a, out vec2 n) {
   n = mix(textureGrad(uKitN,p0,dx,dy).rg,textureGrad(uKitN,p1,dx,dy).rg,m)*2.-1.;
 }
 ${rockSurface}
+${SKYLIGHT_GLSL}
 void shadeDisc(out vec3 col) {
   vec2 w = vP.xz; float h = vP.y, dist = distance(cameraPosition, vP); vec4 t = texture(uNt, discUv(w)); vec2 g = t.rg * 2.0 - 1.0; vec3 N0 = normalize(vec3(g.x, sqrt(max(0.02, 1.0 - dot(g, g))), g.y)); vec4 c = texture(uCt, discUv(w)); gAo = t.b;
   vec2 contactUV = (w-uContactCentre)/${span}.0+.5;
@@ -169,7 +171,7 @@ export class DiscTerrain {
     tex.footprints = {uContact:this.u.uContact,uContactCentre:this.u.uContactCentre};
     const m = this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.name = 'disc-terrain';
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, this.u, { uKitA: kitU.uKitA, uKitN: kitU.uKitN, uTide: kitU.uTide, uWet: kitU.uWet, uTime: kitU.uTime,
+      Object.assign(s.uniforms, this.u, skylight, { uKitA: kitU.uKitA, uKitN: kitU.uKitN, uTide: kitU.uTide, uWet: kitU.uWet, uTime: kitU.uTime,
         uLampP: kitU.uLampP, uLampPower: kitU.uLampPower, uLampColor: kitU.uLampColor }); applyAir(s, 'vP');
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 iNode; uniform vec3 uEye; uniform float uMorphStart, uCoreR; varying vec3 vP; varying float vCr;\n${FIELD_GLSL}`)
         .replace('#include <beginnormal_vertex>', /* glsl */`// All vertices on a shared edge must use the same metric as _visit.
@@ -191,7 +193,7 @@ export class DiscTerrain {
         .replace('#include <map_fragment>', '{ vec3 dc; shadeDisc(dc); float cr = length(vP.xz); if (cr < ' + (CORE_R + 170).toFixed(1) + ') { float k = 1.0 - smoothstep(' + (CORE_R - 1).toFixed(1) + ', ' + (CORE_R + 165).toFixed(1) + ', cr + (vn3(vec3(vP.x * 0.03, 0.0, vP.z * 0.03)) - 0.5) * 70.0 * smoothstep(' + CORE_R.toFixed(1) + ', ' + (CORE_R + 40).toFixed(1) + ', cr)); dc *= mix(vec3(1.0), vec3(0.36, 0.34, 0.31), k * (1.0 - smoothstep(3.0, 9.0, vP.y))); } diffuseColor.rgb = dc; } /* 灘地由核心的深泥色漸變到外圈淺砂 */')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
         .replace('#include <aomap_fragment>', /* glsl */`
-          reflectedLight.indirectDiffuse *= gAo;
+          { vec3 sky = skyOpen(vP, gN); gAo *= mix(.25, 1., sky.x); reflectedLight.indirectDiffuse *= gAo; }
           reflectedLight.directDiffuse *= mix(.57,1.,gAo);
           reflectedLight.directSpecular *= gShine;
           reflectedLight.indirectSpecular *= mix(.35,1.,gShine)*gAo;

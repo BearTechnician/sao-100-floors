@@ -26,7 +26,7 @@ import { LANDMARKS } from '../world-data.js';
 import { isEn, say, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN, trFrozen } from '../i18n-en.js';
 
 const DATA = new URL('./data/', import.meta.url), MODELS = new URL('../models/disc/', import.meta.url), TEX = new URL('../textures/disc/', import.meta.url);
-const NICHE_Y = 20.6, WADE = 1.5, LAMP = { afternoon: 0.35, dawn: 0.75, dusk: 1.5, warning: 1.7 };
+const NICHE_Y = 20.6, WADE = 1.5, LAMP = { afternoon: 0.10, dawn: 0.75, dusk: 1.5, warning: 1.7 };
 const STONE = new Set(['plaza', 'cave', 'fort', 'ruins', 'stones', 'lighthouse', 'tower', 'shrine', 'chapel', 'graves', 'barrow', 'quarry']);
 const _p = new Float64Array(2);
 /** 可走的最外緣 */
@@ -53,14 +53,14 @@ export class DiscWorld {
     const e = this.engine, r = e.renderer, U = this.U = createKitUniforms();
     const step = (v, label) => { this.progress = v; performance.mark(`disc:${label}`); e.cb.onDiscProgress?.(v, label); };
     step(0, '開始');
-    const [, tx, leaves] = await Promise.all([loadField(DATA), loadTextureArray({ renderer: r, base: TEX.href, names: KIT_LAYER_NAMES, size: 512, onProgress: (k) => { this.progress = 0.45 * k; } }), loadLeaves(TEX.href, r)]);
+    const [, tx, leaves] = await Promise.all([loadField(DATA), loadTextureArray({ renderer: r, base: TEX.href, names: KIT_LAYER_NAMES, size: 512, anisotropy: 4, onProgress: (k) => { this.progress = 0.45 * k; } }), loadLeaves(TEX.href, r)]);
     if (e._disposed) return null;
     U.uKitA.value = tx.albedo; U.uKitN.value = tx.normal; this.textures = [tx.albedo, tx.normal, ...leaves]; this._sharp = LITE || !tx.compressed; // 沒有壓縮格式時，換上的會是同樣大小的另一份
     step(0.45, '紋理');
     const maps = buildFieldTextures(r);
     this.terrain = new DiscTerrain(r, U, maps); this.textures.push(this.terrain.contact); this.water = new DiscWater(U, maps); this.flora = new DiscFlora(r, U, maps, leaves);
     step(0.6, '地形');
-    this.placer = await new DiscPlacer({ data: DATA, models: MODELS, kitU: U, material: createKitMaterial(U), thin: sight.patch(createKitMaterial(U), true), breakables: this.breakables = new Breakables(e) }).load();
+    this.placer = await new DiscPlacer({ data: DATA, models: MODELS, kitU: U, material: createKitMaterial(U), thin: sight.patch(LITE ? createKitMaterial(U) : Object.assign(createKitMaterial(U, { side: THREE.DoubleSide }), { shadowSide: THREE.BackSide }), true), breakables: this.breakables = new Breakables(e), onCrowns: (crowns, items) => this.flora.crowns(crowns, items) }).load();
     await this.placer.registerScenes(); this.core = new CoreSwap(this.placer, e); step(0.9, '聚落');
     if (e._disposed) return null;
     this.group.add(this.terrain.mesh, this.water.group, this.flora.group, this.placer.group, this.breakables.mesh);
@@ -81,9 +81,9 @@ export class DiscWorld {
 
   /** 先用 512² 紋理進場，僅在 cinema 畫質下才換成 1024²（避免 balanced 預設重複下載與純 JS BC3/BC5 壓縮） */
   async _sharpen() {
-    const e = this.engine; if (this._sharp || e._disposed || e.qualityMode !== 'cinema') return; this._sharp = true;
+    const e = this.engine; if (this._sharp || e._disposed || e.qualityMode === 'fast' || (e.qualityMode !== 'cinema' && (navigator.deviceMemory ?? 8) < 8)) return; this._sharp = true;
     try {
-      const tx = await loadTextureArray({ renderer: e.renderer, base: TEX.href, names: KIT_LAYER_NAMES, size: 1024, threads: 3 }); if (e._disposed || !this.ready) { tx.albedo.dispose(); tx.normal.dispose(); return; }
+      const tx = await loadTextureArray({ renderer: e.renderer, base: TEX.href, names: KIT_LAYER_NAMES, size: 1024, anisotropy: 4, threads: 3 }); if (e._disposed || !this.ready) { tx.albedo.dispose(); tx.normal.dispose(); return; }
       const old = [this.U.uKitA.value, this.U.uKitN.value]; e.renderer.initTexture(tx.albedo); e.renderer.initTexture(tx.normal); this.U.uKitA.value = tx.albedo; this.U.uKitN.value = tx.normal; this.textures.splice(0, 2, tx.albedo, tx.normal); for (const t of old) t.dispose(); performance.mark('disc:高解析'); e.menuDirty = true;
     } catch (err) { console.warn('[Floor015] keeping 512 px disc textures:', err); }
   }
@@ -235,10 +235,10 @@ export class DiscWorld {
   }
 
   // ---- 每幀 ----
-  setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.5; b.minPx = mode === 'fast' ? 5 : 2.6; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); this.herd?.setQuality(mode); if (mode === 'cinema' && this.ready && !this._sharp) this._sharpen().then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch(() => {}); }
+  setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'cinema' ? 1 : mode === 'fast' ? 0.36 : 0.4; b.minPx = mode === 'fast' ? 5 : 2.6; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); this.herd?.setQuality(mode); this.U.uRelief.value = LITE || mode === 'fast' ? 0 : 1; if (mode !== 'fast' && this.ready && !this._sharp) this._sharpen().then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch(() => {}); }
 
   _sync() {
-    const e = this.engine, U = this.U; U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0; const pp = e.playerPos; aimShelter(nearestShelter(this._shelters(), e.camera.position)); keepRainOut(e.nearWeather?.group); const cv = field.meta.scenes.cave, inCave = Math.hypot(pp.x - cv[0], pp.z - cv[2]) < 48 && pp.y < 70; const L = Math.max(LAMP[e.lightingMood] ?? 0.35, inCave ? 1.5 : 0); this._lamps(pp); U.uLampPower.value += (L - U.uLampPower.value) * 0.08; U.uWindowGlow.value = 0.25 + (U.uLampPower.value - 0.35) * 0.9;
+    const e = this.engine, U = this.U; U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0; const pp = e.playerPos; aimShelter(nearestShelter(this._shelters(), e.camera.position)); keepRainOut(e.nearWeather?.group); const cv = field.meta.scenes.cave, inCave = Math.hypot(pp.x - cv[0], pp.z - cv[2]) < 48 && pp.y < 70; const L = Math.max(LAMP[e.lightingMood] ?? 0.35, inCave ? 1.5 : 0); this._lamps(pp); U.uLampPower.value += (L - U.uLampPower.value) * 0.08; U.uWindowGlow.value = 0.25 + (U.uLampPower.value - 0.35) * 1.3;
     airUniforms.uAirSun.value.copy(e.sun.position).sub(e.sun.target.position).normalize(); airUniforms.uCloudT.value = e.elapsed * 0.0052; airUniforms.uCloudK.value = e.lightingMood === 'afternoon' ? 1 : 0.5;
   }
 

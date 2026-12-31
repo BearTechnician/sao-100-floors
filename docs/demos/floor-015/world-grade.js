@@ -13,30 +13,74 @@ const fogSunCol = { x: 0, y: 0, z: 0 };
 const fogMist = { x: 0, y: 0, z: 9 }; // density at the base, base height (m), falloff height (m)
 
 const MOODS = {
-  afternoon: { glow: [0.30, 0.205, 0.095], mist: 0.0034, height: 10 },
+  afternoon: { glow: [0.24, 0.175, 0.10], mist: 0.0016, height: 10 },
   dawn: { glow: [0.26, 0.15, 0.06], mist: 0.0046, height: 12 },
   dusk: { glow: [0.42, 0.17, 0.03], mist: 0.0036, height: 11 },
   warning: { glow: [0.24, 0.03, 0.03], mist: 0.0040, height: 12 }
 };
 
-const LOOK_HOOK = 'color = AgXOutsetMatrix * color;';
-const LOOK = /* glsl */ `
-	// contrast around mid grey
-	color = clamp( color, 0.0, 1.0 );
-	color = mix(
-		0.42 * pow( color / 0.42, vec3( 1.075 ) ),
-		1.0 - 0.58 * pow( ( 1.0 - color ) / 0.58, vec3( 1.26 ) ),
-		step( 0.42, color )
-	);
-	// bleach: strong hues lose the most, stone and skin keep theirs; greens go towards olive
-	float gradeL = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
-	float gradeS = max( color.r, max( color.g, color.b ) ) - min( color.r, min( color.g, color.b ) );
-	float gradeGreen = clamp( ( color.g - max( color.r, color.b ) ) * 6.0, 0.0, 1.0 );
-	color = mix( vec3( gradeL ), color, mix( 1.04, 0.86, smoothstep( 0.10, 0.50, gradeS ) ) );
-	color = mix( color, gradeL * vec3( 1.04, 1.02, 0.80 ), gradeGreen * 0.44 );
-	// cold shade, warm light
-	color *= mix( vec3( 0.89, 0.995, 1.13 ), vec3( 1.06, 1.014, 0.943 ), smoothstep( 0.25, 0.68, gradeL ) );
-	${LOOK_HOOK}`;
+/**
+ * One film curve for the whole floor: the direct picture runs it inside three's tone mapping, the post pipeline runs
+ * it after bloom. A steep toe-to-shoulder curve (after Uchimura 2017) keeps sunlit stone bright and shade deep.
+ */
+export const FILM = /* glsl */ `
+vec3 f015Curve( vec3 x ) {
+	vec3 w0 = 1.0 - smoothstep( 0.0, 0.22, x );
+	vec3 w2 = step( 0.52, x );
+	vec3 toe = 0.22 * pow( max( x, 0.0 ) / 0.22, vec3( 1.28 ) );
+	vec3 lin = 0.22 + ( x - 0.22 );
+	vec3 sho = 1.0 - 0.48 * exp( - ( x - 0.52 ) / 0.48 );
+	return toe * w0 + lin * ( 1.0 - w0 - w2 ) + sho * w2;
+}
+vec3 f015Film( vec3 c ) {
+	c = max( c, vec3( 0.0 ) );
+	// Curve the brightest channel and the channels one by one, then mix: hues stay clean, lights still burn to white.
+	float peak = max( max( c.r, c.g ), max( c.b, 1e-4 ) );
+	vec3 film = mix( f015Curve( c ), c * ( f015Curve( vec3( peak ) ).r / peak ), 0.42 );
+	float l = dot( film, vec3( 0.2126, 0.7152, 0.0722 ) );
+	film = max( mix( vec3( l ), film, 1.07 ), vec3( 0.0 ) );
+	// Blue air in the shade, gold in the light.
+	return clamp( film * mix( vec3( 0.94, 0.99, 1.09 ), vec3( 1.025, 1.005, 0.965 ), smoothstep( 0.06, 0.48, l ) ), 0.0, 1.0 );
+}`;
+
+/**
+ * The second directional light carries no light of its own: its shadow map covers the whole town at a coarse grain and
+ * takes over where the sharp map around the player ends.
+ */
+const NEAR_SHADOW = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]';
+const FAR_SHADOW = /* glsl */ `
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+	float f015Lit( vec2 at, float z, vec2 size, vec2 d ) {
+		vec2 t = at * size - 0.5, f = fract( t ), uv = ( floor( t ) + 0.5 ) * d;
+		return mix(
+			mix( texture2DCompare( directionalShadowMap[ 1 ], uv, z ), texture2DCompare( directionalShadowMap[ 1 ], uv + vec2( d.x, 0.0 ), z ), f.x ),
+			mix( texture2DCompare( directionalShadowMap[ 1 ], uv + vec2( 0.0, d.y ), z ), texture2DCompare( directionalShadowMap[ 1 ], uv + d, z ), f.x ), f.y );
+	}
+	float f015FarSun() {
+		vec3 n = abs( vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w - 0.5 );
+		float w = smoothstep( 0.42, 0.49, max( n.x, n.y ) );
+		if ( w <= 0.0 ) return 1.0;
+		vec3 p = vDirectionalShadowCoord[ 1 ].xyz / vDirectionalShadowCoord[ 1 ].w;
+		vec2 e = abs( p.xy - 0.5 );
+		w *= ( 1.0 - smoothstep( 0.46, 0.5, max( e.x, e.y ) ) ) * directionalLightShadows[ 0 ].shadowIntensity;
+		if ( w <= 0.0 || p.z > 1.0 ) return 1.0;
+		p.z += directionalLightShadows[ 1 ].shadowBias;
+		vec2 size0 = directionalLightShadows[ 1 ].shadowMapSize, d0 = 2.5 / size0;
+		// Most of the town is wholly lit or wholly shaded: ask the corners first and do the soft edge only where they differ.
+		float hit = texture2DCompare( directionalShadowMap[ 1 ], p.xy, p.z ) + texture2DCompare( directionalShadowMap[ 1 ], p.xy + d0, p.z ) + texture2DCompare( directionalShadowMap[ 1 ], p.xy - d0, p.z )
+			+ texture2DCompare( directionalShadowMap[ 1 ], p.xy + vec2( d0.x, - d0.y ), p.z ) + texture2DCompare( directionalShadowMap[ 1 ], p.xy + vec2( - d0.x, d0.y ), p.z );
+		if ( hit < 0.5 ) return 1.0 - w;
+		if ( hit > 4.5 ) return 1.0;
+		// Nine taps with tent weights over 5 x 5 texels: a slanted roof line falls as a soft line, not as a staircase.
+		vec2 size = directionalLightShadows[ 1 ].shadowMapSize, d = 1.0 / size, c = p.xy * size + 0.5, b = floor( c ), f = c - b; b = ( b - 0.5 ) * d;
+		vec3 wu = vec3( 4.0 - 3.0 * f.x, 7.0, 1.0 + 3.0 * f.x ), wv = vec3( 4.0 - 3.0 * f.y, 7.0, 1.0 + 3.0 * f.y );
+		vec3 pu = vec3( ( 3.0 - 2.0 * f.x ) / wu.x - 2.0, ( 3.0 + f.x ) / 7.0, f.x / wu.z + 2.0 ) * d.x, pv = vec3( ( 3.0 - 2.0 * f.y ) / wv.x - 2.0, ( 3.0 + f.y ) / 7.0, f.y / wv.z + 2.0 ) * d.y;
+		float s = 0.0;
+		for ( int j = 0; j < 3; j ++ ) for ( int i = 0; i < 3; i ++ ) s += wu[ i ] * wv[ j ] * f015Lit( b + vec2( pu[ i ], pv[ j ] ), p.z, size, d );
+		s /= 144.0;
+		return mix( 1.0, s, w );
+	}
+#endif`;
 
 let installed = false;
 
@@ -44,29 +88,32 @@ export function installFloor15Grade() {
   if (installed) return;
   installed = true;
   const chunk = THREE.ShaderChunk;
-  // 塔鐘入夜時天光可能趨近零，但峽谷仍有很強的主光。為漫反射保留
-  // 方向性的天光與地面反彈光下限。保留材質色、法線、金屬度與後續 AO。
-  // 放在燈光計算內，讓直接輸出、電影後製與倒影使用相同的照明。
+  const near = chunk.lights_fragment_begin.indexOf(NEAR_SHADOW), shade = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  if (near >= 0) {
+    const line = chunk.lights_fragment_begin.indexOf('\n', near), at = chunk.lights_fragment_begin.indexOf(shade, line);
+    chunk.lights_fragment_begin = chunk.lights_fragment_begin.slice(0, line)
+      + '\n\t\t#if UNROLLED_LOOP_INDEX == 0 && NUM_DIR_LIGHT_SHADOWS > 1\n\t\tif ( receiveShadow ) directLight.color *= f015FarSun();\n\t\t#endif'
+      + chunk.lights_fragment_begin.slice(line, at)
+      + `\n\t\t#if UNROLLED_LOOP_INDEX == 0 || NUM_DIR_LIGHT_SHADOWS < 2\n\t\t${shade}\n\t\t#endif`
+      + chunk.lights_fragment_begin.slice(at + shade.length);
+    chunk.shadowmap_pars_fragment += FAR_SHADOW;
+  }
+  // 塔鐘入夜時天光可能趨近零：漫反射保留很低的方向性下限，日間由天光、環境貼圖與地面反彈光決定暗部。
   chunk.lights_fragment_begin += /* glsl */`
 #if defined( RE_IndirectDiffuse )
   vec3 fjordNormal = geometryNormal * mat3(viewMatrix);
   float skyShare = 0.5 + 0.5 * fjordNormal.y;
-  vec3 bounce = mix(vec3(0.29, 0.258, 0.23), vec3(0.55, 0.69, 0.87), skyShare);
-  // The key stays warm. Let scattered skylight reach up-facing stone
-  // and carry a weaker warm bounce into the undersides of the eaves.
-  irradiance = max(irradiance, bounce);
-  // Warm bounce under eaves and a cool horizon along vertical surfaces.
-  float horizon = 1.0 - abs(fjordNormal.y);
-  irradiance *= mix(vec3(1.14,1.01,.91),vec3(.79,.94,1.14),skyShare);
+  irradiance = max(irradiance, mix(vec3(0.13, 0.115, 0.105), vec3(0.20, 0.27, 0.38), skyShare));
+  // Blue light from the open sky, warm light thrown back by sunlit ground.
+  irradiance *= mix(vec3(1.10,1.0,.92),vec3(.86,.97,1.12),skyShare);
   #if NUM_DIR_LIGHTS > 0
-    float back = max(0., -dot(geometryNormal,directionalLights[0].direction));
-    irradiance += vec3(.09,.16,.23)*horizon*back;
-    irradiance += vec3(.20,.123,.057)*max(0.,-fjordNormal.y);
+    irradiance += directionalLights[0].color * vec3(.085,.070,.052) * (1. - skyShare) * (1.35 - abs(fjordNormal.y)) * max(0., (directionalLights[0].direction * mat3(viewMatrix)).y + .2);
   #endif
 #endif
 `;
-  if (chunk.tonemapping_pars_fragment.includes(LOOK_HOOK)) {
-    chunk.tonemapping_pars_fragment = chunk.tonemapping_pars_fragment.replace(LOOK_HOOK, LOOK);
+  const pars = chunk.tonemapping_pars_fragment;
+  if (pars.includes('vec3 AgXToneMapping( vec3 color )')) {
+    chunk.tonemapping_pars_fragment = pars.replace('vec3 AgXToneMapping( vec3 color )', `${FILM}\nvec3 AgXToneMapping( vec3 color ) { return f015Film( color * toneMappingExposure ); }\nvec3 agxOriginal( vec3 color )`);
   }
 
   chunk.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying float vFogDepth;\n\tvarying vec3 vFogView;\n#endif';
@@ -108,7 +155,7 @@ export function installFloor15Grade() {
 	// Layer the cliffs without veiling the nearby player.
 	float air = (1. - exp(-.00155 * max(0.,fogLen - 12.))) * smoothstep(12.,65.,fogLen);
 	float shaft = fogGlow*fogGlow; shaft *= shaft; shaft *= shaft;
-	fogFactor += (1.-fogFactor) * air * (.52+.42*shaft);
+	fogFactor += (1.-fogFactor) * air * (.20+.30*shaft);
 	fogGlow = .78*fogGlow*fogGlow*fogGlow + 1.32*shaft*shaft;
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor + fogSunCol * fogGlow, fogFactor );
 #endif`;
