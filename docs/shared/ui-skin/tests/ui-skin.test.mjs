@@ -314,8 +314,27 @@ test('holo: an open menu on a narrow window has one even ground, the fade is for
 
 test('holo conversation: the words keep no ground of their own, and nothing but a ::before keeps moving', () => {
   const text = css('talk.css').replace(/\/\*[\s\S]*?\*\//g, ''), rule = (sel) => text.split(sel + ' {')[1].split('}')[0];
-  assert.doesNotMatch(rule('[data-ui-skin="holo"] .us-talk:not(.panel) .us-talk-line'), /--us-(sheet|window|glass|deep)|background-color/);
+  assert.doesNotMatch(rule('[data-ui-skin="holo"] .us-talk:not(.us-talk-panel) .us-talk-line'), /--us-(sheet|window|glass|deep)|background-color/);
   for (const [, sel] of text.matchAll(/([^{}]+)\{[^{}]*infinite/g)) assert.match(sel, /::before\s*$/, 'body.still and prefers-reduced-motion stop ::before');
+});
+
+test('conversation: it keeps its own names, layer and colours on a floor that knows nothing of it', () => {
+  const text = css('talk.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [, name] of text.replace(/\{[^{}]*\}/g, '{}').matchAll(/\.([a-z][\w-]*)/gi)) assert.match(name, /^(us-[\w-]+|talking|in|on|quiet)$/, `.${name} is a name floors use too`);
+  assert.ok(Number(/z-index: var\(--us-talk-z, (\d+)\)/.exec(text)[1]) > 41, 'over the touch keys (40) and the status over them (41)');
+  const plain = text.split('[data-ui-skin="holo"]')[0];
+  for (const [all, end] of plain.matchAll(/var\(--us-[\w-]+(.)/g)) assert.equal(end, ',', `${all} has no value without a skin`);
+  for (const [, name] of plain.matchAll(/animation: ([\w-]+)/g)) if (name !== 'none') assert.match(text, new RegExp(`@keyframes ${name} `));
+  assert.doesNotMatch(plain, /small \{[^}]*display: none/, 'what an answer costs is shown on phones too');
+});
+
+test('conversation: the name on the band reads in both looks, whatever the accent', () => {
+  assert.match(css('talk.css'), /--talk-name: color-mix\(in srgb, var\(--us-mark-ink, var\(--talk-ink\)\) 50%, var\(--talk-ink\)\)/);
+  for (const look of ['white', 'holo']) for (const accent of ['#4fd2f7', '#f7a51c', '#143a8c', '#7a1020', '#4e6b2a', '#e8f4ff', '#ffe95c']) {
+    const colour = reader(look), [a, b] = [colour(v('mark-ink'), accent), colour(v('ink'), accent)], name = [0, 1, 2].map((i) => (a[i] + b[i]) / 2).concat(1);
+    const r = worstContrast(name, [colour(v('window'), accent)]);
+    assert.ok(r >= 4.5, `${look}, accent ${accent}: ${r.toFixed(2)}`);
+  }
 });
 
 test('the bridge acts only under a skin', () => {
