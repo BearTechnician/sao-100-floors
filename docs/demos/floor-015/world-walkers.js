@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 /**
  * SAO 100 Floors — Floor 015 shadows of everyone who moves
  * The sun's own shadow map is baked once per 5.5 m of walking and leaves people out. This small second map holds only

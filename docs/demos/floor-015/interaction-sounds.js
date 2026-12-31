@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { locate } from './acoustics.js';
 
 // @ marks the generated close contact. Other names address the floor's bank.

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { detail } from './interaction-sounds.js';
 
 // Tidal sea level alone misses elevated salt pans. Copy only the pool faces

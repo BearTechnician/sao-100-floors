@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 /**
  * SAO 100 Floors — Floor 015 how the passers-by of Brinehold are dressed
  * The shared crowd paints a whole body in two colours. Here every garment keeps the colour group it was painted in, the

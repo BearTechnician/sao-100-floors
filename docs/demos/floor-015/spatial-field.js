@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Web Audio listens down -Z. Transform the source into camera space instead
 // of moving the AudioContext listener shared with the rest of the game.
 // Keep the ears on the hero so zoom, wall avoidance and camera shake do not

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // The surface of Crassus: one material for shell, salt, bronze and timber.
 // Every vertex carries four numbers in COLOR_0: open sky (AO), edge wear, what it is made of, and a tint (claw tips, seams).
 import * as THREE from 'three';

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // The interface of both pages: what the scripts reach for is on the page, and both looks of the shared skins hold.
 import test from 'node:test';
 import assert from 'node:assert/strict';

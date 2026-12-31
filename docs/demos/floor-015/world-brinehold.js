@@ -1,5 +1,5 @@
 // 布萊恩港主城：把 town-plan.js 的配置放進場景。模型來自外圈零件庫（core-swap），讀到之前先用同位置、同大小的素面量體頂著。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { coreSwap } from './disc/core-swap.js';

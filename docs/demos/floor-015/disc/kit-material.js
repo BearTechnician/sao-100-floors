@@ -1,6 +1,6 @@
 // 圓盤新增內容的共用材質：一張 texture array 涵蓋木、石、布、金屬，靜態建築與道具可整批繪製。
 // 頂點屬性：aTint（色調／2、AO）、aKit（層、鹽霜、燈光烘焙、自發光）。uv 為 u16 正規化，範圍 ±32 tile。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 import { rockSurface } from './rock-surface.js';
 import { KIT_LAYERS, KIT_INDEX, KIT_CLASS, KIT_SCAN } from './kit-layers.js';

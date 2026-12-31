@@ -1,6 +1,6 @@
 // 崖頂草皮的收邊：外圍地形的格子約 4 公尺，遇到崖邊會提早往下斜，露出一道直切的階梯或一段空隙。
 // 這裡依行走高度補上一層 0.9 公尺格子的草皮，外緣不規則、微微垂落，蓋住接縫。只有外觀，不改碰撞。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 const CELL = 0.9, EDGE = 9;
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };

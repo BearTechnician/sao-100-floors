@@ -1,5 +1,5 @@
 // 8.6 km 圓盤地形：四元樹 LOD 網格（一次繪製），高度與法線取自高度場貼圖，材質沿用共用紋理陣列。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { collidersNear, fieldHeight as contactHeight } from './field.js';
 import { groundContact, resolution, span } from './ground-contact.js';
 import * as THREE from 'three';

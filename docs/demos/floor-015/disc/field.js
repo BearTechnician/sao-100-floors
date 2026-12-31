@@ -1,6 +1,6 @@
 // 8.6 km 圓盤的高度場：地形網格、水面、植被與角色站立共用同一份資料。無 THREE 依賴，可在 Node 測試。
 // 核心峽谷（半徑 338 m 內）仍由 world-assets.js 的公式負責，這裡只回答外圈。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { readBytes } from './files.js';
 import { shapeLand } from './earthworks.js';
 import { clearRubble, despike } from './despike.js';

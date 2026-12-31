@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // One bedding field for the gorge, displaced terrain and hand-placed cliff
 // pieces. Project through world space so that rotated pieces share strata.
 export const rockSurface = /* glsl */`

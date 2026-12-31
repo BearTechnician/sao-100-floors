@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Hundreds of stones in one draw call. A building made of pieces at rest looks whole; a blow only has to let some of them go.
 // Each piece owns three texels: place, turn, and where its middle was cut.
 import * as THREE from 'three';

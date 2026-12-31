@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Moves the joints of Crassus: poses from poses.js, claws that reach for a place, eight feet that stay where they are planted.
 import * as THREE from 'three';
 import { BUILD } from './body.js';

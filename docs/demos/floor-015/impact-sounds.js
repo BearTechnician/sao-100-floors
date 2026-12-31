@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { detail } from './interaction-sounds.js';
 import { locate, touches } from './acoustics.js';
 import { field, collidersNear } from './disc/field.js';

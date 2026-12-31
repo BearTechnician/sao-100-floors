@@ -1,5 +1,5 @@
 // 值雜訊的查表：一次貼圖讀取取代四次雜湊運算。房屋與岩壁的材質每個像素要用幾十次，這是最大宗的運算。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 const N = 256; let tex = null;
 function build() {

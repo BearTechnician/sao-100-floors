@@ -1,6 +1,6 @@
 // 峽谷岩壁的實體岩層：原模型的面約 2.5 公尺，岩層被磨圓成枕頭狀。這裡沿地層與節理把陡面切成一塊塊岩石，
 // 硬層突出、薄的軟層內縮，每塊各自傾斜並帶倒角，接縫往內收成深縫；平坦的頂面與棧道旁保持原樣。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + 4.7) * 43758.5453; return s - Math.floor(s); };
 const DEEP = 0.62, KEYS = ['position', 'normal', 'uv1', 'uv2'];
 // 地層界線：厚硬層之間夾薄軟層

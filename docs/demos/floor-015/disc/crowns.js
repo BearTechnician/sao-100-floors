@@ -1,6 +1,6 @@
 // 聚落裡的庭樹與果樹：花台沿用零件庫的模型，樹幹、枝條與葉子在載入時長出來——樹冠是一團團重疊的葉簇，主枝伸進每團中心，葉枝貼圖鋪在葉簇表面。
 // 葉枝貼圖（顏色、法線、遮蔽）由 Blender 逐片葉子建模後正面拍下，原始腳本見素材清單。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 import { KIT_INDEX as K } from './kit-layers.js';
 import { readBitmap } from './files.js';

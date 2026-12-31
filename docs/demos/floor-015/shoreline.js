@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Seconds in the stereo field reel. All sources share one decode per world.
 export const SHORE = {
   gull:[.1,3.49], yard:[3.69,3.66], insects:[7.45,3.65], birds:[11.2,3.69],

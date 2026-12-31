@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // The body language of Crassus, as numbers. A pose says where the wrists are and which way the claws point (metres and radians in his
 // own frame: side = outward, up from the floor, ahead), so a claw that is meant to lie on the floor lies on the floor whatever the body does.
 export const CH = Object.freeze({ B: 0, R: 6, L: 13, LIFT: 20, SPLAY: 21, TUCK: 22, SPIN: 23, SHAKE: 24, JAW: 25, AIM: 26, SIZE: 27 });

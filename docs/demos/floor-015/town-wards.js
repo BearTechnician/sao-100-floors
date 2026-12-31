@@ -1,6 +1,6 @@
 // 布萊恩港的外城：填滿內圈圓形、橫跨峽灣兩岸的街區。風車鹽田鎮、索爾特崖、前進營、礁灣漁村與古閘遺跡都在城裡。
 // 離線依地形排好的配置：街道避開懸崖與原有建物，房屋沿街而立；高度是門前地面的公尺數。沒有 three.js。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { HOUSES } from './town-plan.js';
 const TYPES = ['th_arcade', 'th_inn', 'th_crow', 'th_turret', 'th_gable', 'th_apoth', 'th_work', 'th_narrow', 'th_home', 'th_home_g', 'th_keep', 'th_ell', 'th_twin', 'th_thatch', 'th_stair', 'th_gallery', 'th_ware', 'th_smithy', 'th_barn', 'th_drum', 'th_villa', 'th_chapel', 'th_tall', 'th_jetty', 'th_bakery', 'th_netloft'];
 /** 外城牆的轉角 */

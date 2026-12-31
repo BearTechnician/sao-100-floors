@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // The way up to floor 16: a stone ring that rises out of the well once Crassus is gone.
 import * as THREE from 'three';
 import { hallStone } from './hall.js';

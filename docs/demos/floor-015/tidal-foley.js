@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { SpatialField } from './spatial-field.js';
 import { DETAILS } from './interaction-sounds.js';
 import { ACTIONS } from './action-sounds.js';

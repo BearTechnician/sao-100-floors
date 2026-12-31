@@ -1,5 +1,5 @@
 // 屋簷、山牆邊與屋脊的實體瓦片：烘焙模型的屋面是平板，邊緣像刀切的一樣直。這裡沿著屋面外緣逐片鋪上有厚度、長短不一的瓦，屋脊加一排弧形脊瓦。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { KIT_INDEX as K } from './kit-layers.js';
 const TILED = new Set([K.roof_slate, K.roof_shingle]), LIMIT = 9000;
 const sub = (a, b) => a.map((v, k) => v - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

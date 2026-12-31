@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // 近景五金與棚架支承。沿用原模型的座標、圖層與批次，遠景沿用封包內的 LOD。
 import { standard } from './standards.js';
 import { roofCaps, fittingsByTrade } from './metalwork.js';

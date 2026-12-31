@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // What the Boss fight sounds like: every move of Crassus gets a warning, a swing and a landing of its own.
 // The local Foley bank is primary. This S09 map keeps the existing cross-floor
 // fallback when the bank cannot decode or has not loaded yet.

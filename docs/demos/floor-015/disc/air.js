@@ -1,5 +1,5 @@
 // 遠景空氣透視：外圈材質共用。核心場景的 FogExp2 會在 400 m 內全白，外圈改用自己的濃度；顏色、日暈與貼水霧沿用 world-grade.js 的共用參數，兩側畫面一致。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 export const airUniforms = { uAir: { value: 1 / 3300 }, uAirMist: { value: 0.5 }, uAirSun: { value: new THREE.Vector3(0.4, 0.5, 0.3).normalize() }, uAirGlow: { value: new THREE.Color(1.0, 0.92, 0.8) }, uAirGlowK: { value: 0.25 }, uCloudT: { value: 0 }, uCloudK: { value: 1 }, uCloudS: { value: [new THREE.Vector2(1e6, 0), new THREE.Vector2(1e6, 0), new THREE.Vector2(1e6, 0), new THREE.Vector2(1e6, 0)] } };
 const pars = (graded) => /* glsl */`uniform float uAir, uAirGlowK, uAirMist; uniform vec3 uAirSun, uAirGlow; uniform float uCloudT, uCloudK; uniform vec2 uCloudS[4];

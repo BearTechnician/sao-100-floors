@@ -1,6 +1,6 @@
 // 布萊恩港主城的配置：轉移門廣場在中央，街屋沿直線街道排列，外圍是隨地形轉折的城牆。只有數字，沒有 three.js，地形、植被、地圖與測試都讀這一份。
 // 座標是世界座標的 x、z（公尺）；人走的街道，兩側房屋相距至少 10 公尺。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 const RAD = Math.PI / 180, ss = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const TOWN = { x: -186, z: 0, y: 32.1, r: 112 };
 export const SPAWN = { x: -173, z: 0 };

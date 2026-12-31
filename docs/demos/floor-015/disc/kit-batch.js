@@ -1,5 +1,5 @@
 // 大量靜態物件的批次繪製：同一份幾何、同一個材質，以 multi-draw 一次送出。自行做網格剔除、細節等級與陰影清單。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { KIT_INDEX as L } from './kit-layers.js';
 import { deepenPan } from './salt-terrace.js';
 import { standardsPack } from './standards.js';

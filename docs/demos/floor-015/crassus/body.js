@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Puts Crassus together from the sculpted parts. Shell plates do not bend, so every part is rigid and hangs from its own joint.
 import * as THREE from 'three';
 import { crassusSkin, detailMap } from './skin.js';

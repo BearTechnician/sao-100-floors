@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // The old shell of Crassus, cut along random cells, waiting to fly apart when he moults.
 import * as THREE from 'three';
 import { Bag, box, dice } from './mason.js';

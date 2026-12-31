@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // How Crassus fights: what he decides, where a claw really is when it hits, and what every blow does to the hall.
 // `g` is the running Floor015BossGame. The hero always stands near height 0: when the floor falls, the hall is lifted instead of the people lowered.
 import * as THREE from 'three';

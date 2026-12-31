@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DISC_QUESTS } from './disc/story.js';

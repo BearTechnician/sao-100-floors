@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { Shoreline, SHORE } from './shoreline.js';
 import { CUTS } from './sound-cuts.js';
 import { field } from './disc/field.js';

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Salt canyon mix. Retain the floor's procedural instruments for offline fallback.
 import { jumpContact } from './action-sounds.js';
 import { detail } from './interaction-sounds.js';

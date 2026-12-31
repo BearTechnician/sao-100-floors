@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Stone cutting for the drowned sluice: prisms, turned and swept shapes, and convex solids that can be broken.
 // Vertex colour = (open sky, edge wear, material: 0 stone .33 salt .66 bronze 1 timber, tint), the same as on Crassus himself.
 import * as THREE from 'three';

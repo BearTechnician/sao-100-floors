@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 /**
  * When the lanterns of the town burn, and how bright. The sun decides, not the wall clock, so winter evenings light up earlier.
  * Change the brightness and the hours here; everything else (street pools, windows, glow in the air) follows.

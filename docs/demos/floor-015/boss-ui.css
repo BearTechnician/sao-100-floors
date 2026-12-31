@@ -1,4 +1,4 @@
-/* ai_assisted: true · human_reviewed: false
+/* ai_assisted: true · human_reviewed: true
  * Floor 015 boss page: fight HUD, preparation and result screens. Loaded after the shared skins (S54) and ui-base.css. */
 main, #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #game-canvas { touch-action: none; }

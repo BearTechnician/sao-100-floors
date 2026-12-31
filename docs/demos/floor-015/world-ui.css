@@ -1,4 +1,4 @@
-/* ai_assisted: true · human_reviewed: false
+/* ai_assisted: true · human_reviewed: true
  * Floor 015 world page: title, exploration HUD, conversation, system menu, dialogs. Loaded after the shared skins (S54) and ui-base.css:
  * those hold the looks, this holds places, sizes and what only this floor has. */
 #world-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
