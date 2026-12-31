@@ -20,6 +20,7 @@ import { createTownKit, createFlames } from './world-town.js';
 import { CORE_SOLIDS } from './core-solids.js';
 import { SPAWN, arrivalSpot } from './town-plan.js';
 import { createFlora } from './world-flora.js';
+import { skyMoved, weatherBlend } from './fjord-light.js';
 import { Skylight } from './world-skylight.js';
 import { WalkerShadows } from './world-walkers.js';
 import { installFloor15Grade, setGradeMood, updateGrade } from './world-grade.js';
@@ -342,11 +343,11 @@ export class Floor015WorldEngine {
     this.aincradClock = new AincradClock();
     this.aincradClock.setHours(CLEAR_DAY_HOUR);
     this.aincradSky = null;
-    this._skyFill = new THREE.Color(0x8fb6ea);
+    this._skyFill = new THREE.Color(0x95bce4);
     this._overcastFill = new THREE.Color(0xa9b8c4);
     this._clear = 1; // 1 = clear sky, 0 = closed cloud; follows the weather
     this._lowSun = new THREE.Color(1, 0.56, 0.25);
-    this._breakSun = new THREE.Color(0xffe9cc);
+    this._breakSun = new THREE.Color(0xffedda);
     this._shadowDir = new THREE.Vector3();
     this.skySource = null;
     this.nearWeather = null;
@@ -555,7 +556,7 @@ export class Floor015WorldEngine {
     // GLSL validation reads every program log back and stalls the page; keep it for ?dev only.
     this.renderer.debug.checkShaderErrors = devMode;
     this.renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.9;
+    this.renderer.toneMappingExposure = 1.68;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
@@ -2557,25 +2558,26 @@ export class Floor015WorldEngine {
    * Light from the shared sky, graded for this floor: a stronger low sun and a greyer fill, so strata and
    * timber keep their relief. The sky module rewrites both intensities on every call.
    */
-  _applySkyLight(withEnvironment = false) {
+  _applySkyLight(withEnvironment = false, dt = 0) {
     this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, ...(withEnvironment ? { scene: this.scene } : null) });
     updateGrade(this.aincradSky.lighting.keyDir, this.waterY);
-    this._followWeather();
+    this._followWeather(dt);
     if (this.lightingMood === 'dusk' || this.lightingMood === 'dawn') {
       const L = this.aincradSky.lighting, up = L.isMoon ? 0 : THREE.MathUtils.smoothstep(L.keyDir.y, 0.02, 0.12) * (0.25 + 0.75 * this._clear);
       if (up > 0) { // golden hour: a low, strong sun against violet shade
-        this.sun.intensity = Math.max(this.sun.intensity, 5.6 * up);
+        this.sun.intensity = Math.max(this.sun.intensity, 4.75 * up);
         this.sun.color.lerp(this._lowSun, 0.75 * up);
-        this.hemi.intensity = Math.max(this.hemi.intensity, 0.55);
+        this.hemi.intensity = THREE.MathUtils.lerp(1.04, 0.76, up);
+        this.hemi.color.lerp(this._skyFill, 0.72 * up);
       }
       return;
     }
     if (this.lightingMood !== 'warning' && this.aincradSky.lighting.night > 0.5) { this.sun.intensity = Math.min(this.sun.intensity, 0.55); this.hemi.intensity = 0.30; return; } if (this.lightingMood !== 'afternoon') return;
     // Clear sky: strong warm sun, blue shade. Closed sky: the sun fades and grey light comes from everywhere.
     const k = this._clear;
-    this.sun.intensity = (1.1 + 5.5 * k) * THREE.MathUtils.smoothstep(this.aincradSky.lighting.sunDir.y, -0.04, 0.12); // the evening sun fades as it sets
+    this.sun.intensity = (0.85 + 5.1 * k) * THREE.MathUtils.smoothstep(this.aincradSky.lighting.sunDir.y, -0.04, 0.12); // the evening sun fades as it sets
     this.sun.color.lerp(this._breakSun, 0.8);
-    this.hemi.intensity = 1.25 - 0.45 * k;
+    this.hemi.intensity = 1.46 - 0.54 * k;
     this.hemi.color.copy(this._overcastFill).lerp(this._skyFill, k);
   }
 
@@ -2590,9 +2592,9 @@ export class Floor015WorldEngine {
   }
 
   /** The clouds of the shared sky and the strength of the sun follow the weather of the floor. */
-  _followWeather() {
+  _followWeather(dt) {
     const want = SKY_CLEAR[WEATHERS[this.weatherIdx]?.id] ?? 1, was = this._clear;
-    this._clear = Math.abs(want - was) < 0.004 || !this._running ? want : was + (want - was) * 0.02;
+    this._clear = Math.abs(want - was) < 0.004 || !this._running ? want : weatherBlend(was, want, dt);
     const u = this.aincradSky.uniforms, k = this._clear;
     if (!u?.uCloudCov || this._cloudK === k) return;
     this._cloudK = k;
@@ -5900,8 +5902,8 @@ export class Floor015WorldEngine {
     const p = this.playerPos, f = this._farAt ??= { x: 1e9, z: 1e9, t: -9, sun: new THREE.Vector3() };
     const moved = Math.hypot(p.x - f.x, p.z - f.z) > FAR_SHADOW_R * 0.35;
     const built = this.disc?.placer?.batches.length ?? 0, dir = this._shadowDir;
-    if (!moved && f.built === built && dir.distanceToSquared(f.sun) < 0.0004) return;
-    if (!moved && this.elapsed - f.t < 2) return;
+    if (!moved && f.built === built && !skyMoved(dir, f.sun, this.elapsed - f.t)) return;
+    if (!moved && this.elapsed - f.t < 2 && dir.distanceToSquared(f.sun) < 0.01) return;
     Object.assign(f, { x: p.x, z: p.z, t: this.elapsed, built }); f.sun.copy(dir);
     const base = outside(p.x, p.z) ? p.y : 24;
     this.farSun.target.position.set(p.x, base, p.z);
@@ -6137,8 +6139,9 @@ export class Floor015WorldEngine {
     if (this.aincradSky) {
       const tMs = this.aincradClock.tick(simDt);
       this.aincradSky.update(tMs, dt);
-      this._applySkyLight();
+      this._applySkyLight(false, dt);
     }
+    this.postPipeline?.setWaterline(this.waterY);
     this._syncNearWeather();
     this.nearWeather?.update?.(dt);
 
@@ -6154,20 +6157,23 @@ export class Floor015WorldEngine {
     if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
     this._updateMirrorReflection();
 
-    // Static-Cached PCFSoftShadowMap (only re-bakes when player moves >5.5m or mood/assets change -> crisp & fast!)
+    // Keep the two cached maps aligned even when the player waits for sunset.
     if (this.sun?.castShadow && this._shadowPass) {
       const moved = Math.hypot(this.playerPos.x - this._lastShadowX, this.playerPos.z - this._lastShadowZ);
-      if (this._shadowDirty || moved > 5.5) {
+      const key = this.aincradSky?.lighting.keyDir ?? this.skyUniforms.uSunDir.value;
+      const drift = skyMoved(key, this._shadowDir, this.elapsed - (this._lastShadowTime ?? -1));
+      if (this._shadowDirty || moved > 5.5 || drift) {
         const halfE = this._shadowHalfExtent || 88;
         const snap = (2 * halfE) / Math.max(512, this.sun.shadow.mapSize.x);
         // The shared sky has just aimed the light: the baked shadow has to fall the same way as the shading.
-        const sd = this.aincradSky ? this._shadowDir.copy(this.sun.position).sub(this.sun.target.position).normalize() : this.skyUniforms.uSunDir.value;
+        const sd = this._shadowDir.copy(key).normalize();
+        this._lastShadowTime = this.elapsed;
         const sx = Math.round(this.playerPos.x / snap) * snap;
         const sz = Math.round(this.playerPos.z / snap) * snap;
         const lift = outside(this.playerPos.x, this.playerPos.z) ? this.playerPos.y - 16 : 0; // follow the highlands
         this.sun.target.position.set(sx, 12 + lift, sz);
         this.sun.target.updateMatrixWorld();
-        this.sun.position.set(sx + sd.x * 210, lift + Math.max(54, sd.y * 230), sz + sd.z * 210);
+        this.sun.position.copy(this.sun.target.position).addScaledVector(sd, 210);
         this._lastShadowX = this.playerPos.x;
         this._lastShadowZ = this.playerPos.z;
         this._shadowDirty = false;

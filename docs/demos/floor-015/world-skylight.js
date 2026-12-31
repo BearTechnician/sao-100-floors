@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 /**
  * SAO 100 Floors — Floor 015 skylight map
  * The town seen from straight above, once per long walk: height of the topmost surface, and whether the sun reaches it.
@@ -14,7 +14,7 @@ export const skylight = { uSkyH: { value: null }, uSkyBox: { value: new THREE.Ve
 /** `skyOpen`: x = share of the sky seen (0–1), y = share of sunlit ground in front, z = height above the ground in front (m) */
 export const SKYLIGHT_GLSL = /* glsl */`
 uniform sampler2D uSkyH; uniform vec4 uSkyBox; uniform vec2 uSkySun; uniform float uTownLamp; float skyLamp = 0.0, skyWall = 0.0;
-float lampCurve(float s) { return s * s / (0.7 + 0.5 * s); }
+float lampCurve(float s) { return s * s / (0.60 + 0.84 * s); }
 vec3 skyOpen(vec3 p, vec3 n) {
   vec2 uv = (p.xz - uSkyBox.xy) / uSkyBox.z + 0.5, e = abs(uv - 0.5);
   float on = uSkyBox.w * (1.0 - smoothstep(0.44, 0.49, max(e.x, e.y))); if (on <= 0.0) return vec3(1.0, 0.5, 9.0);
@@ -41,7 +41,7 @@ vec3 lampPool() { return vec3(1.0, 0.56, 0.24) * (uTownLamp * lampCurve(skyLamp)
 /** The same lantern light for grounds that do not use `skyOpen`: one texture read at the world position `p`. */
 export const LAMP_GLSL = /* glsl */`
 uniform sampler2D uSkyH; uniform vec4 uSkyBox; uniform float uTownLamp;
-float lampCurve(float s) { return s * s / (0.7 + 0.5 * s); }
+float lampCurve(float s) { return s * s / (0.60 + 0.84 * s); }
 vec3 lampAt(vec3 p) {
   vec2 uv = (p.xz - uSkyBox.xy) / uSkyBox.z + 0.5, e = abs(uv - 0.5);
   float on = uSkyBox.w * (1.0 - smoothstep(0.44, 0.49, max(e.x, e.y))); if (on * uTownLamp <= 0.0) return vec3(0.0);
@@ -73,7 +73,7 @@ export class Skylight {
     // Every lantern leaves a soft pool in the third channel: hundreds of lamps for one texture read.
     this.pools = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       vertexShader: `attribute float tall; varying float k, h; void main() { k = position.z; h = tall; gl_Position = vec4(position.xy, 0.0, 1.0); gl_PointSize = ${(22 * SIZE / 860).toFixed(1)}; }`,
-      fragmentShader: 'varying float k, h; void main() { float d = length(gl_PointCoord - 0.5) * 2.0, e = max(0.0, 1.0 - d * d); float w = k * e * e / (1.0 + 9.0 * d * d); gl_FragColor = vec4(0.0, 0.0, w, w * h); }' })); this.pools.frustumCulled = false; this.pools.renderOrder = 1; this.scene.add(this.pools);
+      fragmentShader: 'varying float k, h; void main() { float d = length(gl_PointCoord - 0.5) * 2.0, e = max(0.0, 1.0 - d * d); float w = k * e * e / (1.0 + 12.0 * d * d); gl_FragColor = vec4(0.0, 0.0, w, w * h); }' })); this.pools.frustumCulled = false; this.pools.renderOrder = 1; this.scene.add(this.pools);
   }
   /** Ask for a new map around a point; the work is spread over the next frames. */
   request(x, z, half, lamps = []) {

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 import * as THREE from 'three';
 
 /**
@@ -27,10 +27,12 @@ const MOODS = {
 export const FILM = /* glsl */ `
 vec3 f015Curve( vec3 x ) {
 	vec3 w0 = 1.0 - smoothstep( 0.0, 0.22, x );
-	vec3 w2 = step( 0.52, x );
-	vec3 toe = 0.22 * pow( max( x, 0.0 ) / 0.22, vec3( 1.28 ) );
+	vec3 w2 = step( 0.40, x );
+	vec3 toe = 0.22 * pow( max( x, 0.0 ) / 0.22, vec3( 1.16 ) );
 	vec3 lin = 0.22 + ( x - 0.22 );
-	vec3 sho = 1.0 - 0.48 * exp( - ( x - 0.52 ) / 0.48 );
+	// A longer shoulder preserves canvas weave and white salt under direct sun.
+	vec3 high = max( x - 0.40, 0.0 );
+	vec3 sho = 0.40 + 0.60 * high / ( high + 0.60 );
 	return toe * w0 + lin * ( 1.0 - w0 - w2 ) + sho * w2;
 }
 vec3 f015Film( vec3 c ) {
@@ -39,9 +41,9 @@ vec3 f015Film( vec3 c ) {
 	float peak = max( max( c.r, c.g ), max( c.b, 1e-4 ) );
 	vec3 film = mix( f015Curve( c ), c * ( f015Curve( vec3( peak ) ).r / peak ), 0.42 );
 	float l = dot( film, vec3( 0.2126, 0.7152, 0.0722 ) );
-	film = max( mix( vec3( l ), film, 1.07 ), vec3( 0.0 ) );
+	film = max( mix( vec3( l ), film, 1.025 ), vec3( 0.0 ) );
 	// Blue air in the shade, gold in the light.
-	return clamp( film * mix( vec3( 0.94, 0.99, 1.09 ), vec3( 1.025, 1.005, 0.965 ), smoothstep( 0.06, 0.48, l ) ), 0.0, 1.0 );
+	return clamp( film * mix( vec3( 0.95, 1.0, 1.065 ), vec3( 1.018, 1.003, 0.98 ), smoothstep( 0.06, 0.48, l ) ), 0.0, 1.0 );
 }`;
 
 /**
@@ -57,21 +59,21 @@ const FAR_SHADOW = /* glsl */ `
 			mix( texture2DCompare( directionalShadowMap[ 1 ], uv, z ), texture2DCompare( directionalShadowMap[ 1 ], uv + vec2( d.x, 0.0 ), z ), f.x ),
 			mix( texture2DCompare( directionalShadowMap[ 1 ], uv + vec2( 0.0, d.y ), z ), texture2DCompare( directionalShadowMap[ 1 ], uv + d, z ), f.x ), f.y );
 	}
-	float f015FarSun() {
+	float f015FarSun(float nearLight) {
 		vec3 n = abs( vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w - 0.5 );
 		float w = smoothstep( 0.42, 0.49, max( n.x, n.y ) );
-		if ( w <= 0.0 ) return 1.0;
+		if ( w <= 0.0 ) return nearLight;
 		vec3 p = vDirectionalShadowCoord[ 1 ].xyz / vDirectionalShadowCoord[ 1 ].w;
 		vec2 e = abs( p.xy - 0.5 );
 		w *= ( 1.0 - smoothstep( 0.46, 0.5, max( e.x, e.y ) ) ) * directionalLightShadows[ 0 ].shadowIntensity;
-		if ( w <= 0.0 || p.z > 1.0 ) return 1.0;
+		if ( w <= 0.0 || p.z > 1.0 || p.z < 0.0 ) return nearLight;
 		p.z += directionalLightShadows[ 1 ].shadowBias;
 		vec2 size0 = directionalLightShadows[ 1 ].shadowMapSize, d0 = 2.5 / size0;
 		// Most of the town is wholly lit or wholly shaded: ask the corners first and do the soft edge only where they differ.
 		float hit = texture2DCompare( directionalShadowMap[ 1 ], p.xy, p.z ) + texture2DCompare( directionalShadowMap[ 1 ], p.xy + d0, p.z ) + texture2DCompare( directionalShadowMap[ 1 ], p.xy - d0, p.z )
 			+ texture2DCompare( directionalShadowMap[ 1 ], p.xy + vec2( d0.x, - d0.y ), p.z ) + texture2DCompare( directionalShadowMap[ 1 ], p.xy + vec2( - d0.x, d0.y ), p.z );
-		if ( hit < 0.5 ) return 1.0 - w;
-		if ( hit > 4.5 ) return 1.0;
+		if ( hit < 0.5 ) return nearLight * (1.0 - w);
+		if ( hit > 4.5 ) return mix(nearLight, 1.0, w);
 		// Nine taps with tent weights over 5 x 5 texels: a slanted roof line falls as a soft line, not as a staircase.
 		vec2 size = directionalLightShadows[ 1 ].shadowMapSize, d = 1.0 / size, c = p.xy * size + 0.5, b = floor( c ), f = c - b; b = ( b - 0.5 ) * d;
 		vec3 wu = vec3( 4.0 - 3.0 * f.x, 7.0, 1.0 + 3.0 * f.x ), wv = vec3( 4.0 - 3.0 * f.y, 7.0, 1.0 + 3.0 * f.y );
@@ -79,7 +81,7 @@ const FAR_SHADOW = /* glsl */ `
 		float s = 0.0;
 		for ( int j = 0; j < 3; j ++ ) for ( int i = 0; i < 3; i ++ ) s += wu[ i ] * wv[ j ] * f015Lit( b + vec2( pu[ i ], pv[ j ] ), p.z, size, d );
 		s /= 144.0;
-		return mix( 1.0, s, w );
+		return mix( nearLight, s, w );
 	}
 #endif`;
 
@@ -92,8 +94,17 @@ export function installFloor15Grade() {
   const near = chunk.lights_fragment_begin.indexOf(NEAR_SHADOW), shade = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
   if (near >= 0) {
     const line = chunk.lights_fragment_begin.indexOf('\n', near), at = chunk.lights_fragment_begin.indexOf(shade, line);
-    chunk.lights_fragment_begin = chunk.lights_fragment_begin.slice(0, line)
-      + '\n\t\t#if UNROLLED_LOOP_INDEX == 0 && NUM_DIR_LIGHT_SHADOWS > 1\n\t\tif ( receiveShadow ) directLight.color *= f015FarSun();\n\t\t#endif'
+    // Blend visibility, never multiply two maps of the same occluder at the split.
+    const source = chunk.lights_fragment_begin;
+    const nearLine = source.slice(near, line);
+    const visibility = nearLine.slice(nearLine.indexOf('*=') + 2).trim();
+    chunk.lights_fragment_begin = source.slice(0, near)
+      + `#if UNROLLED_LOOP_INDEX == 0 && NUM_DIR_LIGHT_SHADOWS > 1
+        float f015NearLight = ${visibility}
+        if ( receiveShadow ) directLight.color *= f015FarSun(f015NearLight);
+        #else
+        ${nearLine}
+        #endif`
       + chunk.lights_fragment_begin.slice(line, at)
       + `\n\t\t#if UNROLLED_LOOP_INDEX == 0 || NUM_DIR_LIGHT_SHADOWS < 2\n\t\t${shade}\n\t\t#endif`
       + chunk.lights_fragment_begin.slice(at + shade.length);
