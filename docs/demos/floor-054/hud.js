@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 import * as T from 'three';
 export const $=s=>document.querySelector(s);
 let english=new URLSearchParams(location.search).get('lang')==='en';
@@ -19,8 +19,9 @@ const paths={
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
 const label=(el,name)=>{el.title=name;el.setAttribute('aria-label',name)};
 const write=(s,t)=>{const el=$(s);if(el.textContent!==t)el.textContent=t};
-export function createHud(journal,audio,reset){
-  const team=document.createElement('div');
+export function createHud(journal,audio,reset,onLanguageChange=()=>{}){
+  const team=document.createElement('div'),party=document.createElement('span'),focus=document.createElement('span');
+  team.append(party,' ',focus);
   team.id='formation';team.hidden=true;$('#hud').append(team);
   const dialog=$('#dialog'),world=$('#world'),answers=$('#answers'),toast=$('#toast');
   let locked=false,msgTime=0,muted=false;
@@ -40,7 +41,7 @@ export function createHud(journal,audio,reset){
   }
   languages();
   $('#sound').onclick=()=>{muted=!audio.toggle();$('#sound').innerHTML=icon(muted?'mute':'sound');languages();world.focus()};
-  $('#lang').onclick=()=>{english=!english;languages();world.focus()};
+  $('#lang').onclick=()=>{english=!english;languages();world.focus();onLanguageChange()};
   const marks=Array.from({length:48},(_,i)=>{
     const el=document.createElement('span');
     el.textContent=i%6?'':['N','NE','E','SE','S','SW','W','NW'][i/6];
@@ -136,11 +137,13 @@ export function createHud(journal,audio,reset){
     const r=enemy?.raid;
     team.hidden=!r;
     if(r){
-      team.textContent=L('在場 ','Party ')+r.alive+' / '+r.size+'　'+L('搭檔 ','Ally ')+r.partnerHp+'%\n'+
-        (r.rescue?L('接應中','Cover'):r.locked?L('已鎖定','Locked'):L('注視','Focus'))+'　'+r.target;
+      const counts=L('在場 ','Party ')+r.alive+' / '+r.size+'　'+L('搭檔 ','Ally ')+r.partnerHp+'%';
+      const target=(r.rescue?L('接應中','Cover'):r.locked?L('已鎖定','Locked'):L('注視','Focus'))+'　'+r.target;
+      if(party.textContent!==counts)party.textContent=counts;
+      if(focus.textContent!==target)focus.textContent=target;
     }
     $('#boss').hidden=!combat;$('#quest').hidden=combat;
-    $('#place').hidden=combat&&innerWidth<610;
+    $('#place').hidden=combat&&innerWidth<=610;
     if(combat){
       const state=enemy.armored?'armored':enemy.move==='stun'?'stun':'open';
       if($('#boss').dataset.state!==state)$('#boss').dataset.state=state;
@@ -158,6 +161,7 @@ export function createHud(journal,audio,reset){
     $('#sideGoal').hidden=!quest.side;
     if(quest.side)write('#sideGoal',L('支線 · ','Side · ')+quest.side.text);
     $('#use').hidden=!current;
+    $('#use').classList.toggle('hemo',current?.id==='hemo');
     // At the junction the arch is outside a north-facing camera. Use the
     // existing hints strip, never draw a second label across a passing face.
     const stairs=points.find(pt=>pt.id==='shore');

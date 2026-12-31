@@ -1,7 +1,12 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // The inn's album is deliberately separate from the tower save. Whole PNGs
 // are stored only on request. Never rotate out an older picture silently.
 const limit=12;
+// Where the reader stands after a print is taken out: the same slot, which now
+// holds the following print, or the new last one. Paging wraps at both ends.
+export const after=(index,count)=>Math.max(0,Math.min(index,count-1));
+export const turn=(index,step,count)=>count?((index+step)%count+count)%count:0;
+
 function transact(operation,photo){
   return new Promise((resolve,reject)=>{
     const open=indexedDB.open('laurel-054-album',1);
@@ -26,13 +31,16 @@ function transact(operation,photo){
           const list=shelf.getAll();
           list.onsuccess=()=>{result=list.result.reverse()};
         }
-      }finally{db.close()}
+      // A refused transaction used to leave the caller waiting on "Saving…".
+      }catch(error){reject(error)}
+      finally{db.close()}
     };
   });
 }
 
 export function createAlbum(practice){
-  let prints=[],serial=0,modal;
+  let prints=[],serial=0,modal,lastId=null,lastTop=null;
+  const kept=new WeakMap();
   async function store(op,photo){
     if(!practice)return transact(op,photo);
     if(op==='list')return prints.slice();
@@ -41,12 +49,24 @@ export function createAlbum(practice){
     prints.unshift({...photo,id:++serial});
     return true;
   }
-  async function keep(blob,title){
+  async function add(blob,title){
     if(!blob?.size)throw Error('Empty print');
     const ok=await store('add',{title,blob,at:Date.now()});
     const en=document.documentElement.lang==='en';
     return !ok?(en?'Album full · download instead':'相簿已滿，請下載'):
       practice?(en?'Kept for practice only':'僅本次練習保留'):(en?'Kept at the inn':'已收入旅店相簿');
+  }
+  // One print, one row. A second request for the same picture, while the first
+  // write is open or after it, gets the first answer. A refused write may retry.
+  function keep(blob,title){
+    const known=blob&&typeof blob==='object'&&kept.get(blob);
+    if(known)return known;
+    const job=add(blob,title);
+    if(blob&&typeof blob==='object'){
+      kept.set(blob,job);
+      job.catch(()=>kept.delete(blob));
+    }
+    return job;
   }
   function show(L,done){
     if(modal)return;
@@ -59,30 +79,76 @@ export function createAlbum(practice){
       '<footer>'+button('prev','← '+L('前一張','Previous'))+button('next',L('下一張','Next')+' →')+
       button('save',L('下載照片','Download PNG'))+button('delete',L('移除','Remove'))+button('confirm',L('確定移除這張？','Confirm removal?'))+'</footer>';
     const img=box.querySelector('img'),caption=box.querySelector('figcaption');
+    // In a short window the print gives way, so the caption and the buttons
+    // under it stay on screen without scrolling.
+    img.style.maxHeight='min(55vh,calc(95dvh - 280px))';
     const b=id=>box.querySelector('[data-print="'+id+'"]');
     let entries=[],index=0,url=null,confirm=false,pending=false;
+    // Keep the keyboard on a control that still works. Close is always there.
+    function focus(id){
+      const node=b(id);
+      (node&&!node.disabled&&!node.hidden?node:b('exit')).focus({preventScroll:true});
+    }
     function release(){
       if(url)URL.revokeObjectURL(url);
       url=null;img.hidden=true;img.removeAttribute('src');
     }
+    // Removal is two steps. While the question is up, the first button backs out.
+    function ask(on){
+      confirm=on;
+      b('confirm').hidden=!on;
+      b('delete').textContent=on?L('先不移除','Keep it'):L('移除','Remove');
+    }
     function present(message){
       if(!box.open)return;
-      release();confirm=false;
+      release();ask(false);
       const item=entries[index];
       b('prev').disabled=b('next').disabled=entries.length<2;
       b('delete').disabled=b('save').disabled=!item;
-      b('confirm').hidden=true;
+      const held=document.activeElement;
+      if(!box.contains(held)||held.disabled||held.hidden)focus('exit');
       if(!item){
         caption.textContent=message||L('相簿還空著。去主街、湖邊、白尾崖或舞會按 V 合照，再選「收入旅店相簿」。',
           'Press V in town, at the lake, at the bluff or at the ball. Choose “Keep in album”.');
         return;
       }
+      lastId=item.id;lastTop=entries[0].id;
       url=URL.createObjectURL(item.blob);
       img.src=url;img.alt=item.title;img.hidden=false;
-      caption.textContent=(index+1)+' / '+entries.length+'　'+item.title+
-        '　'+new Date(item.at).toLocaleDateString(document.documentElement.lang);
+      // The count and the date never break in two. A long title wraps between them.
+      const fixed=text=>{
+        const span=document.createElement('span');
+        span.style.whiteSpace='nowrap';span.textContent=text;
+        return span;
+      };
+      caption.replaceChildren(fixed((index+1)+' / '+entries.length),'　'+item.title+'　',
+        fixed(new Date(item.at).toLocaleDateString(document.documentElement.lang)));
     }
-    box.onkeydown=e=>{if(e.repeat&&['Enter','NumpadEnter','Space'].includes(e.code))e.preventDefault()};
+    box.onkeydown=e=>{
+      if(e.repeat&&['Enter','NumpadEnter','Space'].includes(e.code))e.preventDefault();
+      // Focus stays inside the native modal, as in the group photo. The arrow
+      // keys below only reach this handler while the focus is in the album.
+      if(e.key==='Tab'){
+        const buttons=[...box.querySelectorAll('button:enabled:not([hidden])')];
+        const pos=buttons.indexOf(document.activeElement);
+        if(pos<0||pos===(e.shiftKey?0:buttons.length-1)){
+          e.preventDefault();
+          buttons[e.shiftKey?buttons.length-1:0].focus();
+        }
+        return;
+      }
+      if(e.altKey||e.ctrlKey||e.metaKey||pending||entries.length<2)return;
+      // Arrow keys page from any control and leave the focus where it is.
+      const step={ArrowLeft:-1,ArrowRight:1,Home:-index,End:entries.length-1-index}[e.key];
+      if(step===undefined)return;
+      e.preventDefault();
+      if(step){index=turn(index,step,entries.length);present()}
+    };
+    // Esc first withdraws an open removal question, then closes the album.
+    box.oncancel=e=>{
+      if(!confirm||pending)return;
+      e.preventDefault();ask(false);focus('delete');
+    };
     box.onclose=()=>{release();box.remove();modal=null;done()};
     box.onclick=async e=>{
       const key=e.target.dataset.print;
@@ -93,24 +159,33 @@ export function createAlbum(practice){
         const link=document.createElement('a');
         link.download='Laurel-054-'+item.at+'.png';link.href=url;link.click();
       }else if(key==='delete'){
-        confirm=!confirm;
-        b('confirm').hidden=!confirm;
+        ask(!confirm);
       }else if(key==='confirm'&&confirm){
-        b('exit').focus();
         pending=true;
+        focus('delete');
         try{
           await store('remove',item);
-          entries.splice(index,1);index=Math.max(0,Math.min(index,entries.length-1));present();
-        }catch{caption.textContent=L('無法移除。請重新開啟相簿。','Cannot remove. Reopen the album.')}
+          entries.splice(index,1);index=after(index,entries.length);present();
+          // Stay on Remove, which asks again, or on Close once the album is empty.
+          if(box.open)focus('delete');
+        }catch{
+          ask(false);
+          caption.textContent=L('無法移除。請重新開啟相簿。','Cannot remove. Reopen the album.');
+        }
         finally{pending=false}
       }else{
-        index=(index+(key==='prev'?-1:1)+entries.length)%entries.length;
+        index=turn(index,key==='prev'?-1:1,entries.length);
         present();
       }
     };
-    document.body.append(box);box.showModal();present('…');
-    store('list').then(items=>{entries=items;present()})
-      .catch(()=>present(L('無法讀取相簿，請檢查瀏覽器儲存設定。','Check browser storage to read your photos.')));
+    document.body.append(box);box.showModal();focus('exit');present('…');
+    store('list').then(items=>{
+      entries=items;
+      // Reopen on the print last looked at. A newly kept print comes first.
+      index=Math.max(0,items[0]?.id===lastTop?items.findIndex(x=>x.id===lastId):0);
+      present();
+      if(box.open&&document.activeElement===b('exit'))focus(items.length>1?'next':'exit');
+    }).catch(()=>present(L('無法讀取相簿，請檢查瀏覽器儲存設定。','Check browser storage to read your photos.')));
   }
-  return {show,keep,get busy(){return !!modal},dispose(){modal?.close();prints=[]}};
+  return {show,keep,get busy(){return !!modal},dispose(){modal?.close();prints=[];lastId=lastTop=null}};
 }
