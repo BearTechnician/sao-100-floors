@@ -13,7 +13,8 @@
 // （生物庫）。故沿用本層程序化 paper() 等價實作（同 second-city.js），
 // instanced 合批、calls 增量小。碰撞為座標式 OBB（index 讀 TRIBULA_COLLIDERS）。
 
-import { curveRoad } from './second-city.js'; // 曲線路心單一實作（單向依賴，無循環）
+import { addGroundDetail } from './ground-detail.js';
+import { curveRoad } from './road-curve.js'; // 曲線路心單一實作（單向依賴，無循環）
 
 export const TRIBULA = { name: 'Tribula', name_zh: '特里布拉', center: [-107, -98], rx: 29, rz: 23.5 };
 // 之字山路：主城西北外環 → 村口。折返彎圓弧化、路段帶緩彎，全程曲線；
@@ -67,14 +68,17 @@ function villageBase(x, z) {
   return h;
 }
 // 高度單一真相源：村內/路廊用村基與路面，邊緣漸入主地形（mainH 由 index 傳入）
+// 本區面片範圍與漸入權重（world-height.js 合成用；權重 0 處完全等於底層地形）
+export const TRIBULA_PATCH = { x0: -148, x1: -48, z0: -132, z1: -58 };
+export function tribulaMaskAt(x, z) {
+  return Math.max(1 - smoothstep(0.92, 1.28, ellipseE(x, z)), 1 - smoothstep(6, 13, tribulaPathInfo(x, z).d));
+}
 export function tribulaHeightAt(x, z, mainH = null) {
   const path = tribulaPathInfo(x, z);
   let h = villageBase(x, z);
   if (path.d < 10) h = lerp(h, path.y, 1 - smoothstep(3.0, 10, path.d));
-  const e = ellipseE(x, z);
-  const mask = Math.max(1 - smoothstep(0.92, 1.28, e), 1 - smoothstep(6, 13, path.d));
   if (mainH === null) return h;
-  return lerp(mainH, h, mask);
+  return lerp(mainH, h, tribulaMaskAt(x, z));
 }
 export function inTribulaWalkable(x, z) {
   return ellipseE(x, z) < 1.02 || tribulaPathInfo(x, z).d < 9;
@@ -167,7 +171,7 @@ export function buildTribula(THREE, scene, { eco = false, mainHeightAt = null } 
 
   // ── 村基＋山路地形 patch：乾草/橄欖色、坡面岩土、路緣塵土 ──
   {
-    const X0 = -148, X1 = -48, Z0 = -132, Z1 = -58, SX = eco ? 84 : 132, SZ = eco ? 62 : 98;
+    const { x0: X0, x1: X1, z0: Z0, z1: Z1 } = TRIBULA_PATCH, SX = eco ? 84 : 132, SZ = eco ? 62 : 98;
     const geo = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0, SX, SZ);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
@@ -192,7 +196,7 @@ export function buildTribula(THREE, scene, { eco = false, mainHeightAt = null } 
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
-    const terrain = new THREE.Mesh(geo, paper(THREE, 0xffffff, { vertexColors: true }));
+    const terrain = new THREE.Mesh(geo, addGroundDetail(THREE, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96 })));
     terrain.receiveShadow = true; terrain.name = 'tribula-terrain'; group.add(terrain);
   }
 
