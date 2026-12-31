@@ -2,7 +2,7 @@
 // 美術：程序化 Canvas 紋理（大理石棋盤/木紋/紅毯/菱格壁紙/絨布桌布/輪盤數字格/公告板/招牌）、
 // 雙層水晶吊燈（instanced 垂墜）、拱窗+窗簾、凹槽列柱、前景拱門框景+金字招牌、精細籌碼/牌/骰子。
 // 依賴：THREE 注入、config、characters/casino-npcs。匯出：createCasinoHall(THREE, opts)
-// opts: { casino:{openPanel,buyInfo}, onStatus(msg), RoundedBoxGeometry?, eco? }
+// opts: { casino:{openPanel,buyTellHint}, onStatus(msg), RoundedBoxGeometry?, eco? }
 // eco 降級：關閉大廳 castShadow、3 盞吊燈點光源只留 1 盞、隱藏火焰/燭杯/蠟燭/水晶 instanced 裝飾；互動/NPC/碰撞不變。
 // 回傳 { group, colliders:[{min,max}], interactables:[{id,label,pos,action}], update(t), nearestInteract(pos) }
 // 注意：Lathe/Tube/Instanced/Sprite 等幾何做 feature-detect，精簡 mock THREE 下自動退化為基本幾何。
@@ -224,7 +224,7 @@ function drawFelt(kind, base, light) {
       });
       goldText(x, '機率公開・僅遊戲內籌碼', w / 2, h - 78, `600 30px ${SERIF}`);
     } else {
-      goldText(x, '21 點', w / 2, 92, `700 68px ${SERIF}`);
+      goldText(x, '前搖提示', w / 2, 92, `700 68px ${SERIF}`);
       goldText(x, 'BLACKJACK PAYS 3 TO 2', w / 2, 152, `600 30px ${SERIF}`);
       x.beginPath(); x.arc(w / 2, -120, 470, Math.PI * .22, Math.PI * .78); x.strokeStyle = 'rgba(255,240,190,.85)'; x.lineWidth = 4; x.stroke();
       goldText(x, '保 險', w / 2, 268, `700 34px ${SERIF}`);
@@ -647,9 +647,9 @@ export function createCasinoHall(THREE, opts = {}) {
   const cardBackMat = MT(canvasTex(THREE, drawCardBack, 256, 360, { clamp: true }), 0x7a1f2b, .65);
   const diceMats = [1, 6, 3, 4, 2, 5].map(n => MT(canvasTex(THREE, drawDiceFace(n), 128, 128, { clamp: true }), 0xfdf6e3, .4));
   const tables = [
-    { id: 'tide', label: '潮汐三籤桌', x: -7, z: -1.6, felt: drawFelt('tide', '#0d3d24', '#1a6b40'), fallback: 0x14532d },
-    { id: 'dice', label: '骰子節奏桌', x: 0, z: -4.2, felt: drawFelt('dice', '#57101c', '#8b2436'), fallback: 0x7a1f2b },
-    { id: 'blackjack', label: '21 點桌', x: 7, z: -1.6, felt: drawFelt('blackjack', '#16294d', '#27508c'), fallback: 0x1f3a5f },
+    { id: 'prediction', label: '預測三籤桌', x: -7, z: -1.6, felt: drawFelt('tide', '#0d3d24', '#1a6b40'), fallback: 0x14532d },
+    { id: 'tell', label: '前搖提示桌', x: 0, z: -4.2, felt: drawFelt('dice', '#57101c', '#8b2436'), fallback: 0x7a1f2b },
+    { id: 'commission', label: '委託領取桌', x: 7, z: -1.6, felt: drawFelt('blackjack', '#16294d', '#27508c'), fallback: 0x1f3a5f },
   ];
   for (const t of tables) {
     const g = new THREE.Group(); g.position.set(t.x, 0, t.z); group.add(g);
@@ -684,7 +684,7 @@ export function createCasinoHall(THREE, opts = {}) {
       const card = add(box(.3, .012, .44), i === 4 ? cardBackMat : cardFaces[i], -.55 + i * .3, 1.092 + i * .002, .18 - (i % 2) * .3, g);
       card.rotation.y = rr(-.4, .4); card.castShadow = false;
     }
-    if (t.id === 'dice') { // 骰子＋骰盅
+    if (t.id === 'tell') { // 前搖提示牌＋銅鈴
       for (let i = 0; i < 3; i++) {
         const die = add(box(.17, .17, .17), diceMats, .55 + i * .3, 1.17, -.18 + (i % 2) * .22, g);
         die.rotation.y = rr(0, 3); die.rotation.x = (i % 2) * Math.PI / 2;
@@ -695,14 +695,14 @@ export function createCasinoHall(THREE, opts = {}) {
       const shoe = add(box(.34, .3, .62), marbleDark, 1.38, 1.23, -.5, g); shoe.rotation.x = -.22;
       add(box(.28, .05, .5), ivory, 1.38, 1.36, -.52, g).rotation.x = -.22;
       add(box(.36, .05, .64), gold, 1.38, 1.09, -.5, g);
-    } else { // 潮汐籤筒＋銅鈴
+    } else { // 預測籤筒＋銅鈴
       latheAdd([[.14, 0], [.16, .05], [.13, .3], [.15, .36]], brass, 1.35, 1.082, -.55, g, 20);
       for (let i = 0; i < 5; i++) { const stick = add(cyl(.012, .012, .5, 6), ivory, 1.35 + rr(-.06, .06), 1.55, -.55 + rr(-.06, .06), g); stick.rotation.z = rr(-.16, .16); stick.castShadow = false; }
       latheAdd([[.02, .16], [.09, .12], [.13, .02], [.14, 0]], goldBright, -1.42, 1.082, -.5, g, 20);
     }
     collide(t.x, t.z, 1.85, 1.1, 0, 1.2);
-    interactables.push({ id: t.id, label: `E ${t.label}・開啟賭場`, pos: [t.x, 1, t.z + 1.6],
-      action: () => { casino?.openPanel?.(); onStatus(`${t.label}：機率公開、僅遊戲內籌碼（原創擴充玩法）`); } });
+    interactables.push({ id: t.id, label: `E ${t.label}・開啟委託面板`, pos: [t.x, 1, t.z + 1.6],
+      action: () => { casino?.openPanel?.(); onStatus(`${t.label}：不下注、不派彩；遊戲幣僅供遊戲內使用`); } });
   }
 
   // ---------- 輪盤：數字格盤面＋中心錐＋十字把手＋球軌 ----------
@@ -731,7 +731,7 @@ export function createCasinoHall(THREE, opts = {}) {
   const roulette = { spinUntil: -1, result: null };
   interactables.push({ id: 'roulette', label: 'E 輪盤・轉動（展示，不下注）', pos: [0, 1, 5.6],
     action: () => { roulette.spinUntil = lastT + 3.2; roulette.result = Math.floor(rnd() * 37);
-      onStatus('輪盤轉動中…（展示桌不扣籌碼；正式玩法請開賭場 panel）'); } });
+      onStatus('輪盤轉動中…（展示桌不扣籌碼；委託請開面板）'); } });
 
   // ---------- 兌換櫃台＋玻璃展示櫃 ----------
   const eg = new THREE.Group(); eg.position.set(-11.6, 0, 4); eg.rotation.y = Math.PI / 2; group.add(eg);
@@ -788,8 +788,8 @@ export function createCasinoHall(THREE, opts = {}) {
   add(cyl(.09, .11, .12, 14), marbleDark, .85, 1.31, .32, ig); // 墨水瓶
   coneAdd(.05, .55, ivory, .92, 1.55, .32, ig).rotation.z = -.5; // 羽毛筆
   collide(11.6, 5, .7, 1.9, 0, 1.3);
-  interactables.push({ id: 'info', label: 'E 情報販子・買情報', pos: [10.2, 1, 5],
-    action: () => { const r = casino?.buyInfo?.(); onStatus(r?.msg ?? '情報販子：鬥技場弊端線索（原創擴充）'); } });
+  interactables.push({ id: 'info', label: 'E 情報販子・買前搖提示', pos: [10.2, 1, 5],
+    action: () => { const r = casino?.buyTellHint?.(); onStatus(r?.msg ?? '情報販子：鬥技場弊端線索（原創擴充）'); } });
 
   // ---------- 確定收入公告板（Canvas 有字） ----------
   const bg = new THREE.Group(); bg.position.set(0, 0, -D / 2 + .28); group.add(bg);
