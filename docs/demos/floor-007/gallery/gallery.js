@@ -129,10 +129,13 @@ const entryByButton = new Map();
 function applyFilter() {
   const q = (searchEl?.value ?? '').trim().toLowerCase();
   const region = regionEl?.value ?? '';
+  let visible = 0;
   for (const [btn, entry] of entryByButton) {
     const hay = [entry.slug, entry.name, entry.en, entry.region].filter(Boolean).join(' ').toLowerCase();
     btn.hidden = !((!q || hay.includes(q)) && (!region || entry.region === region));
+    if (!btn.hidden) visible++;
   }
+  if (msgEl) msgEl.textContent = visible ? '' : '無符合條目';
 }
 function renderDetail(entry) {
   if (!detailEl) return;
