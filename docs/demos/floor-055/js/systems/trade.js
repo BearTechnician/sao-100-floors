@@ -10,6 +10,7 @@ import {
   ECO55, GOODS55, goodsById, goodsByName, ARMORS55, armorById, ARMOR_SLOTS,
   MATERIAL_PRICES55, TRADERS55, isTrader55, migrateCol, dailyGrant,
   affinityDiscount, haggleRoll, buyPrice, sellBackPrice, materialPrice,
+  weaponSellBackPrice, isLegacyWeaponId, materialSellPlan,
   isBoundItem, canSellItem, canCarryOut,
 } from "./economy-config.js";
 
@@ -39,6 +40,7 @@ function defaults() {
     affDay: { day: -1, chat: {}, gift: {} },
     materials: {}, inventory: {}, affinity: {}, chatAt: {}, tradeSeen: {},
     ownedArmors: ["cloth-wrap"], equippedArmor: { body: "cloth-wrap" },
+    legacyWeapons: [],   // 遷移時標記的舊有武器（賣回按舊價四成，Cardinal #1169）
     boundPremium: 0, dragonFirstDone: false };
 }
 function loadRaw() {
@@ -54,6 +56,8 @@ function st() {
     if (!S[k] || typeof S[k] !== "object" || Array.isArray(S[k])) S[k] = d[k];
   if (!Number.isFinite(S.daily.earned)) S.daily.earned = 0;
   if (!Array.isArray(S.ownedArmors)) S.ownedArmors = ["cloth-wrap"];
+  if (!Array.isArray(S.legacyWeapons)) S.legacyWeapons = [];
+  S.legacyWeapons = [...new Set(S.legacyWeapons)].filter(isLegacyWeaponId);
   if (!S.ownedArmors.includes("cloth-wrap")) S.ownedArmors.unshift("cloth-wrap");
   S.ownedArmors = [...new Set(S.ownedArmors)].filter(id => armorById(id));
   for (const slot of ARMOR_SLOTS) {
@@ -280,16 +284,25 @@ function sellMaterial(npcName, name, qty = 1) {
     kernel.toast?.("不可販售", `${name} 綁定 55 層，不可賣、不可帶出。`, 3); return false;
   }
   const have = s.materials[name] || 0;
-  qty = qty === "all" ? have : Math.max(1, Math.min(have, qty | 0 || 1));
-  if (!have || qty <= 0 || !MATERIAL_PRICES55[name]) return false;
+  if (!have || !MATERIAL_PRICES55[name]) return false;
+  const want = qty === "all" ? have : Math.max(1, Math.min(have, qty | 0 || 1));
   const unit = materialPrice(name, affinityOf(npcName));
-  const grant = addCol(unit * qty, { repeat: true, source: "sell-material" });
-  if (grant <= 0) return false;               // 滿額：不扣素材
-  const soldQty = Math.min(qty, Math.ceil(grant / unit));
-  s.materials[name] -= soldQty;
+  /* 整件付款（Cardinal #1169）：先以今日剩餘額度算可賣件數，不足一件拒收，
+     不截斷金額扣件（舊版剩 50、單價 120 會扣 1 件只付 50）。 */
+  const plan = materialSellPlan(unit, want, have, dailyState().left);
+  if (plan.qty <= 0) {
+    kernel.toast?.("今日額度不足",
+      `${name} 單價 ${unit.toLocaleString("en-US")}，今日可重複收入只剩 ${dailyState().left.toLocaleString("en-US")}，不足一件不收、素材保留，明天再來。`, 3.4);
+    return false;
+  }
+  const grant = addCol(plan.amount, { repeat: true, source: "sell-material" });
+  if (grant !== plan.amount) return false;    // 理論上整件必足額；不符不扣素材
+  s.materials[name] -= plan.qty;
   if (s.materials[name] <= 0) delete s.materials[name];
   kernel.sfx?.("chime");
-  kernel.toast?.(`賣出 ${name} ×${soldQty}`, `+${grant.toLocaleString("en-US")} 柯爾`, 3);
+  kernel.toast?.(`賣出 ${name} ×${plan.qty}`,
+    `+${grant.toLocaleString("en-US")} 柯爾` +
+    (plan.qty < want ? `（今日額度只收 ${plan.qty} 件，其餘保留）` : ""), 3);
   persist();
   return true;
 }
@@ -323,15 +336,23 @@ function sellBack(npcName, kind, idOrName) {
       kernel.toast?.("不可販售", "鑄鐵君主之錘只認打贏它的人，不進商店。", 3); return false;
     }
     if (w.equipped) { kernel.toast?.("裝備中的武器不可賣", "先切換再賣。", 2.6); return false; }
-    price = sellBackPrice(w.price); label = w.name;
-    apply = () => kernel.weaponShop.sell(idOrName);
+    /* 舊有武器（遷移標記）按舊價四成 1,800/3,840；新買的按新價四成。
+       賣掉即清除標記，之後以新價再買入者按新價賣回（Cardinal #1169）。 */
+    price = weaponSellBackPrice(idOrName, s.legacyWeapons.includes(idOrName));
+    label = w.name;
+    apply = () => {
+      if (!kernel.weaponShop.sell(idOrName)) return false;
+      s.legacyWeapons = s.legacyWeapons.filter(x => x !== idOrName);
+      return true;
+    };
   } else return false;
   /* 賣回是資本回收（買價打折後仍高於賣回價 40%，無套利迴圈），不計每日
      可重複收入上限；否則武器賣回 13,200/17,600 > 每日上限 8,800 永遠賣不掉。
      農場素材 sellMaterial 仍計上限。 */
+  if (price <= 0) return false;
+  if (apply() === false) return false;        // 先確認物品真的移除才付款
   const grant = addCol(price, { repeat: false, source: "sell-back" });
   if (grant <= 0) return false;
-  apply();
   kernel.sfx?.("chime");
   kernel.toast?.(`賣回 ${label}`, `+${grant.toLocaleString("en-US")} 柯爾`, 2.8);
   persist();
@@ -397,6 +418,16 @@ function migrateOnce() {
     else if (localStorage.getItem("sao055-weapons-v1")) oldCol = ECO55.legacyStartCol;
   } catch (e) { /* 忽略 */ }
   kernel.player.col = migrateCol(oldCol);   // 新玩家 oldCol=null → 0，不扣
+  /* 舊有武器標記（Cardinal #1169）：遷移當下已持有的雪原戰錘/裂谷雙手巨劍
+     是舊價（4,500/9,600）買的，賣回只按舊價四成；新玩家無舊存檔不標記，
+     之後以新價買入者不標記、按新價四成賣回。直接讀武器存檔，不依賴模組順序。 */
+  if (oldCol !== null) {
+    try {
+      const owned = JSON.parse(localStorage.getItem("sao055-weapons-v1") || "null")?.ownedWeapons;
+      if (Array.isArray(owned))
+        s.legacyWeapons = [...new Set(owned)].filter(isLegacyWeaponId);
+    } catch (e) { /* 武器存檔損壞：不標記，不擋遷移 */ }
+  }
   s.version = ECO55.version;
   rollDaily();
   persist();                                 // 版本標記與新餘額同寫兩邊
@@ -412,6 +443,7 @@ function tradeState() {
     materials: { ...s.materials }, inventory: { ...s.inventory },
     affinity: { ...s.affinity }, ownedArmors: s.ownedArmors.slice(),
     equippedArmor: { ...s.equippedArmor }, boundPremium: s.boundPremium,
+    legacyWeapons: s.legacyWeapons.slice(),
     daily: dailyState(), armor: kernel.armorStats ? kernel.armorStats() : null,
     version: s.version };
 }
@@ -463,7 +495,7 @@ export function register(context) {
     return { get coins() { return kernel.player.col; },
       materials: s.materials, inventory: s.inventory, affinity: s.affinity,
       ownedArmors: s.ownedArmors, equippedArmor: s.equippedArmor,
-      boundPremium: s.boundPremium };
+      boundPremium: s.boundPremium, legacyWeapons: s.legacyWeapons };
   } });
 }
 export async function init(context) {
@@ -481,7 +513,15 @@ export async function init(context) {
         距離: Math.round(w.rangeMul * 100) } }));
   kernel.weaponOwned = id => !!(kernel.weaponShop?.list() || []).find(w => w.id === id && w.owned);
   kernel.currentWeapon = () => (kernel.weaponShop?.list() || []).find(w => w.equipped) || { id: "" };
-  kernel.buyWeapon = id => { const r = kernel.weaponShop?.buy(id); persist(); return !!r?.ok; };
+  kernel.buyWeapon = id => {
+    const ownedBefore = kernel.weaponOwned(id);
+    const r = kernel.weaponShop?.buy(id);
+    if (r?.ok && !ownedBefore) {   // 以新價新買入：清除可能殘留的舊標記
+      const s = st();
+      s.legacyWeapons = s.legacyWeapons.filter(x => x !== id);
+    }
+    persist(); return !!r?.ok;
+  };
   kernel.equipWeapon = id => !!kernel.weaponShop?.equip(id)?.ok;
   kernel.unequipWeapon = () => !!kernel.weaponShop?.equip("standard-sword")?.ok; // 卸下＝切回制式直劍，數值回到基準
   wrapDialogue();

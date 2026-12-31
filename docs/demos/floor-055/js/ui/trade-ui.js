@@ -16,7 +16,7 @@
 import {
   ECO55, GOODS55, goodsById, ARMORS55, armorById, ARMOR_SLOT_LABEL,
   MATERIAL_PRICES55, MATERIAL_ICON, TRADERS55, sellBackPrice, materialPrice,
-  affinityDiscount,
+  weaponSellBackPrice, materialSellPlan, affinityDiscount,
 } from "../systems/economy-config.js";
 
 let kernel;
@@ -1014,12 +1014,16 @@ function render(){
           stats:a.stats, cat:"防具 · " + ARMOR_SLOT_LABEL[a.slot] });
     const weapons = kernel.weaponCatalog ? kernel.weaponCatalog() : [];
     for(const w of weapons)
-      if(kernel.weaponOwned(w.id))
-        items.push({ kind:"weapon", id:w.id, name:w.name, base:w.price,
-          price:sellBackPrice(w.price), icon:WEAPON_ICON[w.id] || "weapon-sword", hue:w.hue || "#ffd75e",
-          desc:w.desc, effect:"買下即裝備，選單可切換。",
+      if(kernel.weaponOwned(w.id)){
+        const legacy = (s.legacyWeapons || []).includes(w.id);
+        items.push({ kind:"weapon", id:w.id, name:w.name, base:w.price, legacy,
+          price:weaponSellBackPrice(w.id, legacy), icon:WEAPON_ICON[w.id] || "weapon-sword", hue:w.hue || "#ffd75e",
+          desc:w.desc, effect:legacy
+            ? "遷移前舊價購入，賣回按舊價四成；賣掉再以新價買入才按新價四成。"
+            : "買下即裝備，選單可切換。",
           stats:{ 單發:Math.round(w.dmgMul * 100), 攻速:Math.round(w.speedMul * 100) },
           cat:"武器 · " + w.category });
+      }
     if(!items.length)
       list.appendChild(el("div", "trHint", "背包是空的。先到「買入」逛逛。"));
   }
@@ -1079,7 +1083,8 @@ function render(){
   const own = sel.kind === "material" ? (s.materials[sel.name] || 0) : ownedCount(sel);
   preview.appendChild(el("div", "trPrevOwn",
     "持有 ×" + own + (isEquipped(sel) ? " · 裝備中" : "") +
-    (sel.kind !== "material" && sel.base > 0 ? " · 賣回價 " + sellBackPrice(sel.base) + " 柯爾" : "")));
+    (cur.tab === "bag" && sel.base > 0 ? " · 賣回價 " + sel.price + " 柯爾" +
+      (sel.legacy ? "（舊價四成）" : "") : "")));
 
   const actions = el("div", "trActions");
   if(cur.tab === "buy"){
@@ -1118,14 +1123,27 @@ function render(){
       }));
     }
   }else if(cur.tab === "sell"){
-    actions.appendChild(btn("賣 1 · +" + sel.price, () => {
+    /* 整件付款（Cardinal #1169）：按今日剩餘額度顯示實收件數/金額，
+       不足一件停用，不截斷付款。 */
+    const left = kernel.dailyColState ? kernel.dailyColState().left : ECO55.dailyCap;
+    const onePlan = materialSellPlan(sel.price, 1, own, left);
+    const allPlan = materialSellPlan(sel.price, "all", own, left);
+    const sell1 = btn(onePlan.qty ? "賣 1 · +" + onePlan.amount
+      : "今日額度不足一件", () => {
       if(kernel.sellMaterial(name, sel.name, 1)) coinFly(actions);
       render();
-    }, "trBuy"));
-    actions.appendChild(btn("全賣 ×" + own + " · +" + sel.price * own, () => {
+    }, "trBuy");
+    sell1.disabled = !onePlan.qty;
+    actions.appendChild(sell1);
+    const sellAll = btn(allPlan.qty
+      ? "全賣 ×" + allPlan.qty + " · +" + allPlan.amount +
+        (allPlan.qty < own ? "（額度內實收）" : "")
+      : "今日額度不足一件", () => {
       if(kernel.sellMaterial(name, sel.name, "all")) coinFly(actions);
       cur.selected = null; render();
-    }));
+    });
+    sellAll.disabled = !allPlan.qty;
+    actions.appendChild(sellAll);
   }else{
     if(sel.kind === "goods"){
       actions.appendChild(btn("使用", () => { kernel.useGoods(sel.name); render(); }, "trBuy"));

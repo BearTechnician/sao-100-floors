@@ -16,6 +16,9 @@ export const ECO55 = {
   diner: [600, 900], repair: 2000,  // 不動
   weapons: { "snow-warhammer": 33000, "rift-greatsword": 44000,
     "ironlord-hammer": null },      // null = 商店不賣、只 Boss 掉落
+  legacyWeaponPrices: { "snow-warhammer": 4500, "rift-greatsword": 9600 },
+  // Cardinal #1169：遷移前已持有的舊武器只按舊價四成賣回（1,800/3,840），
+  // 賣掉後再以新價買入者才按新價四成（13,200/17,600）。
   oneTime: { bossFirst: 26400, dragonFirst: 8800, iceAll: 2200,
     questsTotal: 42000,             // 未發放（見檔頭），不新增發放
     chests: { vault: 6400, tower: 3500, bath: 2200, snow: 4400, canyon: 5500 } },
@@ -63,6 +66,24 @@ export function buyPrice(base, affinity, haggleExtra) {
   return Math.max(1, Math.round(base * (1 - off)));
 }
 export const sellBackPrice = base => Math.max(1, Math.round(base * ECO55.sellBackRate));
+/** 武器賣回價：legacy=true（遷移時標記的舊有武器）按舊價、否則按新價，皆四成。
+ *  商店不賣/未知武器回 0（君主之錘不可賣，由 trade.js 另擋）。 */
+export function weaponSellBackPrice(id, legacy = false) {
+  const base = legacy ? ECO55.legacyWeaponPrices[id] : ECO55.weapons[id];
+  return Number.isFinite(base) && base > 0 ? sellBackPrice(base) : 0;
+}
+export const isLegacyWeaponId = id =>
+  Object.prototype.hasOwnProperty.call(ECO55.legacyWeaponPrices, id);
+/** 素材整件付款計畫（Cardinal #1169）：先算今日額度買得起幾整件，
+ *  不足一件 qty=0 拒收，絕不截斷金額扣件。回傳 {qty, amount}。 */
+export function materialSellPlan(unit, wantQty, have, leftToday) {
+  const u = Math.floor(unit) || 0;
+  if (u <= 0) return { qty: 0, amount: 0 };
+  const want = wantQty === "all" ? have : Math.max(0, Math.floor(wantQty) || 0);
+  const qty = Math.max(0, Math.min(want, Math.max(0, Math.floor(have) || 0),
+    Math.floor(Math.max(0, leftToday || 0) / u)));
+  return { qty, amount: qty * u };
+}
 export function materialPrice(name, affinity) {
   const base = MATERIAL_PRICES55[name];
   if (!base) return 0;
