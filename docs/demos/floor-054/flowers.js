@@ -2,6 +2,7 @@
 // One mesh. Roots stay planted. The flowerheads react to a travelling gust
 // and to the poised shell, independently from the combat telegraph.
 import * as T from 'three';
+import {vergeRoot} from './cliff-signs.js';
 export const windAt=(t,x,z)=>Math.sin(t*2.6+x*.68+z*.6)*(.58+.21*Math.sin(t*.9)+.11*Math.cos(t*2.1));
 export function meadow(group){
   const pos=[],rgb=[],bends=[];
@@ -12,8 +13,9 @@ export function meadow(group){
     // Sparse low stems continue along the verge. The line ends at the
     // pillar, even when the creature picked a diagonal through the beds.
     const verge=i>=840;
-    const x=verge?-.9+side*(.39+rand()*.85):front?-.9+side*(.58+rand()*.9):side*(1.7+rand()*2.48);
-    const z=verge?-29+rand()*5.25:front?-30+(rand()-.45)*2.5:-23-rand()*24;
+    const [x,z]=vergeRoot(
+      verge?-.9+side*(.39+rand()*.85):front?-.9+side*(.58+rand()*.9):side*(1.7+rand()*2.48),
+      verge?-29+rand()*5.25:front?-30+(rand()-.45)*2.5:-23-rand()*24);
     const y=.042,h=verge?.14+rand()*.19:.26+rand()*.38,d=.07+rand()*.07;
     const a=rand()*6.28;
     const add=(u,v,w,c)=>{

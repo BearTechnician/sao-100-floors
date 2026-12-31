@@ -4041,6 +4041,307 @@
       ]
     },
     {
+      "asset_id": "proc_054_beetle",
+      "catalog_id": "proc_054_beetle",
+      "name": "花庭甲（含捲瓣甲）",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:aa037da6df9efdf639c6161679723c888873ca423651997844f113757ffb1656",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-054/mill.js",
+      "file_addition": {
+        "commit": "6cff4275d40b159d7501879b2cbc4ec814475edb",
+        "contributor": "jerry860416-del"
+      },
+      "submission": {
+        "pr": 1021,
+        "contributor": "@jerry860416-del",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #1021 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物",
+        "production_note": "demos/floor-054/README.md 的花庭甲與捲瓣甲製作紀錄列出樓層作者、團隊與 AI 分工，單件造型署名待核對"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 54,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-054/mill.js",
+          "line": 356,
+          "anchor": "export function createBeetle("
+        },
+        {
+          "path": "demos/floor-054/combat.js",
+          "line": 259,
+          "anchor": "function beetleTick(m,t,dt)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_054_aster",
+      "catalog_id": "proc_054_aster",
+      "name": "王街槍騎・阿斯特",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:7b9ab2bb3fec5f23d23a0c4a5b37b9dbdfafc78d4dec8fa21109b73225f6be29",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-054/lancer.js",
+      "file_addition": {
+        "commit": "6cff4275d40b159d7501879b2cbc4ec814475edb",
+        "contributor": "jerry860416-del"
+      },
+      "submission": {
+        "pr": 1021,
+        "contributor": "@jerry860416-del",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #1021 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 54,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-054/lancer.js",
+          "line": 251,
+          "anchor": "export function createLancer()"
+        },
+        {
+          "path": "demos/floor-054/combat.js",
+          "line": 189,
+          "anchor": "function bossTick(t,dt)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_054_whale",
+      "catalog_id": "proc_054_whale",
+      "name": "星帆鯨",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:8b5ae1218c569d9cba77e5a1862b4e35db588889d5af44928011f5953b33b394",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-054/ball-sky.js",
+      "file_addition": {
+        "commit": "6cff4275d40b159d7501879b2cbc4ec814475edb",
+        "contributor": "jerry860416-del"
+      },
+      "submission": {
+        "pr": 1021,
+        "contributor": "@jerry860416-del",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #1021 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 54,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-054/ball-sky.js",
+          "line": 655,
+          "anchor": "function makeWhale("
+        },
+        {
+          "path": "demos/floor-054/ball-sky.js",
+          "line": 765,
+          "anchor": "function update(t, phase = 0)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_054_birds",
+      "catalog_id": "proc_054_birds",
+      "name": "秋季鳥群",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:a9b845083316497d298a379c5a0ee6854e9b8a3b560debf483cfb5b93b1a68d5",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-054/landscape.js",
+      "file_addition": {
+        "commit": "6cff4275d40b159d7501879b2cbc4ec814475edb",
+        "contributor": "jerry860416-del"
+      },
+      "submission": {
+        "pr": 1021,
+        "contributor": "@jerry860416-del",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #1021 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 54,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-054/landscape.js",
+          "line": 478,
+          "anchor": "const bird=cloud(forms.rock,"
+        },
+        {
+          "path": "demos/floor-054/landscape.js",
+          "line": 501,
+          "anchor": "bird.visible=autumn&&!wet"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_054_fish",
+      "catalog_id": "proc_054_fish",
+      "name": "夏季躍魚",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:a9b845083316497d298a379c5a0ee6854e9b8a3b560debf483cfb5b93b1a68d5",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-054/landscape.js",
+      "file_addition": {
+        "commit": "6cff4275d40b159d7501879b2cbc4ec814475edb",
+        "contributor": "jerry860416-del"
+      },
+      "submission": {
+        "pr": 1021,
+        "contributor": "@jerry860416-del",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #1021 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 54,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-054/landscape.js",
+          "line": 479,
+          "anchor": "const fish=cloud(forms.rock,"
+        },
+        {
+          "path": "demos/floor-054/landscape.js",
+          "line": 513,
+          "anchor": "fish.visible=rings.visible=summer"
+        }
+      ]
+    },
+    {
       "asset_id": "proc_055_bone",
       "catalog_id": "proc_055_bone",
       "name": "凍骨",

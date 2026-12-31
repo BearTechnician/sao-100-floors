@@ -28,7 +28,7 @@ human_reviewed: false
 | 模組 | 接上之後 |
 | --- | --- |
 | [aincrad-ui](../aincrad-ui/README.md)（S02 選單） | 選單、設定頁、`.row` 換外觀。`menu.css` 會先停用，`dispose()` 或載入失敗時恢復。 |
-| [status-hud](../status-hud/README.md)（S36） | `status-hud.js` 與 `boss-bar.js` 的部分換字型與顏色，位置不變。`frame.js` 的外框與觸控鍵、`menu-frame.js` 不換，用到這個外框的樓層（例如第 24、74、85 層）會只換一部分。 |
+| [status-hud](../status-hud/README.md)（S36） | `status-hud.js` 與 `boss-bar.js` 的部分換字型與顏色，位置不變。`frame.js` 的外框與觸控鍵、`menu-frame.js` 由 S36 自己的 `frame-skin.css` 換色，`frame.css` 會載入它。外框是自己寫的樓層（例如第 24 層）要另外接上，做法見 S36 的說明。 |
 | [aincrad-hud](../aincrad-hud/README.md)（S08 觸控） | 換搖桿與按鈕的外觀，位置與編輯版面不變。 |
 
 這三個模組的程式都沒有改動。沒有接入本模組的樓層不受影響。
@@ -135,11 +135,22 @@ const settingsHtml = () => skin.control() + settingsPanel(prefs);
 | --- | --- |
 | `us-talk` | 外層，鋪滿有定位的上層元素。`talking`：正在對話；沒有時，`us-talk-line` 是路過時的一句話，位置較高。 |
 | `us-talk-line` | 台詞，`<b>` 是說話的人。預設是場景上的字幕，每次換句時重新加上 `in` 會淡入。 |
-| `us-talk-answers`＋`us-answer` | 右側的回答。`on`：目前選到的；`quiet`：繼續、道別這類較小的按鈕；`<small>` 是補充說明，手機上不顯示。 |
-| `panel` | 加在 `us-talk` 上，台詞改放在底部橫幅。亮場景或長文字比較好讀。 |
-| `us-talk-face` | 選用的頭像，只在 `panel` 顯示，放在 `us-talk-line` 前面。沒有頭像就不要放，或加 `hidden`。 |
+| `us-talk-answers`＋`us-answer` | 右側的回答。`on`：目前選到的；`quiet`：繼續、道別這類較小的按鈕；`<small>` 是補充說明，手機上字較小。 |
+| （`holo` 的樣子） | 台詞仍直接放在場景上，四角有光框，名字兩側有細線；回答是帶掃描線的切角玻璃，並依順序編號 01、02…，`quiet` 不編號。樓層若用數字鍵選回答，順序要一致。 |
+| `us-talk-panel` | 加在 `us-talk` 上，台詞改放在底部橫幅。亮場景或長文字比較好讀。 |
+| `us-talk-face` | 選用的頭像，只在 `us-talk-panel` 顯示，放在 `us-talk-line` 前面。沒有頭像就不要放，或加 `hidden`。 |
 
 這裡只有外觀。開關對話、按鍵、焦點、分頁與任務都由樓層處理；之後的共用對話介面（議題 958 的 N06）可以直接沿用這份樣式。`example.html` 有兩種排法可以試。樓層在 `body` 放了別的底部提示時，對話中要自己藏起來。
+
+台詞變長時會把回答往上推，不會互相蓋住；真的放不下時，兩邊各自捲動。沒有套用外觀時（例如 `skin.css` 載入失敗），對話改用內建的素色，仍然看得到、點得到。
+
+接入時檢查：
+
+- **圖層**：預設 `z-index: 45`，高於 S08 觸控鍵（40）與 S36 狀態層（41）。樓層有自己的層級時設 `--us-talk-z`。`us-talk` 要直接放在 `body` 底下；放進本身有 `z-index` 的容器時，只會在那個容器裡比高低。
+- **觸控鍵（S08）**：對話時除了按鈕與輪盤，也要藏起搖桿 `.th-stick`，並停用鋪滿畫面的 `.th-zone`，例如 `body:has(.us-talk.talking) .th-root { visibility: hidden; }`，整組一起藏最簡單。
+- **`talking`**：只加在 `us-talk` 自己身上。有些樓層的 `body` 或其他元素也用這個名字，請先查過。
+- **瀏海手機**：頁面的 viewport 要有 `viewport-fit=cover`，安全區的距離才會生效。
+- **樓層的 ID 規則**：`#ui section` 這類選擇器仍會蓋過這份樣式，要在樓層排除 `.us-talk`。
 
 樓層自訂的東西請用變數上色，換款時才會跟著變：`--us-accent` 主色、`--us-on-accent` 主色上的字、`--us-hot` 選取的純色底、`--us-pick` 選取的漸層底、`--us-on` 這兩種選取底上的字、`--us-sheet` 卡片底、`--us-window` 不透明視窗底、`--us-inset` 凹槽底、`--us-ink`／`--us-ink-2` 卡片上的字、`--us-rule` 分隔線、`--us-light` 場景上的字、`--us-shade` 場景上字的陰影（`holo` 是深色描邊）、`--us-mark`／`--us-mark-ink` 重點底與字、`--us-font`／`--us-serif` 字型。
 

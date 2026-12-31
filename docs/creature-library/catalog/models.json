@@ -997,6 +997,116 @@
     "license": "跨層使用待核對"
   },
   {
+    "id": "proc_054_beetle",
+    "name": "花庭甲（含捲瓣甲）",
+    "ranges": [
+      "054"
+    ],
+    "stage": "程式行為",
+    "note": "直撲型、展殼型與西坡捲瓣甲共用甲殼造型。捲瓣甲的推花、引石和反擊另見 petal-run.js",
+    "sources": [
+      {
+        "path": "demos/floor-054/mill.js",
+        "line": 356,
+        "anchor": "export function createBeetle("
+      },
+      {
+        "path": "demos/floor-054/combat.js",
+        "line": 259,
+        "anchor": "function beetleTick(m,t,dt)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_054_aster",
+    "name": "王街槍騎・阿斯特",
+    "ranges": [
+      "054"
+    ],
+    "stage": "程式行為",
+    "note": "守層 Boss，鉤槍、鎖定、突進與破甲。隊伍掩護另見 raid.js，斷柱效果見 post.js",
+    "sources": [
+      {
+        "path": "demos/floor-054/lancer.js",
+        "line": 251,
+        "anchor": "export function createLancer()"
+      },
+      {
+        "path": "demos/floor-054/combat.js",
+        "line": 189,
+        "anchor": "function bossTick(t,dt)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_054_whale",
+    "name": "星帆鯨",
+    "ranges": [
+      "054"
+    ],
+    "stage": "程式動作",
+    "note": "舞會夜空的成鯨、幼鯨與遠景鯨群共用造型，胸鰭擺動與滑翔",
+    "sources": [
+      {
+        "path": "demos/floor-054/ball-sky.js",
+        "line": 655,
+        "anchor": "function makeWhale("
+      },
+      {
+        "path": "demos/floor-054/ball-sky.js",
+        "line": 765,
+        "anchor": "function update(t, phase = 0)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_054_birds",
+    "name": "秋季鳥群",
+    "ranges": [
+      "054"
+    ],
+    "stage": "程式動作",
+    "note": "全境步行路網的群鳥繞行與振翅，秋季無雨時可見",
+    "sources": [
+      {
+        "path": "demos/floor-054/landscape.js",
+        "line": 478,
+        "anchor": "const bird=cloud(forms.rock,"
+      },
+      {
+        "path": "demos/floor-054/landscape.js",
+        "line": 501,
+        "anchor": "bird.visible=autumn&&!wet"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_054_fish",
+    "name": "夏季躍魚",
+    "ranges": [
+      "054"
+    ],
+    "stage": "程式動作",
+    "note": "全境步行路網的夏季湖面躍魚與漣漪，未指定釣魚物種",
+    "sources": [
+      {
+        "path": "demos/floor-054/landscape.js",
+        "line": 479,
+        "anchor": "const fish=cloud(forms.rock,"
+      },
+      {
+        "path": "demos/floor-054/landscape.js",
+        "line": 513,
+        "anchor": "fish.visible=rings.visible=summer"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
     "id": "proc_055_bone",
     "name": "凍骨",
     "ranges": [

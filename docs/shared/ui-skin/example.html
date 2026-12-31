@@ -120,7 +120,7 @@ function hush() { talk.classList.remove('talking'); line.hidden = true; answers.
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && talk.classList.contains('talking') && !sheet.open) hush(); });
 addEventListener('click', (e) => {
   const opener = e.target.closest?.('[data-talk]'), say = e.target.closest?.('[data-say]')?.dataset.say;
-  if (opener) { from = opener; talk.className = `us-talk talking${opener.dataset.talk === 'panel' ? ' panel' : ''}`; face.hidden = opener.dataset.talk !== 'panel'; speak(...lines.start); }
+  if (opener) { from = opener; talk.className = `us-talk talking${opener.dataset.talk === 'panel' ? ' us-talk-panel' : ''}`; face.hidden = opener.dataset.talk !== 'panel'; speak(...lines.start); }
   if (say === 'end') { hush(); toast('守門人點了點頭'); } else if (say) speak(...lines[say]);
   const action = e.target.closest?.('[data-action]')?.dataset.action;
   if (action === 'close') sheet.close(); else if (pages[action]) show(action);
