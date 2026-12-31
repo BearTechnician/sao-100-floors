@@ -1,7 +1,7 @@
 # 第 52 層網頁展示：懸穀城與逆秤糧廊
 
 狀態：**可玩的 3D 世界**（主線從頭到守層 Boss 都能完成，兩種結局）
-`ai_assisted: true`・`human_reviewed: false`・`human_curator: @dick12339-arch`
+`ai_assisted: true`・`human_reviewed: true`・`human_curator: @dick12339-arch`
 
 程式、場景、文字由 AI 依層主方向製作，層主玩過 v0.10.0 的主線，並看過 v0.13.0 試玩版。層主已審閱 v0.16.0 至 v0.21.0。規格在 `floors/floor-052/`，兩邊的數值以這裡的程式為準。
 
