@@ -14,6 +14,7 @@ export function detectPerfTier({
   hardwareConcurrency = 8,
 } = {}) {
   const params = new URLSearchParams(search), ecoParam = params.get('eco'), geo = params.get('geo');
+  const cinema = params.get('cinema') === '1'; // 手機也開 4x MSAA 與 14 點接觸陰影，供實機比較
   const shortSide = Math.min(width, height);
   const lowEnd = shortSide < 480 && (hardwareConcurrency || 8) <= 4;
   let tier = 'desktop';
@@ -31,8 +32,8 @@ export function detectPerfTier({
     shadowSize: tier === 'mobile' ? 1024 : 2048,
     // provisional：mobile 後處理 RT 不開 MSAA（samples 0），AO 8 點；
     // desktop 沿用既有 samples 4、AO 14 點（窄觸控視窗的既有降級在 lighting.js 保留）。
-    coastSamples: tier === 'mobile' ? 0 : 4,
-    aoTaps: tier === 'mobile' ? 8 : 14,
+    coastSamples: tier === 'mobile' && !cinema ? 0 : 4,
+    aoTaps: tier === 'mobile' && !cinema ? 8 : 14,
     provisional: true,
   };
 }
