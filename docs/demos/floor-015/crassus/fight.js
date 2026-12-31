@@ -155,7 +155,7 @@ export function createFight(g, stage, crab, rig, shed) {
       if (hot && !o.hit && d > o.was - 0.7 && d < o.r + 0.7 && p.air < 0.45) { o.hit = true; g._damagePlayer(o.dmg, false); } if (o.r > o.far) rings.splice(i, 1); }
     for (let i = rocks.length - 1; i >= 0; i--) { const o = rocks[i]; o.t += dt; const k = min(1, o.t / o.dur); o.p.at.set(lerp(o.x, o.tx, k), lerp(o.y, 0.5, k) + sin(k * PI) * 5.5 - hall.lift, lerp(o.z, o.tz, k)); o.p.q.setFromAxisAngle(o.w, o.t * 6); hall.stones.write(o.p); if (Math.random() < 0.5) spray.one(DUST, o.p.at.x, o.p.at.y + hall.lift, o.p.at.z, 0, 0, 0, 0.8, 0.5);
       if (k >= 1) { impact(o.tx, o.tz, 3.6, { deep: 0.6, strength: 0.8 }); g.audio.playSaltCrack(false); if (hot) hurtNear(o.tx, o.tz, o.m.r, o.m.land, false); hall.chips(o.tx, 0.5, o.tz, 6, 8, { size: 1.6 }); o.p.mode = 4; hall.stones.write(o.p); rocks.splice(i, 1); } }
-    for (let i = waves.length - 1; i >= 0; i--) { const w = waves[i], alive = w.step(dt); const dx = p.x - w.x, dz = p.z - w.z, ahead = dx * w.dx + dz * w.dz, off = dx * w.dz - dz * w.dx; g.audio.mix?.wave?.(w, p, g.camera);
+    for (let i = waves.length - 1; i >= 0; i--) { const w = waves[i], alive = w.step(dt); const dx = p.x - w.x, dz = p.z - w.z, ahead = dx * w.dx + dz * w.dz, off = dx * w.dz - dz * w.dx; g.audio.mix?.wave?.(w, p, g.camera, alive);
       if (hot && !w.hit && Math.abs(ahead) < 1.7 && Math.abs(off) < w.half) { const safe = hall.columns.some((c) => { if (!c.intact) return false; const a = (p.x - c.x) * w.dx + (p.z - c.z) * w.dz, s = (p.x - c.x) * w.dz - (p.z - c.z) * w.dx; return a > 0 && a < 8 && Math.abs(s) < 2.6; }); if (safe) w.hit = true; else if (p.invuln <= 0) { w.hit = true; if (g._damagePlayer(w.dmg, false)) knock(w.dx, w.dz, 16); } }
       if (!alive) waves.splice(i, 1); }
   }
@@ -169,7 +169,14 @@ export function createFight(g, stage, crab, rig, shed) {
 
   /* ---------------------------------------------------------------- the three great moments */
   /** Runs a list of [second, what happens]. While it runs nobody can be hurt. */
-  function play(name, dur, cues, tick, done) { const b = B(); quiet(); rings = []; for (const w of waves) w.end(); waves = []; scene = { name, t: 0, dur, cues: cues.slice(), tick, done }; b.untouchable = true; P().invuln = max(P().invuln, 0.5); if (P().action === 'held') g._letGo(); }
+  function stopWaves() {
+    for (const w of waves) {
+      g.audio.mix?.wave?.(w, P(), g.camera, false);
+      w.end();
+    }
+    waves = [];
+  }
+  function play(name, dur, cues, tick, done) { const b = B(); quiet(); rings = []; stopWaves(); scene = { name, t: 0, dur, cues: cues.slice(), tick, done }; b.untouchable = true; P().invuln = max(P().invuln, 0.5); if (P().action === 'held') g._letGo(); }
   function acting(dt) {
     const s = scene; s.t += dt; P().invuln = max(P().invuln, 0.4); while (s.cues.length && s.t >= s.cues[0][0]) s.cues.shift()[1](); s.tick?.(s.t, dt);
     if (s.t >= s.dur) { scene = null; g.cine = null; B().untouchable = false; s.done?.(); }
@@ -283,13 +290,13 @@ export function createFight(g, stage, crab, rig, shed) {
       if (s.fallen) { hall.collapse(); fall = hall.lift = SIZE.deep; g.arenaRadius = hall.radius; crab.shell.visible = false; crab.uniforms.uMoult.value = 1; g._newBossCam?.(); }
       F.water.value = s.fallen ? WELL : b.phase === 2 ? KNEE : s.water; if (['flood_cast', 'sleep', 'grab'].includes(b.state)) go('stalk', 0.6); refreshBlockers(); return true;
     },
-    reset(next = Math.random() * 2 ** 32) { sow(next); rings = []; for (const w of waves) w.end(); waves = []; rocks = []; fall = 0; scene = null; g.cine = null; shock = flash = 0; hall.lift = 0; stage.clear(); shed.reset(); F.water.value = 0.03; crab.shell.visible = true; crab.setSalt(true); const U = crab.uniforms; U.uMoult.value = U.uRage.value = U.uGone.value = U.uWeak.value = U.uFlash.value = 0; crab.root.visible = true; rig.reset(); refreshBlockers(); },
+    reset(next = Math.random() * 2 ** 32) { sow(next); rings = []; stopWaves(); rocks = []; fall = 0; scene = null; g.cine = null; shock = flash = 0; hall.lift = 0; stage.clear(); shed.reset(); F.water.value = 0.03; crab.shell.visible = true; crab.setSalt(true); const U = crab.uniforms; U.uMoult.value = U.uRage.value = U.uGone.value = U.uWeak.value = U.uFlash.value = 0; crab.root.visible = true; rig.reset(); refreshBlockers(); },
     /** Leaves the awakening; whoever has seen it wants to fight. */
     skip() { if (!scene) return; const s = scene; scene = null; g.cine = null; B().untouchable = false; g.audio.boss.hush(); rings = []; s.done?.(); },
     parried() { quiet(); rings = rings.filter((o) => o.hit); },
     crash(x, z) { impact(x, z, 11, { strength: 2 }); },
     /** He is beaten: everything still on its way is called off, and the sea lets go. */
-    end() { scene = null; quiet(); rings = []; for (const w of waves) w.end(); waves = []; stage.dry(); const b = B(), a0 = hypot(b.x, b.z) > 3 ? atan2(-b.x, -b.z) - 0.6 : 0; shot((t) => t > 4.4 ? (g.cine = null, g.camera.position.toArray()) : [b.x + sin(a0 + 0.5 + t * 0.09) * (24 - t * 0.6), 5 + t * 0.7, b.z + cos(a0 + 0.5 + t * 0.09) * (24 - t * 0.6)], () => [b.x, 5.5, b.z], 58); },
+    end() { scene = null; quiet(); rings = []; stopWaves(); stage.dry(); const b = B(), a0 = hypot(b.x, b.z) > 3 ? atan2(-b.x, -b.z) - 0.6 : 0; shot((t) => t > 4.4 ? (g.cine = null, g.camera.position.toArray()) : [b.x + sin(a0 + 0.5 + t * 0.09) * (24 - t * 0.6), 5 + t * 0.7, b.z + cos(a0 + 0.5 + t * 0.09) * (24 - t * 0.6)], () => [b.x, 5.5, b.z], 58); },
     get columnsLeft() { return hall.columns.filter((c) => c.intact).length; }
   };
   return api;

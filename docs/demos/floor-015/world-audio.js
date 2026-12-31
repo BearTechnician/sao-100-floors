@@ -1,5 +1,7 @@
 // ai_assisted: true · human_reviewed: false
 // Salt canyon mix. Retain the floor's procedural instruments for offline fallback.
+import { roomFor } from './shoreline.js';
+import { detail } from './interaction-sounds.js';
 import { TidalFoley, locate } from './tidal-foley.js';
 import { blocked } from './acoustics.js';
 import { jumpContact, contact } from './action-sounds.js';
@@ -166,11 +168,13 @@ export class Floor015WorldAudio {
     const now = this.ctx.currentTime;
 
     // Wind & sea wash scales with wind speed & elevation
+    const roof=!!world?.disc?.inHollow?.(world.playerPos);
+    const submerged=(world?.waterMotion?.depth??0)>1.58 || (world?.camera?.position?.y??Infinity)<waterY-.08;
     if (this._windFilter && this._windGain) {
       const targetFreq = 220 + windSpeed * 28 + (zone === 'cliffline' ? 180 : 0);
       const targetGain = Math.min(0.36, 0.09 + windSpeed * 0.015 + (zone === 'labyrinth' ? 0.08 : 0));
       this._windFilter.frequency.setTargetAtTime(targetFreq, now, 0.4);
-      this._windGain.gain.setTargetAtTime(targetGain, now, 0.4);
+      this._windGain.gain.setTargetAtTime(targetGain*(submerged ? .09:roof ? .24:1), now, 0.4);
     }
 
     // Hollow steel pillar 68 Hz -> 132 Hz gauge drone when in canyon / hollow / labyrinth
@@ -188,9 +192,9 @@ export class Floor015WorldAudio {
 
     const desired = sceneFor({zone, safe, waterY, fighting, previous:this.mode});
     const inside = zone === 'labyrinth' || zone === 'disc_cave' || zone === 'quench_vault' || nearHollow;
-    if (world) this.mix.space.world(world,landmarks,windSpeed,rain,inside);
-    this.mix.environment(inside, inside ? 1.35 : safe ? .81 : Math.min(1,.35+waterY*.12));
-    this.rain.gain.setTargetAtTime(rain && !inside ? .074 : 0,now,.48);
+    if (world) this.mix.space.world(world,landmarks,windSpeed,rain,inside,roof,!this.muted && this.ambientLevel>0);
+    this.mix.environment(inside, inside ? 1.35 : safe ? .81 : Math.min(1,.35+waterY*.12),roomFor(zone,inside,roof,submerged?1:0));
+    this.rain.gain.setTargetAtTime(rain && !inside && !submerged ? (roof ? .013 : .074) : 0,now,.48);
     this.fifth.gain.setTargetAtTime(calibrated && nearHollow && waterY<.8 ? .064 : 0,now,.37);
     if (this.candidate !== desired) {
       this.candidate = desired;
@@ -208,6 +212,7 @@ export class Floor015WorldAudio {
 
   playDodge(evaded=false,wet=false) {
     this.mix?.space.motion('roll');
+    detail(this,'shoulder');
     const key=evaded ? 'evade' : wet ? 'wetRoll' : 'dodge';
     if (this.shared(key) || (key!=='dodge' && this.shared('dodge'))) return;
     this.playFootstep(wet ? 'water' : 'grass');
@@ -407,6 +412,7 @@ export class Floor015WorldAudio {
   playParryClash() {
     const ctx = this.ensure();
     if (!ctx) return;
+    detail(this,'afterRing');
     this.mix?.focus(.22,.53);
     if (this.shared('parry', { pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;

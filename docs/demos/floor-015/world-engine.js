@@ -5,6 +5,7 @@
  * rideable high-altitude cableway, 5 NPCs, 5 quests (incl. @bruceko Lotti), 5 monster species,
  * 6 canonical items, tavern rumors, and seamless Boss Chamber portal -> ./boss.html.
  */
+import { swingSurface, footwork } from './impact-sounds.js';
 import { detail } from './interaction-sounds.js';
 import { surfaceAtFeet, WaterMotion } from './water-motion.js';
 import { guardEye } from './disc/scene-cliffs.js';
@@ -3084,7 +3085,7 @@ export class Floor015WorldEngine {
   }
 
   _evaluateDummyHits(reach, mult, { isSkill = false, heavy = false, skillColor = '#fde047', glyph = 'lens', glyphParam = 0, glyphScale = 2.6, bonusShell = 1.0 } = {}) {
-    this.disc?.breakables?.strike(this.playerPos, this.playerYaw, reach);
+    this._hitProps=!!this.disc?.breakables?.strike(this.playerPos, this.playerYaw, reach);
     if (!this.trainingDummies?.dummies) return 0;
     const wep = WEAPONS[this.state.weaponId] || WEAPONS.hammer;
     const fwdX = Math.sin(this.playerYaw), fwdZ = Math.cos(this.playerYaw);
@@ -3352,10 +3353,13 @@ export class Floor015WorldEngine {
             this._spawnSign(h.glyph, this._tmpGlyphPos, this._tmpGlyphDir, this._trailColorHex, (h.scale || 2.8) * scMul, h.param ?? h.rot ?? 0);
           }
           this._spawnFloatingText(m.pos.x, m.pos.y + 2.25 + i * 0.18, m.pos.z, `${dmg} ${note}`.trim(), isClash ? '#7deaff' : sk.color);
-          this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
+          if(isClash) this.audio.playParryClash?.();
+          else if(!(dot<.17 || dist>reach*.93) || !detail(this.audio,'graze')) this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
+          if(this.state.durability<25) detail(this.audio,'worn');
           if (m.hp <= 0) this._killMonster(m);
         }
 
+        if (!dummyHits && !mobHits && !this._hitProps) swingSurface(this,reach);
         if (dummyHits === 0 && mobHits === 0 && hasSign(h.glyph)) {
           const scMul = WORLD_SKILL_FX[sk.id]?.glyphScale ?? 0.74;
           this._tmpGlyphPos.set(this.playerPos.x + fwdX * 1.9, this.playerPos.y + 1.15, this.playerPos.z + fwdZ * 1.9);
@@ -3428,6 +3432,7 @@ export class Floor015WorldEngine {
     this.combatPhase = 'startup';
     this.combatPhaseTimer = 0;
     this._hitMonstersThisSwing.clear();
+    this._surfaceTested=false;
     this.activeSkillSpec = {
       isSkill: false,
       wep,
@@ -3543,7 +3548,8 @@ export class Floor015WorldEngine {
       if (hasSign(lightGlyph)) this._spawnSign(lightGlyph, this._tmpGlyphPos, this._tmpGlyphDir, wep.trailHex, 1.58, (this.comboStep - 1) * 0.65);
 
       if (isClashParry) this.audio.playParryClash?.();
-      else this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
+      else if (!(dot<.17 || dist>(wep.range+(isSkill ? 1.8 : .85))*.93) || !detail(this.audio,'graze')) this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
+      if(this.state.durability<25) detail(this.audio,'worn');
 
       this._spawnFloatingText(
         m.pos.x, m.pos.y + 2.25, m.pos.z,
@@ -3574,6 +3580,10 @@ export class Floor015WorldEngine {
         glyphParam: (this.comboStep - 1) * 0.65,
         glyphScale: this.state.weaponId === 'rapier' ? 1.8 : 2.1
       });
+      if (!dHits && !this._hitMonstersThisSwing.size && !this._hitProps && !this._surfaceTested) {
+        swingSurface(this,wep.range+.85);
+        this._surfaceTested=true;
+      }
       if (dHits > 0) {
         this._hitMonstersThisSwing.add('__dummies__');
         hitAny = true;
@@ -5170,6 +5180,7 @@ export class Floor015WorldEngine {
     const horizSpd = Math.hypot(this.playerVel.x, this.playerVel.z);
     const water = surfaceAtFeet(this);
     this.waterMotion.update(this.audio,this.playerPos,this.playerPos.y,water,fallSpeed,horizSpd,dt);
+    footwork(this,horizSpd,landed,fallSpeed,dt);
     if (landed && !this.waterMotion.wet) this.audio.jump?.(true, getFloor15Surface(this.playerPos.x,this.playerPos.z,this.playerPos.y,this.waterY).surface,false);
     if (this.onGround && horizSpd > 1.4) {
       this.stepTimer -= dt * (horizSpd / 6.5);

@@ -1,5 +1,6 @@
 // 把 place.json（聚落、道路、峽谷壁、野外小景）與四個主場景展開成批次繪製清單，並把碰撞與平台交給 field。
 // ai_assisted: true · human_reviewed: false
+import { propTone } from '../impact-sounds.js';
 import { poolSampler } from '../water-motion.js';
 import { markOf, mountFor } from './standards.js';
 import { dyes } from './regional-craft.js';
@@ -48,6 +49,11 @@ export class DiscPlacer {
     this.marked = new Map();
     solid.at = solid.at.filter(e => !oldQuaySolid(index.scenes.market.at,e));
     // solid.json：貼著實際模型補上的障礙（props 為道具局部座標，at 為世界座標）
+    this.tones=new WeakMap();
+    for(const [name,prop] of Object.entries(props)) {
+      const tone=propTone(name);
+      if(tone) this.tones.set(prop,tone);
+    }
     for (const n in solid.props) if (props[n]) props[n].c = [...(props[n].c || []), ...solid.props[n].map(thin)];
     this._solid({ c: solid.at.filter(e => !isPlazaRiser(index.scenes.plaza.at, e)).map(thin) }, IDENT);
     seatPans(place, fieldHeight);
@@ -101,7 +107,8 @@ export class DiscPlacer {
   /** 碰撞與平台（含巢狀） */
   _solid(P, m, depth = 0) {
     if (!P) return; const s = m.getMaxScaleOnAxis(), y = m.elements[13];
-    for (const c of P.c || []) { if (c.k === 'cyl') { v.set(c.c[0], 0, c.c[1]).applyMatrix4(m); addCollider({ x: v.x, z: v.z, r: c.r * s, y0: y + c.y[0] * s, y1: y + c.y[1] * s }); } else { v.set(c.a[0], 0, c.a[1]).applyMatrix4(m); const x = v.x, z = v.z; v.set(c.b[0], 0, c.b[1]).applyMatrix4(m); addCollider({ x, z, x2: v.x, z2: v.z, r: c.t * s, y0: y + c.y[0] * s, y1: y + c.y[1] * s }); } }
+    const tone=this.tones?.get(P);
+    for (const c of P.c || []) { if (c.k === 'cyl') { v.set(c.c[0], 0, c.c[1]).applyMatrix4(m); addCollider({ tone, x: v.x, z: v.z, r: c.r * s, y0: y + c.y[0] * s, y1: y + c.y[1] * s }); } else { v.set(c.a[0], 0, c.a[1]).applyMatrix4(m); const x = v.x, z = v.z; v.set(c.b[0], 0, c.b[1]).applyMatrix4(m); addCollider({ tone, x, z, x2: v.x, z2: v.z, r: c.t * s, y0: y + c.y[0] * s, y1: y + c.y[1] * s }); } }
     for (const w of P.w || []) addWalkTriangle(...w.map((p) => v.fromArray(p).applyMatrix4(m).toArray()));
     if (depth < 4) for (const [c, a] of P.i || []) this._solid(this.props[c], new THREE.Matrix4().multiplyMatrices(m, m12(a, T)), depth + 1);
   }
