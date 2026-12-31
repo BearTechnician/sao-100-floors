@@ -656,6 +656,7 @@ import { refineGround } from './joint-ground.js'; // 岸線、山腳、城緣、
 import { buildCliffWalk, CLIFF_BOXES, CLIFF_CIRCLES, TIDE_POOLS } from './cliff-walk.js'; // 白崖步道、觀景台、燈塔、海蝕柱、潮池
 import { initSharedProps } from './shared-props.js';
 import { mergeSiblings, collapseGroups, createDistanceGate, instanceRigs } from './perf-batch.js';
+import { createOutdoorLod, useShadowStandIn } from './outdoor-lod.js';
 import { resolveSpatialHit, autoFaceYaw, dodgeVector, attackMoveFactor, dragonPush, clearInput, attachWeaponToRightHand, createInputBuffer, parryGrade, hitFeedback } from './combat-feel.js';
 import { createHitFeel, feelFromBossEvent } from './hit-feel.js';
 import { resolveSwingLock } from './soft-lock.js';
@@ -739,6 +740,7 @@ const perfTier = detectPerfTier({
   hardwareConcurrency: navigator.hardwareConcurrency || 8,
 });
 const ecoMode = perfTier.eco;
+const liteGeo = perfTier.geometry === 'lite'; // 手機與省電檔共用低面數戶外幾何；ecoMode 只管天空、反射與貼圖等畫質層。?geo=full 退回
 // eco 明示降級（UI＋註解）：不載共用天空、也不生成 sky 反射（PMREM scene.environment），
 // 改用漸層天空球；金屬／水面反射變弱是刻意取捨，不是載入失敗。主選單 hint 同步明示。
 if (ecoMode) document.getElementById('f007MenuEco')?.removeAttribute('hidden');
@@ -873,9 +875,9 @@ function mesh(geometry, material, x = 0, y = 0, z = 0, parent = scene) {
 }
 
 // 海與沙灘（scenery.js：波浪海面＋白浪＋閃光）。
-const worldHeight = createWorldHeight({ eco: ecoMode }); // 地面高度單一真相：畫面、走路、傳送落點、水深都讀它
+const worldHeight = createWorldHeight({ eco: liteGeo }); // 地面高度單一真相：畫面、走路、傳送落點、水深都讀它
 { const rim = worldHeight.rimNormals; worldHeight.rimNormals = (geo, name, dx = 0, dz = 0) => { rim(geo, name, dx, dz); refineGround(THREE, geo, { dx, dz }); }; } // 三張地面網格算完法線後，跑同一個接合處上色
-const seaFx = buildSea(THREE, mat, mesh, scene, { depthMap: bakeSeaDepth(THREE, worldHeight, { ...SEA_RECT, step: ecoMode ? 6 : 4 }), eco: ecoMode });
+const seaFx = buildSea(THREE, mat, mesh, scene, { depthMap: bakeSeaDepth(THREE, worldHeight, { ...SEA_RECT, step: liteGeo ? 6 : 4 }), eco: liteGeo });
 const skyFx = buildSky(THREE, scene); // 漸層天空球：eco／共用天空載入失敗時的 fallback
 // 共用天空 v0.2：預設跟塔鐘（JST 真實月相／流星雨全塔同步），夜賽以 time.lock 覆寫鎖午夜。
 // mobile tier 預設、eco 停用（eco 亦不載 sky 反射，見 ecoMode 註解）、?sky=off 全關；動態載入失敗 warn 降級漸層天空，燈光不接管（sun/hemi/fog 維持本層）。
@@ -923,11 +925,11 @@ idleSky(() => initSharedSky());
 }
 buildTerraceAvenue(THREE, mat, mesh, scene); // 賭場前高台大道
 buildBoardwalk(THREE, mat, mesh, scene);     // 南側陽傘木棧道
-const harbourBoats = buildHarbourBoats(THREE, mesh, scene, { eco: ecoMode }); // 南海帆船/遊艇，摩納哥港味
-const friendlyAnimals = buildFriendlyAnimals(THREE, scene, { eco: ecoMode, onPet: (msg) => setStatus(msg) }); // 愛琴海小貓／寄居蟹／海豚
+const harbourBoats = buildHarbourBoats(THREE, mesh, scene, { eco: liteGeo }); // 南海帆船/遊艇，摩納哥港味
+const friendlyAnimals = buildFriendlyAnimals(THREE, scene, { eco: liteGeo, onPet: (msg) => setStatus(msg) }); // 愛琴海小貓／寄居蟹／海豚
 const sharedGlbMode = new URLSearchParams(location.search).get('sharedGlb') || 'board'; // 預設只載公告牆試截圖，all 才載三件，none 全關
 const glbGate = createDistanceGate(THREE, camera); // 宣告須在 initSharedProps 之前：onModel 回呼引用它，避免 TDZ
-const sharedProps = initSharedProps(scene, { eco: ecoMode, getChamber: () => chamberFx.group, sharedGlb: sharedGlbMode, onModel: (m) => glbGate.add(m) }); // 共用 glb 延後載入，eco 跳過，失敗 warn 降級
+const sharedProps = initSharedProps(scene, { eco: ecoMode, lite: liteGeo, getChamber: () => chamberFx.group, sharedGlb: sharedGlbMode, onModel: (m) => glbGate.add(m) }); // 共用 glb 延後載入，eco 跳過，失敗 warn 降級
 buildLifeTraces(THREE, mat, tex, mesh, scene); // 招牌／菜單／木箱酒桶等生活痕跡（批次化）
 let monsters = null; // 巨蟹 vs 鬣犬在 arenaRoot 建好後才建
 buildBakedArchitecture(THREE, scene, createGeometryBaker); // baker 手刻：條紋棚／屋簷線腳（合併 1 draw call）；鬥技場外牆已隨場地移入地下
@@ -935,20 +937,20 @@ buildLifeProps(THREE, scene, createGeometryBaker); // 生活小物：窗框／�
 // 地形場：脊線→排水→沉積→裂縫，heightAt 單一真相源；核心台地壓平不動玩法。
 bootMarks.mark('buildTerrain-start');
 const terrainFx = buildTerrain(THREE, scene, {
-  eco: ecoMode, surfaceAt: worldHeight.terrainMeshAt, groundAt: worldHeight.heightAt, rimNormals: worldHeight.rimNormals,
+  eco: liteGeo, surfaceAt: worldHeight.terrainMeshAt, groundAt: worldHeight.heightAt, rimNormals: worldHeight.rimNormals,
   debugField: new URLSearchParams(location.search).get('terrain'),
 });
 bootMarks.mark('buildTerrain-end');
 const cachedTerrainHeightAt = (() => { const cache = new Map(); const raw = worldHeight.heightAt; return (x, z) => { const k = x + ',' + z; let h = cache.get(k); if (h === undefined) { if (cache.size > 8192) cache.clear(); h = raw(x, z); cache.set(k, h); } return h; }; })(); window.__f007Terrain = terrainFx; window.__f007World = worldHeight; // heightAt 快取包裝：每幀同座標多次呼叫只算一次（精確座標鍵、值不變、上限清空防無界成長）；驗收用：seed／heightAt／stats
 // 港區山城（東南岬角）：城內沿用區域座標建構，地形與擺件都換算回世界座標讀同一張網格。
-const secondCity = buildSecondCity(THREE, scene, { eco: ecoMode,
+const secondCity = buildSecondCity(THREE, scene, { eco: liteGeo,
   rimNormals: worldHeight.rimNormals, surfaceAt: (x, z) => worldHeight.hillMeshAt(x + HILL_TOWN.dx, z + HILL_TOWN.dz), propAt: (x, z) => worldHeight.surfaceAt(x + HILL_TOWN.dx, z + HILL_TOWN.dz),
   scheduler: (fn) => bootQueue.push(function* () { fn(); yield; }) }); // 分批建構：boot generator 佇列，runBoot 預算推進
 bootMarks.mark('secondCity-end');
-const eastLand = buildEastLand(THREE, scene, worldHeight, { eco: ecoMode });
-const lectioCity = buildLectio(THREE, scene, { mat, buildPortal, surfaceAt: worldHeight.surfaceAt, eco: ecoMode });
+const eastLand = buildEastLand(THREE, scene, worldHeight, { eco: liteGeo });
+const lectioCity = buildLectio(THREE, scene, { mat, buildPortal, surfaceAt: worldHeight.surfaceAt, eco: liteGeo });
 const outskirts = buildOutskirts(THREE, scene, worldHeight, { mat });
-const landmarks = buildMapLandmarks(THREE, scene, worldHeight, { eco: ecoMode });
+const landmarks = buildMapLandmarks(THREE, scene, worldHeight, { eco: liteGeo });
 const eastBlocked = collisionGrid([...ESTATE_COLLIDERS, ...CLIFF_BOXES, ...COAST_BOXES, ...LECTIO_COLLIDERS, ...OUTSKIRT_COLLIDERS, ...SITE_COLLIDERS.filter((c) => c.r === undefined)], [...eastLand.plants.trunks, ...SITE_COLLIDERS.filter((c) => c.r !== undefined), ...COAST_CIRCLES, ...CLIFF_CIRCLES]); // 城牆房屋＋樹幹，分格查詢
 bootMarks.mark('eastLand-end');
 // 探索最小驗證：觀景石碑常駐（站位提示），情報金菱點亮前隱藏（地圖無圖標、場景無標記、不可互動）。
@@ -970,10 +972,10 @@ const exploreMarkers = (() => {
 window.__F007_EXPLORE__ = { state: () => exploreLoop.state(), record: () => exploreLoop.record(),
   viewpoint: EXPLORE_VIEWPOINT, intel: EXPLORE_INTEL };
 // Tribula 特里布拉（西北非安全區村落）：步行之字山路抵達、無傳送門；傳聞事件純敘事。
-const tribula = buildTribula(THREE, scene, { eco: ecoMode, mainHeightAt: worldHeight.belowTribula });
+const tribula = buildTribula(THREE, scene, { eco: liteGeo, mainHeightAt: worldHeight.belowTribula });
 bootMarks.mark('tribula-end');
 // 山路驛站：之字山路旁舊遠景藍白圓屋群轉生活功能區（主屋休息/水井/補給棚/路牌/探索）
-const waystation = buildWaystation(THREE, scene, { eco: ecoMode, mainHeightAt: worldHeight.belowWaystation });
+const waystation = buildWaystation(THREE, scene, { eco: liteGeo, mainHeightAt: worldHeight.belowWaystation });
 bootMarks.mark('waystation-end');
 const discovery = createDiscoveryRecord((() => { try { return localStorage; } catch { return null; } })());
 const tribulaRecord = createTribulaRecord({ storage: (() => { try { return localStorage; } catch { return null; } })() });
@@ -988,14 +990,14 @@ function teleportTo(x, z, yaw, msg) {
 }
 const grounding = buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBaker,
   terrainFx.densityPlacements.map((b) => [b.x, b.z, b.w * .62, b.d * .62])); // 貼花跟外圈房屋搬（舊版房屋無貼花）
-const backdrop = buildAegeanBackdrop(THREE, scene, { eco: ecoMode, heightAt: cachedTerrainHeightAt }); // world-map 遠景：迷宮塔／樹宮／特里布拉／萊克西奧／草原丘陵（可玩區外、零碰撞；道路分段貼地）
+const backdrop = buildAegeanBackdrop(THREE, scene, { eco: liteGeo, heightAt: cachedTerrainHeightAt }); // world-map 遠景：迷宮塔／樹宮／特里布拉／萊克西奧／草原丘陵（可玩區外、零碰撞；道路分段貼地）
 backdrop.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); // 遠景 LOD：靜態矩陣不逐幀更新
 let distant = { setHaze() {}, stats: { calls: 0, tris: 0 } };
 fetch('./blockout.json').then((r) => r.json()).catch(() => null).then((blockout) => {
-  distant = buildDistant(THREE, scene, { eco: ecoMode, blockout, heightAt: worldHeight.heightAt });
+  distant = buildDistant(THREE, scene, { eco: liteGeo, ridges: !ecoMode, blockout, heightAt: worldHeight.heightAt });
   distant.setHaze(scene.fog.color);
 });
-const budHares = buildBudHares(scene, { eco: ecoMode, heightAt: cachedTerrainHeightAt }); // 芽角兔 2 隻懶載入，eco 不載
+const budHares = buildBudHares(scene, { eco: ecoMode, heightAt: cachedTerrainHeightAt, onModel: (g) => { if (liteGeo) { g.traverse((o) => { o.castShadow = false; }); glbGate.add(g, 20); } } }); // 芽角兔 2 隻懶載入，eco 不載
 const MAP_R = 113; // 地圖加大：可玩半徑 84->113（面積約 +81%），核心賭場/鬥技場座標不動，周邊拉開
 const paveMat = cutCove(new THREE.MeshStandardMaterial({ map: tex.stone, color: 0xefebe2, roughness: .72 })); // 廣場外圈：冷白石地，南灣缺口由 cutCove 讓給海
 const ground = mesh(new THREE.CircleGeometry(99, 96), paveMat, 0, -0.08, 0); // 沙面擴至新外圈
@@ -1114,16 +1116,16 @@ const casinoProxy = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 18, 8), ne
 casinoProxy.position.set(0, 9, -78); casinoProxy.name = 'casino-click-proxy'; casinoProxy.userData.pickProxy = true; // material invisible、object visible：rayHit 不可因 visible 檢查擋 proxy
 scene.add(casinoProxy);
 const voluptaMats = voluptaMaterials(THREE);
-const piazza = buildPiazza(THREE, scene, voluptaMats, { eco: ecoMode });
-const palazzi = buildPalazzi(THREE, scene, voluptaMats, [...terrainFx.densityPlacements, ...HOUSE_LAYOUT.map((h) => ({ ...h, rot: h.ry }))], { eco: ecoMode });
-const casinoDress = dressCasino(THREE, scene, voluptaMats, { eco: ecoMode });
-const estates = buildEstates(THREE, scene, voluptaMats, worldHeight, { eco: ecoMode });
-const coast = buildCoast(THREE, scene, voluptaMats, worldHeight, { eco: ecoMode });
-const whiteCliffs = buildWhiteCliffs(THREE, scene, { eco: ecoMode, cap: chineCap });
-const leisure = buildLeisure(THREE, scene, voluptaMats, worldHeight, { eco: ecoMode });
-const megastructure = buildMegastructure(THREE, scene, worldHeight, { eco: ecoMode });
-const cliffWalk = buildCliffWalk(THREE, scene, worldHeight, { eco: ecoMode });
-const edges = buildEdges(THREE, scene, worldHeight, { eco: ecoMode, queue: bootQueue });
+const piazza = buildPiazza(THREE, scene, voluptaMats, { eco: liteGeo });
+const palazzi = buildPalazzi(THREE, scene, voluptaMats, [...terrainFx.densityPlacements, ...HOUSE_LAYOUT.map((h) => ({ ...h, rot: h.ry }))], { eco: liteGeo });
+const casinoDress = dressCasino(THREE, scene, voluptaMats, { eco: liteGeo });
+const estates = buildEstates(THREE, scene, voluptaMats, worldHeight, { eco: liteGeo });
+const coast = buildCoast(THREE, scene, voluptaMats, worldHeight, { eco: liteGeo });
+const whiteCliffs = buildWhiteCliffs(THREE, scene, { eco: liteGeo, cap: chineCap });
+const leisure = buildLeisure(THREE, scene, voluptaMats, worldHeight, { eco: liteGeo });
+const megastructure = buildMegastructure(THREE, scene, worldHeight, { eco: liteGeo });
+const cliffWalk = buildCliffWalk(THREE, scene, worldHeight, { eco: liteGeo });
+const edges = buildEdges(THREE, scene, worldHeight, { eco: liteGeo, queue: bootQueue });
 const palms = buildPalms(THREE, mat, mesh, scene); // 統一風場驅動葉片 shader
 const weather = buildWeather(THREE, mesh, scene);
 const gulls = buildGulls(THREE, mesh, scene);
@@ -1380,8 +1382,9 @@ const introLookTarget = new THREE.Vector3(), introCamTarget = new THREE.Vector3(
 const colliders = [
   { x: 0, z: -78, r: 13.2 },
   ...PALM_LAYOUT.map(([x, z]) => ({ x, z, r: .8 })), // 棕櫚碰撞讀 PALM_LAYOUT，搬家自動跟
-  { x: 16, z: 46, r: 3.4 },           // 南廣場噴泉移離南入口軸線（入口上下方清空）
-  { x: -12, z: -38, r: 1.9 }, { x: -14, z: 46, r: 1.9 }, { x: 12.5, z: -38, r: 1.8 }, // 長椅／推車
+  ...(liteGeo ? [] : [                // 手機幾何檔不載這四件共用模型，碰撞一併拿掉，不留看不見的牆
+    { x: 16, z: 46, r: 3.4 },         // 南廣場噴泉移離南入口軸線（入口上下方清空）
+    { x: -12, z: -38, r: 1.9 }, { x: -14, z: 46, r: 1.9 }, { x: 12.5, z: -38, r: 1.8 }]), // 長椅／推車
   ...PIAZZA_COLLIDERS                 // 廣場：雙噴泉、柱廊
 ];
 // 白屋 AABB：共用 HOUSE_LAYOUT，依旋轉角算軸對齊包圍盒半寬。
@@ -3207,6 +3210,7 @@ async function loadSharedModels() {
       res.group.rotation.y = Math.PI; // 面向鬥技場（南）
       scene.add(res.group);
       sharedFx.argo = res;
+      if (liteGeo) { useShadowStandIn(THREE, res.group, 1.58); glbGate.add(res.group, 14); } // 沒有替身，留遠一點才收
       if (typeof window !== 'undefined') window.__F007_SHARED__.argo = true;
     }
   } catch (err) { console.warn('[floor-007] Elias Vane載入失敗，場景照常', err); }
@@ -3220,7 +3224,8 @@ async function loadSharedModels() {
         if (!res?.group) continue;
         n.group.add(res.group);
         mergeSiblings(THREE, n.fallback);
-        glbGate.add(res.group, 45, n.fallback);
+        if (liteGeo) useShadowStandIn(THREE, res.group, n.h);
+        glbGate.add(res.group, liteGeo ? 8 : 45, n.fallback); // 手機只在走近時換上完整模型，其餘用替身
         n.rig = res;
         n.fallback.visible = false;
         if (typeof window !== 'undefined') window.__F007_SHARED__.npcs++;
@@ -3249,7 +3254,7 @@ async function loadSharedModels() {
       ['env_bench_planter.glb', { targetWidth: 3.7, sinkY: 0.04, preset: 'prop' }, -7, 44, Math.PI / 2],
       ['env_market_cart.glb', { targetHeight: 3.0, sinkY: 0.04, preset: 'prop' }, 12.5, -38, -Math.PI / 2]
     ];
-    for (const [file, opts, x, z, rotY] of envSpots) {
+    for (const [file, opts, x, z, rotY] of liteGeo ? [] : envSpots) { // 手機不載：單件約 10 萬面
       const res = await loadEnvGlb(file, opts);
       if (!res?.group) continue;
       res.group.position.set(x, 0.04, z);
@@ -3275,6 +3280,7 @@ async function loadSharedModels() {
         const sword = await loadSmartGlb('weapon_straight_sword.glb', { targetHeight: 1.18, role: 'weapon_sword' });
         if (sword?.group) attachWeaponToRightHand(player, sword.group); // 46骨補右手掛點，握持角 provisional，失敗 warn 降級
       } catch (err) { console.warn('[floor-007] 背劍載入失敗，主角照常', err); }
+      if (liteGeo) { useShadowStandIn(THREE, player.group, 1.7); glbGate.add(player.group, 60, null, () => !explore.on); } // 俯瞰時主角離鏡頭遠就不畫；步行顯示由鏡頭臂長決定
     }
   } catch (err) { console.warn('[floor-007] 主角載入失敗，散步退回第一人稱', err); }
   // 第一階段三件套之三：密室 PBR 件替換程序化陳列（火盆×2＋長椅花槽），逐件降級。
@@ -3374,7 +3380,7 @@ async function loadSkyEnvironment() {
 
 
 mergeSiblings(THREE, friendlyAnimals.group); // 貓／海豚：只有父節點會動
-friendlyAnimals.group.children.slice(0, ecoMode ? -1 : -2).forEach((a) => glbGate.add(a, 45)); // 貓／寄居蟹：遠看不可辨；海豚自己控制顯示
+friendlyAnimals.group.children.slice(0, liteGeo ? -1 : -2).forEach((a) => glbGate.add(a, 45)); // 貓／寄居蟹：遠看不可辨；海豚自己控制顯示
 const gullBatch = instanceRigs(THREE, scene, gulls.gulls.map((g) => g.group));
 if (!ecoMode) { // 桌機多一層天空反射與光暈：淺色石材壓底色、少吃反射，白地面才留得住石縫（省電檔沒有這層，不動）
   const tamed = new Set([paveMat]);
@@ -3473,6 +3479,7 @@ const perfMergeStats = (() => {
     `合併 ${diag.mergedMeshes}→${diag.mergedCells} 格、實例化 ${diag.instancedMeshes}→${diag.instancedCells} 格`);
   return diag;
 })();
+const outdoorLod = liteGeo && perfFlags.get('zones') !== '0' ? createOutdoorLod(THREE, scene) : null; // 戶外分區開關，?zones=0 停用
 // 幀預算佇列：非急迫的逐件工作（裁切判定、LOD 切換）分攤到多幀，
 // 每幀最多 3 個 job 或 2ms，避免同一幀集中執行造成尖峰。
 const frameJobs = [];
@@ -3794,7 +3801,7 @@ function animate() {
   }
   hitFeel.applyCamera(camera, dt);
   updatePerfCellCulling();
-  if (!hallInside) glbGate.update(); // 廳內由 setOutdoorHidden 控制
+  if (!hallInside) { glbGate.update(); outdoorLod?.update(camera); } // 廳內由 setOutdoorHidden 控制
   bootQueue.runBoot(!document.getElementById('f007Menu')?.classList.contains('done') ? 7 : 2); // 選單期 6-8ms、步行期 2ms
   if (casinoHall?.mergedCells?.length && ++mergeCullNo % 30 === 0) updateMergedCellCulling();
   processFrameJobs(); // 幀預算：每幀最多 3 job / 2ms
@@ -3808,7 +3815,7 @@ function animate() {
   if (++perfFrameNo % 30 === 0) { perfSnap = frameStats.snapshot(); if (hallInside) sweepOutdoorHidden(); } // 統計每 30 幀算一次，量測不拖效能
   // 驗收量測口：tier／降檔級／中位幀時間／本幀 calls 與 tris（實機讀此值，不憑感覺）。
   window.__F007_PERF__ = {
-    tier: perfTier.tier,
+    tier: perfTier.tier, geometry: perfTier.geometry, zones: outdoorLod?.stats ?? null,
     level: fpsDowngrader.level,
     dynres: {
       enabled: dynresEnabled,

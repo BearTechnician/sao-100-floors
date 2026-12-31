@@ -13,7 +13,7 @@ export function detectPerfTier({
   coarsePointer = false,
   hardwareConcurrency = 8,
 } = {}) {
-  const ecoParam = new URLSearchParams(search).get('eco');
+  const params = new URLSearchParams(search), ecoParam = params.get('eco'), geo = params.get('geo');
   const shortSide = Math.min(width, height);
   const lowEnd = shortSide < 480 && (hardwareConcurrency || 8) <= 4;
   let tier = 'desktop';
@@ -23,6 +23,8 @@ export function detectPerfTier({
     tier,
     eco: tier === 'eco',
     mobile: tier === 'mobile',
+    // 幾何檔與畫質檔分開：手機與省電檔都用 lite（低面數戶外），桌機 full；?geo=full|lite 明示覆寫。
+    geometry: geo === 'full' || geo === 'lite' ? geo : tier === 'desktop' ? 'full' : 'lite',
     // provisional：mobile 1.25、eco 沿用既有 1.25、desktop 沿用既有 1.55。
     pixelCap: tier === 'desktop' ? 1.55 : 1.25,
     // provisional：mobile 陰影 1024，其餘沿用既有 2048。
