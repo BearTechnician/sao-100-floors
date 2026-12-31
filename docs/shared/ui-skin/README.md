@@ -9,7 +9,7 @@ human_reviewed: false
 | 代號 | 名稱 | 樣子 |
 | --- | --- | --- |
 | `white` | 白色浮列 | 場景上只留淡淡的影子和白字；要按、要讀的東西是不透明的白色橫條，深灰字。 |
-| `holo` | 全息投影 | 深色半透明玻璃、細亮邊、切角；寬螢幕上左右兩側輕微側傾。 |
+| `holo` | 全息投影 | 淺色半透明玻璃、深色字、細邊、切角；選取的東西是主色調成的深色底配白字。寬螢幕上左右兩側輕微側傾。 |
 
 左邊是 `white`，右邊是 `holo`（第 15 層實際畫面）：
 
@@ -40,6 +40,8 @@ human_reviewed: false
 | `skin.js` | `createUiSkin(config)`、`SKINS`、`KEY`、`skinKey`、`DEFAULT_ACCENT`、`isSkin`、`inkOn`、`firstSkin`。 |
 | `skin.css` | 變數、元件，以及 `white` 的外觀。 |
 | `holo.css` | `holo` 的外觀，要放在 `skin.css` 後面。 |
+| `bridge.css` | 選用。給沿用 `floor-001/interface.css` 的樓層，見「既有樓層搬遷」。 |
+| `check.js` | 選用，開發時用：在瀏覽器主控台檢查自己樓層的頁面，見「既有樓層搬遷」。 |
 | `glyphs.js` | 12 個實心圖示：`glyph(名稱)`、`paintGlyphs(根節點)`、`glyphNames`。可以不用。 |
 | `example.html` | 不載入任何樓層的示範頁，`?skin=holo` 直接看第二款。 |
 | `tests/` | `node --test "docs/shared/ui-skin/tests/*.test.mjs"` |
@@ -71,6 +73,7 @@ const settingsHtml = () => skin.control() + settingsPanel(prefs);
 | `accent` | 主色。一個顏色，或兩款各一個：`{ white:'#f7a51c', holo:'#4fd2f7' }`。主色上的字會自動選深色或白色。 |
 | `floor` | 哪一層的選擇，例如 `15`。省略時從網址的 `/floor-015/` 或 `?floor=15` 判斷；同一層的多個頁面（探索頁、Boss 頁）因此共用同一個選擇。 |
 | `fallback` | 本層玩家還沒選過時用哪一款，預設 `white`。 |
+| `skins` | 本層開放哪幾款，預設兩款都有。`['white']`：只用白色款，不載入 `holo.css`，`control()` 是空字串；頁面整理好再開放 `holo`。 |
 | `panel` | `sheet`（預設）：選單內容放在一整張面板上，適合現有頁面。`open`：不放面板，適合整頁都用下方元件組成的樓層。 |
 | `lean` | 預設 `true`。`false`：`holo` 在寬螢幕不側傾，適合有影片、canvas 或下拉選單的頁面。 |
 | `lang` | `zh` 或 `en`，影響切換開關的字。 |
@@ -111,19 +114,78 @@ const settingsHtml = () => skin.control() + settingsPanel(prefs);
 | `us-confirm`＋`us-confirm-choice` | 確認視窗的內容 |
 | `us-lean-l`、`us-lean-r` | `holo` 在寬螢幕時往內側傾；`white` 沒有作用 |
 
-樓層自訂的東西請用變數上色，換款時才會跟著變：`--us-accent` 主色、`--us-on` 主色上的字、`--us-sheet` 卡片底、`--us-window` 不透明視窗底、`--us-inset` 凹槽底、`--us-ink`／`--us-ink-2` 卡片上的字、`--us-rule` 分隔線、`--us-light` 場景上的字、`--us-shade` 場景上字的陰影、`--us-pick` 選取底、`--us-mark`／`--us-mark-ink` 重點底與字、`--us-font`／`--us-serif` 字型。
+樓層自訂的東西請用變數上色，換款時才會跟著變：`--us-accent` 主色、`--us-on-accent` 主色上的字、`--us-hot` 選取的純色底、`--us-pick` 選取的漸層底、`--us-on` 這兩種選取底上的字、`--us-sheet` 卡片底、`--us-window` 不透明視窗底、`--us-inset` 凹槽底、`--us-ink`／`--us-ink-2` 卡片上的字、`--us-rule` 分隔線、`--us-light` 場景上的字、`--us-shade` 場景上字的陰影（`holo` 是深色描邊）、`--us-mark`／`--us-mark-ink` 重點底與字、`--us-font`／`--us-serif` 字型。
 
 ## 注意
 
-- **寫死的深色字**：`holo` 的卡片是深色。樓層頁面若寫死 `color:#333` 之類的字色，切到 `holo` 會看不清楚，要改用 `--us-ink`。寫死的淺色底也一樣，改用 `--us-inset`。
+- **寫死的字色與底色**：兩款的卡片都是淺色底、深色字。頁面若在卡片上寫死白色或淺色的字會看不清楚，要改用 `--us-ink`；寫死的深色底改用 `--us-inset`。直接放在場景上的字用 `--us-light` 加 `text-shadow: var(--us-shade)`。
+- **選取底要成對使用**：`--us-on` 配 `--us-hot` 或 `--us-pick`，`--us-on-accent` 配 `--us-accent`。在 `holo` 把 `--us-on` 放在 `--us-accent` 上會變成淺底白字。
 - 樓層對 `.ac-menu` 的舊樣式若比本模組優先，會留下舊外觀。接入時把只改外觀的規則移除，保留版面規則。
 - **`#window` 之類的 ID 選擇器一定會蓋過本模組**，和樣式表的順序無關。例如 `#window nav button`、`#window .ac-settings .ac-line`。接入前先在樓層的 CSS 搜尋 `#window`，把只改外觀的規則刪掉，或把 `#window` 換成 `.ac-menu`。某個地方換款後沒有變，就用開發者工具看是哪一條規則生效。
 - 選單面板預設寬 `clamp(500px, 45vw, 860px)`，1280 寬的畫面約 576px，扣掉內距剩 528px。有雙欄、表格或地圖的頁面可以在自己的 CSS 加寬：`.ac-menu { --us-panel-w: min(860px, 70vw); }`。視窗寬度在 1080px 以下時面板會自動填滿，不看這個值。
-- **主色太淺或太深時，`white` 要另外選一個**。實測太淺的主色（`#e8f4ff`、`#ffe95c`）用在卡片上的重點字，對比只有 2.6～2.8；太深的（`#143a8c`、`#7a1020`）用在場景上的重點字，只有約 2。`holo` 會自動調亮，同樣的顏色都在 3.9 以上。用 `accent: { white, holo }` 分開給。
+- **主色太淺或太深時，`white` 要另外選一個**。實測太淺的主色（`#e8f4ff`、`#ffe95c`）用在卡片上的重點字，對比不到 4.5；太深的（`#143a8c`、`#7a1020`）用在場景上的重點字，只有約 2。`holo` 的底色與字色都由主色換算，同樣的顏色在全白和全黑的場景上，面板與選取底上的字都在 4.5 以上。用 `accent: { white, holo }` 分開給，或從下方「主色參考」挑。
+- **主色偏綠或偏紅時**，選中的東西容易和血量、警示色混淆。除了顏色，請同時用外框、圖示或明暗區分。
 - `us-hp-fill` 可以用 `width` 或 `transform:scaleX()` 更新。
 - 字型用頁面已載入的 Saira 與 Noto Sans TC，本模組不下載字型；沒有時使用系統字型。
 - 顏色混合使用 `color-mix()`，需要 2023 年之後的瀏覽器（Chrome 111、Safari 16.2、Firefox 113）。
-- `prefers-reduced-motion` 或 `<body class="still">` 時停止動畫。
+- `prefers-reduced-motion` 或 `<body class="still">` 時停止動畫。樓層若用別的記號減少動態（例如 `.calm`），請同步加上 `still`。
+- 不要把 `skin.css` 放進 `@layer`：未分層的樓層樣式一定會贏過它。要分層的是樓層自己的 reset。
+
+## 主色參考
+
+以下顏色兩款都能直接用。測試會檢查：卡片上的重點字與選取底上的字，對比都在 4.5 以上。
+
+| 環境 | 主色 | 環境 | 主色 |
+| --- | --- | --- | --- |
+| 草原 | `#6db33f` | 苔地、沼澤 | `#8fa63f` |
+| 夕照、燈火 | `#f7a51c` | 沙漠 | `#dfa64c` |
+| 雪原 | `#5bb8e8` | 熔岩 | `#f0704a` |
+| 岩壁、銅礦 | `#cc7a40` | 海洋 | `#2fb5b0` |
+| 星空、靛紫 | `#8582f0` | 花海 | `#e2709a` |
+
+## 既有樓層搬遷
+
+**1. 先不改檔，看看哪裡會壞。** 開啟自己樓層的頁面，打開選單，在開發者工具的主控台貼上：
+
+```js
+const s = await import('../../shared/ui-skin/check.js'); // 相對於 docs/demos/floor-NNN/
+await s.tryPage('holo', '#f7a51c');                      // 或 'white'；第三個參數 { bridge: true } 會一起試 bridge.css
+s.checkPage();                                           // 換到別的分頁後再檢查一次
+```
+
+它會暫時套上外觀，列出對比低於 4.5 的字，以及壓過本模組的 ID 規則。重新整理就恢復，不會存任何東西。底下是圖片或漸層的字不會計算，要自己看。
+
+**2. 沿用 `floor-001/interface.css` 的樓層**（直接引用或複製，例如第 1、3、28、32、47、55、56 層）：在樓層樣式之後加一行，`.character`、`.meter`、`.label`、`.sky`、`.lesson-tabs` 與確認視窗就會跟著換色。
+
+```html
+<link rel="stylesheet" href="../../shared/ui-skin/bridge.css">
+```
+
+它只改顏色，沒有套用外觀時不起作用。樓層另外用 `#window`、`#confirm` 寫的規則仍要自己改。
+
+**3. 其他寫死的顏色**，照用途換：
+
+| 原本的用途 | 第 1 層的寫法 | 換成 |
+| --- | --- | --- |
+| 卡片上的主要文字 | `--ink`、`#253241` | `--us-ink` |
+| 卡片上的次要文字 | `--mute`、`#526477`、`#44576b` | `--us-ink-2` |
+| 小標、重點字 | `#8c5816`、`#93641f` | `--us-mark-ink` |
+| 視窗底 | `--paper` | `--us-window` |
+| 卡片底 | `rgba(255,255,255,.98)` 之類 | `--us-sheet` |
+| 凹槽、次要按鈕底 | `#dee6ec`、`#d1dbe3` | `--us-inset` |
+| 分隔線 | `#d2dde6`、`#bac7d5` | `--us-rule` |
+| 選取底與上面的字 | `#ffba4f`、`#ffe3b0` | `--us-pick` 與 `--us-on` |
+| 線條、進度等主色 | `--amber`、`#efa633` | `--us-accent` |
+
+**4. 自訂視窗與表格**的最小寫法：
+
+```css
+[data-ui-skin] .my-window { color: var(--us-ink); background: var(--us-window); font-family: var(--us-font); clip-path: var(--us-shape); }
+[data-ui-skin] .my-window small { color: var(--us-ink-2); }
+[data-ui-skin] .my-window td { border-bottom: 1px solid var(--us-rule); }
+[data-ui-skin] .my-window button { color: var(--us-ink); background: var(--us-inset); }
+[data-ui-skin] .my-window button[aria-pressed="true"] { color: var(--us-on); background: var(--us-pick); }
+```
 
 ## 失敗時
 

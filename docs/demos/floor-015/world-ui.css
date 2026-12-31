@@ -86,7 +86,7 @@ body.depart { opacity: 0; transition: opacity .2s; }
 .talk-pill { flex: none; min-height: 50px; padding: 9px 20px; font-size: 16px; font-weight: 600; line-height: 1.35; text-align: left; color: var(--us-ink); background: var(--us-sheet); box-shadow: 0 3px 12px rgba(0, 0, 0, .2); animation: row-in .34s var(--us-out) backwards; transition: background-color .14s, color .14s; }
 .talk-pill:nth-child(2) { animation-delay: .04s; } .talk-pill:nth-child(3) { animation-delay: .08s; } .talk-pill:nth-child(n+4) { animation-delay: .12s; }
 .talk-pill small { display: block; font-size: 13px; font-weight: 400; color: var(--us-ink-2); }
-.talk-pill.on, .talk-pill:hover:not(:disabled) { color: var(--us-on); background: var(--us-accent); }
+.talk-pill.on, .talk-pill:hover:not(:disabled) { color: var(--us-on); background: var(--us-hot); }
 .talk-pill:is(.on, :hover:not(:disabled)) small { color: inherit; }
 .talk-pill:is(.next, .leave) { align-self: flex-end; min-height: 44px; padding: 7px 26px; }
 .talk-pill:disabled { opacity: .55; }
@@ -121,12 +121,12 @@ dialog { color: var(--us-light); }
 .f15-slot-card small { display: block; font-size: 13.5px; color: var(--us-ink-2); } .f15-slot-card strong { font-size: 16px; font-weight: 600; }
 .f15-skill-row, .f15-shop-row { display: flex; align-items: center; gap: 18px; margin-bottom: 5px; padding: 11px 14px 11px 18px; color: var(--us-ink); background: var(--us-sheet); }
 .f15-skill-row .ic { flex: none; width: 40px; height: 40px; padding: 9px; border-radius: 50%; color: #fff; background: var(--us-dot); }
-.f15-skill-row.equipped .ic { color: var(--us-on); background: var(--us-accent); }
+.f15-skill-row.equipped .ic { color: var(--us-on); background: var(--us-hot); }
 .f15-skill-info, .f15-shop-info { flex: 1; min-width: 0; }
 :is(.f15-skill-info, .f15-shop-info) strong { font-size: 17px; font-weight: 600; } :is(.f15-skill-info, .f15-shop-info) small { display: block; font-size: 14px; line-height: 1.55; color: var(--us-ink-2); }
 .f15-skill-btns, .f15-shop-btns { flex: none; display: flex; gap: 5px; }
 .f15-shop-btn { min-width: 82px; min-height: 42px; padding: 0 14px; font-size: 14.5px; font-weight: 600; color: var(--us-ink); background: var(--us-inset); transition: background-color .14s, color .14s; }
-.f15-shop-btn.buy { color: var(--us-on); background: var(--us-accent); }
+.f15-shop-btn.buy { color: var(--us-on); background: var(--us-hot); }
 @media (hover: hover) { .f15-shop-btn:hover:not(:disabled) { color: var(--us-on); background: var(--us-pick); filter: brightness(1.08); } }
 .f15-shop-btn.buy:disabled { color: var(--us-mark-ink); background: var(--us-mark); } .f15-shop-btn.is-dim { opacity: .55; }
 .f15-shop-btn.buy:disabled.is-dim { color: var(--us-ink-2); background: var(--us-inset); }
@@ -143,7 +143,7 @@ dialog { color: var(--us-light); }
 .f15-map-side { flex: 1; min-width: 0; max-width: 460px; display: flex; flex-direction: column; gap: 16px; }
 .f15-map-tools { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
 .f15-map-tools button { grid-column: span 2; min-height: 46px; padding: 0 6px; font-size: 15px; font-weight: 600; color: var(--us-ink); background: var(--us-sheet); } .f15-map-tools :is([data-map="in"], [data-map="out"]) { grid-column: span 3; font-size: 20px; }
-.f15-map-tools button:hover { color: var(--us-on); background: var(--us-accent); }
+.f15-map-tools button:hover { color: var(--us-on); background: var(--us-hot); }
 .f15-map-card { display: flex; flex-direction: column; gap: 14px; }
 .f15-map-card strong { display: block; font: 600 28px/1.35 var(--us-serif); } .f15-map-card small { font-size: 14px; color: var(--us-light-2); }
 .f15-map-card p { margin-top: 8px; font-size: 16px; line-height: 1.75; color: rgba(255, 255, 255, .92); }
@@ -170,7 +170,7 @@ dialog { color: var(--us-light); }
 .f15-puzzle-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; } .f15-puzzle-head small { display: none; } .f15-puzzle-head h2 { font-size: 22px; font-weight: 600; }
 .f15-puzzle-close { flex: none; width: 44px; height: 44px; border-radius: 50%; font-size: 16px; color: #fff; background: var(--us-no); }
 #f15-puzzle-mount .pz-panel { --pz-bg: var(--us-inset); --pz-fg: var(--us-ink); --pz-accent: var(--us-ink-2); --pz-on: var(--us-accent); --pz-tap: 54px; max-width: none; margin: 0; text-align: center; border-radius: 0; font-family: var(--us-font); }
-#f15-puzzle-mount .pz-panel button { border-radius: 2px; color: var(--us-ink); background: var(--us-sheet); } #f15-puzzle-mount .pz-panel button.on { color: var(--us-on); background: var(--us-accent); } #f15-puzzle-mount .pz-panel button:hover { border-color: var(--us-mark-ink); }
+#f15-puzzle-mount .pz-panel button { border-radius: 2px; color: var(--us-ink); background: var(--us-sheet); } #f15-puzzle-mount .pz-panel button.on { color: var(--us-on); background: var(--us-hot); } #f15-puzzle-mount .pz-panel button:hover { border-color: var(--us-mark-ink); }
 .f15-craft-mount .mg-panel { padding: 0; background: transparent; --mg-accent: var(--us-mark-ink); --mg-fg: var(--us-ink); font-family: var(--us-font); } .f15-craft-mount .mg-panel button { border-radius: 2px; }
 .f15-puzzle-tip { margin-top: 12px; font-size: 14px; text-align: center; color: var(--us-ink-2); }
 

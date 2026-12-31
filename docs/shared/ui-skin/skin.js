@@ -30,10 +30,12 @@ export const skinKey = (floor) => `${KEY}.${/^\d+$/.test(String(floor)) ? String
 const floorOf = ({ pathname = '', search = '' } = {}) => /\/floor-(\d{3})(?:\/|$)/.exec(pathname)?.[1] ?? /[?&]floor=(\d{1,3})(?:&|$)/.exec(search)?.[1] ?? 'page';
 
 /** Which skin to open with: the address bar (?skin=holo), then what the player chose, then the floor's own default. */
-export function firstSkin({ search = '', saved = null, fallback = 'white' } = {}) {
-  const asked = new URLSearchParams(search).get('skin');
-  return [asked, saved, fallback].find(isSkin) ?? 'white';
+export function firstSkin({ search = '', saved = null, fallback = 'white', skins } = {}) {
+  const asked = new URLSearchParams(search).get('skin'), open = offered(skins);
+  return [asked, saved, fallback].find((id) => open.some((s) => s.id === id)) ?? open[0].id;
 }
+/** The looks a floor lets the player have: all of them, or those it names. */
+const offered = (ids) => { const some = SKINS.filter((s) => ids?.includes(s.id)); return some.length ? some : SKINS; };
 
 const read = (store, key) => { try { return store?.getItem(key) ?? null; } catch { return null; } };
 const write = (store, key, id) => { try { store?.setItem(key, id); return true; } catch { return false; } };
@@ -44,6 +46,7 @@ const page = () => { try { return globalThis.localStorage; } catch { return null
  * @param {string|{white?:string,holo?:string}} [config.accent]  the floor's colour, or one for each skin
  * @param {string|number} [config.floor]    whose pick this is; read from the address (/floor-015/ or ?floor=15) when left out
  * @param {'white'|'holo'} [config.fallback]  used until the player has chosen
+ * @param {string[]} [config.skins]          the looks this floor offers, for example ['white'] until its pages are ready for holo; default both
  * @param {'sheet'|'open'} [config.panel]     'sheet' lays menu pages on one panel; 'open' for pages made of .us-* cards
  * @param {boolean} [config.lean]             false keeps the holo panes straight, for pages with video, canvas or lists to pull down
  * @param {string} [config.lang]              'zh' or 'en', for the switch
@@ -51,12 +54,12 @@ const page = () => { try { return globalThis.localStorage; } catch { return null
  * @param {string} [config.search]            default location.search
  * @param {(id:string)=>void} [config.onChange]
  */
-export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', panel = 'sheet', lean = true, lang = 'zh', floor, onChange, ...env } = {}) {
+export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', panel = 'sheet', lean = true, lang = 'zh', skins, floor, onChange, ...env } = {}) {
   const doc = env.document ?? globalThis.document, root = doc.documentElement, view = doc.defaultView;
   const store = env.storage === undefined ? page() : env.storage, key = skinKey(floor ?? floorOf(view?.location));
   const before = { skin: root.dataset.uiSkin, panel: root.dataset.uiPanel, lean: root.dataset.uiLean, style: ['--us-accent', '--us-on-accent'].map((k) => [k, root.style.getPropertyValue(k)]) };
-  const added = [], muted = [];
-  let id = firstSkin({ search: env.search ?? view?.location?.search ?? '', saved: read(store, key), fallback });
+  const added = [], muted = [], looks = offered(skins), has = (name) => looks.some((s) => s.id === name);
+  let id = firstSkin({ search: env.search ?? view?.location?.search ?? '', saved: read(store, key), fallback, skins });
   let on = false, disposed = false, lost = false, plain = false; // plain: holo.css did not come, white is all there is
 
   const colour = () => (typeof accent === 'string' ? accent : accent?.[id]) || DEFAULT_ACCENT;
@@ -69,7 +72,7 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
     root.style.setProperty('--us-on-accent', inkOn(colour()));
     for (const b of doc.querySelectorAll('[data-ui-skin-set]')) b.setAttribute('aria-pressed', String(b.dataset.uiSkinSet === id));
     for (const c of doc.querySelectorAll('.us-choice')) c.style.setProperty('--choice', place());
-    const en = lang === 'en', now = SKINS[place()].name[en ? 1 : 0], tip = en ? `Interface style: ${now}` : `切換介面風格（目前：${now}）`;
+    const en = lang === 'en', now = looks[place()].name[en ? 1 : 0], tip = en ? `Interface style: ${now}` : `切換介面風格（目前：${now}）`;
     for (const b of doc.querySelectorAll('[data-ui-skin-next]')) { b.title = tip; b.setAttribute('aria-label', tip); }
     for (const l of doc.querySelectorAll('.us-skin-line')) { // a switch already on the page follows setLang()
       l.querySelector('.us-skin-title').textContent = title();
@@ -78,7 +81,7 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
     }
   }
   const title = () => (lang === 'en' ? 'Interface style' : '介面風格');
-  const place = () => Math.max(0, SKINS.findIndex((s) => s.id === id));
+  const place = () => Math.max(0, looks.findIndex((s) => s.id === id));
 
   // A failed sheet of this site has no rules, or none that can be read; another site's can never be read.
   const empty = (s) => { try { return s.cssRules?.length === 0; } catch { return new URL(s.href ?? '', view.location.href).origin === view.location.origin; } };
@@ -118,7 +121,7 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
   }
 
   const base = sheet('skin.css'); // first, holo.css builds on it
-  const holo = sheet('holo.css').catch((e) => { plain = e; });
+  const holo = has('holo') && sheet('holo.css').catch((e) => { plain = e; });
   const ready = Promise.all([base, holo]).then(() => {
     if (disposed) return false;
     on = true;
@@ -132,7 +135,7 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
   });
 
   function change(next) {
-    if (!isSkin(next) || next === id || (plain && next !== 'white')) return false;
+    if (!has(next) || next === id || (plain && next !== 'white')) return false;
     id = next;
     paint();
     onChange?.(id);
@@ -140,21 +143,21 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
   }
   /** Changes the look and remembers it. Returns false for the skin already on, or a name there is none for. */
   function use(next) {
-    if (disposed || !isSkin(next) || (plain && next !== 'white')) return false;
+    if (disposed || !has(next) || (plain && next !== 'white')) return false;
     write(store, key, next);
     return change(next);
   }
-  const next = () => use(SKINS[(place() + 1) % SKINS.length].id);
+  const next = () => use(looks[(place() + 1) % looks.length].id);
 
   /** The switch, one line for the settings page: trusted HTML for menu.render(). Its clicks are handled here.
    *  It borrows no .ac-* class: floors and syncSettings() take the first one they find for the shared settings.
-   *  Empty once the sheets have failed or the skin is disposed. */
+   *  Empty when there is one look only, and once the sheets have failed or the skin is disposed. */
   function control() {
-    if (lost || disposed) return '';
+    if (lost || disposed || looks.length < 2) return '';
     const en = lang === 'en';
     return `<div class="us-skin-line"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 21 8 12 13 3 8ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span class="us-skin-title">${title()}</span>`
       + `<div class="us-choice" role="group" aria-label="${title()}" style="--choice:${place()}">`
-      + SKINS.map((s) => `<button type="button" data-ui-skin-set="${s.id}" aria-pressed="${s.id === id}">${s.name[en ? 1 : 0]}</button>`).join('')
+      + looks.map((s) => `<button type="button" data-ui-skin-set="${s.id}" aria-pressed="${s.id === id}">${s.name[en ? 1 : 0]}</button>`).join('')
       + '</div></div>';
   }
 
@@ -163,7 +166,7 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
     const b = e.target.closest?.('[data-ui-skin-set],[data-ui-skin-next]');
     if (b) b.dataset.uiSkinSet ? use(b.dataset.uiSkinSet) : next();
   };
-  const elsewhere = (e) => { if (e.key === key && isSkin(e.newValue)) change(e.newValue); }; // the same floor in another tab
+  const elsewhere = (e) => { if (e.key === key && has(e.newValue)) change(e.newValue); }; // the same floor in another tab
   doc.addEventListener('click', press);
   view?.addEventListener('storage', elsewhere);
 

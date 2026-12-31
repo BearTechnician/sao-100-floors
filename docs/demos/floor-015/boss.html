@@ -588,7 +588,7 @@
 
     const hud = {
       onQualityChange(mode) {
-        const icons = { cinema: '🎬', balanced: '⚡', fast: '🪶' };
+        const icons = { cinema: '🎬', balanced: '⚡\uFE0E', fast: '🪶' };
         const T = BOSS_I18N[lang];
         $('btn-quality').textContent = icons[mode] || '🎬';
         $('btn-quality').title = T.qualTitle(T.qualNames[mode] || mode);

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { SKINS, KEY, skinKey, DEFAULT_ACCENT, isSkin, inkOn, firstSkin, createUiSkin } from '../skin.js';
 import { glyph, glyphNames } from '../glyphs.js';
 
+import { filled, parseColour, worstContrast } from '../check.js';
 const css = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 // Just enough of a page: <html>, its links, and the buttons the switch writes.
@@ -223,6 +224,76 @@ test('the sheets touch nothing outside the module and the shared interface', () 
   for (const n of white) assert.ok(holo.has(n), `holo lacks ${n}`);
   const every = new Set([...(css('skin.css') + css('holo.css')).matchAll(/(--us-[\w-]+):/g)].map((m) => m[1]).concat('--us-accent', '--us-on-accent'));
   for (const [, n, rest] of (css('skin.css') + css('holo.css')).matchAll(/var\((--us-[\w-]+)(,)?/g)) assert.ok(rest || every.has(n), `${n} is used but never set`);
+});
+
+// The colours of a look, worked out from its sheet for an accent: [r, g, b, alpha]
+const reader = (look) => {
+  const sheet = css(look === 'white' ? 'skin.css' : 'holo.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const set = Object.fromEntries([...sheet.split(`[data-ui-skin="${look}"] {`)[1].split('}')[0].matchAll(/(--us-[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]));
+  const hex = (h) => (h.length === 4 ? [...h.slice(1)].map((c) => c + c) : h.slice(1).match(/../g)).map((c) => parseInt(c, 16));
+  return function colour(text, accent) {
+    if (text === 'var(--us-accent)') return [...hex(accent), 1];
+    if (/^rgba?\(/.test(text)) return parseColour(text);
+    const v = /^var\((--us-[\w-]+)\)$/.exec(text); if (v) return colour(set[v[1]], accent);
+    const m = /^color-mix\(in srgb, (var\([\w-]+\)) (\d+)%, (.+)\)$/.exec(text);
+    if (!m) { assert.match(text, /^#[\da-f]{3,6}$/i); return [...hex(text), 1]; }
+    const a = colour(m[1], accent), p = m[2] / 100;
+    if (m[3] === 'transparent') return [...a.slice(0, 3), p];
+    const b = colour(m[3], accent); return [0, 1, 2].map((i) => a[i] * p + b[i] * (1 - p)).concat(1);
+  };
+};
+const readable = (look, accent, pairs) => {
+  const colour = reader(look);
+  for (const [text, ground] of pairs) {
+    const r = worstContrast(colour(text, accent), [colour(ground, accent)]);
+    assert.ok(r >= 4.5, `${look}: ${text} on ${ground}, accent ${accent}: ${r.toFixed(2)}`);
+  }
+};
+const v = (name) => `var(--us-${name})`;
+
+test('holo: text on the see-through panes reads over a white scene and a black one, whatever the accent', () => {
+  for (const accent of ['#4fd2f7', '#f7a51c', '#143a8c', '#7a1020', '#4e6b2a', '#e8f4ff', '#ffe95c'])
+    readable('holo', accent, [['ink', 'glass'], ['ink', 'sheet'], ['ink-2', 'sheet'], ['ink-2', 'window'], ['mark-ink', 'sheet'], ['on', 'hot']].map((p) => p.map(v)));
+});
+
+test('the accents the README offers read in both looks', () => {
+  const table = css('README.md').split('## 主色參考')[1].split('\n## ')[0], accents = table.match(/#[\da-f]{6}/g);
+  assert.equal(accents.length, 10);
+  for (const accent of accents) {
+    readable('white', accent, [['ink', 'sheet'], ['ink-2', 'sheet'], ['ink-2', 'inset'], ['mark-ink', 'sheet']].map((p) => p.map(v)));
+    readable('white', accent, [[inkOn(accent), v('hot')]]);
+    readable('holo', accent, [['ink', 'sheet'], ['mark-ink', 'sheet'], ['on', 'hot']].map((p) => p.map(v)));
+  }
+});
+
+test('a floor can offer one look only', async () => {
+  const p = page({ search: '?skin=holo' }), skin = createUiSkin({ ...p, skins: ['white'] }); await skin.ready;
+  assert.equal(skin.id, 'white'); assert.equal(skin.control(), '');
+  assert.equal(skin.use('holo'), false); assert.equal(skin.next(), false); assert.equal(skin.id, 'white');
+  p.tell('win:storage', { key: skinKey('page'), newValue: 'holo' }); assert.equal(skin.id, 'white');
+  assert.equal(firstSkin({ saved: 'white', skins: ['holo'] }), 'holo');
+  assert.equal(firstSkin({ saved: 'holo', skins: ['nope'] }), 'holo', 'a list of nothing known means both');
+});
+
+test('the page check reads colours and tells corner marks from pictures', () => {
+  assert.deepEqual(parseColour('rgb(1, 2, 3)'), [1, 2, 3, 1]);
+  assert.deepEqual(parseColour('rgba(1, 2, 3, 0.5)'), [1, 2, 3, 0.5]);
+  assert.deepEqual(parseColour('color(srgb 1 0 0 / 0.25)'), [255, 0, 0, 0.25]);
+  assert.equal(parseColour('oklch(0.5 0.1 20)'), null);
+  assert.equal(worstContrast([255, 255, 255, 1], [[0, 0, 0, 1]]), 21);
+  assert.equal(worstContrast([255, 255, 255, 1], []), 1);
+  const line = 'linear-gradient(rgb(1, 2, 3), rgb(1, 2, 3))';
+  assert.equal(filled({ backgroundImage: `${line}, ${line}, none`, backgroundSize: '28px 2px, 28px 2px, auto' }), false);
+  assert.equal(filled({ backgroundImage: `${line}, ${line}`, backgroundSize: '28px 2px, auto' }), true);
+});
+
+test('the bridge acts only under a skin', () => {
+  const text = css('bridge.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [, sel] of text.matchAll(/(?:^|})\s*([^{}]+){/g)) assert.match(sel.trim(), /^\[data-ui-skin\]/);
+});
+
+test('text for a picked thing never lies on the bare accent', () => {
+  for (const f of ['skin.css', 'holo.css']) assert.doesNotMatch(css(f), /color: var\(--us-on\);[^{}]*background: var\(--us-accent\)/);
 });
 
 test('every pictogram draws', () => { for (const n of glyphNames) assert.match(glyph(n), /<path/); assert.equal(glyph('none'), glyph('burst')); assert.ok(isSkin('white') && DEFAULT_ACCENT); });
