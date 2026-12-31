@@ -1,7 +1,7 @@
 # 第 29 層網頁展示：薄冰湖與繫舟鎮
 
 狀態：**可玩的 3D 世界**（主線從頭到守層 Boss 都能完成）
-`ai_assisted: true`・`human_reviewed: false`・`human_curator: @dick12339-arch`
+`ai_assisted: true`・`human_reviewed: true`・`human_curator: @dick12339-arch`
 
 程式、場景、文字由 AI 依層主方向製作，層主玩過 v0.16.0 的主線，並看過 v0.17.0 試玩版。v0.20.0 至 v0.22.0 鳥瞰與實景賞景、雙鐘樓、碼頭引航燈、五處聚落、八拱橋與岩岸已由層主逐字審閱。v0.23.0 至 v0.27.0 的王戰、演出與滿閘廳更新已由層主逐字審閱。v0.28.0 至 v0.37.0 已由層主審閱。規格在 `floors/floor-029/`，兩邊的數值以這裡的程式為準。
 
