@@ -336,7 +336,7 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 ### S36　狀態顯示層
 
-適用：樓層要顯示血條、等級、狀態效果、快捷欄、怪物血條與名牌、連擊、傷害數字、地名、目標與訊息，或要背包與任務記錄頁。來源：第 24 層。先讀 `docs/shared/status-hud/README.md`。`createStatusHud(config)` 不讀樓層資料，名稱、文字與顏色由 `config` 傳入，每幀 `render(state)`、`tick(dt)`。已有自己版面的樓層可用 `config.nodes` 交出節點，外觀不變。要和第 24 層同一套介面（圖示鈕列、角色名框、圓形攻擊與技能鍵、搖桿、隊伍切換、任務框、操作說明、選單外框）時用 `frame.js` 的 `createHudFrame` 與 `menu-frame.js`，按鈕、技能名稱與按鍵由設定傳入；觸控二選一：預設用外框自己的觸控鍵；`?hud=shared` 時由 S08 的 aincrad-hud 負責，樓層在它載入後寫上 `<html data-hud="shared">`，外框的觸控鍵與血條就讓出。本模組不修改 aincrad-hud。首領血條用 `boss-bar.js` 的 `createBossBar`，固定在畫面上方；戰鬥時收起哪些介面由 `createFightFold({fold:{field,chief}})` 的清單決定，結束立刻恢復。離開時呼叫各自的 `dispose()`。執行 `node --test docs/shared/status-hud/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+適用：樓層要顯示血條、等級、狀態效果、快捷欄、怪物血條與名牌、連擊、傷害數字、地名、目標與訊息，或要背包與任務記錄頁。來源：第 24 層。先讀 `docs/shared/status-hud/README.md`。`createStatusHud(config)` 不讀樓層資料，名稱、文字與顏色由 `config` 傳入，每幀 `render(state)`、`tick(dt)`。已有自己版面的樓層可用 `config.nodes` 交出節點，外觀不變。要和第 24 層同一套介面（圖示鈕列、角色名框、圓形攻擊與技能鍵、搖桿、隊伍切換、任務框、操作說明、選單外框）時用 `frame.js` 的 `createHudFrame` 與 `menu-frame.js`，按鈕、技能名稱與按鍵由設定傳入；觸控二選一：預設用外框自己的觸控鍵；`?hud=shared` 時由 S08 的 aincrad-hud 負責，樓層在它載入後寫上 `<html data-hud="shared">`，外框的觸控鍵與血條就讓出。本模組不修改 aincrad-hud。頁面開了 S54 介面風格時，外框、觸控鍵與選單外框由 `frame-skin.css`（`frame.css` 會載入）一起換色，沒開時不作用。首領血條用 `boss-bar.js` 的 `createBossBar`，固定在畫面上方；戰鬥時收起哪些介面由 `createFightFold({fold:{field,chief}})` 的清單決定，結束立刻恢復。離開時呼叫各自的 `dispose()`。執行 `node --test docs/shared/status-hud/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### S37　合照按鈕
 
@@ -388,7 +388,7 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 ### S54　介面風格
 
-適用：樓層要換介面外觀，或讓玩家在兩款之間切換。來源：第 15 層。版本 1。先讀 `docs/shared/ui-skin/README.md`。`createUiSkin({accent,floor,fallback,skins,panel,lean,lang,onChange})` 載入樣式並套到 S02 選單、S36 狀態層（含 `frame.js` 外框與 `menu-frame.js`）與 S08 觸控鍵，三者的程式、位置與按鍵不變；`control()` 產生設定頁的一列切換開關，`use(id)`、`next()` 換款，`dispose()` 還原。每層各有開關並分開記住，存在 `aincrad-ui.skin.v1.樓層`，`floor` 省略時從網址的 `/floor-NNN/` 或 `?floor=N` 判斷；`?skin=holo` 只預覽、不儲存。樓層負責主色、元件位置，以及把頁面內寫死的字色與底色改成 `--us-*` 變數，否則卡片上寫死的淺色字會看不清楚；`#window` 這類 ID 選擇器的外觀規則會蓋過本模組，要先移除。`skins:['white']` 可以先只開放一款；沿用 `floor-001/interface.css` 的樓層加選用的 `bridge.css`；`check.js` 在主控台列出自己頁面上看不清楚的字。替代路徑：不接入就維持原本的 `menu.css`；`skin.css` 載入失敗時也會保留原外觀，`ready` 為 `false`。驗兩款下每個選單分頁都讀得到、重新整理後記得選擇、換款不影響其他樓層、擋掉樣式表時選單照常可用，並看手機直式、橫式與鍵盤焦點，執行 `node --test docs/shared/ui-skin/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+適用：樓層要換介面外觀，或讓玩家在兩款之間切換。來源：第 15 層。版本 1。先讀 `docs/shared/ui-skin/README.md`。`createUiSkin({accent,floor,fallback,skins,panel,lean,lang,onChange})` 載入樣式並套到 S02 選單、S36 狀態層（不含 `frame.js` 外框）與 S08 觸控鍵，三者的程式、位置與按鍵不變；`control()` 產生設定頁的一列切換開關，`use(id)`、`next()` 換款，`dispose()` 還原。每層各有開關並分開記住，存在 `aincrad-ui.skin.v1.樓層`，`floor` 省略時從網址的 `/floor-NNN/` 或 `?floor=N` 判斷；`?skin=holo` 只預覽、不儲存。樓層負責主色、元件位置，以及把頁面內寫死的字色與底色改成 `--us-*` 變數，否則卡片上寫死的淺色字會看不清楚；`#window` 這類 ID 選擇器的外觀規則會蓋過本模組，要先移除。`skins:['white']` 可以先只開放一款；沿用 `floor-001/interface.css` 的樓層加選用的 `bridge.css`；`check.js` 在主控台列出自己頁面上看不清楚的字。替代路徑：不接入就維持原本的 `menu.css`；`skin.css` 載入失敗時也會保留原外觀，`ready` 為 `false`。驗兩款下每個選單分頁都讀得到、重新整理後記得選擇、換款不影響其他樓層、擋掉樣式表時選單照常可用，並看手機直式、橫式與鍵盤焦點，執行 `node --test docs/shared/ui-skin/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 
