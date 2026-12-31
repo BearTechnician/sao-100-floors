@@ -1,6 +1,7 @@
 // ai_assisted: true · human_reviewed: false
 // Salt canyon mix. Retain the floor's procedural instruments for offline fallback.
 import { jumpContact } from './action-sounds.js';
+import { detail } from './interaction-sounds.js';
 import { TidalFoley } from './tidal-foley.js';
 import { connectSharedSfx } from './shared-sfx.js';
 import { BOSS_SOUND_MAP, createBossSounds } from './boss-sounds.js';
@@ -368,6 +369,7 @@ export class Floor015AudioEngine {
   playDodge(wet=false) {
     if (!this.ensure()) return;
     this.mix.space.motion('roll');
+    detail(this,'shoulder');
     if (wet && this.shared('wetRoll')) return;
     if (!this.shared('dodge', { gain: 1.3 })) this.playSlash(false);
   }
@@ -405,6 +407,7 @@ export class Floor015AudioEngine {
   playParryClang() {
     const ctx = this.ensure();
     if (!ctx) return;
+    detail(this,'afterRing');
     this.mix?.focus(.26,.53);
     if (this.shared('parry', { gain: 1.14, pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;

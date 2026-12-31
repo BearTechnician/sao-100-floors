@@ -5,6 +5,7 @@
  * rideable high-altitude cableway, 5 NPCs, 5 quests (incl. @bruceko Lotti), 5 monster species,
  * 6 canonical items, tavern rumors, and seamless Boss Chamber portal -> ./boss.html.
  */
+import { swingSurface, footwork } from './impact-sounds.js';
 import { detail } from './interaction-sounds.js';
 import { surfaceAtFeet, WaterMotion } from './water-motion.js';
 import { guardEye } from './disc/scene-cliffs.js';
@@ -905,11 +906,12 @@ export class Floor015WorldEngine {
     this._moodFogColor.setHex(0x7f9fc2);
 
     this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.35, 12000);
-    this.camera.position.set(-116, 40, 12);
+    this.camera.position.set(-60, 58, 60); // the title view, see _updateCamera
 
     this.orbit = new OrbitControls(this.camera, this.canvas);
     this.orbit.enableDamping = true;
     this.orbit.enabled = false;
+    this.camera.lookAt(38, 23, -56); // after OrbitControls, which turns the camera to its own target
     this.orbit.maxDistance = 950;
     this.orbit.minDistance = 16;
     this.orbit.target.set(0, 14, 0);
@@ -2041,6 +2043,21 @@ export class Floor015WorldEngine {
     }
   }
 
+  /**
+   * Behind an open menu the camera turns to the hero. `covered` is the share of the width the panel takes on the
+   * left; the hero stands in the middle of what is left. 0 gives the view back.
+   */
+  setMenuShot(covered) {
+    const share = this.started && this.isPlayCam() ? covered : 0;
+    if (share === (this._menuShot || 0)) return;
+    this._menuShot = share;
+    if (share) { this.playerGroup.rotation.y = this.playerYaw; this.followCam.setOptions({ distance: 3.5, height: 1.12 }); }
+    else this.camera.clearViewOffset();
+    this._syncPlayerAvatarVisibility();
+    this.followCam.reset?.();
+    this.menuDirty = true;
+  }
+
   resetInput() {
     this.keys = {};
     this.bridgeMoves.forward = false;
@@ -2357,7 +2374,7 @@ export class Floor015WorldEngine {
   }
 
   _syncPlayerAvatarVisibility() {
-    const showAvatar = this.camMode !== 'first';
+    const showAvatar = this.camMode !== 'first' || !!this._menuShot; // the menu shows the hero in first person too
     if (this.playerRig?.group) {
       this.playerRig.group.visible = showAvatar;
       if (this.playerFallback) this.playerFallback.visible = false;
@@ -2464,6 +2481,7 @@ export class Floor015WorldEngine {
     this.camMode = next;
     if (next === 'first' || next === 'third') this.playCamMode = next;
     this.orbit.enabled = this.camMode === 'orbit';
+    if (this._menuShot && !this.isPlayCam()) this.setMenuShot(0); // the view from above is not shifted for the menu
     this._syncPlayerAvatarVisibility();
     this._priorCamMat.makeScale(0, 0, 0);
 
@@ -3091,7 +3109,7 @@ export class Floor015WorldEngine {
   }
 
   _evaluateDummyHits(reach, mult, { isSkill = false, heavy = false, skillColor = '#fde047', glyph = 'lens', glyphParam = 0, glyphScale = 2.6, bonusShell = 1.0 } = {}) {
-    this.disc?.breakables?.strike(this.playerPos, this.playerYaw, reach);
+    this._hitProps=!!this.disc?.breakables?.strike(this.playerPos, this.playerYaw, reach);
     if (!this.trainingDummies?.dummies) return 0;
     const wep = WEAPONS[this.state.weaponId] || WEAPONS.hammer;
     const fwdX = Math.sin(this.playerYaw), fwdZ = Math.cos(this.playerYaw);
@@ -3359,10 +3377,13 @@ export class Floor015WorldEngine {
             this._spawnSign(h.glyph, this._tmpGlyphPos, this._tmpGlyphDir, this._trailColorHex, (h.scale || 2.8) * scMul, h.param ?? h.rot ?? 0);
           }
           this._spawnFloatingText(m.pos.x, m.pos.y + 2.25 + i * 0.18, m.pos.z, `${dmg} ${note}`.trim(), isClash ? '#7deaff' : sk.color);
-          this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
+          if(isClash) this.audio.playParryClash?.();
+          else if(!(dot<.17 || dist>reach*.93) || !detail(this.audio,'graze')) this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
+          if(this.state.durability<25) detail(this.audio,'worn');
           if (m.hp <= 0) this._killMonster(m);
         }
 
+        if (!dummyHits && !mobHits && !this._hitProps) swingSurface(this,reach);
         if (dummyHits === 0 && mobHits === 0 && hasSign(h.glyph)) {
           const scMul = WORLD_SKILL_FX[sk.id]?.glyphScale ?? 0.74;
           this._tmpGlyphPos.set(this.playerPos.x + fwdX * 1.9, this.playerPos.y + 1.15, this.playerPos.z + fwdZ * 1.9);
@@ -3435,6 +3456,7 @@ export class Floor015WorldEngine {
     this.combatPhase = 'startup';
     this.combatPhaseTimer = 0;
     this._hitMonstersThisSwing.clear();
+    this._surfaceTested=false;
     this.activeSkillSpec = {
       isSkill: false,
       wep,
@@ -3550,7 +3572,8 @@ export class Floor015WorldEngine {
       if (hasSign(lightGlyph)) this._spawnSign(lightGlyph, this._tmpGlyphPos, this._tmpGlyphDir, wep.trailHex, 1.58, (this.comboStep - 1) * 0.65);
 
       if (isClashParry) this.audio.playParryClash?.();
-      else this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
+      else if (!(dot<.17 || dist>(wep.range+(isSkill ? 1.8 : .85))*.93) || !detail(this.audio,'graze')) this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
+      if(this.state.durability<25) detail(this.audio,'worn');
 
       this._spawnFloatingText(
         m.pos.x, m.pos.y + 2.25, m.pos.z,
@@ -3581,6 +3604,10 @@ export class Floor015WorldEngine {
         glyphParam: (this.comboStep - 1) * 0.65,
         glyphScale: this.state.weaponId === 'rapier' ? 1.8 : 2.1
       });
+      if (!dHits && !this._hitMonstersThisSwing.size && !this._hitProps && !this._surfaceTested) {
+        swingSurface(this,wep.range+.85);
+        this._surfaceTested=true;
+      }
       if (dHits > 0) {
         this._hitMonstersThisSwing.add('__dummies__');
         hitAny = true;
@@ -5179,6 +5206,7 @@ export class Floor015WorldEngine {
     const horizSpd = Math.hypot(this.playerVel.x, this.playerVel.z);
     const water = surfaceAtFeet(this);
     this.waterMotion.update(this.audio,this.playerPos,this.playerPos.y,water,fallSpeed,horizSpd,dt);
+    footwork(this,horizSpd,landed,fallSpeed,dt);
     if (landed && !this.waterMotion.wet) this.audio.jump?.(true, getFloor15Surface(this.playerPos.x,this.playerPos.z,this.playerPos.y,this.waterY).surface,false);
     if (this.onGround && horizSpd > 1.4) {
       this.stepTimer -= dt * (horizSpd / 6.5);
@@ -5747,10 +5775,10 @@ export class Floor015WorldEngine {
 
   _updateCamera(dt) {
     if (!this.started) {
-      // Dramatic arrival panorama overlooking Brinehold Harbor, Bell Tower, Triple Cableway & Salt Fjord!
-      const sway = Math.sin(this.elapsed * 0.22) * 14;
-      this.camera.position.set(-124 + sway * 0.3, 56, 54 + sway * 0.4);
-      this.camera.lookAt(-12, 22, -4);
+      // Title screen: over the gorge, clear of the town's roofs, with the falls and the far bank beside the words
+      const sway = Math.sin(this.elapsed * 0.22) * 5;
+      this.camera.position.set(-60 + sway * 0.3, 58, 60 + sway * 0.4);
+      this.camera.lookAt(38, 23, -56);
       return;
     }
     if (this.camMode === 'qa') {
@@ -5758,6 +5786,14 @@ export class Floor015WorldEngine {
     }
     if (this.camMode === 'orbit') {
       this.orbit.update();
+      return;
+    }
+    if (this._menuShot) {
+      this.followCam.setOptions({ distance: 3.5, height: 1.12 });
+      this.followCam.update(this.playerPos, this.playerYaw + 0.42, 0.03, 0);
+      this.followCam.apply(this.camera, null);
+      const a = window.innerWidth / Math.max(1, window.innerHeight);
+      this.camera.setViewOffset(a, 1, -a * this._menuShot / 2, 0, a, 1);
       return;
     }
     if (this.camMode === 'first') {
