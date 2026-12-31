@@ -70,7 +70,9 @@ export function coat(add,atlas){
    for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
      const [x,y,z,tx,ty,c=1]=profile(i/cols,j/rows,i,j);
      map=tx!=null;
-     xyz.push(x,y,z);uv.push((tx??0)/(trim?2048:1536),1-(ty??0)/1024);
+     // Grade the gambeson, crossbelt and pouches together at their seams.
+     const scale=.935-.094*fade(1.12,1.33,y)+.159*fade(1.38,1.455,y);
+     xyz.push(x*scale,y,z);uv.push((tx??0)/(trim?2048:1536),1-(ty??0)/1024);
      if(c?.isColor)color.push(c.r,c.g,c.b);else color.push(c,c,c);
      if(i&&j){
        const d=j*(cols+1)+i,c=d-1,b=c-cols,a=b-1;
@@ -192,12 +194,12 @@ export function coat(add,atlas){
    function shape(i,j){
      const angle=a1[i]*PI/2;
      const t=sin(angle),v=a2[j];
-     const w=ramp([[0,.13],[.235,.168],[.37,.183],[.54,.198],[1,.222]],v)[1];
+     const w=ramp([[0,.13],[.235,.164],[.37,.178],[.54,.182],[1,.193]],v)[1];
      const d=ramp([[0,.087],[.235,.114],[.37,.121],[.54,.125],[1,.128]],v)[1];
      const inside=rear?.012*fade(.8,1,v):.047*v**1.3;
      const x=s*mix(inside,w,t),z=front*d*cos(angle)*(1+.07*sin(angle*5)*v) +
        (rear?-.025:.021)*sin(PI*t)**2*v;
-     const low=mix(rear?.591:.632,.700,t);
+     const low=mix(rear?.591:.624,.699,t);
      const y=mix(1.058,low,v);
      // Each side of the front slit follows the original gilt embroidery.
      const px=mix(rear?403:409,(rear?642:624)-(rear?42:29)*t,v);

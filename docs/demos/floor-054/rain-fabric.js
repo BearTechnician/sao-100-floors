@@ -187,19 +187,19 @@ export function clothAtlas(){
  panel('boot',brown,(w,h)=>{
    g.fillStyle=sweep(w,jade);g.fillRect(-7,-7,w+15,164);
    gold('M-7 150 H683',12);
-   vine(270,132,-.99,.66,false);vine(406,134,.95,.68,false);
-   fill('M318 -6 H357 L403 844 H269Z','#361c19');
+   vine(289,139,-.84,.82,false);vine(386,139,.84,.82,false);
+   fill('M337 149 L374 200 L403 844 H269 L300 200Z','#361c19');
+   gold('M337 123 L303 156 M337 123 L371 156',6);
    for(const s of [-1,1]){
-     line('M'+(337+s*27)+' -7 L'+(337+s*62)+' 841','#281619',8);
-     gold('M'+(337+s*27)+' -7 L'+(337+s*33)+' 157',6);
+     line('M'+(337+s*34)+' 159 L'+(337+s*62)+' 841','#281619',8);
      stitch('M'+(337+s*43)+' 159 L'+(337+s*74)+' 837');
    }
-   for(let i=0;i<11;i++){
-     const a=43+i*72,d=30+i*2.54;
+   for(let i=0;i<8;i++){
+     const a=284+i*72,d=40+i*2.54;
      for(const s of [-1,1]){
        const x=337+s*d;
        button(x,a,11,11);disk(x,a,7,7,'#2a1112');
-       if(i<10){
+       if(i<7){
          const lace='M'+x+' '+a+' L'+(337-s*(d+2))+' '+(a+72);
          line(lace,'#201015',17);line(lace,'#be8145',9);line(lace,'#efb061',3);
        }

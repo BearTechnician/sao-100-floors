@@ -20,19 +20,29 @@ function seat(x,y){
  return {Hips:1-k,LeftUpLeg:l,RightUpLeg:k-l};
 }
 function cape(x,y,z){
- const w=rise(.12,.198,abs(x))*(1-rise(1.323,1.397,y));
+ const w=rise(.10,.22,abs(x))*(1-rise(1.298,1.448,y));
  const side=x<0?'Right':'Left';
- return {Chest:1-w,[side+'Shoulder']:.07*w,[side+'Arm']:.93*w};
+ return {Chest:1-w,[side+'Shoulder']:.32*w,[side+'Arm']:.68*w};
 }
 export function costume(add){
  const atlas=clothAtlas();
  function panel(name,bind,tex,n,rows,cut){
    const cloth=panels[tex],vert=[],col=[],uv=[],faces=[];
+   const tailored=bind==='Hips'||bind===seat||bind===jacket;
+   const boot=bind==='LeftFoot'||bind==='RightFoot'||
+     ['Laced riding boot','Leather boot straps','Calf fastener','Buckle stud'].includes(name);
    rows.forEach((row,j)=>{
      for(let i=0;i<=n;i++){
        const u=i/n,v=j/(rows.length-1);
        const [x,y,z,lit=1,a=u,b=v,dye=typeof tex==='number'?tex:0xffffff]=cut(row,u,v,i,j);
-       vert.push(x*.001,y*.001,z*.001);
+       // Lift the double belt and let the pleats hang below the outer panels.
+       // Apply the same grade to the piping, lining, satchel and buckle.
+       const waist=rise(858,1010,y)*(1-rise(1089,1258,y));
+       const skirt=1-rise(850,1040,y);
+       // Scale the whole boot, including its hardware, about the calf line.
+       const px=tailored?x*(.90-.085*skirt):boot?x-(x-sign(x)*103)*(.075+.077*(1-rise(104,205,y))):x;
+       const py=tailored?y+62*waist-(name==='Pleated underskirt'?40:14)*skirt:y;
+       vert.push(px*.001,py*.001,z*(tailored?1-.147*skirt:boot?1-.116*(1-rise(85,162,y)):1)*.001);
        col.push(...new T.Color(dye).multiplyScalar(lit).toArray());
        if(cloth)uv.push((cloth[0]+a*cloth[2])/2048,1-(cloth[1]+b*cloth[3])/2048);
        const q=vert.length/3-1;
@@ -60,10 +70,18 @@ export function costume(add){
    panel(name,bind,c,n,[[1,0,.64],[.85,.53,1],[.51,.88,1.13],[.03,1,1.2]],
      ([r,f,l],u)=>[x+w*r*sin(u*TAU),y+h*r*cos(u*TAU),z+d*f,l*(1+.33*cos(u*TAU+.57))]);
  }
- function buckle(bind,x,y,z,w,h,slope=0){
+ function beltRadius(y){
+   return 108-.34*(y-1100)+max(1082-y,0)*.15+max(1048-y,0)*.26;
+ }
+ function beltFront(x,y){
+   const radius=beltRadius(y);
+   return (.734*radius+7)*Math.sqrt(max(0,1-(x/(radius+5))**2));
+ }
+ function buckle(bind,x,y,w,h,slope=0){
    panel('Hammered buckle',bind,gold,16,[0,1.57,3.14,4.71,TAU],(v,u)=>{
      const a=TAU*u,b=(h+4*cos(v))*round(cos(a),.29),r=(w+4*cos(v))*round(sin(a),.29);
-     return [x+r,y+b+r*slope,z+4*sin(v)-b*.18,1+.34*cos(a+.52)+.26*sin(v)];
+     const py=y+b+r*slope;
+     return [x+r,py,beltFront(x+r,py)+2+4*sin(v),1+.34*cos(a+.52)+.26*sin(v)];
    });
  }
  tube('Neck','Neck',0xffceaa,12,[[1513,37,34,0,-11,.57],[1469,35,37,0,-8,.83],[1401,45,47,0,-6,.73]]);
@@ -126,7 +144,9 @@ export function costume(add){
  function shoulder([y,w,d,g,t,l],u,inner=0){
    const a=lerp(g,PI,u),f=front(a),ridge=cos(a*12-t*.7)*2.75;
    const lift=-40*f*(1-t)+61*f*f*t*t-9*t*max(0,-cos(a));
-   return [(w+ridge*t-inner)*sin(a),y+lift+ridge*t-inner*.4,(d+ridge-inner)*round(cos(a),.73)+f*t*14,
+   const fall=rise(.35,.95,Math.abs(sin(a)));
+   const width=w*(1-.082*Math.sin(PI*t)-.025*t);
+   return [(width+ridge*t-inner)*sin(a),y+lift+ridge*t-inner*.4+11*t-21*fall*t+6*f,(d+ridge-inner)*round(cos(a),.73)+f*t*14,
      l*(.95+.033*ridge),u,t];
  }
  for(const s of [-1,1]){
@@ -155,7 +175,8 @@ export function costume(add){
  ],(p,a,i,j)=>{
    const r=[-1,.76,1,.43][i%4]*j;
    p[0]+=r*sin(a)*1.35;p[2]+=r*cos(a)*1.23;p[3]*=.92+r*.081;
-   p[1]+=j*.55*front(a)+2*cos(a*5);
+   p[1]+=j*1.2*front(a)+4*cos(a*5)-3*sin(3*a);
+   p[3]*=.69+.28*cos(16*a);
  });
  const wrap=[
    [1053,125,92,.33,.0,.7],[1043,131,98,.35,.14,.8],[1026,145,109,.36,.27,.91],
@@ -165,7 +186,7 @@ export function costume(add){
  for(const s of [-1,1]){
    panel('Split riding skirt',seat,'coat',24,wrap,([y,w,d,g,t,l],u)=>{
      const a=lerp(g,PI,u),flute=(3*cos(10*a+.4*t)+1.3*cos(5*a))*t;
-     return [s*sin(a)*(w+flute),y+t*(flute-12*front(a)**3-2*cos(a)),cos(a)*(d+flute),
+     return [s*sin(a)*(w+flute),y+t*(flute-10*front(a)**3-2*cos(a)+11*sin(a)),cos(a)*(d+flute),
        l*(.96+.026*flute),u,t];
    });
    panel('Split riding skirt',seat,'turn',8,wrap.slice(0,8),([y,w,d,g,t,l],u,v)=>{
@@ -176,18 +197,18 @@ export function costume(add){
  tube('Waistcoat lining','Hips',jade,28,[
    [1110,103,76],[1094,111,82],[1056,127,94],[1032,140,103],[1018,148,104]
  ]);
- for(const [height,tilt,frontZ] of [[1100,8,93],[1051,11,111]]){
+ for(const [height,tilt] of [[1100,8],[1051,11]]){
    // Grade thickness at each strap vertex's own height. A fixed-radius
    // belt on a sloping waist leaves one side of the return hanging in air.
    panel('Studded leather belt','Hips','belt',32,[
      [17,-8,.65,0],[16,5,1,.045],[-14,5,1,.94],[-17,-9,.47,1]
    ],([dy,pad,lum,t],u)=>{
      const a=(u-.5)*TAU,y=height+dy-tilt*sin(a);
-     const waist=108-.34*(y-1100)+max(1082-y,0)*.15+max(1048-y,0)*.26;
+     const waist=beltRadius(y);
      return [sin(a)*(waist+pad),y,cos(a)*(.734*waist+pad+2),lum,u,t];
    });
-   buckle('Hips',-4,height,frontZ,29,17,-tilt/118);
-   jewel('Belt hook','Hips',gold,15,height,frontZ+3,14,3,4,4);
+   buckle('Hips',-4,height,29,17,-tilt/118);
+   jewel('Belt hook','Hips',gold,15,height,beltFront(15,height)+2,14,3,4,4);
  }
  // A doubled leather keeper wraps the lower belt. Two independent leaves
  // continue into the satchel. Its lock follows the pouch rather than the torso.
@@ -212,12 +233,13 @@ export function costume(add){
  for(const s of [-1,1]){
    const side=s<0?'Right':'Left',arm=side+'Arm',fore=side+'ForeArm';
    const cuff=(x,y)=>{
-     const f=1-rise(1.052,1.166,y);
-     return {[arm]:1-f,[fore]:f};
+     // Keep the head of the sleeve inside the mantle as the elbow rises.
+     const f=1-rise(1.052,1.166,y),top=rise(1.238,1.334,y);
+     return {[arm]:1-f-top,[fore]:f,[side+'Shoulder']:.56*top,Chest:.44*top};
    };
    tube('Balloon sleeve',cuff,'sleeves',20,[
-     [1293,8,13,s*190,0,.47,0],[1272,17,25,s*191,0,.63,.14],
-     [1241,26,37,s*193,0,.75,.28],[1212,35,43,s*203,0,.86,.44],
+     [1343,21,20,s*133,0,.47,0],[1287,30,35,s*155,0,.63,.14],
+     [1241,31,42,s*173,0,.75,.28],[1212,36,46,s*187,0,.86,.44],
      [1169,51,59,s*217,0,.99,.59],[1130,69,65,s*225,1,1.06,.7],
      [1100,63,62,s*233,3,.97,.78],[1077,51,52,s*239,5,.93,.87],
      [1066,37,40,s*240,7,.68,.95],[1054,35,36,s*241,8,.61,1]
@@ -264,7 +286,7 @@ export function costume(add){
      [145,41,45,x,4,.89,.89],[117,47,59,x,15,1,.99],[102,44,55,x,18,.55,1]
    ],(p,a,i,j)=>{
      const wrinkle=rise(8,13,j)*sin(a*3+j*2.1);
-     p[1]+=6*wrinkle+(s*6*sin(a)-6*cos(a))*(1-rise(3,7,j));
+     p[1]+=6*wrinkle+(s*6*sin(a)-6*cos(a)-12*front(a)**6)*(1-rise(3,7,j));
      p[2]+=3*wrinkle;p[3]*=.95+.22*wrinkle+.18*cos(3*a);
    });
    tube('Leather boot straps',boot,'belt',16,[
@@ -282,13 +304,18 @@ export function costume(add){
      [72,56,134,x,58,1.12,.66],[49,57,138,x,59,.77,.9],
      [34,54,132,x,59,.6,1]
    ],(p,a,i,j)=>{
-     p[0]-=s*front(a)*6;p[1]-=(j<3?7:4)*front(a);
+     p[0]-=s*front(a)*4;p[1]-=(j<3?7:4)*front(a);
      p[3]*=.92+.18*cos(3*a);
    });
    tube('Leather sole',foot,ink,16,[
-     [43,56,137,x,60,.78],[40,60,141,x,60,1.51],[35,60,141,x,60,.96],
-     [6,60,141,x,60,.88],[3,58,138,x,60,.73],[3,1,1,x,60,.5]
-   ],(p,a,i,j)=>{p[0]-=s*front(a)*6;if(j>2)p[1]+=22*rise(-.44,.45,-cos(a))});
+     [43,55,137,x,60,.78],[40,58,141,x,60,1.51],[35,59,141,x,60,.96],
+     [6,58,141,x,60,.88],[3,54,138,x,60,.73],[3,1,1,x,60,.5]
+   ],(p,a,i,j)=>{
+     p[0]-=s*front(a)*4;
+     if(j>2)p[1]+=16*rise(-.44,.45,-cos(a));
+     p[1]-=j<3?7*front(a):0;
+     p[3]*=j===1?1.38:1;
+   });
    tube('Stacked heel',foot,0x432620,12,[
      [38,50,44,x,-37,1.17],[20,46,42,x,-39,1],[4,43,41,x,-38,.96],
      [0,43,41,x,-38,.58],[0,1,1,x,-38,.55]

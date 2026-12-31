@@ -103,12 +103,26 @@ export function fitHilt(g,from=0){
     wrap[i*3]+=radius*(1-Math.cos(s/r))*.001;
     wrap[i*3+1]+=(s-radius*Math.sin(s/r))*.001;
   }
+  // Right glove only. Recomputing the stitched body's normals on every
+  // grip change would discard the custom normals on the face. Precompute
+  // the two glove states, using the same mirrored winding as above.
+  if(!g.attributes.normal)g.computeVertexNormals(); // Standalone, unstitched gloves.
+  const normal=g.attributes.normal;
+  const relaxed=normal.array.slice(from*3,from*3+rest.length);
+  const hand=new T.BufferGeometry(),idx=[];
+  for(let i=0;i<triangles.length;i+=3)idx.push(triangles[i],triangles[i+2],triangles[i+1]);
+  hand.setIndex(idx);
+  hand.setAttribute('position',new T.BufferAttribute(wrap,3));
+  hand.computeVertexNormals();
+  const curled=hand.attributes.normal.array;
+  hand.dispose();
   let gripping=false;
   return active=>{
     if(gripping===active)return;
     gripping=active;
     attr.array.set(active?wrap:rest,from*3);
     attr.needsUpdate=true;
-    g.computeVertexNormals();
+    normal.array.set(active?curled:relaxed,from*3);
+    normal.needsUpdate=true;
   };
 }

@@ -1053,6 +1053,9 @@ export function createActor(kind='hero',guest=null) {
     const walk=movement*(1-parry*.6)*(1-sin(PI*attack)*.8)*(1-sin(PI*dodge)*.8);
     const stride=sin(gait)*walk;
     const rest=(1-movement)*(1-parry)*(1-hit)*(1-sin(PI*dodge))*(1-sin(PI*attack));
+    const plated=!!look&&root.userData.zhou==='knight';
+    const travelling=!!look&&root.userData.rain==='laurel';
+    const quiet=state.sheathed?rest:0;
     const twist=crowd?0:attend(dt,talk,!!state.sheathed&&speed<.05&&!attack&&!guard&&!dodge,rest);
     const sway=shift*rest*sin(t*shiftRate);
     const crowned=!!crownBand&&crownBand.scale.x>.5;
@@ -1123,17 +1126,23 @@ export function createActor(kind='hero',guest=null) {
     }
     for(const limb of limbs) {
       const {s,thigh,knee,foot,arm,elbow,hand}=limb;
+      // Move the shoulder with its sockets. Keep the common bind transform
+      // intact for fallback meshes and the independently rigged ball gowns.
+      if(look){
+        limb.shoulder.position.x=s*(.107-(plated?.048:travelling?.029:0));
+        limb.shoulder.position.y=.132+(travelling?.031:0);
+      }
       const phase=gait+(s===1?PI:0);
       const reach=s<0 ? lunge : .4*parry;
       const back=s>0 ? lunge : .3*parry;
       const kneeFlex=(.32+.73*Math.max(0,cos(phase)))*walk;
       thigh.rotation.set(
         -.066-.594*stride*s-kneeFlex*.51-.67*reach+.22*back-.64*dip-.26*parry,
-        s*.053,s*(.069+.15*parry+.115*lunge+.19*dip)+1.2*sway-sway/.797);
+        s*.053,s*(.069+.15*parry+.115*lunge+.19*dip+(plated?.016:travelling?-.022:0)*rest)+1.2*sway-sway/.797);
       knee.rotation.set(.134+kneeFlex+.71*reach+.13*back+1.23*dip+.45*parry,0,0);
       foot.rotation.x=-(thigh.rotation.x+knee.rotation.x)*(.97-.36*walk)+.12*back;
       foot.rotation.z=-thigh.rotation.z*.9;
-      foot.rotation.y=s*.129;
+      foot.rotation.y=s*(.129+(plated?.137:travelling?-.066:0)*rest);
       if(planted>.0001)plant(limb,planted);
       const right=s===-1;
       arm.rotation.set(.086+s*.52*stride+.02*breath-.21*parry,
@@ -1144,6 +1153,11 @@ export function createActor(kind='hero',guest=null) {
       if(hero) {
         arm.rotation.z+=rest*(right?-.097:-.077);
         if(!right) elbow.rotation.x-=rest*(.31+.056*breath);
+        if(plated||travelling){
+          arm.rotation.z+=s*quiet*(plated?(right?-.166:.005):(right?-.157:.041));
+          arm.rotation.x+=quiet*(plated?(right?.145:.063):(right?.186:-.064));
+          if(!right)elbow.rotation.x+=quiet*.28;
+        }
         // The shield is a child of the wrist. Flexing it inward pulls the
         // plate through the glove even though its heading is compensated.
         if(!right&&kind==='zhou'){
@@ -1197,9 +1211,9 @@ export function createActor(kind='hero',guest=null) {
     if(look&&root.userData.zhou==='knight'){
       look.carry(true);
       const greet=state.sheathed?weight:0;
-      fingers({time:t,open:greet,grip:blade.visible?1:.15*walk,weapon:blade.visible});
+      fingers({time:t,open:greet,grip:blade.visible?1:.15*walk+.51*quiet*(1-greet),weapon:blade.visible});
       // Present the palm to the person being greeted.
-      limbs[0].hand.rotation.y=1.22*greet;
+      limbs[0].hand.rotation.y=1.22*greet+.87*quiet*(1-greet);
       // Let the gauntlet clear the cup on the armoured greeting.
       limbs[0].arm.rotation.z-=.38*greet;
       limbs[0].arm.rotation.x+=.22*greet;
@@ -1208,10 +1222,15 @@ export function createActor(kind='hero',guest=null) {
     if(root.userData.rain==='laurel'){
       const reach=state.sheathed?weight:0;
       const easeOut=rest*(1-reach);
-      limbs[0].arm.rotation.z-=.10*easeOut;
-      limbs[1].arm.rotation.z+=.14*rest;
+      limbs[0].arm.rotation.z-=.10*(easeOut-quiet*(1-reach));
+      limbs[1].arm.rotation.z+=.14*(rest-quiet);
       fingers({time:t,left:{open:.48+.12*walk,grip:0},right:{open:Math.max(.48*rest,reach),grip:blade.visible?.81:.08*walk},weapon:blade.visible});
-      limbs[0].hand.rotation.y=1.15*reach;
+      limbs[0].hand.rotation.y=1.15*reach+.71*quiet*(1-reach);
+      limbs[1].hand.rotation.y=-.71*quiet;
+      limbs[0].hand.rotation.z-=.103*quiet*(1-reach);
+      limbs[1].hand.rotation.z+=.103*quiet;
+      head.rotation.z+=.048*quiet*(1-reach);
+      head.rotation.x-=.065*quiet*(1-reach);
       limbs[0].arm.rotation.z-=.27*reach;
       limbs[0].arm.rotation.x+=.18*reach;
     }

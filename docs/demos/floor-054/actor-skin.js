@@ -101,6 +101,11 @@ export function stitchActor(skeleton,prefix,build,apart=[]){
     const b=batches.get(key),offset=b.p.length/3;
     const morph=g.morphAttributes.position;
     const {position:p,uv,color,gaze}=g.attributes;
+    const custom=g.getAttribute('portraitNormal');
+    if(custom){
+      if(custom.count!==p.count||custom.itemSize!==3)throw Error('Portrait normals: '+name);
+      (b.portrait??=[]).push({offset,custom});
+    }
     const [u0,v0,du,dv]=at.get(m.map||null);
     starts[name]??=offset;b.morph||=!!morph||!!gaze;
     for(let i=0;i<p.count;i++){
@@ -142,6 +147,18 @@ export function stitchActor(skeleton,prefix,build,apart=[]){
     }
     g.setAttribute('skinIndex',new T.Uint16BufferAttribute(b.bone,4));
     g.setIndex(b.i);g.computeVertexNormals();
+    // Preserve artist-shaped normals across batching. A zero vector leaves
+    // geometric shading intact. Both inputs are in the same bind space.
+    for(const {offset,custom} of b.portrait??[]){
+      const n=new T.Vector3();
+      for(let i=0;i<custom.count;i++){
+        n.fromBufferAttribute(custom,i);
+        if(!Number.isFinite(n.lengthSq()))throw Error('Non-finite portrait normal');
+        if(n.lengthSq()===0)continue;
+        n.normalize();
+        g.attributes.normal.setXYZ(offset+i,n.x,n.y,n.z);
+      }
+    }
     if(b.morph){
       g.morphTargetsRelative=true;
       g.morphAttributes.position=[b.blink,b.smile,b.wink,b.gaze].map((a,i)=>{const v=new T.Float32BufferAttribute(a,3);v.name=['Blink','Smile','Wink','Gaze'][i];return v});
