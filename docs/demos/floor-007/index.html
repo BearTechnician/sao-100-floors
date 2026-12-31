@@ -455,12 +455,12 @@
       ['#capWalk', '🚶 步行', '🚶 Walk'],
       ['#capMap', '🗺️', '🗺️'], // 地圖只留圖標放膠囊右邊；賠率入口併入看台，頂部不另設賠率鈕
       ['#capClean', '✨ 淨景', '✨ Clean'], ['#capBoss', '🐉 龍戰', '🐉 Dragon fight'],
-      ['#capCasino', '🎲 委託與情報', '🎲 Commissions & intel'], ['#capPerf', '📊', '📊'], // 效能只留圖標放膠囊右邊
+      ['#capCasino', '📋 委託與情報', '📋 Commissions & intel'], ['#capPerf', '📊', '📊'], // 效能只留圖標放膠囊右邊
       ['#bossEnter h2', '🐉 龍戰', '🐉 Dragon fight'], ['#bossEnterNote', '選戰場：看台有觀眾助威，塔頂無觀眾、水霧噴發、水溝燙腳。', 'Pick the arena: stands with a crowd, or the tower top — no crowd, mist bursts, scalding moat.'],
       ['#bossEnterEasy', '🏟️ 看台・EASY', '🏟️ Stands · EASY'], ['#bossEnterHard', '🗼 塔頂・HARD', '🗼 Tower top · HARD'], ['#bossEnterCancel', '取消', 'Cancel'],
       ['#cleanExit', '✨ 離開淨景', '✨ Exit clean view'], ['#interactBtn', '💬 互動', '💬 Interact'], ['#jumpBtn', '⬆️ 跳', '⬆️ Jump'],
       ['#btnAttack', '⚔️ 揮劍', '⚔️ Attack'], ['#btnDodge', '💨 閃避', '💨 Dodge'], ['#btnParry', '🛡️ 彈反', '🛡️ Parry'],
-      ['#odds h2', '🎲 勝算評級即情報', '🎲 Rating is intel'], ['#anomaly', '📣 異常聲浪', '📣 Anomaly buzz'],
+      ['#odds h2', '📊 勝算評級即情報', '📊 Rating is intel'], ['#anomaly', '📣 異常聲浪', '📣 Anomaly buzz'],
       ['#settle', '🏁 開賽結算', '🏁 Settle race'], ['#redeemVip', '🎟️ 兌換 VIP 海灘證（400 VC）', '🎟️ Redeem VIP beach pass (400 VC)'],
       ['[data-gimmick="platform"]', '🛗 中央鐵盤升降', '🛗 Center plate lift'], ['[data-gimmick="mist"]', '🌫️ 石柱水霧', '🌫️ Pillar mist'],
       ['[data-gimmick="wet"]', '💧 地面灑水', '💧 Wet the ground'], ['[data-gimmick="gates"]', '🚪 雙籠門開啟', '🚪 Open cage gates'],
@@ -547,7 +547,7 @@
   <p>遊戲幣僅供遊戲內使用，不可兌換現金或實體獎品。</p>
 </section>
 <div id="topCapsule" aria-label="主選單"><button data-view="bird" class="active">🦅 鳥瞰</button><button data-view="vip">🏟️ 看台</button><button id="capWalk">🚶 步行</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capSound" aria-label="聲音開關">🔊</button><button id="capMap" class="cap-icon" aria-label="地圖" title="地圖（M）">🗺️</button><button id="capPerf" class="cap-icon" aria-pressed="false" aria-label="效能" title="效能檢查（P）">📊</button><button id="capCollapse" class="cap-icon" aria-expanded="true" aria-label="收起介面" title="收起介面">▾</button></div>
-<button id="capCasino">🎲 委託與情報</button>
+<button id="capCasino">📋 委託與情報</button>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
 <div id="bagToast" role="status" aria-live="polite"><span class="bag-label">🎒 獲得</span><span class="bag-name"></span><span class="bag-count"></span></div>
@@ -567,7 +567,7 @@
 <div id="bossBanner" role="status"><div class="big" id="bossBannerBig">CONGRATULATIONS</div><div class="sub" id="bossBannerSub"></div></div>
 <div id="combatBtns"><button id="btnAttack">⚔️ 揮劍</button><button id="btnDodge">💨 閃避</button><button id="btnParry">🛡️ 彈反</button><button id="btnSwitch">🔄 Switch</button></div>
 <aside id="odds" aria-label="即時勝算評級">
-  <div class="odds-head"><h2>🎲 勝算評級即情報</h2><button type="button" id="oddsToggle" aria-expanded="true" aria-controls="oddsBody">收合 ▾</button></div>
+  <div class="odds-head"><h2>📊 勝算評級即情報</h2><button type="button" id="oddsToggle" aria-expanded="true" aria-controls="oddsBody">收合 ▾</button></div>
   <div class="odds-body" id="oddsBody">
   <p id="matchup">沙灘巨蟹（重甲） vs 熱浪鬣犬（高速）</p>
   <div class="oddsrow"><button id="betCrab">🦀 預測巨蟹 <span id="oddsCrab">50%</span></button><button id="betHound">🐕 預測鬣犬 <span id="oddsHound">50%</span></button></div>
@@ -585,7 +585,7 @@
       btn.setAttribute('aria-expanded', String(!on));
       btn.textContent = window.__F007_MENU__?.lang === 'en' ? (on ? 'Expand ▸' : 'Collapse ▾') : (on ? '展開 ▸' : '收合 ▾'); }); })();
 </script>
-<div id="casinoEnter" role="dialog" aria-label="進入委託大廳"><h2>🎲 進入委託大廳</h2><div class="row"><button id="casinoEnterHall" class="primary">🚪 進入委託大廳</button><button id="casinoEnterPanel">🎲 委託與情報面板</button><button id="casinoEnterCancel">取消</button></div></div>
+<div id="casinoEnter" role="dialog" aria-label="進入委託大廳"><h2>📋 進入委託大廳</h2><div class="row"><button id="casinoEnterHall" class="primary">🚪 進入委託大廳</button><button id="casinoEnterPanel">📋 委託與情報面板</button><button id="casinoEnterCancel">取消</button></div></div>
 <div id="bossEnter" role="dialog" aria-label="龍戰選戰場"><h2>🐉 龍戰</h2><p id="bossEnterNote">選戰場：看台有觀眾助威，塔頂無觀眾、水霧噴發、水溝燙腳。</p><div class="row"><button id="bossEnterEasy" class="primary">🏟️ 看台・EASY</button><button id="bossEnterHard">🗼 塔頂・HARD</button><button id="bossEnterCancel">取消</button></div></div>
 <nav class="bar" aria-label="鬥技場機關">
   <button data-gimmick="platform">🛗 中央鐵盤升降</button>
@@ -2907,7 +2907,7 @@ const ECOLOGY = (() => {
 const DISTRICTS = (() => {
   const group = new THREE.Group(); group.name = 'districts'; scene.add(group);
   const defs = [
-    { id: 'casino', name: '🎲 委託區', desc: '沃爾普塔委託大廳與情報販子，情報在這裡流動', color: 0x2456a6,
+    { id: 'casino', name: '📋 委託區', desc: '沃爾普塔委託大廳與情報販子，情報在這裡流動', color: 0x2456a6,
       sign: [8.5, -56], signYaw: Math.PI, test: (x, z) => z < -54 && Math.abs(x) < 30 },
     { id: 'market', name: '🏟️ 鬥技場市集', desc: '攤販圍著鬥技場，評級與貨價一起漲跌', color: 0xc96f3b,
       sign: [14, 44], signYaw: 0, test: (x, z) => Math.hypot(x, z) < 58 && z >= -54 },
@@ -3503,7 +3503,7 @@ function updateGuideArrow() {
   guideArrowEl.classList.toggle('show', show);
   if (!show) return;
   const targets = [
-    { x: HALL.cx, z: HALL.doorZ, label: '🎲 委託大廳正門' },
+    { x: HALL.cx, z: HALL.doorZ, label: '📋 委託大廳正門' },
     { x: 0, z: 37.2, label: '🏟️ 鬥技場入口' },
     { x: 6.8, z: -59.5, label: '🏮 Elias Vane（伊萊亞斯・韋恩）· 落潮先生' },
   ];
