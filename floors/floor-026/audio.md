@@ -4,9 +4,9 @@ audio_pack_id: "audio-floor-026"
 composer_or_curator: "@justatipfromthedeadsequoiatree"
 license: "CC-BY-SA-4.0"
 ai_assisted: true
-ai_role: "層主定下山頂的風聲、鳥叫、羊叫與時間變慢的感覺，從三段試聽稿選出主旋律，並聽過七首配樂與全部音效後認可；規格、作曲、音效與製作程式由 AI 完成；層主已讀完全部內容的英文版，中文稿待雙語核對"
+ai_role: "層主定下山頂的風聲、鳥叫、羊叫與時間變慢的感覺，從三段試聽稿選出主旋律，並聽過七首配樂與全部音效後認可；規格、作曲、音效與製作程式由 AI 完成；層主已讀完全部內容的英文版；中文由 @Lun8211 校對（讀完全文）"
 human_curator: "@justatipfromthedeadsequoiatree"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 🎵 第 26 層音樂與聲景規格（Audio & Music Spec）
