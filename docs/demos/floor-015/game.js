@@ -17,6 +17,7 @@ import { patchProgress } from './progress.js';
 import { createCombatFeel, createAilments } from './combat-kit.js';
 import { BOSS_SCALE, BOSS_SIZE, GROWN, HALL } from './boss-moves.js';
 import { createStage } from './crassus/stage.js';
+import { prepareHall } from './arrival.js';
 import { loadParts } from './crassus/load.js';
 import { assembleCrassus } from './crassus/body.js';
 import { createRig } from './crassus/rig.js';
@@ -360,9 +361,19 @@ export class Floor015BossGame {
     this._bindInput();
     this.setQuality(this.qualityMode, true);
     this._resetState();
-    this._loadSharedCharacterGlbs();
+    this.entryReady = prepareHall(this, this._loadBoss(), this._loadSharedCharacterGlbs()).then(result => {
+      if (!this._disposed) {
+        this.hallReady = true;
+        if (this._wantsStart) this.startFight();
+      }
+      return result;
+    });
 
     window.__f015Game = this;
+  }
+
+  startPreview() {
+    this.clock.getDelta();
     this._loop();
   }
 
@@ -502,8 +513,6 @@ export class Floor015BossGame {
       this.fight = createFight(this, this.stage, this.crab, this.rig, this.shed);
       this._resetState();
       this.fight.show(1 / 60, 0);
-      this.stage.warm();
-      if (this._wantsStart) this.startFight();
     } catch (err) {
       console.error('[Floor015 Boss] Crassus could not be loaded:', err);
       this.hud.showCallout(this._say('Boss 模型讀取失敗，請重新整理頁面', 'The Boss could not be loaded. Please reload the page.'), '#fb7185');
@@ -578,7 +587,6 @@ export class Floor015BossGame {
       loadSharedGlb('weapon_straight_sword.glb', { targetHeight: 1.20, role: 'weapon_sword' }),
       loadSharedGlb('weapon_rapier.glb', { targetHeight: 1.25, role: 'weapon_rapier' }),
       loadFloor15Model('tide_cleaver.glb', { targetHeight: 1.25, sinkY: 0, envMapIntensity: 1.38 }).catch(() => null),
-      this._loadBoss()
     ]);
 
     this._weaponGlbs = {
@@ -818,7 +826,7 @@ export class Floor015BossGame {
   }
 
   startFight() {
-    if (!this.fight) { // still reading: begin as soon as he is here
+    if (!this.hallReady) { // still reading: begin as soon as he is here
       this._wantsStart = true;
       this.hud.showCallout(this._say('大廳準備中…', 'Preparing the hall…'), '#7de8ff');
       return;

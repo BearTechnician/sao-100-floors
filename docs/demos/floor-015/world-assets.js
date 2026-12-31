@@ -8,6 +8,7 @@
  *   East Cliffline Walk (+25m), Anchorpost (+22m), and Sunken Sluice Labyrinth (0.5m -> +8m)
  */
 
+import { assetTicket, trackAsset } from './arrival.js';
 import * as THREE from 'three';
 import { createGround, createPavingMaterial, createPropMaterial, ageForeign, dressMasonry, GROUND_GLSL } from './world-ground.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
@@ -47,8 +48,15 @@ let _f15MeshoptLoader = null;
 /** This floor's own models come through the shared asset loader (#684); borrowed ones keep the normal request. */
 class Floor15ModelLoader extends GLTFLoader {
   load(url, onLoad, onProgress, onError = (err) => console.error(err)) {
-    if (!isFloorFile(url)) return super.load(url, onLoad, onProgress, onError);
-    readCoreModel(url).then((bytes) => this.parse(bytes, '', onLoad, onError)).catch(onError);
+    const finish = assetTicket();
+    const complete = callback => (...args) => {
+      try { return callback?.(...args); } finally { finish(); }
+    };
+    const accept = complete(onLoad), fail = complete(onError);
+    try {
+      if (!isFloorFile(url)) return super.load(url, accept, onProgress, fail);
+      readCoreModel(url).then(bytes => this.parse(bytes, '', accept, fail)).catch(fail);
+    } catch (error) { finish(); throw error; }
   }
 }
 
@@ -403,9 +411,11 @@ function _loadCachedPbr(url, rx, ry, isColor = false) {
   let entry = _pbrBaseCache.get(key);
   if (!entry) {
     const clones = [];
+    const finish = assetTicket();
     const base = _texLoader.load(url, () => {
       for (const texture of clones.splice(0)) texture.needsUpdate = true;
-    });
+      finish();
+    }, undefined, finish);
     base.wrapS = base.wrapT = THREE.RepeatWrapping;
     base.repeat.set(rx, ry);
     base.anisotropy = 8;
@@ -441,13 +451,14 @@ function loadFloor15Pbr(file, rx, ry, isColor = false) {
     base.repeat.set(rx, ry);
     base.anisotropy = 8;
     base.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    const finish = assetTicket();
     withFileUrl(path, (url) => _imageLoader.loadAsync(url), { now: true })
       .then((image) => {
         base.image = image;
         base.needsUpdate = true;
         for (const texture of clones.splice(0)) texture.needsUpdate = true;
       })
-      .catch((err) => { if (err?.name !== 'AbortError') console.warn(`Floor 015: ${file}`, err); });
+      .catch((err) => { if (err?.name !== 'AbortError') console.warn(`Floor 015: ${file}`, err); }).finally(finish);
     entry = { base, rx, ry, clones };
     _pbrBaseCache.set(key, entry);
     return base;
@@ -611,12 +622,12 @@ export async function extractGlbInstancedAsset(filename, {
   const promise = (async () => {
     const loader = getSharedGltfLoader();
     const url = `${F15_MODELS_BASE}${filename}`;
-    const gltf = await new Promise((resolve) => {
+    const gltf = await trackAsset(new Promise((resolve) => {
       loader.load(url, resolve, undefined, (err) => {
         console.warn(`[Floor015] Failed to load instanced GLB ${filename}:`, err);
         resolve(null);
       });
-    });
+    }));
     if (!gltf?.scene) return null;
 
     const root = gltf.scene;
