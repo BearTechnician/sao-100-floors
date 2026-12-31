@@ -1,6 +1,7 @@
 import { pools } from './lumen.js';
 import { vista } from './vista.js';
 import { ledger,goal,actions } from './ledger.js';
+import { mean,readiness } from './temper.js';
 // 遊戲主體：任務、糧袋與秤、互動、鏡頭、場景切換、存檔。不直接碰 DOM，介面都透過 ui 物件
 import * as THREE from 'three';
 import { clamp, lerp, damp, dampA, wrapA, smooth, TAU } from './util.js';
@@ -171,7 +172,7 @@ export class Game {
     c.v = damp(c.v, v, 6, dt); const a = h.root.rotation.y; p.x += Math.sin(a) * c.v * dt; p.z += Math.cos(a) * c.v * dt; return c.v;
   }
   // ── 任務 ──
-  quest(i, init) { const Q = this.Q; Q.i = i; Q.n = 0; if (!init) { this.snd.play('quest'); this.stage(); this.ui.quest(this, true); this.save(); } }
+  quest(i, init) { const Q = this.Q; Q.i = i; Q.n = 0; if (!init) { this.snd.play('quest'); this.stage(); this.ui.quest(this, true); this.save(); if (i === 12 && mean(this) < 10) this.after(5, () => this.ui.toast('鐵頷披著銅甲。' + readiness(this) + '。糧路簿有備料委託', 6)); } }
   target() {
     const guided=goal(this); if(guided)return guided;
     const i = this.Q.i, W = this.W, H = this.halls, P = this.p, south = P.p.z > 24; if (this.place === 'under') { if (i === 9) { const m = H.under.mech.find(m => !m.done); if (!m) return null; if (m.beam.even) return m.lever; if (P.sack) return m.bin; const s = this.nearSack('under'); return s || m.bin; } return i === 10 ? H.under.exit : null; }
@@ -250,7 +251,7 @@ export class Game {
     if (this.q2) { for (const a of this.q2) a.t -= dt0; const r = this.q2.filter(a => a.t <= 0); this.q2 = this.q2.filter(a => a.t > 0); r.forEach(a => a.f()); } if (this.tw.length) { const L = this.tw; this.tw = []; for (const w of L) { w.t += dt0; w.f(Math.min(1, w.t / w.d)); if (w.t < w.d) this.tw.push(w); else w.end && w.end(); } }
     if (this.mode === 'title') this.titleCam(dt); I.poll && I.poll(dt0); if (this.mode !== 'play') { if (this.cut && this.cut.skip === false && this.cut.t > .8 && I.take('use', true)) this.cut.skip = true; I.clear(); }
     if (this.place === 'field' && this.mode !== 'title') { this.nests(dt); this.story(dt); }
-    P.update(dt, I); for (const f of this.foes) f.update(dt); this.foes = this.foes.filter(f => !f.gone); al.update(dt); if (this.boss && this.boss.alive && this.mode === 'play') this.bossT += dt0; this.birds.update(dt); this.smash.update(dt); if (this.place === 'field') { this.crowd.update(dt); const w = W.wxName(); if (w !== this.wxN) { if (this.wxN && this.mode === 'play' && !this.fight()) this.ui.toast({ clear: '雲散了，看得到塔頂', cloud: '鉛灰色的雲壓下來了', haze: '麥粉霧起來了。看不遠，怪物也一樣' }[w], 3); this.wxN = w; } }
+    P.update(dt, I); for (const f of this.foes) f.update(dt); this.foes = this.foes.filter(f => !f.gone); al.update(dt); if (this.boss && this.boss.alive && this.mode === 'play') { this.bossT += dt0; if (!P.dead && !['intro', 'shift', 'sleep'].includes(this.boss.st)) this.boss.bronze.advance(dt0); } this.birds.update(dt); this.smash.update(dt); if (this.place === 'field') { this.crowd.update(dt); const w = W.wxName(); if (w !== this.wxN) { if (this.wxN && this.mode === 'play' && !this.fight()) this.ui.toast({ clear: '雲散了，看得到塔頂', cloud: '鉛灰色的雲壓下來了', haze: '麥粉霧起來了。看不遠，怪物也一樣' }[w], 3); this.wxN = w; } }
     for (const n in this.npc) { const h = this.npc[n]; if (!h.root.visible) continue;
       const distance = dist(h.root.position, P.p);
       h.model.visible = distance < (this.q.low ? 85 : 120);
