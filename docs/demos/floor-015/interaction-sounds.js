@@ -90,7 +90,7 @@ export function breakSound(engine,hit,player) {
     else if(o.n.startsWith('box_')) tumble=o;
   }
   if(!body) return;
-  const pos=o=>engine.camera?.matrixWorld ? locate(player,o,engine.camera) : {gain:1};
+  const pos=o=>engine.camera?.matrixWorld ? locate(player,o,engine.camera,false,(o.h||1)*.52) : {gain:1};
   const main=pos(body);
   main.pitch=body.h>1 ? .81:body.h<.5?1.19 : 1;
   main.gain*=Math.min(1.22,1+.07*(hit.length-1));

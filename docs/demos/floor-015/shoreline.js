@@ -70,6 +70,11 @@ export const rooms={
   submerged:[.08,.04,.077,950,680]
 };
 
+// Coordinates in the actor lists describe feet. Birds, pulleys and tools
+// should sound above those coordinates. Water outlets already have world Y.
+const heightByKey={gull:10,birds:5,finch:3,flock:4,market:1.5,cups:1,
+  iron:.94,quench:.85,cable:1.8,strap:1.4,hem:1,fold:1.25,snarl:1.1};
+
 export class Shoreline {
   constructor(space,blocked,locate,field) {
     this.field=field;
@@ -110,7 +115,8 @@ export class Shoreline {
       v.wall=this.blocked(p,q,s.grid);
       v.nextWall=now+.22;
     }
-    const d=Math.sqrt(d2), pos=this.locate(p,q,camera,v.wall);
+    const d=Math.sqrt(d2), pos=this.locate(p,q,camera,v.wall,
+      id==='nearStep' || id==='hooves' ? 0 : heightByKey[key] ?? 0);
     const shade=(this.roof && !this.inside ? .35:1)*(v.wall ? .38:1);
     s.point(v,pos,shade*(1-d/radius)**1.6,v.wall?1300:18500/(1+.065*d));
     if(loop && v.rate!==rate) { v.src.playbackRate.setTargetAtTime(rate,now,.095); v.rate=rate; }
