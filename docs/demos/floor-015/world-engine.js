@@ -1997,8 +1997,9 @@ export class Floor015WorldEngine {
     const share = this.started && this.isPlayCam() ? covered : 0;
     if (share === (this._menuShot || 0)) return;
     this._menuShot = share;
-    if (share) { this.playerGroup.rotation.y = this.playerYaw; this.playerGroup.visible = true; if (this.playerRig?.group) this.playerRig.group.visible = true; }
-    else { this._syncPlayerAvatarVisibility(); this.camera.clearViewOffset(); }
+    if (share) { this.playerGroup.rotation.y = this.playerYaw; this.followCam.setOptions({ distance: 3.5, height: 1.12 }); }
+    else this.camera.clearViewOffset();
+    this._syncPlayerAvatarVisibility();
     this.followCam.reset?.();
     this.menuDirty = true;
   }
@@ -2319,7 +2320,7 @@ export class Floor015WorldEngine {
   }
 
   _syncPlayerAvatarVisibility() {
-    const showAvatar = this.camMode !== 'first';
+    const showAvatar = this.camMode !== 'first' || !!this._menuShot; // the menu shows the hero in first person too
     if (this.playerRig?.group) {
       this.playerRig.group.visible = showAvatar;
       if (this.playerFallback) this.playerFallback.visible = false;
@@ -2426,6 +2427,7 @@ export class Floor015WorldEngine {
     this.camMode = next;
     if (next === 'first' || next === 'third') this.playCamMode = next;
     this.orbit.enabled = this.camMode === 'orbit';
+    if (this._menuShot && !this.isPlayCam()) this.setMenuShot(0); // the view from above is not shifted for the menu
     this._syncPlayerAvatarVisibility();
     this._priorCamMat.makeScale(0, 0, 0);
 

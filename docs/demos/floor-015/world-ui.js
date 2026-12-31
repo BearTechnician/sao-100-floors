@@ -100,6 +100,7 @@ const radarCtx = $('radar-canvas').getContext('2d');
 const damageLayer = $('damage-layer');
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const roomBeside = matchMedia('(min-width: 1081px)'); // an open menu leaves part of the scene free
 const PREFS_KEY = 'f015.ui.prefs.v1';
 let savedPrefs = {};
 try { savedPrefs = JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch {}
@@ -1382,7 +1383,7 @@ function renderTools() {
       `<button type="button" data-action="mood-${id}" aria-pressed="${engine.lightingMood === id}">${label}</button>`
     ).join('')}</div>
     ${caption(en ? 'Render quality' : '進階畫質')}
-    <div class="us-picks cols-3">${qualModes.map(([id, label]) =>
+    <div class="us-picks">${qualModes.map(([id, label]) =>
       `<button type="button" data-action="rawqual-${id}" aria-pressed="${engine.qualityMode === id}">${label}</button>`
     ).join('')}</div>
     ${caption(en ? 'Shortcuts' : '捷徑')}
@@ -2827,8 +2828,9 @@ function lockEngine() {
   const paused = sheet.open || ask.open || !!puzzleDialog?.open || crafts.open || !!touchHud?.editing;
   if (paused) unbindKeyboard?.release?.();
   engine?.setPaused?.(paused);
-  engine?.setMenuShot?.(sheet.open && matchMedia('(min-width: 1081px)').matches ? 0.52 : 0); // narrower, the panel covers the hero
+  engine?.setMenuShot?.(sheet.open && roomBeside.matches ? 0.52 : 0); // narrower, the panel covers the hero
 }
+roomBeside.addEventListener('change', () => { if (sheet.open) lockEngine(); });
 
 // The shared menu writes its rail and settings in Chinese only; these are the same words for English players.
 const MENU_EN = {
@@ -3222,12 +3224,12 @@ function useAction(action) {
   }
   if (action === 'toggle-pov') {
     engine.toggleFirstPerson();
-    if (sheet.open) show(page, true);
+    if (sheet.open) { show(page, true); lockEngine(); }
     return;
   }
   if (action === 'toggle-cam') {
     engine.toggleCameraMode();
-    if (sheet.open) show(page, true);
+    if (sheet.open) { show(page, true); lockEngine(); }
     return;
   }
   if (action === 'edit-hud') {
