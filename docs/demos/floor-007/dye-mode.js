@@ -15,7 +15,7 @@ const C=window.ChessIntel;window.__dbg=()=>({run,s});
 let seed=Number(new URLSearchParams(location.search).get('seed'))||20261231;
 let s=C.newGame(seed), sel=null, tut=0;
 // 接任務→路徑棋盤(區域節點)→怪物競技→祝福/事件→Boss節點→難度層
-let run={phase:'quest',round:0,quest:null,clues:[],clueLeft:2,dyes:[],pendingDye:null,fragments:0,col:0,repExpose:0,repOrder:2,spot:[],spotBroken:false,vote:null,msg:'怪物廄舍入口：兩大家族內鬥，競技被動手腳。接任務夜裡潛行查染紋、解陷阱，揭發陰謀。'};
+let run={phase:'quest',round:0,quest:null,clues:[],clueLeft:2,dyes:[],pendingDye:null,fragments:0,repExpose:0,repOrder:2,spot:[],spotBroken:false,vote:null,msg:'怪物廄舍入口：兩大家族內鬥，競技被動手腳。接任務夜裡潛行查染紋、解陷阱，揭發陰謀。'};
 // 雙軌聲望: 揭發(查線索/拆絲線/指認正確) vs 秩序(起始2,觸發警報/碰絲線扣)。三結局只借機制,不搬家族名。
 function endingText(){const e=run.repExpose||0,o=run.repOrder||0;
  if(e>=4)return '🌅 結局·真相大白: 揭發聲望'+e+'/秩序'+o+',作弊手法全曝光,競技回歸真實實力。';
@@ -82,7 +82,7 @@ function runAction(a){
   else if(a.startsWith('vote:')){const v=+a.slice(5);run.vote=v;const idn=C.newGame(seed).identity;
     if(v===idn){run.phase='clear';run.col+=100;run.repExpose=(run.repExpose||0)+2;run.msg='🗳️ 白天揭發正確！守衛'+(v+1)+'是安插的作弊者，陰謀曝光、內鬥停火，圖鑑解鎖，Col+100。'+endingText();fx('🗳️ 揭發陰謀！');}
     else{run.phase='clear';run.fragments=Math.max(0,run.fragments-2);run.repExpose=Math.max(0,(run.repExpose||0)-2);run.msg='🗳️ 指認錯誤：真兇是守衛'+(idn+1)+'，陰謀未揭、競技積分-2。'+endingText();fx('🗳️ 指認錯誤');}}
-  else if(a==='restart'){const keepCol=run.col||0;run={col:keepCol,phase:'quest',round:0,quest:null,clues:[],clueLeft:2,dyes:[],pendingDye:null,fragments:0,col:0,repExpose:0,repOrder:2,spot:[],spotBroken:false,vote:null,msg:'怪物廄舍入口：兩大家族內鬥，競技被動手腳。接任務夜裡潛行查染紋、解陷阱，揭發陰謀。'};s=C.newGame(seed);sel=null;}
+  else if(a==='restart'){const keepCol=run.col||0;run={col:keepCol,phase:'quest',round:0,quest:null,clues:[],clueLeft:2,dyes:[],pendingDye:null,fragments:0,repExpose:0,repOrder:2,spot:[],spotBroken:false,vote:null,msg:'怪物廄舍入口：兩大家族內鬥，競技被動手腳。接任務夜裡潛行查染紋、解陷阱，揭發陰謀。'};s=C.newGame(seed);sel=null;}
   render();}
 
 const TUT=['教學 1/4：主角潛行往綠列;橘格嗅覺半徑隱蔽無效,連續快走震動警戒,青格絲線鄰格拆解。','教學 2/4：買情報看守衛習慣，首購免費。','教學 3/4：支配種跨2格、相鄰守衛點守衛對撞-2HP擊退。','教學 4/4：三選一染紋強化，決賽後白天投票指認。'];
@@ -168,7 +168,7 @@ function token(kind,i){const g=new THREE.Group();let body;
   else{body=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,.7,8),new THREE.MeshStandardMaterial({color:0x5a4a3a}));body.position.y=.35;
     const l=new THREE.Mesh(new THREE.SphereGeometry(.18,12,8),new THREE.MeshStandardMaterial({color:0xffb347,emissive:0xff8a20,emissiveIntensity:1.5}));l.position.y=.85;g.add(l);}
   body.castShadow=true;g.add(body);const tx={client:'主角·潛行',guard:'支配種'+(i+1),enemy:'守衛'+(i+1),dealer:'情報商'}[kind];
-  const lb=label(tx,kind==='enemy'?'#ffb1a6':kind==='guard'?'#a9d0ff':'#ffe29a');lb.position.y=kind==='dealer'?1.55:2.05;g.add(lb);g.userData={kind,i,lb,base:tx};if(kind==='guard')g.rotation.y=Math.PI; // 狼模型前向+Z，預設面朝前方（敵陣/綠列，-Z）g.scale.setScalar(kind==='dealer'?1.35:1);S.add(g);
+  const lb=label(tx,kind==='enemy'?'#ffb1a6':kind==='guard'?'#a9d0ff':'#ffe29a');lb.position.y=kind==='dealer'?1.55:2.05;g.add(lb);g.userData={kind,i,lb,base:tx};if(kind==='guard')g.rotation.y=Math.PI; /* 狼模型前向+Z，預設面朝前方（敵陣/綠列，-Z） */g.scale.setScalar(kind==='dealer'?1.35:1);S.add(g);
   // 共用模型（docs/shared/models）：支配種=狼、守衛=城門守衛、主角=玩家角色；載入前以簡化棋子佔位，失敗保留佔位
   const GLB={guard:['../../shared/models/monsters/monster_reedshade_wolf_low.glb',1.55],
     enemy:['../../shared/models/monsters/monster_ancient_gargoyle.glb',1.9], // 守衛=狂暴怪物
@@ -224,7 +224,7 @@ function sync3d(){
     if(run.spot.some(p=>p[0]===x&&p[1]===y))col=0xf2c94c;
     if(inBattle&&s.enemies.some(e=>e.alive!==false&&Math.abs(e.x-x)+Math.abs(e.y-y)<=1))col=0x8a4a1a; // 嗅覺半徑
     if((s.wires||[]).some(w=>w.active&&w.x===x&&w.y===y))col=0x1a6a7a; // 感應絲線
-    if(sel&&inBattle){const me=sel==='client'?s.client:s.guards[+sel[1]];if(me&&Math.abs(x-me.x)+Math.abs(y-me.y)===1&&!pieceAt(x,y))col=0x9fd88a;}
+    if(sel&&inBattle){const me=sel==='client'?s.client:s.guards[+sel[1]];if(me&&Math.abs(x-me.x)+Math.abs(y-me.y)<=(sel==='client'?1:2)&&Math.abs(x-me.x)+Math.abs(y-me.y)>=1&&!pieceAt(x,y))col=0x9fd88a;}
     t.material.color.setHex(col);t.material.emissive=new THREE.Color(run.spot.some(p=>p[0]===x&&p[1]===y)?0x403000:y===0?0x0d4a22:0);});
   const put=(g,p,vis)=>{g.visible=vis;targets.set(g,pos(p.x,p.y));};
   put(T.client,s.client,inBattle);
@@ -318,7 +318,7 @@ function tap(x,y){
 $('wait').onclick=()=>act({type:'wait'});$('stealth').onclick=()=>act({type:'stealth'});
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇 音效關':'🔊 音效開';if(!muted){ensureAudio();stepSound('client',AC?AC.currentTime+.02:0,0);}};
 $('restart').onclick=()=>runAction('restart');
-$('back').onclick=()=>{location.href=location.pathname;};$('newseed').onclick=()=>{seed=(seed*1103515245+12345)%2147483648;runAction('restart');};
+$('back').onclick=()=>{location.search='?from=stable';};$('newseed').onclick=()=>{seed=(seed*1103515245+12345)%2147483648;runAction('restart');};
 render();
 
 }

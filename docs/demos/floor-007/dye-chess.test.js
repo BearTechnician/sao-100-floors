@@ -64,7 +64,7 @@ ok(solved >= 27, 'at least 27/30 seeds solvable without intel');
   const r = C.applyAction(s, { type: 'augment', id: s.pendingAugment[0] });
   ok(r.ok && !r.state.pendingAugment, 'augment applied');
 }
-// 7. 支配種強化/主角潛行/身份 (uyu: 怪物子不夠強、潛行+4X、狼人殺)
+// 7. 支配種強化/主角潛行/身份
 {
   let s = C.newGame(7);
   ok(s.enemies.every(e => e.hp === 3 && e.alive), 'guard hp3');
