@@ -312,6 +312,12 @@ test('holo: an open menu on a narrow window has one even ground, the fade is for
   assert.match(wide, /^linear-gradient/); assert.match(plain, /@media \(min-width: 1081px\) \{ $/);
 });
 
+test('holo conversation: the words keep no ground of their own, and nothing but a ::before keeps moving', () => {
+  const text = css('talk.css').replace(/\/\*[\s\S]*?\*\//g, ''), rule = (sel) => text.split(sel + ' {')[1].split('}')[0];
+  assert.doesNotMatch(rule('[data-ui-skin="holo"] .us-talk:not(.panel) .us-talk-line'), /--us-(sheet|window|glass|deep)|background-color/);
+  for (const [, sel] of text.matchAll(/([^{}]+)\{[^{}]*infinite/g)) assert.match(sel, /::before\s*$/, 'body.still and prefers-reduced-motion stop ::before');
+});
+
 test('the bridge acts only under a skin', () => {
   const text = css('bridge.css').replace(/\/\*[\s\S]*?\*\//g, '');
   for (const [, sel] of text.matchAll(/(?:^|})\s*([^{}]+){/g)) assert.match(sel.trim(), /^\[data-ui-skin\]/);

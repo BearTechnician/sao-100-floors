@@ -29,7 +29,6 @@ button.us-answer.on { color: var(--us-on); background: var(--us-hot); } .us-answ
 button.us-answer.quiet { align-self: flex-end; min-height: 44px; padding: 7px 26px; } /* go on, goodbye */
 button.us-answer:disabled { opacity: .55; cursor: default; }
 [data-ui-skin] button.us-answer:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; } /* inside: the column scrolls and would cut it off */
-[data-ui-skin="holo"] button.us-answer { box-shadow: inset 0 0 0 1.5px var(--us-line); }
 
 /* the words on a band, with room for a face */
 .us-talk.panel.talking::before { content: none; }
@@ -38,7 +37,6 @@ button.us-answer:disabled { opacity: .55; cursor: default; }
 .us-talk-face { display: none; }
 .us-talk.panel.talking .us-talk-face:not([hidden]) { position: absolute; z-index: 1; left: max(24px, calc(50vw - 540px)); bottom: max(24px, env(safe-area-inset-bottom)); display: block; width: 148px; height: 148px; object-fit: cover; object-position: 50% 0; }
 .us-talk.panel .us-talk-face:not([hidden]) ~ .us-talk-line { padding-left: 172px; }
-[data-ui-skin="holo"] .us-talk.panel .us-talk-line { background: var(--us-corners), var(--us-window); box-shadow: inset 0 0 0 1.5px var(--us-line); }
 
 /* any phone; the bottom right is left to the thumb only while nobody talks */
 @media (max-width: 760px), (max-height: 520px) {
@@ -54,4 +52,55 @@ button.us-answer:disabled { opacity: .55; cursor: default; }
   .us-talk-answers { bottom: 14px; max-height: calc(100dvh - 78px); }
   .us-talk.panel .us-talk-line { left: max(14px, env(safe-area-inset-left)); min-height: 84px; }
   .us-talk.panel.talking .us-talk-face:not([hidden]) { left: max(14px, env(safe-area-inset-left)); }
+}
+
+/* ---------------------------------------------------------------- holo: a projected read-out
+ * The words stay bare on the scene, only framed by light; the answers are numbered plates of ruled glass. The numbers are
+ * the order of the answers, so a floor that takes the digit keys has them labelled. What moves is a ::before, which body.still stops. */
+[data-ui-skin="holo"] .us-talk {
+  --talk-lit: color-mix(in srgb, var(--us-accent) 62%, #fff);
+  --talk-cut: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 13px 100%, 0 calc(100% - 13px));
+  --talk-ruled: repeating-linear-gradient(0deg, color-mix(in srgb, var(--us-pale) 9%, transparent) 0 1px, transparent 1px 4px);
+  --talk-no: 46px; /* the room for a number */
+  counter-reset: answer;
+}
+[data-ui-skin="holo"] .us-talk.talking::before { background: linear-gradient(transparent, color-mix(in srgb, var(--us-deep) 78%, transparent)); }
+/* brackets of light round the words: four corners, two strokes each, nothing between them */
+[data-ui-skin="holo"] .us-talk:not(.panel) .us-talk-line {
+  --b: var(--talk-lit); padding: 14px 34px 16px; filter: drop-shadow(0 0 5px var(--us-glow));
+  background: linear-gradient(var(--b), var(--b)) 0 0 / 26px 2px, linear-gradient(var(--b), var(--b)) 0 0 / 2px 15px, linear-gradient(var(--b), var(--b)) 100% 0 / 26px 2px, linear-gradient(var(--b), var(--b)) 100% 0 / 2px 15px,
+    linear-gradient(var(--b), var(--b)) 0 100% / 26px 2px, linear-gradient(var(--b), var(--b)) 0 100% / 2px 15px, linear-gradient(var(--b), var(--b)) 100% 100% / 26px 2px, linear-gradient(var(--b), var(--b)) 100% 100% / 2px 15px;
+  background-repeat: no-repeat;
+}
+/* the name on a wire, a node at each side */
+[data-ui-skin="holo"] .us-talk-line b { letter-spacing: .1em; }
+[data-ui-skin="holo"] .us-talk:not(.panel) .us-talk-line b { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 3px; }
+[data-ui-skin="holo"] .us-talk:not(.panel) .us-talk-line b::before, [data-ui-skin="holo"] .us-talk:not(.panel) .us-talk-line b::after {
+  content: ""; width: clamp(40px, 9vw, 150px); height: 7px;
+  background: radial-gradient(circle at 50% 50%, var(--talk-lit) 0 3px, transparent 3.6px) 100% 50% / 7px 7px no-repeat, linear-gradient(90deg, transparent, var(--talk-lit)) 0 50% / calc(100% - 10px) 1.5px no-repeat;
+}
+[data-ui-skin="holo"] .us-talk:not(.panel) .us-talk-line b::after { transform: scaleX(-1); }
+
+/* the answers */
+[data-ui-skin="holo"] .us-talk-answers { filter: drop-shadow(0 0 7px var(--us-glow)); }
+[data-ui-skin="holo"] button.us-answer {
+  position: relative; padding-left: calc(var(--talk-no) + 11px); clip-path: var(--talk-cut); box-shadow: inset 0 0 0 1.5px var(--us-line);
+  background: linear-gradient(var(--us-pale), var(--us-pale)) 100% 100% / 34px 3px no-repeat, linear-gradient(var(--us-pale), var(--us-pale)) calc(var(--talk-no) - 1px) 50% / 1px 56% no-repeat, var(--talk-ruled), var(--us-sheet);
+  animation-name: us-answer-beam;
+}
+@keyframes us-answer-beam { 0% { opacity: 0; clip-path: inset(48% 0 48% 0); } 45% { opacity: 1; clip-path: inset(44% 0 44% 0); } 100% { opacity: 1; clip-path: inset(0); } }
+[data-ui-skin="holo"] .us-answer:not(.quiet) { counter-increment: answer; }
+[data-ui-skin="holo"] .us-answer:not(.quiet)::after { content: counter(answer, decimal-leading-zero); content: counter(answer, decimal-leading-zero) / ""; position: absolute; left: 0; top: 50%; width: var(--talk-no); transform: translateY(-50%); font: 600 15px/1 var(--us-font); font-variant-numeric: tabular-nums; letter-spacing: .06em; text-align: center; }
+[data-ui-skin="holo"] button.us-answer.quiet { padding-left: 26px; background: linear-gradient(var(--us-pale), var(--us-pale)) 100% 100% / 24px 3px no-repeat, var(--talk-ruled), var(--us-sheet); }
+[data-ui-skin="holo"] button.us-answer.on { background: linear-gradient(var(--talk-lit), var(--talk-lit)) 0 0 / 4px 100% no-repeat, linear-gradient(var(--talk-lit), var(--talk-lit)) 100% 100% / 34px 3px no-repeat, var(--us-pale); box-shadow: inset 0 0 0 1.5px var(--talk-lit); }
+[data-ui-skin="holo"] .us-answer.on::before { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, .13) 50%, transparent 62%) no-repeat; animation: us-answer-scan 2.6s linear infinite; pointer-events: none; }
+@keyframes us-answer-scan { from { transform: translateX(-70%); } 60%, 100% { transform: translateX(70%); } }
+@media (hover: hover) { [data-ui-skin="holo"] button.us-answer:hover:not(:disabled) { background: linear-gradient(var(--talk-lit), var(--talk-lit)) 0 0 / 4px 100% no-repeat, var(--us-pale); } }
+
+/* the band */
+[data-ui-skin="holo"] .us-talk.panel .us-talk-line { clip-path: var(--us-shape); background: linear-gradient(var(--us-pale), var(--us-pale)) 0 0 / 100% 3px no-repeat, linear-gradient(var(--us-pale), var(--us-pale)) 100% 100% / 90px 4px no-repeat, var(--talk-ruled), var(--us-window); box-shadow: inset 0 0 0 1.5px var(--us-line); }
+
+@media (max-width: 760px), (max-height: 520px) {
+  [data-ui-skin="holo"] .us-talk:not(.panel) .us-talk-line { padding: 9px 16px 11px; }
+  [data-ui-skin="holo"] .us-talk { --talk-no: 38px; } [data-ui-skin="holo"] .us-answer:not(.quiet)::after { font-size: 13px; }
 }

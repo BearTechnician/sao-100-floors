@@ -136,6 +136,7 @@ const settingsHtml = () => skin.control() + settingsPanel(prefs);
 | `us-talk` | 外層，鋪滿有定位的上層元素。`talking`：正在對話；沒有時，`us-talk-line` 是路過時的一句話，位置較高。 |
 | `us-talk-line` | 台詞，`<b>` 是說話的人。預設是場景上的字幕，每次換句時重新加上 `in` 會淡入。 |
 | `us-talk-answers`＋`us-answer` | 右側的回答。`on`：目前選到的；`quiet`：繼續、道別這類較小的按鈕；`<small>` 是補充說明，手機上不顯示。 |
+| （`holo` 的樣子） | 台詞仍直接放在場景上，四角有光框，名字兩側有細線；回答是帶掃描線的切角玻璃，並依順序編號 01、02…，`quiet` 不編號。樓層若用數字鍵選回答，順序要一致。 |
 | `panel` | 加在 `us-talk` 上，台詞改放在底部橫幅。亮場景或長文字比較好讀。 |
 | `us-talk-face` | 選用的頭像，只在 `panel` 顯示，放在 `us-talk-line` 前面。沒有頭像就不要放，或加 `hidden`。 |
 
