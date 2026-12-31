@@ -1,4 +1,4 @@
-/* MIT · ai_assisted: true · human_reviewed: false */
+/* MIT · ai_assisted: true · human_reviewed: true */
 *{box-sizing:border-box}
 :root{--gold:#ffdb85;--ice:#9cf3ff;--blue:#102735;--edge:clamp(18px,2.8vw,54px);--sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:white;font-family:var(--sans);font-size:16px}
 body{background:#18384a;margin:0;user-select:none;touch-action:none;overflow:hidden}
@@ -6,6 +6,29 @@ body{background:#18384a;margin:0;user-select:none;touch-action:none;overflow:hid
 #world{outline:none;cursor:grab}#world:active{cursor:grabbing}
 #hud{pointer-events:none;text-shadow:0 1px 3px #07121f,0 1px 9px #081b27bb}
 #hud>*{position:absolute}
+/* Experiment ?bosscue=1. Remove together with boss-cue.js. Left and right hug the frame edge, outside the
+   lane the world tags clamp to; up sits beside the boss plate and down by the F prompt, as their children. */
+#bossCue{--s:clamp(34px,2.6vw,50px);position:absolute;width:var(--s);height:var(--s);padding:5px;border-radius:50%;background:#102332d9;color:#ffe2a0}
+#bossCue svg{display:block;width:100%;height:100%;fill:currentColor;stroke:#3a2a12;stroke-width:.8}
+#bossCue[data-side=left]{left:4px;top:calc(50% - var(--s)/2);transform:rotate(-90deg)}
+#bossCue[data-side=right]{right:4px;top:calc(50% - var(--s)/2);transform:rotate(90deg)}
+#bossCue[data-side=up]{left:calc(100% + 6px);top:0}
+#bossCue[data-side=down]{left:calc(50% - var(--s)/2);bottom:calc(100% + 6px);transform:rotate(180deg)}
+@media(max-width:610px){
+#bossCue[data-side=up]{left:calc(50% - var(--s)/2);top:calc(100% + 18px)}
+}
+/* Stay between the prompt and action row only where controls have space below.
+   In short landscapes the prompt is at the bottom. Keep the down cue above it. */
+@media(max-width:610px) and (min-height:561px){
+#bossCue[data-side=down]{bottom:auto;top:calc(100% + 6px)}
+}
+@media(max-width:610px) and (min-height:680px){
+#bossCue[data-side=left],#bossCue[data-side=right]{top:27%}
+}
+@media(max-width:610px) and (max-height:420px){
+#bossCue[data-side=right]{top:60px}
+#bossCue[data-side=left]{top:calc(50% - 20px)}
+}
 #vignette{background:radial-gradient(ellipse at 50% 46%,transparent 52%,#03152329 86%,#01162480),linear-gradient(#041e3145,transparent 22%,transparent 76%,#07192845)}
 #red{box-shadow:inset 0 0 16vh #ff3213;opacity:0}
 [hidden]{display:none!important}
@@ -178,6 +201,17 @@ dialog h1{margin:5px 0 10px;font:600 24px/1.35 Georgia,"Noto Serif TC",serif;let
 #casting button{margin:6px 6px 0;padding:4px 14px;background:#214059;color:#fff;border:1px solid #98b4bd;font-size:14px;cursor:pointer}
 #formation{position:absolute;top:clamp(80px,16vh,125px);left:2.5%;padding:5px 12px;border-left:2px solid #eebd75;background:linear-gradient(90deg,#081d2feb 55%,transparent);white-space:pre-line;font-size:13px;line-height:1.65;color:#f9e0aa;pointer-events:none}
 #hud:has(#boss:not([hidden])) #toast{top:auto;bottom:24%;font-size:14px}
+/* The bottom cue and retreat button have priority over transient messages.
+   Mirror the control breakpoints, leaving the original HUD intact when off. */
+@media(max-height:480px){
+ #hud:has(#bossCue[data-side=down]:not([hidden])) #toast{bottom:max(24%,126px)}
+}
+@media(max-width:740px) and (min-height:481px),(pointer:coarse) and (min-height:561px){
+ #hud:has(#bossCue[data-side=down]:not([hidden])) #toast{bottom:max(24%,200px)}
+}
+@media(max-width:610px) and (min-height:481px){
+ #hud:has(#bossCue[data-side=down]:not([hidden])) #toast{bottom:max(24%,272px)}
+}
 body.sixth #hud{visibility:hidden}
 #sixth{position:absolute;inset:auto 0 0;padding:28px 0 17px;background:linear-gradient(transparent,#091626cc);color:#ffe4af;font:600 14px system-ui;letter-spacing:.14em;text-align:center;pointer-events:none}
 

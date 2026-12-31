@@ -16,8 +16,9 @@ import {fishingPier} from './pier.js';
 import {forecast} from './weather.js';
 import {streetCamera,streetPivot} from './street-camera.js';
 import {southView} from './south-camera.js';
+import {createBossCue} from './boss-cue.js';
 import {wayfinder} from './signpost.js';
-// ai_assisted: true · human_reviewed: true · vertical slice, F054
+// ai_assisted: true · human_reviewed: false · vertical slice, F054
 import * as T from 'three';
 import {createSeeThrough} from '../../shared/camera/see-through.js';
 import {createFollowCamera} from '../../shared/camera/follow-camera.js';
@@ -485,6 +486,8 @@ async function start(){
   }
   let charged=false;
   function suspendCombat(){
+    // A background tab can stop rendering before the next frame observes blur.
+    bossCue?.(0,camera,null);
     // The stamina cost stays spent. Never queue a strike across a tab switch.
     guard=false;
     if(attack>0&&attack<.42){
@@ -603,6 +606,7 @@ async function start(){
     g.heavyDelay=heavy&&attack>=.68;
     battle.update(t,dt);
   }
+  const bossCue=createBossCue($('#hud'),params);   // experiment, only ?bosscue=1
   input=controls(canvas,audio,action,blocked,suspendCombat);
   const loaded=journal.world;
   const zone=loaded.scene==='lake'||sites[loaded.scene]?.host?loaded.scene:journal.has('sample')&&['tower','boss'].includes(loaded.scene)?loaded.scene:'outside';
@@ -831,6 +835,8 @@ async function start(){
       f.lift.visible=!between&&!above;
     }
     trail.update(dt);lights();glow.update(g,t,document.body.classList.contains('still'));
+    // The matrices above are final. Dialogs, pauses and lost focus clear the cue at once.
+    bossCue?.(dt,camera,blocked()?null:boss);
     const {q,current,info}=refreshHud(dt);
     const track=safe()?'town':field()?'field':battle.alive()?'boss':'tower';
     audio.update(track,dt);
