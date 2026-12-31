@@ -215,7 +215,8 @@ export function buildField(THREE, scene, opts) {
     const pineIm = instanced(makePineGeo(THREE), treeMat, pineList);
     pineIm.castShadow = true;
     densityMeshes.push({ im: pineIm, full: pineList.length });
-    const broads = scatter(["B", "C", "E", "C"], 96, 196, 336, 0.43);
+    const broads = scatter(["B", "C", "E", "C"], 96, 196, 336, 0.43)
+      .filter(p => Math.hypot(p.x - 75, p.z - 332) > 14); // 獸王巢穴岩門前淨空（第三期）
     const broadList = broads.map(p => {
       const s = rr(0.95, 1.7);
       addCollider(p.x, p.z, 0.6 * s);
@@ -226,10 +227,12 @@ export function buildField(THREE, scene, opts) {
     const broadIm = instanced(makeBroadleafGeo(THREE), treeMat, broadList);
     broadIm.castShadow = true;
     densityMeshes.push({ im: broadIm, full: broadList.length });
-    const logs = scatter(["A", "E"], 42, 200, 330, 0.42).map(p => ({
+    const logs = scatter(["A", "E"], 42, 200, 330, 0.42)
+      .filter(p => Math.hypot(p.x - 75, p.z - 332) > 12).map(p => ({
       p: [p.x, 0.34, p.z], r: [0, rnd() * 6.28, Math.PI / 2], s: [1, rr(3.4, 6.4), 1] }));
     instanced(new THREE.CylinderGeometry(0.34, 0.4, 1, 8), mat(0x6b5138, 1), logs);
-    const giants = scatter(["E"], 36, 205, 336, 0.4);
+    const giants = scatter(["E"], 36, 205, 336, 0.4)
+      .filter(p => Math.hypot(p.x - 75, p.z - 332) > 15); // 岩門前不擋巨木
     const gTrunks = [], gCrowns = [], moss = [], amber = [];
     for (const p of giants) {
       const s = rr(0.85, 1.5);
@@ -1596,7 +1599,7 @@ export function buildField(THREE, scene, opts) {
       const dx = m.pos.x - fromX, dz = m.pos.z - fromZ, d = Math.max(0.4, Math.hypot(dx, dz));
       m.pos.x += dx / d * 0.55; m.pos.z += dz / d * 0.55;
     }
-    drawHp(m); m.hpBar.visible = true;
+    drawHp(m); m.hpBar.visible = false; // 血條改 DOM 跟隨（main）
     if (m.hp <= 0) {
       m.state = "dying"; m.dyingT = 0.62; m.aggro = false;
       burstShards(m.pos.x, 1.1, m.pos.z, 44);
@@ -1683,7 +1686,7 @@ export function buildField(THREE, scene, opts) {
     m.lungeT = Math.max(0, m.lungeT - dt);
     const rooted = m.kind === "flytrap";
     if (m.aggro) {
-      m.hpBar.visible = true;
+      m.hpBar.visible = false;
       const yawP = Math.atan2(player.pos.x - m.pos.x, player.pos.z - m.pos.z);
       if (rooted) {
         m.yaw = yawP; m.speedNow = 0;
@@ -1699,7 +1702,7 @@ export function buildField(THREE, scene, opts) {
         opts.onPlayerHit(dmg, m);
       }
     } else {
-      m.hpBar.visible = m.hp < m.maxHp && distP < 30;
+      m.hpBar.visible = false;
       if (rooted) { m.speedNow = 0; }
       else if (m.pauseT > 0) { m.pauseT -= dt; m.speedNow = 0; }
       else {
