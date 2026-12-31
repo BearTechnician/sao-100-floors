@@ -450,6 +450,7 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   const tell = c.buyTellHint();
   check('tell hint costs 10 and grants no win-rate bonus',
     tell.ok && tell.hint && chips === 490 && !('bonus' in tell) && tell.msg.includes('不改勝率'));
+  check('tell hint starts at first lot (no index skip)', tell.lot === 'ping');
   c.unlockClaim('tutorial'); c.unlockClaim('chamber'); c.unlockClaim('life');
   check('reachable deterministic computed 1100 after arena unlock', c.getState().reachableDeterministic === 1100);
   const l1 = c.claimLabour(), l2 = c.claimLabour();
@@ -491,6 +492,20 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   createCasino({ getChips: () => legacyChips, onChips: (d) => { legacyChips += d; }, storage: legacyStorage, startingChips: 450 });
   check('legacy blackjack stake refunded exactly once', afterFirst === 500 && legacyChips === 500,
     `chips=${legacyChips}`);
+  // host-authoritative balance already reconciled: no second legacy refund
+  let hostChips = 450; const hostStore = new Map();
+  hostStore.set('floor007-casino-v1', JSON.stringify({ date: '2000-01-01', balance: 450,
+    bjHand: { bet: 50 } }));
+  const hostStorage = { getItem: (k) => hostStore.get(k) ?? null, setItem: (k, v) => hostStore.set(k, v), removeItem: (k) => hostStore.delete(k) };
+  createCasino({ getChips: () => hostChips, onChips: (d) => { hostChips += d; }, storage: hostStorage,
+    startingChips: 450, balanceAuthority: 'host' });
+  check('host-restored balance does not double-refund legacy stake', hostChips === 450,
+    `chips=${hostChips}`);
+  const hallSrc = src('js/world/casino-hall.js');
+  check('hall felts match tables, no blackjack/dice wording',
+    hallSrc.includes("drawFelt('prediction'") && hallSrc.includes("drawFelt('tell'")
+    && hallSrc.includes("drawFelt('commission'") && !hallSrc.includes('BLACKJACK')
+    && !hallSrc.includes('保 險') && !hallSrc.includes('骰 子 節 奏'));
 }
 // 18) 雪花濾鏡：手動開關、預設關、不綁日期；註解不提其他專案名
 {

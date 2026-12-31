@@ -62,15 +62,18 @@ export function createCasino({getChips,onChips,onStatus,grantGear,onBroker,onPre
    predictionDate=typeof s.predictionDate==='string'?s.predictionDate:null;
    predictionDone=Boolean(s.predictionDone)||unlocked.has('arena_quest')||claimed.has('arena_quest');
    const legacyBet=s.bjHand&&Number.isFinite(s.bjHand.bet)?Math.max(0,Math.floor(s.bjHand.bet)):0;
+   let hostRestored=false;
    if(Number.isFinite(s.balance)){
      const hostBal=chipsNow();
-     const hostRestored=balanceAuthority==='host'
+     hostRestored=balanceAuthority==='host'
        ||(Number.isFinite(startingChips)&&hostBal!==startingChips&&hostBal!==s.balance);
      if(hostRestored) save();
      else if(hostBal!==s.balance) pay(s.balance-hostBal);
      else save();
    } else save();
-   if(legacyBet>0) pay(legacyBet);
+   // Host-authoritative balance is already reconciled by the host; refunding
+   // the legacy stake again here would double-pay it.
+   if(legacyBet>0&&!hostRestored) pay(legacyBet);
    owned.forEach(id=>{ try{ grantGear&&grantGear(id); }catch{} }); }
  restore();
  function resetSave(){ tellHint=null;infoUsed=0;labourDate=null;owned=new Set();claimed=new Set();unlocked=new Set();
@@ -86,7 +89,7 @@ export function createCasino({getChips,onChips,onStatus,grantGear,onBroker,onPre
  function buyTellHint(){ beginOp();
    if(infoUsed>=DAILY_INFO_CAP) return {ok:false,msg:'今日前搖提示已達上限，明日再來。'};
    if(chipsNow()<INFO_COST) return {ok:false,msg:'籌碼不足買前搖提示。'};
-   infoUsed++; const lot=PREDICTION_LOTS[infoUsed%PREDICTION_LOTS.length]; tellHint=lot.tell; pay(-INFO_COST);
+   const lot=PREDICTION_LOTS[infoUsed%PREDICTION_LOTS.length]; infoUsed++; tellHint=lot.tell; pay(-INFO_COST);
    return {ok:true,lot:lot.id,hint:tellHint,msg:`對手前搖提示：${tellHint}（不改勝率）`}; }
  function registerPrediction(lotId){ beginOp(); const lot=PREDICTION_LOTS.find(l=>l.id===lotId);
    if(!lot) return {ok:false,msg:'先選一支預測籤。'};
