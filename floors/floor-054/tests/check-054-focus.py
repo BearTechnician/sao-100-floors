@@ -118,6 +118,10 @@ RENDERER = """()=>{const g=document.createElement('canvas').getContext('webgl2')
 
 
 class Quiet(SimpleHTTPRequestHandler):
+    # Reuse the browser connection pool for the module graph on every reload.
+    protocol_version = "HTTP/1.1"
+    timeout = 15
+
     def log_message(self, *args):
         pass
 

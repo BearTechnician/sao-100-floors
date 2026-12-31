@@ -31,7 +31,7 @@ export function story(g,journal,ui,sfx,save,visit,attend){
       rails.hide();steps.hide();
     }
     if(u===1&&Math.hypot(g.p.x-origin.x,g.p.z-origin.z)>7){
-      q.visible=false;retreat=null;
+      q.visible=false;retreat=null;g.archReview?.clear();
     }
   }
   let looking=0;
@@ -51,7 +51,7 @@ export function story(g,journal,ui,sfx,save,visit,attend){
     showDrawing(done);
   }
   function reset(){
-    looking=0;
+    looking=0;g.archReview?.clear();
     if(g.zone==='outside'){
       const gate=state().frames[0];retreat=null;
       gate.reset(!has('sample'));
@@ -82,6 +82,7 @@ export function story(g,journal,ui,sfx,save,visit,attend){
     if(!party.decided())return ui.note(L('先到北門與小雨會合','Meet Rain at the gate first'));
     if(rehearsal!=='meet')return;
     retreat=null;origin={x:g.p.x,z:g.p.z};
+    g.archReview?.begin(origin,has('teach')?'oak':'rain');
     steps.show(origin.x,origin.z,true);
     if(!runner){
       runner=createActor(has('teach')?'oak':'partner');
@@ -106,11 +107,13 @@ export function story(g,journal,ui,sfx,save,visit,attend){
     t+=dt;
     if(retreat)return stepAside(dt);
     if(rehearsal==='draw'&&yielded(origin,g.p)){
+      g.archReview?.yielded(g.p,t);
       steps.hide();rails.through(0);rehearsal='dash';t=0;
     }
     const loc=runner.root.position;
     if(rehearsal==='dash'){
       if(laneBlocked(g.p)){
+        g.archReview?.blocked(g.p,loc,t);   // before t and the actor are reset
         rehearsal='meet';rails.brake();steps.show(origin.x,origin.z,true);t=0;
         retreat={x:loc.x,z:loc.z,side:g.p.x>=0?-1:1};
         stepAside(0);

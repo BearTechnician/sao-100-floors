@@ -123,6 +123,10 @@ class Server(ThreadingHTTPServer):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    # Reuse the browser connection pool for the module graph on every reload.
+    protocol_version = "HTTP/1.1"
+    timeout = 15
+
     def translate_path(self, path):
         rel = unquote(urlsplit(path).path).lstrip("/")
         self.directory = str(self.server.overlay if rel in self.server.swapped else self.server.docs)

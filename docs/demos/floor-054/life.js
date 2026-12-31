@@ -1,6 +1,7 @@
 // MIT · ai_assisted: true · human_reviewed: true
 import {creel} from './angling.js';
 import {openBasket,simmer} from './life-core.js';
+import {stoveControls} from './stove-input.js';
 import {plate} from './life-art.js';
 import {innMenu,pickCatch,pot,missing} from './inn-menu.js';
 import {L} from './hud.js';
@@ -88,6 +89,9 @@ export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
   let box,b,mode,close,raf,work,back,busy=false,writing=false,wear='',version=0;
   // Kitchen choices live for one visit only. Nothing here is saved.
   let chosen='';const held=new Set();
+  // Experiment, only ?onepress=1. The chosen mode lasts for one visit, like the kept fish.
+  const onePress=new URLSearchParams(globalThis.location?.search).get('onepress')==='1';
+  let tap=false,stove=null;
   const q=s=>box.querySelector(s);
   function update(data){
     b=data;wear=b.worn;onCrown(wear);
@@ -95,20 +99,20 @@ export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
   openBasket(bag).then(data=>{if(!version)update(data)}).catch(()=>{ /* Report unavailable storage on interaction. */ });
   function cancel(){
     cancelAnimationFrame(raf);
-    b?.gather.cancel();work?.abort();work=null;back=null;
+    b?.gather.cancel();work?.abort();work=null;back=null;stove=null;
   }
   function leave(force=false){
     if(!box||writing&&!force)return;
     version++;cancel();
     window.removeEventListener('blur',pause);
     document.removeEventListener('visibilitychange',pause);
-    box.close();box.remove();box=null;busy=false;held.clear();
+    box.close();box.remove();box=null;busy=false;held.clear();tap=false;
     const done=close;close=null;done?.();
   }
   function pause(){
     // A focus loss must not leave a held burner on, or harvest by waiting in the background.
     if(writing)return;
-    work?.release();
+    work?.release();stove?.cancel();
     if(b?.gather.active)draw(L('採集已中斷，花還留在枝頭。','Interrupted. The flowers are still here.'));
   }
   function note(s){q('output').textContent=s}
@@ -149,7 +153,7 @@ export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
     q('[data-job="exit"]').focus();
   }
   async function settle(job,options={}){
-    cancelAnimationFrame(raf);work=null;writing=true;
+    cancelAnimationFrame(raf);work=null;stove=null;writing=true;
     const stamp=version,[action,id]=job.split(':');
     try{
       const result=await b.apply(job,options);
@@ -218,14 +222,15 @@ export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
         else settle('cook:'+id,{catchId,meal});
         return;
       }
-      const chop=s.phase==='chop',heat=s.phase==='heat';
-      if(phase!==s.phase){
-        note(chop?L('均勻切三刀。','Make three even cuts.'):heat?
+      stove?.sync();
+      const chop=s.phase==='chop',heat=s.phase==='heat',key=s.phase+(stove?.key||'');
+      if(phase!==key){
+        note(chop?L('均勻切三刀。','Make three even cuts.'):heat?stove?.note()||
           L('按住加火，放開降溫。指針留在青色區內 0.8 秒。','Hold to heat, release to cool. Stay in the mint zone for 0.8 s.'):
           L('趁熱盛起，指針越靠近青色區中央越好。','Serve hot. Aim for the middle of the mint zone.'));
-        phase=s.phase;
+        phase=key;
       }
-      const txt=chop?L('切料','Chop')+'　'+s.chops+'/3':heat?L('按住加火','Hold to heat'):L('起鍋','Serve');
+      const txt=chop?L('切料','Chop')+'　'+s.chops+'/3':heat?stove?.text()||L('按住加火','Hold to heat'):L('起鍋','Serve');
       if(fire.textContent!==txt)fire.textContent=txt;
       q('.life-meter i').hidden=chop;
       q('.life-meter b').style.left=(chop?s.chops/3:heat?s.heat:Math.min(1,s.doneness/.28))*100+'%';
@@ -248,6 +253,8 @@ export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
       if(work?.phase==='chop'){work.press();work.release()}
       else if(work?.phase==='serve')work.choose({serve:true});
     };
+    // Replaces the handlers above for both modes, so hold and one-press clean up alike.
+    if(onePress)stove=stoveControls({work,fire,tap,L,remember:on=>{tap=on}});
     fire.focus();drawHeat();
   }
   function click(e){

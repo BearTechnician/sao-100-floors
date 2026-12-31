@@ -41,6 +41,7 @@ import {machineRoom} from './machinery.js';
 import {createBattle} from './combat.js';
 import {journey} from './journey.js';
 import {story} from './story.js';
+import {createArchReview} from './arch-review.js';
 import {soundtrack} from './sound.js';
 import {controls} from './controls.js';
 import {createHud,$,L} from './hud.js';
@@ -50,7 +51,10 @@ async function start(){
   selectRain(params.get('rain'));
   await prepareZhou(params.get('zhou')||'knight').catch(() => console.warn('054: using fallback shield bearer'));
   const [journal,audio,rules]=await Promise.all([journey(),soundtrack(),
-    fetch('../../shared/stats/stats-rules.json').then(r=>r.json())]);
+    fetch('../../shared/stats/stats-rules.json').then(r=>{
+      if(!r.ok)throw new Error('stats-rules.json HTTP '+r.status);
+      return r.json();
+    })]);
   const canvas=$('#world'),scene=new T.Scene();
   const renderer=new T.WebGLRenderer({canvas,antialias:params.get('quality')!=='low',powerPreference:'high-performance'});
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
@@ -207,6 +211,7 @@ async function start(){
   const south=createSouthReply(audio,L,sites.inn.site.bowl);
   g.south=south.start;
   const main=story(g,journal,ui,audio,save,visit,attend);
+  g.archReview=createArchReview(params,ui,canvas,blocked);   // experiment, only ?archreview=1
   async function attend(onReturn,replay=false,encore=null){
     if(visiting||busy||!safe()||disposed)return;
     visiting=true;
@@ -869,7 +874,5 @@ async function start(){
     if(params.has('diagnostics'))console.info('F054 disposed',JSON.stringify(renderer.info.memory));
   });
 }
-start().catch(e=>{
-  console.error(e);$('#loading').hidden=false;
-  $('#loading').textContent=L('無法啟動，請確認 WebGL 2 和本機伺服器。','Check WebGL 2 and the local HTTP server. ')+e.message;
-});
+// Let the same entry point handle module fetch and initialization failures.
+await start();

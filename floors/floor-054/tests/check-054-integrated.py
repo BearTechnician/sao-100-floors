@@ -57,6 +57,7 @@ const e=g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UN
 def require_gpu(page):
     """--gpu 時的自動檢查：實際的 WebGL Renderer 若是軟體算圖就立刻停，不默默用 CPU 跑完。"""
     name = page.evaluate(RENDERER)
+    print("WebGL Renderer =", name, flush=True)
     if re.search(r"swiftshader|llvmpipe|basic render|software|no webgl", name, re.I):
         sys.exit("STOP --gpu 要求硬體算圖，但實際的 WebGL Renderer 是「" + name + "」。請先查顯卡與瀏覽器啟動參數；要軟體算圖就不要加 --gpu。")
     return name
@@ -69,12 +70,15 @@ class Server(ThreadingHTTPServer):
 
 
 class Handler(SimpleHTTPRequestHandler):
-    def __init__(self, *a, **k):
-        super().__init__(*a, directory=str(self.server_docs()), **k)
+    # Reuse the browser connection pool for the module graph on every reload.
+    protocol_version = "HTTP/1.1"
+    timeout = 15
 
-    @staticmethod
-    def server_docs():
-        return Server.docs
+    def translate_path(self, path):
+        # Old-save switches trees on the same origin. Resolve the root per request,
+        # even when the client reuses a connection opened against the old tree.
+        self.directory = str(self.server.docs)
+        return super().translate_path(path)
 
     def end_headers(self):
         # 舊檔重讀會在同一個來源先後供應兩版程式，不能讓瀏覽器拿快取的舊模組。
@@ -170,6 +174,8 @@ def old_save(pw, play, origin, old_docs, gpu, shots):
                                                         viewport={"width": 865, "height": 495})
         try:
             page = context.pages[0] if context.pages else context.new_page()
+            if gpu:
+                require_gpu(page)
             problems = []
             page.on("pageerror", lambda exc: problems.append(str(exc)))
             page.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
