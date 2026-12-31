@@ -51,6 +51,22 @@ export function besideView(x, z, hero, eye) {
   return Math.hypot(x-hero.x-dx*t,z-hero.z-dz*t);
 }
 
+// The pictures on a ring of water repeat. `long`: how far its pattern runs once round; each look-up: [along, up], pictures for one step of it.
+// Few of them come out at a whole number, so the last bit is made up on the far side and the two ends meet without a seam.
+export const ROUND = Object.freeze({
+  wave:Object.freeze({long:90,flow:[.012,.052],web:.19,slow:.045,webs:[2.3]}),
+  surge:Object.freeze({long:27,flow:[.012,.0625],web:.1875,slow:.0625,webs:[2.3,3.7]})
+});
+// The three look-ups of strokes() in the shaders: the shares of `flow` they take; the last one swaps its axes.
+export const STROKES = Object.freeze({wide:[.6,.42],thin:[1,1],some:[.19,.23]});
+/** What is missing to a whole number of pictures once round, for `share` pictures a step. */
+export const missing = (share, long) => Math.round(share*long)-share*long;
+/** How much of it is made up `turn` radians (-PI to PI) from the hero: nothing before him, -.5 and .5 where the ends meet, smooth between. */
+export function farSide(turn) {
+  const k = clamp01((Math.abs(turn)-1)/(Math.PI-1));
+  return Math.sign(turn)*k*k*(.75-.25*k);
+}
+
 // Behind a slab the water is broken for this many metres.
 export const LEE = 3.2;
 /**

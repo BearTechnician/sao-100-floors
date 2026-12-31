@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { CELLS, LEE, LEVELS, PATH, PUFFS, WAVES, besideView, capped, cost, crest, near, sheltered, splashAt } from '../boss-fx-core.js';
+import { CELLS, LEE, LEVELS, PATH, PUFFS, ROUND, STROKES, WAVES, besideView, capped, cost, crest, farSide, missing, near, sheltered, splashAt } from '../boss-fx-core.js';
 import * as shaders from '../shaders.js';
+import { surge } from '../big-water-shaders.js';
 import { createBossFx } from '../boss-fx.js';
 
 // As much of three.js as the module touches.
@@ -98,6 +99,34 @@ test('the crest is uneven and broken at places, but never beside the hero', () =
   const turn = [0,4*Math.PI].map(t => crest(t,1.7,2,20,[])[0]);
   assert.ok(Math.abs(turn[0]-turn[1]) < 1e-9,'a ring closes');
   assert.match(shaders.wave.vertex,/smoothstep\(\.7,\.95,sin\(turn\+seed\*7\.\+\.8\*sin\(turn\*\.5\+seed\*3\.\)\)\)\*smoothstep\(4\.,7\./,'the shader breaks it at the same places');
+});
+
+test('the pattern of a ring closes: every look-up runs a whole number of pictures round it, and is as it was before the hero', () => {
+  for (const turn of [0,.5,-1,1]) assert.equal(Math.abs(farSide(turn)),0);
+  assert.ok(Math.abs(farSide(Math.PI)-.5) < 1e-12 && Math.abs(farSide(-Math.PI)+.5) < 1e-12);
+  // No kink where it begins and none where the ends meet.
+  const steep = t => (farSide(t+1e-4)-farSide(t-1e-4))/2e-4;
+  assert.ok(steep(1) < 1e-3 && Math.abs(steep(Math.PI-2e-4)-steep(-Math.PI+2e-4)) < 1e-6 && Math.abs(steep(Math.PI-2e-4)-steep(Math.PI-.05)) < .01);
+  assert.match(shaders.far,/k=clamp\(\(abs\(turn\)-1\.\)\/2\.14159265,0\.,1\.\); return sign\(turn\)\*k\*k\*\(\.75-\.25\*k\)/,'the shader has the same line');
+  const numbers = (text, line) => text.match(line).slice(1).map(Number), whole = v => assert.ok(Math.abs(v-Math.round(v)) < 1e-4,`${v} pictures round the ring`);
+  for (const [name,look,web,round] of [['wave',shaders.wave,'web',1.5915494*9],['surge',surge,'at',4.2971835]]) {
+    const r = ROUND[name], text = look.fragment;
+    // The numbers of the core are those of the shader.
+    assert.ok(Math.abs(round*2*Math.PI-r.long) < 1e-4 && look.vertex.includes(name === 'wave' ? 'vAlong=angle*1.5915494*9.' : 'vAlong=a*4.2971835'));
+    assert.deepEqual(numbers(text,/flow=vec2\([^,]*vAlong\*([.\d]+),vAlong\*([.\d]+)/),r.flow);
+    assert.deepEqual(numbers(text,new RegExp(web+'=vec2\\(vAlong\\*([.\\d]+)')),[r.web]);
+    assert.deepEqual(numbers(text,/slow=net\(vec2\(vAlong\*([.\d]+)/),[r.slow]);
+    assert.deepEqual([...text.matchAll(new RegExp('net\\('+web+'\\*([.\\d]+)','g'))].map(m => Number(m[1])),r.webs);
+    assert.deepEqual(numbers(text,/float wide=runs\(p\*vec2\(([.\d]+),([.\d]+)\)/),STROKES.wide);
+    assert.deepEqual(numbers(text,/some=runs\(p\.yx\*vec2\(([.\d]+),([.\d]+)\)/),STROKES.some);
+    // What the shader adds from one end to the other, on top of what the look-up runs by itself.
+    const [x,y] = r.flow, {wide,some} = STROKES, adds = t => [...t.matchAll(/vec2\((-?[.\d]+),(-?[.\d]+)\)\*vFar/g)].map(m => [Number(m[1]),Number(m[2])]), ends = shaders.closes(name);
+    const runs = [[x*wide[0],y*wide[1]],[x,y],[y*some[0],x*some[1]],[r.web,0],[r.slow,0],...r.webs.map(n => [r.web*n,0])], added = [...adds(ends.strokes),...adds(ends.web),...adds(ends.slow),...ends.webs.flatMap(adds)];
+    assert.equal(added.length,runs.length);
+    runs.forEach((share,i) => share.forEach((v,k) => { whole(v*r.long+added[i][k]); assert.ok(Math.abs(missing(v,r.long)) <= .5); }));
+    assert.equal(adds(text).length,runs.length,'every look-up of the shader has its own');
+    for (const t of [ends.strokes,ends.web,ends.slow,...ends.webs]) assert.ok(text.includes(t));
+  }
 });
 
 test('a wave throws spray and leaves foam, a pillar bursts at its top; with reduced motion they stand alone', () => {

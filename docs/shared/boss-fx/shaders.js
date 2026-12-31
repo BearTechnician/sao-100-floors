@@ -1,5 +1,14 @@
 // The shaders of boss-fx.js. Painted water: a deep body that lets a little through, thin light strokes that run with it, white only where it
 // breaks. No glow. The pictures are grey; the colours are the floor's.
+import { ROUND, STROKES, missing } from './boss-fx-core.js';
+
+// A ring of water has no seam: `far` is farSide() of boss-fx-core.js in the vertex shader, and closes() is what each look-up makes up there.
+export const far = 'float farSide(float turn) { float k=clamp((abs(turn)-1.)/2.14159265,0.,1.); return sign(turn)*k*k*(.75-.25*k); }';
+export function closes(name) {
+  const {long,flow:[x,y],web,slow,webs} = ROUND[name], {wide,thin,some} = STROKES, by = share => missing(share,long).toFixed(5), two = (a, b) => `vec2(${by(a)},${by(b)})*vFar`;
+  return {strokes:[two(x*wide[0],y*wide[1]),two(x*thin[0],y*thin[1]),two(y*some[0],x*some[1])].join(','),web:two(web,0),slow:two(slow,0),webs:webs.map(n => two(web*n,0))};
+}
+const ends = closes('wave');
 const paint = `
   uniform float uTime,uLight; uniform vec3 uDeep,uBody,uPale,uFoam; uniform sampler2D uNet;
   // The picture holds a net of foam in green and long strokes, that run along its first axis, in blue.
@@ -10,10 +19,11 @@ const paint = `
   // From deep to pale over soft steps, never past half of pale.
   vec3 water(float t) { return mix(mix(uDeep,uBody,soft(.36,.16,t)),uPale,.48*soft(.78,.14,t)); }
   // Strokes along p.x: few, of different width and length, most of the water has none.
-  float strokes(vec2 p) {
-    float wide=runs(p*vec2(.6,.42)+vec2(.13,.37)), thin=runs(p), some=runs(p.yx*vec2(.19,.23)+.61);
+  float strokes(vec2 p, vec2 a, vec2 b, vec2 c) {
+    float wide=runs(p*vec2(.6,.42)+vec2(.13,.37)+a), thin=runs(p+b), some=runs(p.yx*vec2(.19,.23)+.61+c);
     return max(soft(.78,.07,thin)*soft(.5,.12,some),.75*soft(.74,.06,wide)*soft(.52,.1,1.-some));
   }
+  float strokes(vec2 p) { return strokes(p,vec2(0.),vec2(0.),vec2(0.)); }
   void done(vec3 c, float a) { gl_FragColor=vec4(c*uLight,a); 
     #include <colorspace_fragment>
   }`;
@@ -35,7 +45,8 @@ const space = `
 
 export const wave = {
   vertex:space+`
-  attribute vec4 aAt,aRun,aLook; varying float vAlong,vUp,vHigh,vStrength,vGap,vTall;
+  attribute vec4 aAt,aRun,aLook; varying float vAlong,vUp,vHigh,vStrength,vGap,vTall,vFar;
+  ${far}
   // Behind a slab the wave is broken: the same rule as sheltered() in boss-fx-core.js.
   float lee(vec2 p, vec2 from, vec2 way, float straight) {
     float open=1.;
@@ -58,11 +69,11 @@ export const wave = {
     return q;
   }
   void main() {
-    float straight=aAt.w, s=position.x, v=position.y, seed=aRun.w; vec2 way,at; float angle=0.;
+    float straight=aAt.w, s=position.x, v=position.y, seed=aRun.w; vec2 way,at; float angle=0.; vFar=0.;
     if (straight>.5) { way=vec2(sin(aLook.x),cos(aLook.x)); at=aAt.xz+vec2(way.y,-way.x)*s*aRun.x; vAlong=s*aRun.x; }
     else {
       // Closer together where the hero is, so that a wide ring is still round before him.
-      angle=aLook.z+3.14159265*sign(s)*pow(abs(s),1.35); way=vec2(sin(angle),cos(angle)); at=aAt.xz+way*aRun.x; vAlong=angle*1.5915494*9.;
+      angle=3.14159265*sign(s)*pow(abs(s),1.35); vFar=farSide(angle); angle+=aLook.z; way=vec2(sin(angle),cos(angle)); at=aAt.xz+way*aRun.x; vAlong=angle*1.5915494*9.;
     }
     vec2 top=crest(straight>.5 ? vAlong*.32 : angle*2.,seed,at);
     float high=aRun.y*mix(max(.26,top.x),.85,uCalm)*mix(1.,.5,uCalm);
@@ -75,10 +86,10 @@ export const wave = {
     gl_Position=projectionMatrix*viewMatrix*vec4(p.x,aAt.y+q.y*high,p.y,1.);
   }`,
   fragment:paint+`
-  varying float vAlong,vUp,vHigh,vStrength,vGap,vTall;
+  varying float vAlong,vUp,vHigh,vStrength,vGap,vTall,vFar;
   void main() {
     // Up the back and over: the strokes climb aslant, as water does that is lifted from behind.
-    vec2 flow=vec2(vUp*.34-uTime*.22+vAlong*.012,vAlong*.052+vUp*.3); vec2 web=vec2(vAlong*.19+.4,vUp*.6-uTime*.4); float fine=net(web)*.62+net(web*2.3+vec2(.3,-uTime*.2))*.5, slow=net(vec2(vAlong*.045-uTime*.03,vUp*.22-uTime*.1));
+    vec2 flow=vec2(vUp*.34-uTime*.22+vAlong*.012,vAlong*.052+vUp*.3); vec2 web=vec2(vAlong*.19+.4,vUp*.6-uTime*.4); float fine=net(web+${ends.web})*.62+net(web*2.3+vec2(.3,-uTime*.2)+${ends.webs[0]})*.5, slow=net(vec2(vAlong*.045-uTime*.03,vUp*.22-uTime*.1)+${ends.slow});
     // Thin at its long back, torn at the front foot, in its gaps and where it fades.
     float back=smoothstep(0.,.42,vUp+.3*fine), low=vHigh+.5*fine;
     if (low<.1*step(.8,vUp)+.02) discard;
@@ -87,7 +98,7 @@ export const wave = {
     // Light comes through the thin upper part; under the hanging crest and at the foot it is deep.
     float under=smoothstep(.8,.9,vUp), t=.12+.34*vHigh*(1.-under)+.34*slow+.08*fine;
     vec3 c=water(t);
-    c=mix(c,mix(uBody,uPale,.75),strokes(flow)*.7*(1.-.6*under));
+    c=mix(c,mix(uBody,uPale,.75),strokes(flow,${ends.strokes})*.7*(1.-.6*under));
     // White: the lip, torn downwards into threads; a thin line where it meets the floor; and all of it where it has broken.
     float lip=1.-abs(vUp-.76)/.13, foot=1.-smoothstep(.0,.13,vHigh), broken=vGap*.22;
     float white=soft(.93,.09,fine*.76+max(0.,lip)*.4+broken), line=soft(.8,.1,fine*.7+foot*.38)*step(.8,vUp);

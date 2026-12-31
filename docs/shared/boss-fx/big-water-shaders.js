@@ -2,16 +2,17 @@
 // it breaks. uSwallow turns it into water that takes the light in: black in the body, with only its torn edges to be seen.
 import { LEE } from './boss-fx-core.js';
 import { foot } from './big-water-core.js';
+import { closes, far } from './shaders.js';
 
-const f = v => Number(v).toFixed(4);
+const f = v => Number(v).toFixed(4), ends = closes('surge');
 const paint = `
   uniform float uTime,uLight,uBright,uSwallow; uniform vec3 uDeep,uBody,uPale,uFoam,uVoid,uRim; uniform sampler2D uNet;
   float net(vec2 p) { return texture2D(uNet,p).g; }
   float runs(vec2 p) { return texture2D(uNet,p).b; }
   float soft(float edge, float w, float v) { w=max(w,fwidth(v)); return smoothstep(edge-w,edge+w,v); }
   vec3 water(float t) { return mix(mix(uDeep,uBody,soft(.36,.16,t)),uPale,.48*soft(.78,.14,t)); }
-  float strokes(vec2 p) {
-    float wide=runs(p*vec2(.6,.42)+vec2(.13,.37)), thin=runs(p), some=runs(p.yx*vec2(.19,.23)+.61);
+  float strokes(vec2 p, vec2 a, vec2 b, vec2 c) {
+    float wide=runs(p*vec2(.6,.42)+vec2(.13,.37)+a), thin=runs(p+b), some=runs(p.yx*vec2(.19,.23)+.61+c);
     return max(soft(.78,.07,thin)*soft(.5,.12,some),.75*soft(.74,.06,wide)*soft(.52,.1,1.-some));
   }
   // Two nets over each other leave only broken fine foam, never a white sheet.
@@ -75,7 +76,8 @@ export const floor = {
 // crest that hangs over, foam that runs along it. Its foremost point is the edge of what strikes. Outwards it is broken behind a slab.
 export const surge = {
   vertex:low+`
-  uniform vec4 uPlace,uSlabs[4]; uniform float uEdge,uHigh,uWay,uToward,uSeed,uEnd; varying float vAlong,vUp,vHigh,vLow; varying vec2 vAt;
+  uniform vec4 uPlace,uSlabs[4]; uniform float uEdge,uHigh,uWay,uToward,uSeed,uEnd; varying float vAlong,vUp,vHigh,vLow,vFar; varying vec2 vAt;
+  ${far}
   // From the long back over the crest to the foot in front, one round line: ahead and up, in heights.
   vec2 shape(float v) {
     vec2 p[8]; p[0]=vec2(-2.7,-.06); p[1]=vec2(-2.3,0.); p[2]=vec2(-1.35,.36); p[3]=vec2(-.5,.86); p[4]=vec2(.08,1.); p[5]=vec2(.42,.72); p[6]=vec2(.12,0.); p[7]=vec2(.05,-.5);
@@ -95,7 +97,7 @@ export const surge = {
     return mix(.08,1.,open);
   }
   void main() {
-    float s=position.x*2.-1., v=position.y, a=uToward+3.14159265*sign(s)*pow(abs(s),1.3); vec2 way=vec2(sin(a),cos(a)), at=uPlace.xz+way*uEdge;
+    float s=position.x*2.-1., v=position.y, a=3.14159265*sign(s)*pow(abs(s),1.3); vFar=farSide(a); a+=uToward; vec2 way=vec2(sin(a),cos(a)), at=uPlace.xz+way*uEdge;
     // It swells and sinks slowly along its length; nothing in it is short enough to look like a tooth.
     float ragged=.85+.15*(sin(a*3.+uSeed*3.)*.5+sin(a*7.-uSeed*2.+uTime*1.3)*.32+sin(a*13.+uTime*2.2)*.18);
     float full=uHigh*ragged*mix(1.,.5,uCalm), high=held(full,at)*lee(at,uPlace.xz); vLow=high/max(full,.01);
@@ -104,20 +106,20 @@ export const surge = {
     gl_Position=projectionMatrix*viewMatrix*vec4(p.x,uPlace.y+q.y*high,p.y,1.);
   }`,
   fragment:paint+`
-  uniform float uStrength; varying float vAlong,vUp,vHigh,vLow; varying vec2 vAt;
+  uniform float uStrength; varying float vAlong,vUp,vHigh,vLow,vFar; varying vec2 vAt;
   void main() {
     // Up the back and over: the strokes climb aslant, as water does that is lifted from behind.
     vec2 flow=vec2(vUp*.34-uTime*.22+vAlong*.012,vAlong*.0625+vUp*.3), at=vec2(vAlong*.1875+.4,vUp*.75-uTime*.4);
-    float fine=net(at)*.62+net(at*2.3+vec2(.3,-uTime*.2))*.5, slow=net(vec2(vAlong*.0625-uTime*.03,vUp*.22-uTime*.1)), low_=1.-smoothstep(.25,.8,vLow);
+    float fine=net(at+${ends.web})*.62+net(at*2.3+vec2(.3,-uTime*.2)+${ends.webs[0]})*.5, slow=net(vec2(vAlong*.0625-uTime*.03,vUp*.22-uTime*.1)+${ends.slow}), low_=1.-smoothstep(.25,.8,vLow);
     float back=smoothstep(0.,.36,vUp+.3*fine);
     if (vHigh+.5*fine<.1*step(.8,vUp)+.02 || fine*.7+slow*.5<low_*.5) discard;
     if (uStrength<1. && fine*.6+slow*.6+vHigh*.25<1.25*(1.-uStrength)) discard;
     // Heavy and deep in the body; light comes through where it is thin, just under the crest. Beneath the crest that hangs over it is dark.
     float under=smoothstep(.8,.92,vUp), thin=smoothstep(.45,.68,vUp)*(1.-smoothstep(.72,.84,vUp));
     vec3 c=water(.06+.26*vHigh*(1.-under)+.32*slow+.08*fine+.2*thin); c=mix(c,uDeep,.35*under);
-    c=mix(c,mix(uBody,uPale,.75),strokes(flow)*.7*(1.-.6*under));
+    c=mix(c,mix(uBody,uPale,.75),strokes(flow,${ends.strokes})*.7*(1.-.6*under));
     // White: the lip, torn downwards into threads; a thin line where it meets the floor; a few flecks on the back.
-    float lip=1.-abs(vUp-.74)/.15, foot=1.-smoothstep(0.,.13,vHigh), specks=net(at*3.7+vec2(uTime*.1,.6));
+    float lip=1.-abs(vUp-.74)/.15, foot=1.-smoothstep(0.,.13,vHigh), specks=net(at*3.7+vec2(uTime*.1,.6)+${ends.webs[1]});
     float white=soft(.9,.08,fine*.62+specks*.12+max(0.,lip)*.42)*mix(.45,1.,soft(.55,.2,specks)), line=soft(.82,.1,fine*.7+foot*.38)*step(.8,vUp);
     white=max(max(white,line),.6*soft(.94,.07,fine*.75+specks*.25)*smoothstep(.25,.7,vUp)*(1.-under))*(1.-.6*low_);
     c=mix(c,mix(uPale,uFoam,soft(.5,.2,fine+.3*lip)),white);
