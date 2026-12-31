@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 import * as T from 'three';
 import {routeFrom,createWalker,sampleInto} from '../../shared/town-life/walk.js';
 import {createActor} from './actors.js';
@@ -46,8 +46,8 @@ function progress(u){
 }
 function angle(a,b,t){return a+t*Math.atan2(sin(b-a),cos(b-a))}
 
-export function createPromenade(group,sight){
-  const street=welcomeStreet(group,sight);
+export function createPromenade(group,sight,has){
+  const street=welcomeStreet(group,sight,has);
   const people=lanes.map((_,i)=>person(i));
   for(const {actor} of people){
     group.add(actor.root);
