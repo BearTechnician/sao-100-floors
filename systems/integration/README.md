@@ -70,6 +70,7 @@ status: integration_guide
 |S50|全層地圖：縮放、拖動、雙指，主角方向、目標距離、不重疊的地名、傳送清單，直式與橫式版面|可用|docs/shared/floor-map/README.md docs/shared/floor-map/panel.js#createFloorMap docs/shared/floor-map/view.js#RULES,createFrame,pointAt,projector,rimMark,metres,scaleBar docs/shared/floor-map/labels.js#createFitter,overlap docs/shared/floor-map/marks.js#paintMarks,arrow,text,INK,FONT docs/shared/floor-map/gestures.js#mapGestures,TAP docs/shared/floor-map/floor-map.css|
 |S51|下載失敗、停住或很慢時的處理：必要的檔案再試一次後問玩家，可以沒有的檔案不擋遊戲|可用|docs/shared/steady-load/README.md docs/shared/steady-load/steady-load.js#createRetry,createDownloads,WORDS,AGAIN|
 |S52|顯示卡的貼圖記憶體：看不到的地方放掉貼圖、走近之前放回，陰影貼圖只留一份深度|可用|docs/shared/texture-rest/README.md docs/shared/texture-rest/texture-rest.js#createPlaceRest,createRest,onlyOf docs/shared/texture-rest/lean-shadow.js#leanShadow|
+|S54|介面風格：共用選單、狀態層與觸控鍵的兩款外觀（白色浮列、全息投影）與切換開關，另附 HUD 與選單頁的外觀元件|可用|docs/shared/ui-skin/README.md docs/shared/ui-skin/skin.js#createUiSkin,SKINS,KEY,skinKey,DEFAULT_ACCENT,isSkin,inkOn,firstSkin docs/shared/ui-skin/glyphs.js#glyph,glyphNames,paintGlyphs docs/shared/ui-skin/skin.css docs/shared/ui-skin/holo.css docs/shared/ui-skin/bridge.css docs/shared/ui-skin/check.js#checkPage,tryPage,worstContrast,parseColour,filled docs/shared/ui-skin/example.html|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -384,6 +385,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S52　顯示卡的貼圖記憶體
 
 適用：整層的貼圖同時留在顯示卡，手機或筆電的記憶體過高。先讀 `docs/shared/texture-rest/README.md`。`createPlaceRest({scene,places,up})` 依「哪些東西在哪裡才看得到」放掉與放回貼圖；只有裡外兩種狀態時用 `createRest` 與 `onlyOf`（來源：第 24 層的 `outside-rest.js`）。`leanShadow(T,renderer,light)` 讓陰影貼圖只留一份深度，要在第一個畫面之前叫。第 85 層先採用。和 S03 的 `texture-budget.js` 是不同的事：那邊在載入時縮圖或合併相同的圖。驗走一整趟的最高用量與最久一幀、傳送、換主角、畫面前後相同，執行 `node --test "docs/shared/texture-rest/tests/*.test.mjs"`。編號可能依其他進行中的共用項目調整。
+
+### S54　介面風格
+
+適用：樓層要換介面外觀，或讓玩家在兩款之間切換。來源：第 15 層。版本 1。先讀 `docs/shared/ui-skin/README.md`。`createUiSkin({accent,floor,fallback,skins,panel,lean,lang,onChange})` 載入樣式並套到 S02 選單、S36 狀態層（不含 `frame.js` 外框）與 S08 觸控鍵，三者的程式、位置與按鍵不變；`control()` 產生設定頁的一列切換開關，`use(id)`、`next()` 換款，`dispose()` 還原。每層各有開關並分開記住，存在 `aincrad-ui.skin.v1.樓層`，`floor` 省略時從網址的 `/floor-NNN/` 或 `?floor=N` 判斷；`?skin=holo` 只預覽、不儲存。樓層負責主色、元件位置，以及把頁面內寫死的字色與底色改成 `--us-*` 變數，否則卡片上寫死的淺色字會看不清楚；`#window` 這類 ID 選擇器的外觀規則會蓋過本模組，要先移除。`skins:['white']` 可以先只開放一款；沿用 `floor-001/interface.css` 的樓層加選用的 `bridge.css`；`check.js` 在主控台列出自己頁面上看不清楚的字。替代路徑：不接入就維持原本的 `menu.css`；`skin.css` 載入失敗時也會保留原外觀，`ready` 為 `false`。驗兩款下每個選單分頁都讀得到、重新整理後記得選擇、換款不影響其他樓層、擋掉樣式表時選單照常可用，並看手機直式、橫式與鍵盤焦點，執行 `node --test docs/shared/ui-skin/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 
