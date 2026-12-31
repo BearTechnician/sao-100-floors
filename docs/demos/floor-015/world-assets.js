@@ -19,7 +19,7 @@ import { loadEnvGlb } from '../floor-001/env-model-loader.js?v=2';
 import { getSharedGltfLoader } from './shared-rig-loader.js';
 import {
   gorgeProfile, deckHeightAt, noise2, gorgeWestX, gorgeEastX, causewayDistance, whiteWaterAt, openWaterAt,
-  measuredHeight, restackGround, onDrawnGround, maskedSolid, CLIFF_STAIRS, stairY, cliffStairHeight, trackDistanceMap, CAUSEWAY, NICHES, NICHE_FLOOR_Y, HOLLOW, PILLARS, DECKS
+  measuredHeight, restackGround, onDrawnGround, maskedSolid, CLIFF_STAIRS, CLIFF_LEDGES, OLD_STAIR_PRINT, stairY, cliffStairHeight, trackDistanceMap, CAUSEWAY, NICHES, NICHE_FLOOR_Y, HOLLOW, PILLARS, DECKS
 } from './world-gorge.js';
 import { getLayoutPlacements } from './world-scene.js';
 import { coreSwap, coreSwapInstances } from './disc/core-swap.js';
@@ -1243,11 +1243,15 @@ function deckDistance(x, z) {
   return best;
 }
 
+/** Height of the cliff stairs and their ledges, or NaN beside them. */
+export const stairHeightAt = cliffStairHeight;
+
 export function isOnWalkableRamp(x, z, extraMargin = 0) {
   for (let i = 0; i < WALKABLE_RAMPS.length; i++) {
     const r = WALKABLE_RAMPS[i];
     if (segDist(x, z, r.ax, r.az, r.bx, r.bz).dist < r.halfW + extraMargin) return true;
   }
+  for (const l of CLIFF_LEDGES) if (segDist(x, z, l.a[0], l.a[1], l.b[0], l.b[1]).dist < l.half + extraMargin) return true;
   if (segDist(x, z, -34, 56, -54, 56).dist < 5.5 + extraMargin) return true; // Quench-Vault mouth
   for (let i = 0; i < OUTER_WALKABLE_RAMPS.length; i++) {
     const [ax, az, bx, bz, , , halfW] = OUTER_WALKABLE_RAMPS[i];
@@ -1421,8 +1425,8 @@ export function analyticFloor15Height(x, z) {
   // Inner canonical Ramps A–D:
   for (const r of CLIFF_STAIRS) {
     const d = segDist(x, z, r.ax, r.az, r.bx, r.bz);
-    if (d.dist >= 7.8) continue;
-    const blend = 1 - ss(3.8, 7.8, d.dist);
+    if (d.dist >= r.halfW + 4) continue;
+    const blend = 1 - ss(r.halfW, r.halfW + 4, d.dist);
     h = h * (1 - blend) + stairY(r, d.t) * blend;
   }
   const rVault = segDist(x, z, -34, 56, -54, 56);
@@ -1503,6 +1507,8 @@ export function getFloor15WalkableHeight(x, z, refY) {
 /** True where a body standing at height `feetY` would be inside a model (see maskedSolid). */
 export function solidAt(x, z, feetY) {
   if (outside(x, z)) return false; // the outer disc answers through DiscWorld.blocked
+  if (Math.abs(cliffStairHeight(x, z) - feetY) < 1.5) return false; // cut free of rock (clearWalkways)
+  for (const o of OLD_STAIR_PRINT) if (segDist(x, z, o.ax, o.az, o.bx, o.bz).dist < o.reach) return false;
   return maskedSolid(deckHeightAt(x, z, feetY) > getFloor15Height(x, z) - 0.3 ? 1 : 0, x, z);
 }
 
@@ -1958,6 +1964,19 @@ export function buildFloor15Terrain(mats) {
           float track = 1.0 - smoothstep( 1.7, 3.0, td + ( f15Fine - 0.5 ) * 1.4 );
           float rut = ( 1.0 - smoothstep( 0.12, 0.42, abs( td - 0.95 ) ) ) * track;
           bare = clamp( max( bare, track * 0.95 ), 0.0, 1.0 );
+          // Bare earth right in front of the player: grit and small half-buried stones that the three metre tile cannot show
+          float grit = bare * ( 1.0 - smoothstep( 7.0, 24.0, distance( cameraPosition, f15Wp ) ) );
+          if ( grit > 0.01 ) {
+            vec2 gp = f15Wp.xz / 0.78; vec3 mean = textureLod( uGroundA, vec3( gp, 2.0 ), 8.0 ).rgb;
+            float d = dot( texture( uGroundA, vec3( gp, 2.0 ) ).rgb, vec3( 0.333 ) ) / max( 0.02, dot( mean, vec3( 0.333 ) ) );
+            tD.rgb *= mix( 1.0, clamp( d, 0.40, 1.9 ), 0.85 * grit );
+            nD += ( texture( uGroundN, vec3( gp, 2.0 ) ).xy * 2.0 - 1.0 ) * 0.9 * grit;
+            vec2 sp = f15Wp.xz * 7.0, sc = floor( sp ), sf = fract( sp ) - 0.5; float sh = gHash( sc ), sr = 0.10 + 0.28 * pow( gHash( sc + 7.0 ), 2.2 );
+            vec2 so = ( sf - ( vec2( gHash( sc + 3.0 ), gHash( sc + 5.0 ) ) - 0.5 ) * 0.4 ) * vec2( 1.0, 0.75 + 0.5 * sh ); float sa = atan( so.y, so.x ), sd = length( so ) / ( sr * ( 0.82 + 0.20 * sin( sa * 3.0 + sh * 40.0 ) + 0.13 * sin( sa * 5.0 + sh * 90.0 ) ) );
+            float stone = step( 0.58, sh ) * ( 1.0 - smoothstep( 0.80, 1.0, sd ) ) * grit, under = step( 0.58, sh ) * ( 1.0 - smoothstep( 0.9, 1.5, sd ) ) * grit;
+            tD.rgb *= 1.0 - 0.45 * under * ( 1.0 - stone ); tD.rgb = mix( tD.rgb, mean * mix( vec3( 0.85, 0.88, 0.95 ), vec3( 1.65, 1.62, 1.55 ), gHash( sc + 11.0 ) ) * clamp( d, 0.6, 1.5 ), stone * 0.75 );
+            nD = mix( nD, so / sr * 1.1, stone );
+          }
           g = mix( g, tD * vec4( vec3( 0.74, 0.66, 0.56 ) * ( 1.0 + track * 0.16 - rut * 0.42 ), 1.0 ), bare );
           f15Gn = mix( f15Gn, nD, bare );
           f15Grass = g.rgb * mix( 0.64, 1.02, f15Med * 0.6 + f15Fine * 0.4 );

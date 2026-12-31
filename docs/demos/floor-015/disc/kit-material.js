@@ -57,6 +57,7 @@ vec4 kAlb; vec3 kTn; float kDamp = 0.0, kPave = 0.0, kPool = 0.0, kNap = 0.0, kS
 const RELIEF = /* glsl */`
 // Relief of the scanned surfaces: follow the eye ray into the height field, then look back along the sun.
 // The offset comes from the surface gradient of the uv, so any mesh works without tangents.
+vec3 gemSky(vec3 d, vec3 sun) { vec3 up = mix(vec3(0.95, 0.94, 0.90), vec3(0.20, 0.40, 0.78), smoothstep(0.0, 0.75, d.y)); return mix(vec3(0.075, 0.072, 0.070), up, smoothstep(-0.14, 0.08, d.y)) + vec3(3.0, 2.6, 2.0) * pow(max(dot(d, sun), 0.0), 48.0); }
 vec2 kRelief(vec2 uv, float layer, float depth, vec2 gx, vec2 gy, float range) {
   float fade = uRelief * (1.0 - smoothstep(16.0, 30.0, range));
   if (fade <= 0.0) return uv;
@@ -91,13 +92,15 @@ const FRAG_MAP = /* glsl */`
   if (!gl_FrontFacing) { if (uSkyBox.w < 0.5 || kd < 5.0 || abs(vKNrm.y) > 0.5 * length(vKNrm) || textureLod(uSkyH, (cameraPosition.xz - uSkyBox.xy) / uSkyBox.z + 0.5, 0.0).r > cameraPosition.y) discard; kBack = 0.10; }
 #endif
   kAlb = textureGrad(uKitA, vec3(kUv, kl), kdx, kdy); vec2 nxy = textureGrad(uKitN, vec3(kUv, kl), kdx, kdy).rg * 2.0 - 1.0;
-  if (ks.y > 0.0) kCav = clamp(1.0 - (textureGrad(uKitA, vec3(kUv, kl), kdx * 14.0 + 0.012, kdy * 14.0 + 0.012).a - kAlb.a) * 1.5, 0.30, 1.0); kTn = vec3(nxy.x, -nxy.y, sqrt(max(0.04, 1.0 - dot(nxy, nxy))));
+  if (ks.y > 0.0 && kd < 110.0) kCav = clamp(1.0 - (textureGrad(uKitA, vec3(kUv, kl), kdx * 14.0 + 0.012, kdy * 14.0 + 0.012).a - kAlb.a) * 1.5, 0.30, 1.0); kTn = vec3(nxy.x, -nxy.y, sqrt(max(0.04, 1.0 - dot(nxy, nxy))));
   vec4 kp = uKitP[int(kl)]; float kr = mix(kp.x, kp.y, kAlb.a); vec3 c = kAlb.rgb * vKTint.rgb; bool paved = kl == ${KIT_INDEX.flagstone}.0 || kl == ${KIT_INDEX.paving_blocks}.0 || kl == ${KIT_INDEX.cobble_rough}.0;
   if (paved && scan) c = kAlb.rgb * mix(vKTint.rgb, vec3(0.80, 0.72, 0.61), 0.82); // colour belongs to whole stones, not to the plan's tiles
   float kcl = kp.w; if (scan) kr = clamp(kr + (0.22 - dot(c, vec3(0.3, 0.59, 0.11))) * 0.35, 0.4, 1.0); vec3 kN = normalize(vKNrm); vec2 kws = abs(kN.y) > 0.6 ? vKPos.xz : vec2(vKPos.x + vKPos.z, vKPos.y);
   // The scans carry their own large stains, and those repeat with the tile: take them out and let the place decide where dirt lies.
-  if (scan && abs(vKNrm.y) < 0.6 * length(vKNrm) && kp.w < 2.5) { vec3 lo = textureLod(uKitA, vec3(kUv, kl), 6.0).rgb, all_ = textureLod(uKitA, vec3(kUv, kl), 10.0).rgb; kAlb.rgb *= mix(vec3(1.0), clamp(all_ / max(lo, vec3(0.01)), 0.6, 1.7), 0.75); c = kAlb.rgb * vKTint.rgb; }
+  if (scan && kd < 150.0 && abs(vKNrm.y) < 0.6 * length(vKNrm) && kp.w < 2.5) { vec3 lo = textureLod(uKitA, vec3(kUv, kl), 6.0).rgb, all_ = textureLod(uKitA, vec3(kUv, kl), 10.0).rgb; kAlb.rgb *= mix(vec3(1.0), clamp(all_ / max(lo, vec3(0.01)), 0.6, 1.7), 0.75); c = kAlb.rgb * vKTint.rgb; }
   float patina = 0.0;
+  // Arrises: where the surface turns within a few centimetres it is rubbed, chipped and catches the light.
+  float kEdge = kd < 34.0 ? smoothstep(9.0, 26.0, length(fwidth(kN)) / max(length(fwidth(vKPos)), 1e-4)) * (1.0 - smoothstep(16.0, 34.0, kd)) : 0.0;
   // 風化：大尺度明暗、縫隙積垢、石牆雨痕與苔；近看時疊一層細部法線
   if (kcl > 0.5 && kcl < 2.5) {
     patina = kNoise(kws * 0.11 + 3.7) * 0.6 + kNoise(kws * 0.47 + 11.0) * 0.4 - 0.5; float big = patina; c *= 1.0 + big * (scan ? 0.20 : kcl < 1.5 ? 0.62 : 0.42); kr = clamp(kr - big * 0.16, 0.05, 1.0); c *= mix(vec3(0.60, 0.57, 0.53), vec3(1.0), smoothstep(0.10, 0.75, vKTint.a));
@@ -110,34 +113,56 @@ const FRAG_MAP = /* glsl */`
   }
   kSky = skyOpen(vKPos, normalize(vKNrm));
   // Under an arch or a jetty the sky map shows a roof right in front of the wall: light only comes in low, from the front.
-  if (abs(kN.y) < 0.7 && kd < 140.0) { float a1 = textureLod(uSkyH, (vKPos.xz + kN.xz * 2.6 - uSkyBox.xy) / uSkyBox.z + 0.5, 0.0).r; kNook = uSkyBox.w * (smoothstep(0.6, 2.2, -kSky.z) * 0.6 + smoothstep(0.6, 2.2, a1 - vKPos.y) * 0.4); kSky.x *= 1.0 - 0.62 * kNook; kSky.y *= 1.0 - 0.6 * kNook; skyWall *= 1.0 - 0.9 * kNook; skyLamp += 0.10 * kNook * uSkyBox.w; }
+  if (abs(kN.y) < 0.7 && kd < 140.0) { float a1 = textureLod(uSkyH, (vKPos.xz + kN.xz * 2.6 - uSkyBox.xy) / uSkyBox.z + 0.5, 0.0).r; kNook = uSkyBox.w * (smoothstep(0.6, 2.2, -kSky.z) * 0.6 + smoothstep(0.6, 2.2, a1 - vKPos.y) * 0.4); kSky.x *= 1.0 - 0.62 * kNook; kSky.y *= 1.0 - 0.6 * kNook; skyWall *= 1.0 - 0.9 * kNook; skyLamp = skyLamp * (1.0 - 0.8 * kNook) + 0.09 * kNook * uSkyBox.w; }
   // Wall feet: splashed earth and damp, higher where the stone is hollow. Follows the ground, never the texture.
   if (scan && abs(kN.y) < 0.6 && kSky.z < 2.4) {
     float splash = 1.0 - smoothstep(0.05, 0.55 + 1.5 * kNoise(kws * vec2(0.9, 0.4) + 2.0), max(kSky.z, 0.0) + kAlb.a * 0.25);
-    c = mix(c, c * vec3(0.46, 0.43, 0.36) + vec3(0.004, 0.006, 0.001), splash * 0.72); kr = mix(kr, 0.93, splash * 0.5);
+    c = mix(c, c * vec3(0.40, 0.375, 0.31) + vec3(0.004, 0.006, 0.001), splash * 0.86); c = mix(c, vec3(0.055, 0.070, 0.028) * (0.6 + 0.9 * kFine(kws * 13.0)), splash * smoothstep(0.46, 0.66, kNoise(kws * vec2(0.7, 1.3) + 17.0) + 0.10 - 0.16 * kAlb.a) * smoothstep(-0.6, -0.1, kSky.z) * 0.55); kr = mix(kr, 0.93, splash * 0.5);
   }
   if (paved && scan) { kPave = 1.0;
+    // No two setts are cut from the same block, and the bed under them has sunk unevenly.
+    float sett = kFine(vKPos.xz * 3.3 + 40.0) * 0.6 + kFine(vKPos.xz * 7.7) * 0.4; c *= vec3(1.17, 1.05, 0.88) * mix(vec3(0.82, 0.84, 0.88), vec3(1.18, 1.13, 1.06), smoothstep(0.25, 0.75, sett));
+    { float e = 0.35, b0 = kNoise(vKPos.xz * 0.8), bx = kNoise((vKPos.xz + vec2(e, 0.0)) * 0.8), bz = kNoise((vKPos.xz + vec2(0.0, e)) * 0.8); kTn.xy += vec2(b0 - bx, bz - b0) * 0.28; }
     // Feet polish the lanes and leave earth in the joints; damp lies where nobody walks.
     float lane = kNoise(vKPos.xz * 0.09 + 4.0) * 0.6 + kNoise(vKPos.xz * 0.31) * 0.4, joint = 1.0 - smoothstep(0.12, 0.50, kAlb.a), worn = smoothstep(0.42, 0.66, lane);
-    c = mix(c, vec3(0.105, 0.088, 0.066), joint * (0.30 + 0.45 * (1.0 - worn))); c *= mix(vec3(0.74, 0.76, 0.78), vec3(1.10, 1.06, 0.98), worn);
-    kr = mix(kr, 0.50, worn * (1.0 - joint) * 0.8); kTn.xy *= mix(1.0, 0.72, worn);
+    c = mix(c, vec3(0.105, 0.088, 0.066), joint * (0.30 + 0.45 * (1.0 - worn)));
+    // Earth carried in from the streets lies across the borders of the patterns; grass and moss keep to joints nobody treads.
+    float silt = smoothstep(0.50, 0.78, kNoise(vKPos.xz * 0.23 + 31.0) * 0.55 + kNoise(vKPos.xz * 1.3) * 0.25 + kFine(vKPos.xz * 6.0) * 0.12 + joint * 0.22);
+    c = mix(c, vec3(0.135, 0.112, 0.084) * (0.75 + 0.5 * kFine(vKPos.xz * 9.0)), silt * 0.52 * (1.0 - 0.6 * worn)); kTn.xy *= 1.0 - 0.35 * silt;
+    c = mix(c, vec3(0.052, 0.070, 0.026), joint * (1.0 - worn) * smoothstep(0.48, 0.68, kNoise(vKPos.xz * 0.52 + 13.0)) * 0.75); c *= mix(vec3(0.74, 0.76, 0.78), vec3(1.10, 1.06, 0.98), worn);
+    kr = mix(kr, 0.40, worn * (1.0 - joint) * 0.85);
+    // Under a low sun every grain of a strong normal map turns half gold, half blue, and the slab looks brushed. Tops stay calm; joints keep their edge.
+    kTn.xy *= mix(kl == ${KIT_INDEX.cobble_rough}.0 ? 0.72 : 0.40, 1.0, smoothstep(0.15, 0.8, joint)) * mix(1.0, 0.8, worn); kSun = mix(1.0, kSun, kl == ${KIT_INDEX.cobble_rough}.0 ? 0.75 : 0.40);
+    // Along a wall foot the broom never reaches: earth, moss and the drip line of the eaves.
+    if (kd < 45.0 && uSkyBox.w > 0.5) { float foot = smoothstep(0.7, 2.6, textureLod(uSkyH, (vKPos.xz - uSkyBox.xy) / uSkyBox.z + 0.5, 1.5).r - vKPos.y);
+      foot *= smoothstep(0.30, 0.62, kNoise(vKPos.xz * 0.9 + 3.0) * 0.6 + kFine(vKPos.xz * 5.0) * 0.25 + joint * 0.25) * (1.0 - smoothstep(28.0, 45.0, kd));
+      c = mix(c, mix(vec3(0.098, 0.082, 0.060), vec3(0.062, 0.068, 0.036), smoothstep(0.42, 0.62, kNoise(vKPos.xz * 0.6 + 21.0))) * (0.7 + 0.6 * kFine(vKPos.xz * 11.0)), foot * 0.50); kr = mix(kr, 0.95, foot * 0.6); }
     float damp = smoothstep(0.30, 0.16, lane + (kAlb.a - 0.5) * 0.12); c *= mix(vec3(1.0), vec3(0.62, 0.65, 0.68), damp); kDamp = damp; kr = mix(kr, 0.34, damp);
   } else if (scan && kcl > 0.5 && kcl < 1.5 && abs(kN.y) < 0.6) {
     // Each house comes from its own cart of stone; courses differ a little, and rain draws streaks below the eaves.
+    float upright = 1.0 - smoothstep(0.14, 0.24, abs(kN.y)); // blocks and joints belong to walls: on a steep roof they lay across the slates
     float cart = kNoise(floor(vKPos.xz / 14.0) * 3.7 + 1.0), course = kNoise(vec2(floor(vKPos.y / 0.42) * 7.3, (vKPos.x + vKPos.z) * 0.9));
-    c *= mix(vec3(0.88, 0.95, 1.05), vec3(1.07, 1.0, 0.90), kNoise(vKPos.xz * 0.045 + 9.0)) * (0.93 + 0.10 * cart) * (0.95 + 0.10 * course); { vec2 bw = vec2((vKPos.x + vKPos.z) / 0.74, vKPos.y / 0.42); bw.x += 0.5 * mod(floor(bw.y), 2.0); float one = fract(sin(dot(floor(bw), vec2(12.99, 78.23))) * 437.5); c *= mix(vec3(0.80, 0.80, 0.82), vec3(1.16, 1.12, 1.05), one); }
-    c *= mix(vec3(1.0), vec3(1.10, 1.07, 1.0), smoothstep(0.62, 0.9, kAlb.a));
+    c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.74); c *= mix(vec3(0.82, 0.92, 1.08), vec3(1.10, 1.0, 0.86), smoothstep(0.28, 0.72, kNoise(vKPos.xz * 0.045 + 9.0))) * (0.93 + 0.10 * cart) * (0.95 + 0.10 * course); { vec2 bw = vec2((vKPos.x + vKPos.z) / 0.74, vKPos.y / 0.42); bw.x += 0.5 * mod(floor(bw.y), 2.0); float one = fract(sin(dot(floor(bw), vec2(12.99, 78.23))) * 437.5); c *= mix(vec3(1.0), mix(vec3(0.80, 0.80, 0.82), vec3(1.16, 1.12, 1.05), one), upright); }
+    c *= mix(vec3(1.0), vec3(1.10, 1.07, 1.0), smoothstep(0.62, 0.9, kAlb.a)); c *= 1.0 + kEdge * (0.55 * kFine(kws * 6.0) - 0.06);
     c *= mix(0.80, 1.0, smoothstep(0.05, 0.42, kAlb.a)); kCav = max(kCav, 0.62);
-    if (kl == ${KIT_INDEX.dressed_stone}.0) c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.62) * vec3(1.22, 1.20, 1.16);
+    if (kl == ${KIT_INDEX.dressed_stone}.0) {
+      c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.62) * vec3(1.20, 1.18, 1.15);
+      // Mouldings are cut from single stones: a thin joint every half metre, every block a shade of its own.
+      float along = vKUv.x / 0.71 + 0.37, blk = floor(along), px = fwidth(along), jd = abs(fract(along + 0.5) - 0.5), near = (1.0 - smoothstep(0.05, 0.22, px)) * upright;
+      c *= 1.0 + near * (0.20 * (fract(sin(blk * 12.99 + floor(vKPos.y * 0.2) * 3.1) * 437.5) - 0.5)); c = mix(c, c * vec3(0.60, 0.57, 0.53), near * (1.0 - smoothstep(0.004, 0.014 + px * 0.7, jd)) * (0.55 + 0.45 * kNoise(kws * 5.0)));
+      float soot = smoothstep(0.40, 0.75, kNoise(kws * vec2(1.3, 0.5) + 6.0)); c *= mix(vec3(1.0), vec3(0.70, 0.69, 0.68), soot * 0.6);
+    }
   } else if (scan && (kl == ${KIT_INDEX.roof_slate}.0 || kl == ${KIT_INDEX.roof_shingle}.0)) {
     // Old roofs: tiles from many batches, pale lichen in rounds, moss gathering low on the slope and in the shade.
     float batch = kNoise(vKUv * vec2(9.0, 7.0)) * 0.6 + kFine(vKUv * vec2(23.0, 7.0) + 5.0) * 0.4, l = dot(c, vec3(0.3, 0.59, 0.11));
-    c *= mix(vec3(0.62, 0.64, 0.70), vec3(1.34, 1.22, 1.06), batch);
+    c *= mix(vec3(0.72, 0.74, 0.80), vec3(1.18, 1.10, 1.00), batch);
     float lichen = smoothstep(0.52, 0.82, kNoise(kws * 1.7 + 3.0) * 0.62 + kFine(kws * 7.9) * 0.38), moss = smoothstep(0.52, 0.90, kNoise(kws * 0.55 + 8.0) * 0.6 + kFine(kws * 3.1) * 0.25 + (1.0 - kAlb.a) * 0.25);
-    c = mix(c, vec3(0.30, 0.30, 0.20) * (0.6 + l * 2.0), lichen * 0.26); c = mix(c, vec3(0.085, 0.098, 0.040), moss * 0.40); if (kl == ${KIT_INDEX.roof_shingle}.0) c *= vec3(1.12, 0.96, 0.90); kr = mix(kr, 0.95, max(lichen, moss));
+    c = mix(c, vec3(0.30, 0.30, 0.20) * (0.6 + l * 2.0), lichen * 0.15); c = mix(c, vec3(0.085, 0.098, 0.040), moss * 0.34); if (kd > 18.0) { float far_ = smoothstep(18.0, 34.0, kd); c *= mix(1.0, mix(0.50, 1.16, smoothstep(0.15, 0.60, kAlb.a)), far_); kTn.xy *= 1.0 + 0.9 * far_; } if (kl == ${KIT_INDEX.roof_shingle}.0) c *= vec3(1.12, 0.96, 0.90); kr = mix(kr, 0.95, max(lichen, moss));
   } else if (scan && kl == ${KIT_INDEX.plaster_aged}.0) {
+    c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 1.0, 0.91), c, 0.66);
+    c.g = max(c.g, (c.r + c.b) * 0.475); // limewash in the shade is grey, never purple
     float worn = kNoise(kws * 0.6 + 2.0) * 0.55 + kFine(kws * 2.7) * 0.3 + kFine(kws * 9.0) * 0.15, run = kNoise(vec2((vKPos.x + vKPos.z) * 3.1, vKPos.y * 0.25));
-    c *= mix(vec3(0.70, 0.66, 0.60), vec3(1.08, 1.05, 1.0), smoothstep(0.28, 0.62, worn)) * mix(1.0, 0.78, smoothstep(0.58, 0.85, run)); c = mix(c, vec3(0.20, 0.155, 0.11), smoothstep(0.72, 0.78, worn) * 0.6);
+    c *= mix(vec3(0.70, 0.66, 0.60), vec3(1.08, 1.05, 1.0), smoothstep(0.28, 0.62, worn)) * mix(1.0, 0.66, smoothstep(0.52, 0.85, run)) * (0.86 + 0.22 * kNoise(kws * 0.23 + 17.0)); c = mix(c, vec3(0.20, 0.155, 0.11), smoothstep(0.72, 0.78, worn) * 0.6);
   }
   // 全體色調：石材偏暖、暗部更沉，鉛條窗降低天空藍
   if (kcl == 1.0) {
@@ -171,10 +196,10 @@ const FRAG_MAP = /* glsl */`
     kOxide = smoothstep(0.58, 0.86, pits + (1.0 - vKTint.a) * 0.42);
     bool copper = kl == ${KIT_INDEX.bronze.toFixed(1)} || kl == ${KIT_INDEX.copper_kettle.toFixed(1)};
     float wear = 0.80 + 0.40 * kFine(kws * 4.1 + 3.0);
-    c = copper ? vec3(0.255, 0.150, 0.066) * wear * mix(1.0, 0.72 + 0.56 * clamp(dot(c, vec3(1.4)), 0.0, 1.0), 0.6) : mix(c * 0.62, vec3(0.070, 0.068, 0.066) * wear, 0.55);
+    c = copper ? mix(vec3(0.40, 0.250, 0.088), vec3(0.95, 0.72, 0.34), kEdge * (0.35 + 0.65 * kFine(kws * 11.0))) * mix(0.42, 1.0, smoothstep(0.35, 0.95, vKTint.a)) * wear * mix(1.0, 0.72 + 0.56 * clamp(dot(c, vec3(1.4)), 0.0, 1.0), 0.6) : mix(c * 0.62, vec3(0.070, 0.068, 0.066) * wear, 0.55);
     c = mix(c, copper ? vec3(0.060,0.118,0.102) : vec3(0.095,0.052,0.032), kOxide * 0.66);
     if (copper && kN.y > 0.9) { float trod = smoothstep(0.35, 0.75, kNoise(kws * 0.8) * 0.6 + kFine(kws * 5.0) * 0.4); c = mix(vec3(0.050, 0.040, 0.030), c * 0.62, 0.25 + 0.6 * trod); kOxide *= 1.0 - trod; float line = min(abs(fract(kws.x * 0.7071 + kws.y * 0.7071) - 0.5), abs(fract(kws.x * 0.7071 - kws.y * 0.7071) - 0.5)); c *= 0.35 + 0.65 * smoothstep(0.012, 0.030, line); kTn.xy *= 0.25; }
-    kr = mix(mix(0.40, 0.24, kNoise(kws * 3.0)), 0.74, kOxide); kTn.xy *= 0.45;
+    kr = mix(mix(0.38, 0.20, kNoise(kws * 3.0)) - 0.08 * kEdge, 0.74, kOxide); kTn.xy *= 0.45;
   } else if (kl == ${KIT_INDEX.canvas.toFixed(1)} || kl == ${KIT_INDEX.burlap.toFixed(1)}) {
     vec2 thread = 6.283185 * vKUv * 123.0; if (!scan) {
     vec2 fade = 1.0 - smoothstep(vec2(0.10), vec2(0.48), (abs(kdx) + abs(kdy)) * 123.0);
@@ -195,8 +220,12 @@ const FRAG_MAP = /* glsl */`
     // Fractures and clouds hang at three depths inside the stone; the body darkens towards its heart.
     vec3 q = vKPos * 2.6, slip = bent / max(dot(-fn, bent), 0.25); float veins = 0.0, cloud = 0.0;
     for (int i = 1; i < 4; i++) { vec3 w = q + slip * float(i) * 0.42; vec2 e = vec2(w.x + w.z * 0.7, w.y * 0.55 + w.z * 0.3) * (0.8 + 0.5 * float(i)); float a = kNoise(e + float(i) * 9.1), b = kNoise(e * 2.3 + a * 2.0); veins += smoothstep(0.055, 0.0, abs(b - 0.5)) * smoothstep(0.45, 0.75, a) / float(i); cloud += a / 3.0; }
-    c *= (0.10 + 0.30 * flash) * (0.5 + cloud); kr = 0.05 + 0.10 * kAlb.a; kTn.xy *= 0.25;
-    kGlowC = tn * mix(vec3(0.55, 0.85, 1.05), vec3(1.0), flash) * (0.03 + 0.22 * cloud * cloud + veins * 0.55 + flash * 0.55 + pow(1.0 - clamp(dot(fn, kv), 0.0, 1.0), 3.0) * 0.55) * (0.85 + 0.15 * sin(uTime * 0.7 + vKPos.x * 0.21 + vKPos.z * 0.17));
+    // What the eye meets behind each facet: the sky or the ground, bent on the way in, thrown back once inside, dyed by the way through.
+    vec3 fb = normalize(vec3(-fn.z, 0.35 * fn.y + 0.2, fn.x)), sunD = uAirSun; float inward = max(dot(-fn, bent), 0.15), day = 1.0 - smoothstep(0.35, 0.95, uLampPower);
+    vec3 seen = mix(gemSky(bent, sunD), gemSky(reflect(bent, fb), sunD), 0.55), dye = exp(-(vec3(1.05) - min(tn, vec3(1.0))) * (1.5 + 3.2 * nv + 1.4 * cloud));
+    float fz = 0.05 + 0.95 * pow(1.0 - clamp(dot(fn, kv), 0.0, 1.0), 4.0);
+    c *= 0.05; kr = 0.06; kTn.xy *= 0.12;
+    kGlowC = (seen * dye * (0.10 + 0.55 * cloud * cloud) * 0.62 + gemSky(reflect(-kv, fn), sunD) * fz * 0.75) * mix(0.30, 1.0, day) + tn * (veins * 0.05 + 0.07 * cloud + (1.0 - day) * 0.55 * (0.4 + flash)) + vec3(0.75, 0.9, 1.0) * kEdge * 0.35 * day;
   }
   if (kl == ${KIT_INDEX.fallen_plate.toFixed(1)}) { float on = smoothstep(0.52, 0.66, kNoise(kws * 0.13 + 5.0) * 0.7 + kNoise(kws * 0.031) * 0.3); kGlowC = vec3(0.20, 0.68, 1.0) * (1.0 - smoothstep(0.05, 0.16, kAlb.a)) * on * (0.75 + 0.25 * sin(uTime * 1.3 + vKPos.y * 0.8)); }
   if (kl == ${KIT_INDEX.crest_cloth.toFixed(1)}) c = mix(kAlb.rgb * 0.9, c, smoothstep(0.38, 0.62, kAlb.a));
@@ -238,12 +267,16 @@ const FRAG_MAP = /* glsl */`
       vec3 broad = texture(uKitA, vec3(q.zy, rock)).rgb * weights.x
                  + texture(uKitA, vec3(q.xz, rock)).rgb * weights.y
                  + texture(uKitA, vec3(q.xy, rock)).rgb * weights.z;
-      c = mix(relief, relief * broad / 0.28, 0.5) * vKTint.rgb * mineral * (kl == ${KIT_INDEX.cliff_dark.toFixed(1)} ? .82 : 1.);
+      if (kd < 160.0) { vec3 f = vKPos / 2.3; vec3 fine = texture(uKitA, vec3(f.zy, rock)).rgb * weights.x + texture(uKitA, vec3(f.xz, rock)).rgb * weights.y + texture(uKitA, vec3(f.xy, rock)).rgb * weights.z; relief *= mix(vec3(1.0), vec3(clamp(dot(fine, vec3(0.2126, 0.7152, 0.0722)) / 0.224, 0.45, 1.7)), 0.30 * (1.0 - smoothstep(70.0, 160.0, kd))); }
+      c = mix(relief, relief * dot(broad, vec3(0.2126, 0.7152, 0.0722)) / 0.224, 0.45) * vKTint.rgb * mineral * (kl == ${KIT_INDEX.cliff_dark.toFixed(1)} ? .82 : 1.);
       vec2 nx = texture(uKitN, vec3(p.zy, rock)).rg * 2.0 - 1.0, ny = texture(uKitN, vec3(p.xz, rock)).rg * 2.0 - 1.0, nz = texture(uKitN, vec3(p.xy, rock)).rg * 2.0 - 1.0;
       vec3 bump = vec3(0.0, -nx.y, nx.x) * weights.x + vec3(ny.x, 0.0, -ny.y) * weights.y + vec3(nz.x, -nz.y, 0.0) * weights.z;
       kCliffN = bump - kN * dot(kN, bump); kCliff = 1.0;
       kr = 0.91;
-      weatherRock(vKPos, kN, kd, kRain, c, kr);
+      // Inside the gorge the stairs and landings are cut from the same sandstone as the cliffs (world-scene.js).
+      float gorge = kl == ${KIT_INDEX.grass_turf.toFixed(1)} ? 0.0 : step(abs(vKPos.x), 170.0) * step(abs(vKPos.z), 330.0);
+      if (gorge > 0.5) c = relief * rockHue(vKPos) * (0.80 + 0.36 * kNoise(vec2(vKPos.x * 0.22 + vKPos.z * 0.19, vKPos.y * 0.55)));
+      else weatherRock(vKPos, kN, kd, kRain, c, kr);
       // 岩頂的草只長在站得住土的平緩處。逐像素依坡度過渡，草與岩石才不會沿著三角形邊緣切成鋸齒；草色和外圍草地用同一套算式。
       bool sod = kl == ${KIT_INDEX.grass_turf.toFixed(1)};
       float open = sod ? 1.0 : smoothstep(58.0, 66.0, vKPos.y) * (1.0 - kCover) * smoothstep(0.30, 0.60, vKTint.a);
@@ -417,13 +450,13 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
             float energy = uLampP[i].w*f*f/(1.+r2*.24);
             ld *= inversesqrt(r2+.01);
             float facing = max(0.,dot(ln,ld));
-            ls += energy*(.17+.83*facing);
+            ls += energy*(.40+.60*facing);
             float lobe = max(0.,dot(ray,ld));
             lobe *= lobe; lobe *= lobe; lobe *= lobe;
             glint += energy*facing*mix(lobe,lobe*lobe*lobe,1.-roughnessFactor);
           }
           float polish = 1.-roughnessFactor;
-          totalEmissiveRadiance += uLampColor*uLampPower*(1. - .7*kDay)*(diffuseColor.rgb*(ls*1.8 + skyLamp*8.5)
+          totalEmissiveRadiance += uLampColor*uLampPower*(1. - .7*kDay)*(diffuseColor.rgb*(ls*1.8 + skyLamp*mix(1.0, 0.25, smoothstep(-0.05, -0.55, ln.y)*kDay)*mix(kPave > 0.5 ? 20.0 : 7.0, 8.5, kDay)/(1. + .35*skyLamp*(1.-kDay)))*mix(2.4, 1.0, clamp(kSky.x*1.5 - 0.3, 0.0, 1.0)*kDay + 1.0 - kDay)
             + glint*polish*polish*mix(.53,2.6,kPool));
           // Water bounce on the first metres above the tide. The reflected
           // light reaches the underside of piers and breaks across rough stone.
@@ -442,17 +475,21 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
             totalEmissiveRadiance += diffuseColor.rgb * fill * cw * mix(0.38,1.0,vKTint.a * kInst.x);
           } }`)
       .replace('#include <aomap_fragment>', /* glsl */`{
-        float open = mix(0.16, 1.0, kSky.x);
-        { float upw = (normal * mat3(viewMatrix)).y; reflectedLight.indirectDiffuse *= mix(vec3(0.70, 0.66, 0.62), vec3(1.16, 1.24, 1.38), smoothstep(-0.7, 0.9, upw)) * mix(0.66, 1.0, smoothstep(0.0, 3.2, kSky.z)) * mix(mix(0.38, 1.0, clamp(kSky.y * 1.3, 0.0, 1.0)), 1.0, smoothstep(-0.75, -0.05, upw)) * (kPave > 0.5 ? 0.88 : 1.0); } // undersides glow only where the ground before them is lit reflectedLight.indirectDiffuse *= kCav * open; reflectedLight.indirectSpecular *= open;
+        float open = mix(0.26, 1.0, kSky.x);
+        { float upw = (normal * mat3(viewMatrix)).y; reflectedLight.indirectDiffuse *= mix(vec3(0.60, 0.63, 0.68), vec3(1.10, 1.22, 1.42), smoothstep(-0.85, 0.45, upw)) * mix(0.66, 1.0, smoothstep(0.0, 3.2, kSky.z)) * mix(mix(0.38, 1.0, clamp(kSky.y * 1.3, 0.0, 1.0)), 1.0, smoothstep(-0.75, -0.05, upw)) * (kPave > 0.5 ? vec3(0.84, 0.79, 0.72) : mix(vec3(1.0), vec3(0.90, 0.80, 0.66), smoothstep(110.0, 260.0, distance(cameraPosition, vKPos)))); // the haze adds blue of its own
+          // The sky picture is brown below the horizon. Undersides over ground in the shade see grey stone instead.
+          float under = smoothstep(0.1, -0.6, upw) * (1.0 - 0.75 * clamp(kSky.y, 0.0, 1.0)); vec3 L3 = vec3(0.3, 0.55, 0.15); reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, diffuseColor.rgb * vec3(0.96, 1.0, 1.08) * dot(reflectedLight.indirectDiffuse, L3) / max(1e-3, dot(diffuseColor.rgb, L3)), under); }
+        // Undersides glow only where the ground before them is lit. Joints and narrow places see less sky.
+        reflectedLight.indirectDiffuse *= mix(1.0, kCav, 0.75) * mix(kPave > 0.5 ? 0.28 : 0.60, 1.0, open) * 1.26; reflectedLight.indirectSpecular *= open;
         #if NUM_DIR_LIGHTS > 0
-        { vec3 wn = normal * mat3(viewMatrix); reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[0].color * (vec3(.120,.090,.058) * kSky.y * (1.0 - 0.72 * max(wn.y, 0.0)) + vec3(.50,.35,.19) * min(skyWall, 0.8) * (0.4 + 0.6 * kSky.x)) * kCav * (1.0 - kCover * 0.6); }
+        { vec3 wn = normal * mat3(viewMatrix); reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[0].color * (vec3(.118,.096,.072) * kSky.y * (1.0 - 0.72 * max(wn.y, 0.0)) + vec3(.48,.38,.26) * min(skyWall, 0.8) * (0.4 + 0.6 * kSky.x)) * kCav * (1.0 - kCover * 0.6) * mix(1.0, mix(0.10, 0.75, smoothstep(0.25, 0.7, kSky.y)), smoothstep(-0.05, -0.55, wn.y)); }
         #endif
         reflectedLight.indirectSpecular *= kCav * kCav;
         #ifdef USE_FOG
         // Trodden stone picks up the colour of the low sky when it is seen at a flat angle.
         if (kPave > 0.5) { float g = 1.0 - max(0.0, dot(geometryViewDir, normal)); reflectedLight.indirectSpecular += fogColor * g * g * g * g * (0.03 + 0.26 * (1.0 - roughnessFactor)) * open * kCav; }
         #endif
- if (kPave > 0.5) reflectedLight.directSpecular *= 0.35 + 0.65 * kRain; reflectedLight.directDiffuse *= 0.55 + 0.45 * kCav; float ao = vKTint.a * mix(1.0, 0.55, kThin * (1.0 - vKTint.a)) * kInst.x;
+ if (kPave > 0.5) { reflectedLight.directSpecular *= 0.35 + 0.65 * kRain; reflectedLight.directDiffuse *= 1.22; } reflectedLight.directDiffuse *= 0.55 + 0.45 * kCav; float ao = vKTint.a * mix(1.0, 0.55, kThin * (1.0 - vKTint.a)) * kInst.x;
         // The bake saw these walls buried in the old terrain. Open-air rock keeps the same floor as the land.
         if (kCliff > .5) ao = mix(ao, .43 + .57*ao, 1. - kCover);
         // 頂點、實例與螢幕空間都提供接觸陰影，保留漫反射，避免重複遮蔽壓成純黑。
@@ -464,7 +501,7 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
           // What polished metal really shows: a bright sky above, a warm line at the horizon, dark ground below.
           vec3 mr = reflect(-geometryViewDir, normal) * mat3(viewMatrix); float soft = 0.10 + roughnessFactor * 0.55;
           vec3 env = mix(vec3(.050,.042,.034), mix(vec3(.62,.60,.54), vec3(.26,.38,.56), smoothstep(0.0, 0.7, mr.y)), smoothstep(-soft, soft, mr.y)) * open;
-          reflectedLight.indirectSpecular += env*metalnessFactor*ao*(1.0 - roughnessFactor*0.75)*mix(diffuseColor.rgb, sqrt(diffuseColor.rgb), 0.4)*0.8;
+          reflectedLight.indirectSpecular += env*metalnessFactor*ao*(1.0 - roughnessFactor*0.75)*mix(diffuseColor.rgb, sqrt(diffuseColor.rgb), 0.4)*mix(0.8, 1.5, smoothstep(0.02, 0.12, diffuseColor.r - diffuseColor.b))*open;
         }
         // Follow the rotated shelter, fading sunlight through the entrance.
         // Leave the lamp emission and local reflections intact.
@@ -489,7 +526,7 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'f015-disc-kit-32'; return m;
+  m.customProgramCacheKey = () => 'f015-disc-kit-55'; return m;
 }
 /** 將 kit GLB 的一個 mesh 轉成執行期幾何：位置還原成 float32，其餘維持壓縮格式。 */
 export function toKitGeometry(mesh) {

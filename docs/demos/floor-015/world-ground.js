@@ -152,9 +152,9 @@ export const GROUND_GLSL = /* glsl */ `
     vec4 c = mix( cob * vec4( vec3( 0.80 ), 1.0 ), flag * vec4( vec3( 0.74 ), 1.0 ), walk );
     n = mix( nc, nf, walk );
     float joint = 1.0 - smoothstep( 0.10, 0.30, dot( c.rgb, vec3( 0.3333 ) ) );
-    float silt = smoothstep( 0.52, 0.80, gNoise( w * 0.16 + 21.0 ) * 0.62 + m2 * 0.22 + joint * 0.30 );
-    c = mix( c, earth * vec4( 0.66, 0.60, 0.53, 1.0 ), silt * 0.86 );
-    n = mix( n, ne, silt * 0.8 );
+    float silt = smoothstep( 0.60, 0.98, gNoise( w * 0.16 + 21.0 ) * 0.50 + m2 * 0.16 + joint * 0.55 );
+    c = mix( c, earth * vec4( 0.66, 0.60, 0.53, 1.0 ), silt * 0.72 );
+    n = mix( n, ne, silt * 0.45 );
     c.rgb *= mix( vec3( 0.90, 0.92, 0.96 ), vec3( 1.06, 1.0, 0.92 ), gNoise( w * 0.05 + 11.0 ) );
     return c;
   }
@@ -164,7 +164,7 @@ export const GROUND_GLSL = /* glsl */ `
 /** Paved decks. World-space mapping on the top faces; `extra(shader)` lets a deck add its own light pools. */
 export function createPavingMaterial(ground, { key = 'paving', extra = null } = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.0 });
-  m.customProgramCacheKey = () => `f015-${key}-1`;
+  m.customProgramCacheKey = () => `f015-${key}-2`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, ground.uniforms);
     sh.vertexShader = `varying vec3 vPlazaSite; varying vec3 vPlazaUp;\n${sh.vertexShader.replace('#include <project_vertex>',

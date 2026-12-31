@@ -156,13 +156,13 @@
       "note": "第 15 層外圈地形、人物與地圖資料"
     },
     "disc/data/map_core.webp": {
-      "revision": "6f37da3c025ec70ad6811363bba0741d93313942",
-      "bytes": 372280,
-      "sha256": "661fed4edb5bb4a607310f9b85358a4ac64c23ff8b6bf24b9c4c12ceecd0c78a",
-      "blob": "e658229574890fa68dc555bb67f8f234847c02f5",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 285260,
+      "sha256": "da1a90676fe32115d9ea01c87aa05f9d61103b1bc7300671771734d7936c46bb",
+      "blob": "add035f90f05f6a319d791863b5bc380569c878d",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的房屋、城牆、公會據點與大型建築，以及更新的核心區地圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "disc/data/people.bin": {
       "revision": "3950d943315b48166bd767a2f14960eb6e0b607a",
@@ -644,148 +644,139 @@
       "note": "可操控女劍士夜凜的長劍。以 Claude Code 協助製作"
     },
     "models/disc/town_0.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 2852588,
-      "sha256": "7ffa5e91ee01e6751ee126f0f30ea79d0bd05a3504af58ff2f457c65619985c8",
-      "blob": "4acc5357651942e25472377f15d1ce2fbef4cb7c",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2877004,
+      "sha256": "282625ff6e0f1365a50bceccd7a35d5cdf4e5e94e5c5e12f480415720c6d2a3e",
+      "blob": "187f4a02d6fd172cdd5d25c5e5998a9d7037642d",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/disc/town_1.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 2625536,
-      "sha256": "268d428fae5fe285191a13288830392baccbcbebb27bd41e0892d29676858916",
-      "blob": "a0249ef8c52a68b248d368048e3d8e1415e17365",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2858248,
+      "sha256": "4bcc4aa1acb8f94b6216b64241f5d94725adb93a1ef3dce74ae3d3bb6357a57e",
+      "blob": "fea084a73dcba7cf077fb54ecaa2fd713ec05f44",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/disc/town_10.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 2570000,
-      "sha256": "37e6804579b610927b552c63642051ad3e1f6abe70b0cc19cc671377daef693a",
-      "blob": "6e7719f7c5591f91ebbe40d70952166ab1014bfd",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2855328,
+      "sha256": "6df11c6ec2017f299a72c1d80d291e370bb1d89fefc14300779ab393ddb738e7",
+      "blob": "12ec56f403a91bf939080c85ec422335de96db40",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/disc/town_11.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 2280772,
-      "sha256": "a359a6ee4b2ae9820c9f377aae314d12332c1b4b78a4ba0a5c1c9d23c98fbbf8",
-      "blob": "ecce74326f2aa8c490802cc80f090117c681ec15",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2848564,
+      "sha256": "ce458f730b7f037e0a6e61f5e99018dcd5fcc81b7b573ea3514efb072c269611",
+      "blob": "c84f8ce1d60251939937eb9fc4d2519d6067030c",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/disc/town_12.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 2489716,
-      "sha256": "8c96437ea6d11032b5a4296b4b0f605aab3c8cc6d3309b3878e179fb3b0ca4cd",
-      "blob": "dcc2df96ad82f869dc417551b3a6510a1ab9118b",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2816364,
+      "sha256": "35e4cc981e5b8ad2a04b3295e8ce0b65e764c9f0ad746c46e2a742e2e41ecac4",
+      "blob": "2f5792bf2f3990c704101e5a81220aee8f6d8471",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/disc/town_13.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 2353860,
-      "sha256": "d669ae735e90262378fb4ec7ee15c5cfa012bfd28ba4fa277ee28b24d018496f",
-      "blob": "cd84791d6fda74194f7fe7c2ca4d88c956c5a0ed",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2851032,
+      "sha256": "414840b6f962e068cd9cc4df62138a99d8af64525d01ef2f2f7d36847e8e577e",
+      "blob": "7226a243e2fc74252f1349d47d213406b8c585ad",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/disc/town_14.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 2530744,
-      "sha256": "311878bc4b060951c056373623664ddf4aa331f1359bfc418e5874727a4aa1be",
-      "blob": "8382b451b24e6858371fc3bd3656e0c5ef161d34",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 716664,
+      "sha256": "5b68fd845d7e77d84ab9452cf6451a2f1e55ca19b0ad7feefb7cec1b36a7eba3",
+      "blob": "15036a45d5ef194c7b041329b97ba917bbc96b71",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
-    },
-    "models/disc/town_15.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 1399744,
-      "sha256": "15d1905eb8de32dc42698da938e51811ad82b3e9afafa13389523abcd860d293",
-      "blob": "73b583866e87c57783df9d2cbf256af202365089",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/disc/town_2.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 2706272,
-      "sha256": "d52522e100fdb32de1e437c74cc4854b14025efea3284c5b49972fff62bf66fe",
-      "blob": "6fce1181020d25b62f3ec21b19b9e67e652b2e07",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2855436,
+      "sha256": "a2da5f1c3adc9e5884a7b92450939af806d913d2534b5dc940fdf25e5fd26d94",
+      "blob": "6d25c73aaec8adb44364f983c38a4651dd244186",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/disc/town_3.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 600084,
-      "sha256": "10b023aa739ac48e76658c065067738904f39788de1af3d72fc41a52199d7b4b",
-      "blob": "040605f1c140df34d973af552e9c56811e8b7980",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2859560,
+      "sha256": "5b62b5dee69460774cd97af8cc62baa9aded60218adfccc9fac2d9d71286f392",
+      "blob": "dc95fd4dfe0dad26151ab419be2bd69c3183fd93",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/disc/town_4.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 2952608,
-      "sha256": "7464cf64c6a4a3a0a483a4f3963a8c0ac4ba88237d7c0a4ad1bc16bd028bd015",
-      "blob": "3ab907422530b80edddc67ea1ef2b1b07123fb9f",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2945288,
+      "sha256": "7443b9d87f195a1f02bd095655d6df2ace49d5638bdd2531cfe560654df213de",
+      "blob": "dc4e087d848901a389102024cdb82c8964dbf4d1",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/disc/town_5.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 1265512,
-      "sha256": "a075f72dda553615fc24c42cffe0f404b1f53ab7596243ee256bc6ca61265d6d",
-      "blob": "d21f32b2a2f3490d94e416d957031830dc4cb185",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2856872,
+      "sha256": "2a74851fcf5427aa1862003b3808e1f50ac48ec40e45c12bb457036a90bf0173",
+      "blob": "f13cb8493bca3ca11499a10902a5df7cd332b047",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/disc/town_6.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 2541072,
-      "sha256": "31f460e9c7487ba71c0b2310560db2881b0a674daf0f9e6d80e37fd6534cdb14",
-      "blob": "2d68738be715444bf9d3c18faf41bf463b8c4bc1",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2854952,
+      "sha256": "1997ac438e9f026575c7c833c6534d4545ffc4d37f3e2e05e4dfa240773908be",
+      "blob": "471fea58237643516894a8b2cd3ae1b0550bc277",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/disc/town_7.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 1735460,
-      "sha256": "c603c4ca129becc1c2b631c4cb5f0529065ff8f82adcfb4a1c7d65c0a0da8157",
-      "blob": "3f460c320a4c88b27794b7199a26324cbf14818e",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2856760,
+      "sha256": "ea6a994ce9b0385f45e1e8d90b12d4858b9c5411ecf4ab274ec442bc75a6d044",
+      "blob": "cee41402974d87c538921b9d0471219e46377a54",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/disc/town_8.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 2845788,
-      "sha256": "8b6c45c8a0268e435216d87527673286b1b29f7fda9f909056eb1512dcfb1bd9",
-      "blob": "d7477223f7b81b0990b89a718385b8d45ef96a4e",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2862220,
+      "sha256": "093fbfaf1a622c608504ce8689076b81f586138461ea8c7e8101e7a86b9f9737",
+      "blob": "b461aead334020fbccee5d450ac497918d45de81",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/disc/town_9.glb": {
-      "revision": "f714a8556ccb62506b59fc1ea743d504d95450af",
-      "bytes": 2718256,
-      "sha256": "668db36aaf6fabb96ad1a996b871849695e1a42e59ecb20915d1067a1c04e121",
-      "blob": "acd7b6d428d706c6b24cfc6daaeb7c7ec01cbbf9",
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2856184,
+      "sha256": "35ea0853dba7c75be5418b6b10993ba610cef3fac1c63307b43a44266d52cdba",
+      "blob": "4819ce86144f9a831dd6da3a1875f5f2f9db5a4f",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "第 15 層主城布萊恩港的城鎮模型（逐片石板、牆角石、門廊）與庭樹葉枝貼圖。以 Claude Code 協助製作"
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/fjord_fishing_boat.glb": {
       "revision": "da09fd4ecde5904e870f5f3b012e253c08cc7366",
@@ -975,6 +966,42 @@
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
       "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/gorge_cliff_0.glb": {
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2429516,
+      "sha256": "7411e36228da1c4f6038ffe007d1f4825bd011d3c22b4802643e9b9b318df723",
+      "blob": "14da3a0621d7e4a0f0e8a10a8fdf9b73a60301e1",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
+    },
+    "models/scene/gorge_cliff_1.glb": {
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2306208,
+      "sha256": "cf586c89b8790cabc82c1ffd0678957e82db236a4a1d99afd79858868e44e221",
+      "blob": "24eb10d2512355e7ca2a495c85c69aca9f27a695",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
+    },
+    "models/scene/gorge_cliff_2.glb": {
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2679064,
+      "sha256": "9d60c68b4bfed35dd3f1b954b3327ca81a4dee40cf86993215b678c379972f94",
+      "blob": "b6b1f92f818548d24f71d6e01341552945afb04f",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
+    },
+    "models/scene/gorge_cliff_3.glb": {
+      "revision": "e74cb5f6d41260505f8cbb93e1c93f3adceeb7dc",
+      "bytes": 2204244,
+      "sha256": "2fc77ec50e564c0f0d40f286ad2bcce4edd8c691cdf48916fd9ef4afd76d91ff",
+      "blob": "924d331e1b035d6b812739c21663c7a3eeb4fcd0",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層主城布萊恩港的房屋、核心區地圖，以及峽谷新雕的崖壁與石階。以 Claude Code 協助製作"
     },
     "models/scene/gorge_east_cliff.glb": {
       "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
@@ -1232,22 +1259,22 @@
       "blob": "0df7180b57ab24dd35e401d870354fde046fd49b"
     },
     "textures/disc/cliff_pale_a.webp": {
-      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
-      "bytes": 247088,
-      "sha256": "79d93edbee8a2d74be024e2cffd90c330351c45b6539c877e49d792d8ea90ad0",
+      "revision": "5ea8961ba946e76a15c89c564efc348da3512d0f",
+      "bytes": 325524,
+      "sha256": "1cd003f7f847afe42be084777316a4f49c19db9a3d02ad8fbf74ebcb11192518",
       "license": "CC0-1.0",
       "author": "Poly Haven",
-      "note": "改自 Poly Haven 的 marble_cliff_03（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
-      "blob": "c57fad86fd11d5a7fe7a236ad604732914f74bc2"
+      "note": "改自 Poly Haven 的 cliff_side（CC0），調色、縮小並附高度。以 Claude Code 協助製作",
+      "blob": "d164c8863115c1b3b7da573dacd3482b5bcf19df"
     },
     "textures/disc/cliff_pale_n.webp": {
-      "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",
-      "bytes": 314072,
-      "sha256": "44ae29a73a7d28d5b8abe2325a83afcf91459cbe9a185f569ff7fd30d3c12bfd",
+      "revision": "5ea8961ba946e76a15c89c564efc348da3512d0f",
+      "bytes": 274480,
+      "sha256": "315f49941db4897d5a0adcacb85e0823b5af5f9bec670f6e1ef0f573c286bfda",
       "license": "CC0-1.0",
       "author": "Poly Haven",
-      "note": "改自 Poly Haven 的 marble_cliff_03（CC0），調色、去除重複斑塊並附高度。以 Claude Code 協助製作",
-      "blob": "4dc53640a4c75458e8b0be78f3996ca85c364c71"
+      "note": "改自 Poly Haven 的 cliff_side（CC0），調色、縮小並附高度。以 Claude Code 協助製作",
+      "blob": "77c6e0039e8468f4b3f13b56dc169b1054069a3c"
     },
     "textures/disc/cobble_rough_a.webp": {
       "revision": "9e668513f454f4836748b503e6d7b1902b5d68e2",

@@ -146,13 +146,21 @@ const _m = new THREE.Matrix4(), _q = new THREE.Matrix4(), _v = new THREE.Vector3
 /** 介面與 BatchedMesh 相同的繪製物件；項目於建立時固定，matrix 可逐項更新（dynamic）。 */
 // 推遠一點點，正式上色時的深度比較才不會因捨入而落空
 const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+// Houses are hollow. With back faces alone in the shadow map the sun shines through the near wall onto doors, reveals and the floor
+// inside. Front faces cast as well, but from 0.45 m behind themselves, so that a coarse model never shades the fine wall in front of it.
+// The top-down height map uses the same pass and must stay exact.
+const shadowDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+shadowDepth.onBeforeCompile = (sh) => {
+  sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying float vSink;\nvoid main() {\n  vSink = abs((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).z) < 0.97 ? 0.225 * abs(projectionMatrix[2][2]) : 0.0;');
+  sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying float vSink;\nvoid main() {').replace(/(float fragCoordZ = [^;]+;)/, '$1\n  if (gl_FrontFacing) fragCoordZ += vSink;\n  gl_FragDepth = clamp(fragCoordZ, 0.0, 1.0);');
+};
 export class KitBatch extends THREE.Mesh {
   /** items: [{ m: Matrix4|number[16], n: label, cls, ao, lamp }] */
   constructor(lib, material, items, { cell = 80, cast = true, minPx = 2.6, dynamic = false, name = 'disc-batch' } = {}) {
-    super(lib.geometry, material); this.lib = lib; this.name = name; this.isBatchedMesh = true; this.depthFirst = !dynamic; this.frustumCulled = false; this.castShadow = cast; this.receiveShadow = true; this.matrixAutoUpdate = false; this.dynamic = dynamic; this.minPx = minPx; this.quality = 1; this.shadowR = 90; this.lodBias = 0.5; this._dirty = true; this._inited = false; this._shadowInited = false;
+    super(lib.geometry, material); this.lib = lib; this.name = name; this.isBatchedMesh = true; if (material?.side === THREE.FrontSide && material.shadowSide === null && !dynamic) material.shadowSide = THREE.DoubleSide; if (material?.shadowSide === THREE.DoubleSide) this.customDepthMaterial = shadowDepth; this.depthFirst = !dynamic; this.frustumCulled = false; this.castShadow = cast; this.receiveShadow = true; this.matrixAutoUpdate = false; this.dynamic = dynamic; this.minPx = minPx; this.quality = 1; this.shadowR = 90; this.lodBias = 0.5; this._dirty = true; this._inited = false; this._shadowInited = false;
     const n = this.count = items.length, S = texSize(Math.max(1, n)), M = new Float32Array(S * S * 4), cs = Math.ceil(Math.sqrt(Math.max(1, n))), col = new Float32Array(cs * cs * 4);
     this._matricesTexture = new THREE.DataTexture(M, S, S, THREE.RGBAFormat, THREE.FloatType); this._colorsTexture = new THREE.DataTexture(col, cs, cs, THREE.RGBAFormat, THREE.FloatType); this._colorsTexture.colorSpace = THREE.ColorManagement.workingColorSpace;
-    this.cx = new Float32Array(n); this.cy = new Float32Array(n); this.cz = new Float32Array(n); this.cr = new Float32Array(n); this.st = new Uint32Array(n * 3); this.ct = new Uint32Array(n * 3); this.items = dynamic ? items : null; this.pre = dynamic ? new Array(n) : null;
+    this.cx = new Float32Array(n); this.cy = new Float32Array(n); this.cz = new Float32Array(n); this.cr = new Float32Array(n); this.st = new Uint32Array(n * 3); this.ct = new Uint32Array(n * 3); this.plain = Uint8Array.from(items, (it) => it.n.startsWith('th_') ? 1 : 0); this.items = dynamic ? items : null; this.pre = dynamic ? new Array(n) : null;
     let capacity=n;
     if (!dynamic && /^disc-(cave|saltworks)-kit$/.test(name)) {
       const chunks=this.chunks=new Map(), transform=new THREE.Matrix4();
@@ -216,6 +224,7 @@ export class KitBatch extends THREE.Mesh {
     if (needShadow) this._lshr = shr;
     _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(_pv);
     const px = (h / 2) * projY * this.quality, k0 = 34 / this.lodBias, k1 = 7 / this.lodBias, vis = this.vis; vis.length = 0;
+    const high = 1 - 0.28 * Math.max(0, Math.min(1, (p.y - 46) / 16)); // from far above the roofs the whole town is in view: coarser models sooner
     const mainIds = L.ids.image.data, shadowIds = S.ids.image.data;
     let mainChanged = !L.ids.version, shadowChanged = !S.ids.version;
     if (needMain) { L.n = 0; L.tris = 0; }
@@ -234,7 +243,7 @@ export class KitBatch extends THREE.Mesh {
       const dx = this.cx[i] - p.x, dy = this.cy[i] - p.y, dz = this.cz[i] - p.z, r = this.cr[i], d = Math.sqrt(dx * dx + dy * dy + dz * dz), denom = Math.max(r > 6 ? 12 : 1, d), s = r * px / denom;
       if (s < this.minPx) { if (!this.dynamic && d > c.s.radius * 2 + r) break; continue; }
       // 大型場景建築半徑以 18 m 封頂計算 LOD，避免身處建築群內所有遠側翼樓全鎖死 LOD0；視錐剔除維持原半徑零彈跳
-      const sLod = Math.min(r, 18) * px / denom, l = sLod > k0 * 5.5 ? 0 : sLod > k1 * 4.5 ? 1 : 2;
+      const sLod = Math.min(r, 18) * px * high / denom, l = sLod > k0 * 5.5 ? 0 : sLod > k1 * (this.plain[i] ? 6.5 : 4.5) ? 1 : 2; // town houses read well in their far version; stairs and towers need theirs longer
       if (needShadow && d - r < activeShr && s > 9 && S.n < S.cap) { const q = 2; S.starts[S.n] = this.st[i * 3 + q]; S.counts[S.n] = this.ct[i * 3 + q]; if (shadowIds[S.n] !== i) { shadowIds[S.n] = i; shadowChanged = true; } S.n++; }
       if (!c.in || L.n >= L.cap) continue; const P = fr.planes; let ok = true; for (let q = 0; q < 6; q++) { const a = P[q], nn = a.normal; if (nn.x * this.cx[i] + nn.y * this.cy[i] + nn.z * this.cz[i] + a.constant < -r) { ok = false; break; } } if (!ok) continue;
       const chunks=this.chunks?.get(i*3+l);

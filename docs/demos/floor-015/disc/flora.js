@@ -128,11 +128,11 @@ export class DiscFlora {
           float moss = smoothstep(0.55, 0.9, normalize(vON).y+.13*bedding) * step(20.0, vP.y);
           a.rgb *= .87+.19*smoothstep(-.8,.52,bedding); vec3 c = mix(a.rgb * 0.95, a.rgb * vec3(0.62, 0.68, 0.40), moss * 0.7); float wt = 1.0 - smoothstep(uTide + 0.1, uTide + 0.9, vP.y); c *= mix(1.0, 0.58, wt); if (vP.y < 18.5) c *= vec3(0.78, 0.82, 0.70); diffuseColor.rgb = c; gRk = mix(0.9, 0.35, wt); }` : /* glsl */`{ vec4 a = leafTex(vU, floor(vC.x + 0.5)); vec3 lc = a.rgb * vT; float lg = dot(lc, vec3(0.30, 0.59, 0.11)); lc = mix(lc, lg * vec3(1.06, 1.0, 0.86), ${mode === 2 ? '0.42' : '0.34'}) * ${mode === 2 ? '1.22' : '0.98'}; float hh = clamp((vC.y - 0.45) / 0.55, 0.0, 1.0); lc *= mix(vec3(.69,.73,.68),vec3(1.16,1.13,.97),smoothstep(.02,.94,hh));
           float rag = fract(sin(floor(vU.x * 37.0) * 12.9898 + vC.x) * 43758.5453); lc = mix(vG, lc * mix(0.72, 1.10, hh), smoothstep(0.02, ${mode === 2 ? '0.30' : '0.52'}, hh + 0.05)); float nd = distance(cameraPosition, vP); diffuseColor = vec4(lc, a.a * smoothstep(0.0, 0.07, hh - rag * 0.13) * smoothstep(0.5, 1.6, nd)); }`);
-      if (!rock) foliageLight(s, 0.6, 0.35);
+      if (!rock) foliageLight(s, 1.15, 0.38);
       if (rock) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRk;');
       else s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
     };
-    m.customProgramCacheKey = () => `f015-disc-flora-${name}-8`; if (mode === 2) sight.patch(m); /* 蘆葦與灌木會擋住主角；腳邊的草不接，否則身前一直禿一塊 */ const me = new THREE.Mesh(g, m); me.name = `disc-${name}`; me.frustumCulled = false; me.receiveShadow = true; me.userData.full = n * n; this.group.add(me); this.rings.push(me); return me;
+    m.customProgramCacheKey = () => `f015-disc-flora-${name}-9`; if (mode === 2) sight.patch(m); /* 蘆葦與灌木會擋住主角；腳邊的草不接，否則身前一直禿一塊 */ const me = new THREE.Mesh(g, m); me.name = `disc-${name}`; me.frustumCulled = false; me.receiveShadow = true; me.userData.full = n * n; this.group.add(me); this.rings.push(me); return me;
   }
   /** 聚落庭樹的樹冠；樹在哪裡由零件庫決定。傳回拆除函式，零件批次重建時一起拆 */
   crowns(shapes, items) {
@@ -249,6 +249,7 @@ export class DiscFlora {
     m.customProgramCacheKey = () => `f015-disc-imp-${step}-5`; const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.name = `disc-trees-far-${step}`; return me;
   }
   update(camera, terrain) {
+    for (const o of this.group.children) o.choose?.(camera); // town trees: only the player's camera decides, never the mirror of the water
     const e = camera.getWorldPosition(this.U.uEye.value);
     for (const batch of this.windows) {
       batch.update(e, terrain._f, terrain.levels, batch.size===3 ? 1 : this.density);

@@ -115,15 +115,15 @@ void shadeDisc(out vec3 col) {
     if (b.x > 0.) { vec2 u = jp.zy; tap(ly, u * s, pdx.zy * s, pdy.zy * s, kk, ta, e); A += ta * b.x; pn += vec3(0.0, -e.y, e.x) * b.x; F += textureGrad(uKitA, vec3(u * s2, ly), pdx.zy * s2, pdy.zy * s2).rgb * b.x; }
     if (b.z > 0.) { vec2 u = jp.xy; tap(ly, u * s, pdx.xy * s, pdy.xy * s, kk, ta, e); A += ta * b.z; pn += vec3(e.x, -e.y, 0.0) * b.z; F += textureGrad(uKitA, vec3(u * s2, ly), pdx.xy * s2, pdy.xy * s2).rgb * b.z; }
     if (b.y > 0.) { vec2 u = vP.xz; A += textureGrad(uKitA, vec3(u * s, ly), wdx * s, wdy * s) * b.y; e = textureGrad(uKitN, vec3(u * s, ly), wdx * s, wdy * s).rg * 2.0 - 1.0; pn += vec3(e.x, 0.0, -e.y) * b.y; F += textureGrad(uKitA, vec3(u * s2, ly), wdx * s2, wdy * s2).rgb * b.y; }
-    vec3 rc = mix(A.rgb, A.rgb * F / 0.30, 0.55); rc *= 0.86 + 0.3 * m2; float strata = n2(vec2(h * 0.55 + m2 * 2.0, m1 * 3.0)); float seam = smoothstep(.51,.66,strata) - smoothstep(.66,.78,strata);
-    rc *= mix(vec3(.66,.71,.78),vec3(1.21,1.13,1.04),strata) * (1.-.16*seam);
+    vec3 rc = mix(A.rgb, A.rgb * dot(F, vec3(0.2126, 0.7152, 0.0722)) / 0.224, 0.45); rc *= 0.86 + 0.3 * m2; float strata = n2(vec2(h * 0.55 + m2 * 2.0, m1 * 3.0)); float seam = smoothstep(.51,.66,strata) - smoothstep(.66,.78,strata);
+    rc *= mix(.74,1.16,strata) * (1.-.16*seam); bas *= smoothstep(420.,800.,length(w)); // the core is sandstone all through
     pn.y += .17*seam; rc = mix(rc, rc * vec3(0.50, 0.53, 0.57), bas * 0.85);
     // Spray salt fades in over the splash zone, thins out upwards and runs down from the ledges.
     vec2 fallen = vec2(jp.x + jp.z, h * .13);
     float runs = n2(fallen * vec2(.55,1.)) * .55 + n2(fallen * vec2(1.7,2.1) + 9.) * .45;
     float salt = smoothstep(17.6, 25.0, h + (runs - .5) * 9.0 + (m3 - .5) * 3.0) * (1.0 - smoothstep(22.0, 40.0, h + (m2 - 0.5) * 16.0));
     salt *= smoothstep(.40, .82, m1 * .32 + runs * .50 + m3 * .18 + (A.a - .5) * .16);
-    rc = mix(rc, mix(rc * 1.7, vec3(.50,.49,.46), .55) * (.78 + .44 * A.a), salt * .62);
+    rc = mix(rc, mix(rc * 1.7, vec3(.50,.49,.46), .55) * (.78 + .44 * A.a), salt * .34);
     float led = smoothstep(0.70, 0.86, N0.y + jag * 0.22 + (A.a - .5) * .16) * land; // 草只長在站得住土的平緩處，45 度以上露岩 rc = mix(rc, vec3(0.105, 0.115, 0.045) * (0.6 + 0.9 * m4), led * 0.7);
     float stoneR = .91;
     weatherRock(vP, Nb, dist, uWet, rc, stoneR);
@@ -214,7 +214,7 @@ export class DiscTerrain {
           }
         `);
     };
-    m.customProgramCacheKey = () => 'f015-disc-terrain-21'; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.name = 'disc-terrain'; this.mesh.matrixAutoUpdate = false;
+    m.customProgramCacheKey = () => 'f015-disc-terrain-22'; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.name = 'disc-terrain'; this.mesh.matrixAutoUpdate = false;
     // 高度極值金字塔
     this.levels = []; let S = 1 << LEAF, k = N / S, lo = new Float32Array(S * S).fill(1e9), hi = new Float32Array(S * S).fill(-1e9); const H = field.H; 
     // 每塊的高低範圍要多算外圍一格：塊邊的頂點會和鄰格內插，陡坡上一格就差十幾公尺，漏算時往下看整塊岩壁會被當成在畫面外

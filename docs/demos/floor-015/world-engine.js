@@ -65,7 +65,7 @@ import {
 import {
   createFloor15Materials, createFloor15HeightTexture, getFloor15Height, analyticFloor15Height, solidAt, getFloor15WalkableHeight, getFloor15Surface,
   buildFloor15Terrain, buildWorldArchitecture, buildNpcRig, buildMonsterRig, makeFloatingLabel, loadFloor15Model, loadExternalModel,
-  isOnWalkableRamp, WALKABLE_RAMPS, getFloor15ModelLoader, injectWorldWeathering, setOuterSurface
+  isOnWalkableRamp, stairHeightAt, WALKABLE_RAMPS, getFloor15ModelLoader, injectWorldWeathering, setOuterSurface
 } from './world-assets.js';
 import { buildFloor15Scene } from './world-scene.js';
 import { NICHES, NICHE_FLOOR_Y, HOLLOW, nicheById, deckHeightAt, deckBlocksAt, GATE_STAIRS } from './world-gorge.js';
@@ -1140,9 +1140,12 @@ export class Floor015WorldEngine {
           // 2. Refracted 1024px Fjord Seabed Parallax + Deep/Shallow Beer-Lambert Optical Gradient
           vec2 bedUv = (a * 0.012 + q * 0.014 - V.xz * 0.015);
           vec3 bed = texture2D(uShelf, bedUv).rgb;
-          float depthExt = smoothstep(0.10, 1.5, waterDepth + q.y * 0.55 + bed.g * 0.30);
+          float depthExt = smoothstep(0.05, 1.3, waterDepth + q.y * 0.55 + bed.g * 0.30);
           // Slate-green shallows over a dark channel
-          vec3 ocean = mix(vec3(0.310, 0.380, 0.325), vec3(0.036, 0.088, 0.104), 1.0 - exp(-waterDepth * vec3(0.95, 0.52, 0.46)));
+          vec3 ocean = mix(vec3(0.235, 0.500, 0.430), vec3(0.006, 0.070, 0.112), 1.0 - exp(-waterDepth * vec3(0.62, 0.20, 0.17)));
+          // Silt clouds and weed beds under the surface, tens of metres wide
+          float cloudB = texture2D(uNoise, a * 0.0062 + 0.31).r * 0.65 + texture2D(uNoise, a * 0.019 + 0.7).g * 0.35;
+          ocean *= mix(vec3(0.62, 0.74, 0.80), vec3(1.30, 1.22, 1.08), smoothstep(0.32, 0.68, cloudB));
           ocean += vec3(0.045, 0.072, 0.074) * (q.x + q.y) + vec3(0.018, 0.027, 0.029) * ripple * 0.35 * (0.35 + 0.65 * distFade);
 
           float clear = (1.0 - smoothstep(0.25, 2.6, waterDepth)) * min(1.0, abs(V.y) * 1.45 + 0.22);
@@ -1179,7 +1182,7 @@ export class Floor015WorldEngine {
               float top = texture2D(uHeightMap, huv).r;
               if (top > at.y) {
                 float bed = texture2D(uNoise, vec2((at.x + at.z) * 0.004, at.y * 0.045)).r, face = 0.62 + 0.38 * smoothstep(0.0, 24.0, at.y);
-                vec3 rock = mix(vec3(0.40, 0.35, 0.29), vec3(0.72, 0.64, 0.51), smoothstep(0.3, 0.7, bed)) * face; mir = mix(rock, mir, smoothstep(140.0, 260.0, walk)); break;
+                vec3 rock = mix(vec3(0.40, 0.35, 0.29), vec3(0.72, 0.64, 0.51), smoothstep(0.3, 0.7, bed)) * face; mir = mix(mir, rock, 0.8 * smoothstep(0.0, 30.0, top - at.y) * (1.0 - smoothstep(90.0, 240.0, walk))); break;
               }
               was = walk; walk *= 1.36;
             }
@@ -1187,16 +1190,18 @@ export class Floor015WorldEngine {
 
           // Fresnel on the rippled surface: clear when looking down, a mirror of the sky towards the horizon
           vec3 facet = normalize(vec3((detailWave.r - 0.5) * 0.62 + q.x * 0.26, 1.0, (detailWave.g - 0.5) * 0.62 + q.y * 0.26));
-          float fres = 0.03 + 0.97 * pow(1.0 - clamp(abs(dot(V, facet)), 0.0, 1.0), 3.2);
+          // Cat's paws: gusts roughen the sheet in long patches, the rest lies smooth and mirrors the sky.
+          float gust = smoothstep(0.42, 0.62, texture2D(uNoise, a * vec2(0.0085, 0.0034) + uWindDir * t * 0.004).b * 0.7 + texture2D(uNoise, a * vec2(0.031, 0.012) - uWindDir * t * 0.006).r * 0.3);
+          float fres = mix(0.16, 0.03, gust) + 0.97 * pow(1.0 - clamp(abs(dot(V, facet)), 0.0, 1.0), mix(2.6, 4.0, gust));
           vec3 col = mix(ocean * vec3(0.62, 0.80, 0.86), mir * vec3(0.90, 0.97, 1.0), clamp(0.05 + fres * 0.95, 0.0, 1.0));
 
           // 5. Tide-Aware Shoreline Breaker Foam, Surge Whitecaps & Distance-Attenuated Sun Glitter
           float foamN = texture2D(uNoise, a * 0.095 + uWindDir * t * 0.045).g;
           float breaker = 0.42 + 0.18 * sin(a.x * 0.9 + a.y * 0.7 + t * 1.15 + q.y * 2.8) + q.x * 0.32;
           float shoreSeam = 1.0 - smoothstep(0.02, 0.13, abs(waterDepth - breaker));
-          float shoreBand = 1.0 - smoothstep(0.04, 0.95 + uSurge * 1.6, waterDepth);
+          float shoreBand = 1.0 - smoothstep(0.04, 1.75 + uSurge * 1.6, waterDepth);
           float surgeCaps = smoothstep(0.18, 0.52, vCrest + (foamN - 0.5) * 0.35) * (0.14 + uSurge * 0.72);
-          float foam = clamp(max((shoreSeam * 0.72 + smoothstep(0.30, 0.70, foamN + q.x * 0.25) * 0.58) * shoreBand * openSea, surgeCaps * openSea), 0.0, 0.94);
+          float foam = clamp(max((shoreSeam * 0.42 + smoothstep(0.30, 0.70, foamN + q.x * 0.25) * 0.58) * shoreBand * openSea, surgeCaps * openSea), 0.0, 0.94);
           // White water: surge breaking on cliffs, sea stacks and masonry, plus thin streaks along the current
           float lace = texture2D(uNoise, a * 0.21 + q * 0.10 - uWindDir * t * 0.03).r;
           float surf = fjord.g * (0.80 + 0.20 * sin(t * 1.1 + a.x * 0.31 + a.y * 0.23));
@@ -1207,9 +1212,11 @@ export class Floor015WorldEngine {
           // Foam is a net of bubbles: it tears open as it thins, instead of lying on the water like a ribbon.
           float net = texture2D(uNoise, a * 0.47 + q * 0.16 + uWindDir * t * 0.02).r * 0.6 + texture2D(uNoise, a * 1.13 - q * 0.1).g * 0.4;
           foam *= smoothstep(0.62 - foam * 0.42, 0.80 - foam * 0.36, net + 0.12);
+          // Every wave has a side turned to the sun and one turned away.
+          vec3 sunN = normalize(uSunDir); col *= 1.0 + clamp((dot(facet, sunN) - sunN.y) * 2.1, -0.34, 0.60) * (0.45 + 0.55 * gust);
           col = mix(col, uFoamCol, foam * 0.92);
           vec3 half_ = normalize(V + normalize(uSunDir)); float glint = max(dot(facet, half_), 0.0);
-          col += vec3(1.0, 0.93, 0.80) * (pow(glint, 700.0) * 9.0 + pow(glint, 90.0) * 0.55) * (1.0 - foam) * (1.0 - 0.6 * uDusk);
+          col += vec3(1.0, 0.93, 0.80) * (pow(glint, 700.0) * 14.0 + pow(glint, 90.0) * 0.80 * (0.5 + gust)) * (1.0 - foam) * (1.0 - 0.6 * uDusk);
 
           // Sun Star Glitter & Capillary Sparkle
           float star = smoothstep(1.52, 1.96, ripple + q.y * 1.2) * smoothstep(0.02, 0.24, q.x + 0.16);
@@ -1228,7 +1235,7 @@ export class Floor015WorldEngine {
           // Soft dry-shore alpha feathering (eliminates rectangular heightmap texel edges on salt flats!)
           float edgeStart = mix(0.24, 0.02, openSea);
           float edgeAlpha = smoothstep(edgeStart, edgeStart + 0.34, waterDepth);
-          float alpha = clamp(mix(0.42, 0.96, depthExt) + foam * 0.16, 0.0, 0.96) * edgeAlpha;
+          float alpha = clamp(mix(0.42, 0.985, depthExt) + foam * 0.16, 0.0, 0.985) * edgeAlpha;
 
           vec3 outCol = max(vec3(0.0), col);
           // Display encoding comes before fog: three.js passes the fog colour already encoded on this path.
@@ -3839,6 +3846,8 @@ export class Floor015WorldEngine {
     if (this._insideCage(toX, toZ, feet) && !this._insideCage(fromX, fromZ, feet)) return true;
     const rawTo = getFloor15Height(toX, toZ);
     const deckTo = Math.max(deckHeightAt(toX, toZ, feet), deckAt(toX, toZ, feet));
+    const stair = stairHeightAt(fromX, fromZ); // the rope along the cliff stairs holds, also in a jump
+    if (isAirborne && feet > stair - 0.5 && feet < stair + 4 && Math.max(rawTo, deckTo) < stair - 3) return true;
     if (deckTo > rawTo - 0.3) return feet - deckTo > 1.2 && !isAirborne; // planks carry the step
     if (feet - rawTo > 0.9 && Math.max(deckHeightAt(fromX, fromZ, feet), deckAt(fromX, fromZ, feet)) > feet - 0.4) {
       // Rope rails: walk off a deck only where the ground is level; a jump may clear a low jetty.

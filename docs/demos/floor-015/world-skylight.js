@@ -26,9 +26,10 @@ vec3 skyOpen(vec3 p, vec3 n) {
   vec3 at = textureLod(uSkyH, uv + n.xz * 1.6 / uSkyBox.z, 0.0).rgb; float ground = at.r;
   skyLamp = at.b * exp(-max(p.y - ground - 3.0, 0.0) * 0.45) * on;
   // Walls that look towards the sun stand on the far side of this point; if the ground at their feet is lit, so are they.
-  if (distance(cameraPosition, p) < 170.0) for (int i = 0; i < 4; i++) {
+  float wallK = 1.0 - smoothstep(70.0, 115.0, distance(cameraPosition, p));
+  if (wallK > 0.0) for (int i = 0; i < 4; i++) {
     float r = 2.5 * exp2(float(i)); vec2 w = textureLod(uSkyH, uv - uSkySun * r / uSkyBox.z, float(i) * 0.7).rg; float foot = textureLod(uSkyH, uv - uSkySun * r * 0.6 / uSkyBox.z, 1.0).g;
-    skyWall += clamp((w.x - p.y) / (r * 0.8), 0.0, 1.0) * foot * (0.75 + 0.25 * dot(n.xz, -uSkySun)) * 0.34 * on;
+    skyWall += clamp((w.x - p.y) / (r * 0.8), 0.0, 1.0) * foot * (0.75 + 0.25 * dot(n.xz, -uSkySun)) * 0.34 * on * wallK;
   }
   return mix(vec3(1.0, 0.5, 9.0), vec3(open, lit, p.y - ground), on);
 }`;
