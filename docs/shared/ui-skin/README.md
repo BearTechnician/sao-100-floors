@@ -28,7 +28,7 @@ human_reviewed: false
 | 模組 | 接上之後 |
 | --- | --- |
 | [aincrad-ui](../aincrad-ui/README.md)（S02 選單） | 選單、設定頁、`.row` 換外觀。`menu.css` 會先停用，`dispose()` 或載入失敗時恢復。 |
-| [status-hud](../status-hud/README.md)（S36） | `status-hud.js` 與 `boss-bar.js` 的部分換字型與顏色，位置不變。`frame.js` 的外框與觸控鍵、`menu-frame.js` 不換，用到這個外框的樓層（例如第 24、74、85 層）會只換一部分。 |
+| [status-hud](../status-hud/README.md)（S36） | `status-hud.js` 與 `boss-bar.js` 的部分換字型與顏色，位置不變。`frame.js` 的外框與觸控鍵、`menu-frame.js` 由 S36 自己的 `frame-skin.css` 換色，`frame.css` 會載入它。外框是自己寫的樓層（例如第 24 層）要另外接上，做法見 S36 的說明。 |
 | [aincrad-hud](../aincrad-hud/README.md)（S08 觸控） | 換搖桿與按鈕的外觀，位置與編輯版面不變。 |
 
 這三個模組的程式都沒有改動。沒有接入本模組的樓層不受影響。
