@@ -347,13 +347,13 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         c += sunCol * vec3(1.0, 0.90, 0.74) * halo.a * uShaft;
         c += (halo.rgb * 0.42 + wide * 0.036) * (uBloomStrength + 0.16 * dusk);
 
-        // A clear day is exposed for the sunlit walls: streets in the shade stay a good stop darker, and the sky is pale, not poster blue.
+        // A clear day is exposed for the sunlit walls: streets in the shade stay a good stop darker. The sky keeps its own blue.
         bool sky_ = texture2D(depth, coord).r > 0.99999; float day_ = (1.0 - smoothstep(0.0, 0.4, dusk)) * (1.0 - uNight);
         float night_ = uNight, l_ = dot(c, vec3(0.3, 0.55, 0.15));
-        if (sky_) { c = mix(c, vec3(l_) * vec3(1.03, 1.0, 1.02) * 1.10, 0.62 * day_); c = mix(c, mix(vec3(l_), c, 0.75) * vec3(0.36, 0.41, 0.50), night_); }
+        if (sky_) { c = mix(c, mix(vec3(l_), c, 0.75) * vec3(0.36, 0.41, 0.50), night_); }
         else {
           c *= mix(vec3(1.0), mix(vec3(0.82, 0.74, 0.65), vec3(0.76, 0.74, 0.71), smoothstep(0.05, 0.40, l_)), day_); // open shade is grey-brown, not blue
-          c = mix(c, vec3(0.50, 0.485, 0.485), day_ * 0.55 * (1.0 - exp(-max(-here.z - 35.0, 0.0) * 0.0022))); // the far end of a street lies in bright air
+          c = mix(c, vec3(0.44, 0.49, 0.56), day_ * 0.38 * (1.0 - exp(-max(-here.z - 35.0, 0.0) * 0.0022))); // the far end of a street lies in bright air
           c *= mix(vec3(1.0), mix(vec3(0.30, 0.36, 0.47), vec3(0.82, 0.64, 0.47), smoothstep(0.01, 0.12, l_) * smoothstep(1.05, 1.75, c.r / max(c.b, 0.005))), night_); // after sunset only lamplight stays warm and bright
         }
         c = pow(f015Film(c * uExposure), vec3(0.45455));
