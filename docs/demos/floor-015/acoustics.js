@@ -53,11 +53,13 @@ export function behindPillar(p,b,pillars) {
 }
 
 // Attack warnings keep a minimum level and more high frequencies than scenery.
-export function locate(listener, source, camera, wall=false) {
+export function locate(listener, source, camera, wall=false, height=0) {
   const dx = source.x-listener.x, dz = source.z-listener.z;
-  const d = Math.hypot(dx,dz), m = camera.matrixWorld.elements;
+  const dy=(source.y ?? source.elev ?? listener.y ?? 0)+height-(listener.y ?? 0)-1.55;
+  const d = Math.hypot(dx,dz,dy), m = camera.matrixWorld.elements;
   const dot = (dx*m[0]+dz*m[2]) / Math.max(1,d);
   return {
+    anchor:{listener,source,camera,height},
     pan: Math.max(-.83,Math.min(.83,dot)),
     gain: Math.max(.47,(wall ? .72:1)/(1+.035*Math.max(0,d-5))),
     cutoff: wall ? 3600 : Math.max(5100,19000/(1+.034*d))
@@ -113,25 +115,26 @@ export class Acoustics {
     const buffer=SHORE[key]?this.shore:PLACES[key]?this.bank:mix.bank;
     if (!cut || !buffer || mix.voices.size>=(ambient?24:32) || mix.closed || ctx.state!=='running' || now<this.next[id] || this.active.has(id)) return;
     const src=ctx.createBufferSource(), g=ctx.createGain();
-    const pan=ctx.createStereoPanner?.(), filter=ctx.createBiquadFilter();
+    const emitter=ambient || key==='dive' ? mix.spatial?.create(ambient?'place':'boss') : null;
+    const pan=emitter ? null : ctx.createStereoPanner?.(), filter=ctx.createBiquadFilter();
     filter.type='lowpass';
     filter.frequency.value=18000;
     filter.Q.value=-3;
     if(!loop) src.buffer=buffer;
     src.playbackRate.value=pitch*(.96+Math.random()*.08);
     src.connect(filter).connect(g);
-    const out=pan ? g.connect(pan) : g;
+    const out=emitter ? g.connect(emitter.node) : pan ? g.connect(pan) : g;
     out.connect(ambient ? this.ambience : mix.out);
     if (!ambient) out.connect(mix.echo);
     g.gain.value=ambient ? 0 : level;
-    const voice={src,g,key,group:ambient?'place':'body',filter,pan,level};
+    const voice={src,g,key,group:ambient?'place':'body',filter,pan,level,emitter};
     this.active.set(id,voice);
     mix.voices.add(voice);
     this.next[id]=now+delay;
     src.onended=()=>{
       if (this.active.get(id)===voice) this.active.delete(id);
       mix.voices.delete(voice);
-      src.disconnect(); filter.disconnect(); g.disconnect(); pan?.disconnect();
+      src.disconnect(); filter.disconnect(); g.disconnect(); pan?.disconnect(); emitter?.release();
     };
     if (key==='dive') {
       g.gain.value=0;
@@ -155,6 +158,7 @@ export class Acoustics {
 
   point(v,pos,level,cutoff) {
     const now=this.ctx.currentTime;
+    v.emitter?.aim(pos.anchor);
     // A stationary listener needs no new automation on a steady loop.
     if(v.lastPan!==pos.pan) {
       v.pan?.pan.setTargetAtTime(pos.pan,now,.06);
@@ -233,7 +237,7 @@ export class Acoustics {
         v.wall=blocked(p,q,this.grid);
         v.nextWall=this.ctx.currentTime+.22;
       }
-      const wall=v.wall, pos=locate(p,q,camera,wall);
+      const wall=v.wall, pos=locate(p,q,camera,wall,id==='bridge'?3:1.3);
       this.point(v,pos,(1-d/radius)**1.55*(wall ? .41:1)*(inside ? .36:1),wall?1250:16500/(1+.095*d));
     };
     const nearer=(a,b)=>dist(p,a)<dist(p,b)?a:b;
@@ -250,7 +254,7 @@ export class Acoustics {
       const now=this.ctx.currentTime;
       if(!this.storm && !(now<this.next.storm)) {
         const a=Math.random()*6.283, r=440+Math.random()*2150;
-        this.storm={x:p.x+r*Math.cos(a),z:p.z+r*Math.sin(a),time:now};
+        this.storm={x:p.x+r*Math.cos(a),y:p.y+260+r*.15,z:p.z+r*Math.sin(a),time:now};
       }
       const q=this.storm;
       if(q && now-q.time>=dist(p,q)/343) {
@@ -270,7 +274,7 @@ export class Acoustics {
     if (now<this.nextBoss) return;
     this.nextBoss=now+.08;
     this.hero(hero);
-    const pos=this.mix.pos=locate(p,b,camera,behindPillar(p,b,pillars));
+    const pos=this.mix.pos=locate(p,b,camera,behindPillar(p,b,pillars),b.under ? -.6:2.85);
     if (b.saltBroken && !this.broken) {
       this.openUntil=now+3.2;
       if(this.mix.bank && b.hp>0) this.mix.shell('fragments',pos);

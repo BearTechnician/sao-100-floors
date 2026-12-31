@@ -4,6 +4,12 @@ import { locate, touches } from './acoustics.js';
 import { field, collidersNear } from './disc/field.js';
 import { surfaceAtFeet } from './water-motion.js';
 
+// Use the creature/dummy itself, never a pooled FX vector that can move
+// to another contact before this sound ends.
+export function contact(w,target) {
+  return w.camera?.matrixWorld && target ? locate(w.playerPos,target,w.camera,false,1.12) : {};
+}
+
 // Test only on a live swing frame. Thin rails are easy to miss on a single
 // centre ray, so sample the leading half of the arc at weapon height.
 export function propTone(name='') {
@@ -38,7 +44,7 @@ export function swingSurface(w,reach) {
     const at=w.disc.placer.cameraLimit({x:p.x,y:h,z:p.z},{x:dx,y:0,z:dz},limit);
     if(at<limit) hit={tone:'stoneStrike',x:p.x+at*dx,z:p.z+at*dz};
   }
-  if(hit) detail(w.audio,hit.tone,locate(p,hit,w.camera));
+  if(hit) detail(w.audio,hit.tone,locate(p,hit,w.camera,false,1.01));
 }
 
 // Only the strongest new contact per material per frame is audible.

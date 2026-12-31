@@ -5,7 +5,7 @@
  * rideable high-altitude cableway, 5 NPCs, 5 quests (incl. @bruceko Lotti), 5 monster species,
  * 6 canonical items, tavern rumors, and seamless Boss Chamber portal -> ./boss.html.
  */
-import { swingSurface, footwork } from './impact-sounds.js';
+import { contact, swingSurface, footwork } from './impact-sounds.js';
 import { detail } from './interaction-sounds.js';
 import { surfaceAtFeet, WaterMotion } from './water-motion.js';
 import { guardEye } from './disc/scene-cliffs.js';
@@ -3161,7 +3161,7 @@ export class Floor015WorldEngine {
         `${dmg}${isCrit ? '!' : ''}${dm.armored && wep.dmgType === 'blunt' ? say(' 破殼!', ' BREAK!') : ''}`,
         isCrit ? '#7deaff' : skillColor
       );
-      this.audio.playHit(dm.armored && wep.dmgType !== 'blunt');
+      this.audio.playHit(dm.armored && wep.dmgType !== 'blunt',contact(this,dm));
     }
     return hits;
   }
@@ -3377,8 +3377,8 @@ export class Floor015WorldEngine {
             this._spawnSign(h.glyph, this._tmpGlyphPos, this._tmpGlyphDir, this._trailColorHex, (h.scale || 2.8) * scMul, h.param ?? h.rot ?? 0);
           }
           this._spawnFloatingText(m.pos.x, m.pos.y + 2.25 + i * 0.18, m.pos.z, `${dmg} ${note}`.trim(), isClash ? '#7deaff' : sk.color);
-          if(isClash) this.audio.playParryClash?.();
-          else if(!(dot<.17 || dist>reach*.93) || !detail(this.audio,'graze')) this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
+          if(isClash) this.audio.playParryClash?.(contact(this,m.pos));
+          else if(!(dot<.17 || dist>reach*.93) || !detail(this.audio,'graze',contact(this,m.pos))) this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt',contact(this,m.pos));
           if(this.state.durability<25) detail(this.audio,'worn');
           if (m.hp <= 0) this._killMonster(m);
         }
@@ -3571,8 +3571,8 @@ export class Floor015WorldEngine {
       this._tmpGlyphPos.set(hitPt ? hitPt.x : m.pos.x, hitPt ? hitPt.y : (m.pos.y + 1.15), hitPt ? hitPt.z : m.pos.z);
       if (hasSign(lightGlyph)) this._spawnSign(lightGlyph, this._tmpGlyphPos, this._tmpGlyphDir, wep.trailHex, 1.58, (this.comboStep - 1) * 0.65);
 
-      if (isClashParry) this.audio.playParryClash?.();
-      else if (!(dot<.17 || dist>(wep.range+(isSkill ? 1.8 : .85))*.93) || !detail(this.audio,'graze')) this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
+      if (isClashParry) this.audio.playParryClash?.(contact(this,m.pos));
+      else if (!(dot<.17 || dist>(wep.range+(isSkill ? 1.8 : .85))*.93) || !detail(this.audio,'graze',contact(this,m.pos))) this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt',contact(this,m.pos));
       if(this.state.durability<25) detail(this.audio,'worn');
 
       this._spawnFloatingText(
@@ -5365,7 +5365,7 @@ export class Floor015WorldEngine {
                 this._tmpGlyphPos.set(this.playerPos.x + Math.sin(this.playerYaw) * 0.8, this.playerPos.y + 1.2, this.playerPos.z + Math.cos(this.playerYaw) * 0.8);
                 this.combatFx?.spawnGlyph('hex', this._tmpGlyphPos, null, 0xfde047, 2.2, 0, 0.24);
                 this.worldAttackFx?.onGuardParry({ playerPos: this.playerPos, yaw: this.playerYaw });
-                this.audio.playParryClash?.();
+                this.audio.playParryClash?.(contact(this,m.pos));
                 this._spawnFloatingText(this.playerPos.x, this.playerPos.y + 2.35, this.playerPos.z, 'JUST PARRY! +30%', '#7deaff');
                 this._emitHud();
                 continue;
@@ -5374,7 +5374,8 @@ export class Floor015WorldEngine {
               const rawDmg = Math.max(18, Math.round(m.def.atk * (this.state.hasCoat ? 0.84 : 1.0)));
               const dmg = guarded ? Math.max(5, Math.round(rawDmg * 0.30)) : rawDmg;
               this.state.hp = Math.max(0, this.state.hp - dmg);
-              if (guarded) this.audio.block(); else this.audio.playHit(false);
+              const incoming=contact(this,m.pos);
+              if (guarded) this.audio.block(incoming); else this.audio.playHit(false,incoming);
               this.feel.emit(guarded ? 'guard' : 'hurt');
               if (!guarded) this.playerAvatar?.hurt?.();
               this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.0, this.playerPos.z, guarded ? 16 : 20, guarded ? 0xffd27a : 0xff4d6d, 0.9);

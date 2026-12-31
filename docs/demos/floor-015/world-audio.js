@@ -192,6 +192,9 @@ export class Floor015WorldAudio {
 
     const desired = sceneFor({zone, safe, waterY, fighting, previous:this.mode});
     const inside = zone === 'labyrinth' || zone === 'disc_cave' || zone === 'quench_vault' || nearHollow;
+    if(world && landmarks?.belltower && !this.bell) {
+      this.bell={listener:world.playerPos,source:landmarks.belltower,camera:world.camera,height:9};
+    }
     if (world) this.mix.space.world(world,landmarks,windSpeed,rain,inside,roof,!this.muted && this.ambientLevel>0);
     this.mix.environment(inside, inside ? 1.35 : safe ? .81 : Math.min(1,.35+waterY*.12),roomFor(zone,inside,roof,submerged?1:0));
     this.rain.gain.setTargetAtTime(rain && !inside && !submerged ? (roof ? .013 : .074) : 0,now,.48);
@@ -205,7 +208,7 @@ export class Floor015WorldAudio {
 
   warn(player, target, camera) {
     if (!this.mix || this.closed || this.ctx.state !== 'running') return;
-    const pos = locate(player,target,camera,blocked(player,target,this.mix.space.grid));
+    const pos = locate(player,target,camera,blocked(player,target,this.mix.space.grid),1.25);
     if (!this.mix.cue('warning',{...pos,group:'tell'})) this.playUiPing(640);
     this.mix?.focus(.46,.65);
   }
@@ -219,7 +222,7 @@ export class Floor015WorldAudio {
   }
 
   jump(landing,surface,wet) { jumpContact(this,landing,surface,wet); }
-  block() { if (!this.shared('block')) this.playHit(true); }
+  block(pos) { if (!this.shared('block',pos)) this.playHit(true,pos); }
   draw(key) { if (!this.shared(key)) this.playUiPing(960); }
   ladder(down) {
     if (!this.shared('rungs',{pitch:down ? .82 : 1.08})) this.playFootstep('wood');
@@ -262,6 +265,10 @@ export class Floor015WorldAudio {
       { r: 2.41, a: 0.10, d: 1.6 },
       { r: 3.02, a: 0.07, d: 1.2 }
     ];
+    // Localize only the direct bell. The two delayed returns remain diffuse.
+    const bell=this.bell && strikes>0 ? this.mix.spatial?.create('tell',this.bell) : null;
+    let sounding=0;
+    bell?.node.connect(this.sfxBus);
     for (let s = 0; s < strikes; s++) {
       const start = ctx.currentTime + s * (strikes >= 3 ? 0.62 : 1.05);
       // Primary + 1.9s canyon cliff echo
@@ -276,7 +283,11 @@ export class Floor015WorldAudio {
           g.gain.linearRampToValueAtTime(p.a * ec.sc, t0 + 0.015);
           g.gain.exponentialRampToValueAtTime(0.0001, t0 + p.d);
           osc.connect(g);
-          g.connect(this.sfxBus);
+          if(bell && ec.d===0) {
+            g.connect(bell.node);
+            sounding++;
+            osc.onended=()=>{ if(--sounding===0) bell.release(); };
+          } else g.connect(this.sfxBus);
           osc.start(t0);
           osc.stop(t0 + p.d + 0.05);
         });
@@ -390,10 +401,10 @@ export class Floor015WorldAudio {
     }
   }
 
-  playHit(armored = false) {
+  playHit(armored = false,pos) {
     const ctx = this.ensure();
     if (!ctx) return;
-    if (this.shared(armored ? 'blunt' : 'hit', { pitch: 0.94 + Math.random() * 0.12 })) return;
+    if (this.shared(armored ? 'blunt' : 'hit', { ...pos, pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     // v4.0 +-120 cents random pitch micro-variation so consecutive strikes sound organic
     const pitchMult = Math.pow(2, ((Math.random() * 240 - 120) / 1200));
@@ -409,12 +420,12 @@ export class Floor015WorldAudio {
   }
 
   /** Metallic Clash Parry / Just-Evade resonance (+-120 cents pitch variation) */
-  playParryClash() {
+  playParryClash(pos) {
     const ctx = this.ensure();
     if (!ctx) return;
     detail(this,'afterRing');
     this.mix?.focus(.22,.53);
-    if (this.shared('parry', { pitch: 0.94 + Math.random() * 0.12 })) return;
+    if (this.shared('parry', { ...pos, pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     const pitchMult = Math.pow(2, ((Math.random() * 240 - 120) / 1200));
     [1480, 2340, 3120].forEach((freq, idx) => {
@@ -641,6 +652,7 @@ export class Floor015WorldAudio {
   }
 
   dispose() {
+    this.bell=null;
     this._stopSynthBgm();
     this.closed = true;
     this.mode = null;

@@ -45,6 +45,14 @@
 
 腳步跟隨行走距離或蹄步相位，揮空時以武器高度檢查最近接觸物，無標籤的碰撞體依形狀和地區估計材質。木片碰地與落水各保留當幀最強的一次。一般細節限用前 28 個音源，普通戰鬥上限 36，預警可用至 44。浪牆低頻和聲像依浪面最近點移動，轉場、重試及消失會停止浪聲。
 
+## 耳機空間定位
+
+探索和閘廳預設使用瀏覽器 Web Audio 的 HRTF 雙耳定位。聆聽點在玩家腳下往上 1.55 公尺，朝向使用鏡頭的右、上、後三條軸。鏡頭靠牆縮近時，聆聽點仍留在玩家身上。水流沿用落點高度，港鐘、鳥、吊籠滑輪和巨螯使用各自的發聲高度。港鐘的直達聲有方向，延遲回音保留寬度。背景音樂、介面、主角自身的動作和耳鳴保持原有的立體聲混音。
+
+每組同時發出的分層音效共用一個定位器。環境聲最多使用前 8 個位置，一般碰撞可用到 10 個，攻擊預警與移動浪牆可用到 12 個。超額或瀏覽器不支援時沿用立體聲聲像。距離由原本的場景衰減和預警最低音量控制，避免二次衰減。共用更新迴圈約每 30 毫秒追蹤鏡頭，聲源停止時釋放定位器。
+
+戴耳機站在鹽梯田出水口旁轉身，確認水流從左側換到右側，原地低頭時水流方位也跟著變化。在布萊恩港背對鐘樓聽潮鐘，進閘廳繞過柱子，確認巨螯動作和浪牆分開移動。切換背景、重新挑戰和離場時檢查有無殘音。前後和高低辨識受耳機及個人耳型影響，仍需真人聽驗。
+
 ## 驗收
 
-執行 `node --test docs/demos/floor-015/shoreline.test.mjs docs/demos/floor-015/interaction-sounds.test.mjs docs/demos/floor-015/acoustics.test.mjs docs/demos/floor-015/tidal-audio.test.mjs docs/demos/floor-015/boss-sounds.test.mjs`。在隔離的測試存檔中進入港城、外圈、洞窟，再進閘廳。檢查切區、潮位、雨聲、音量歸零、切到背景、重返、彈反中斷預警、斷柱、浪牆經過耳側及勝利後迅速重試。手機瀏覽器與不同耳機的聽感需另外驗收。
+執行 `node --test docs/demos/floor-015/spatial-field.test.mjs docs/demos/floor-015/shoreline.test.mjs docs/demos/floor-015/interaction-sounds.test.mjs docs/demos/floor-015/acoustics.test.mjs docs/demos/floor-015/tidal-audio.test.mjs docs/demos/floor-015/boss-sounds.test.mjs`。在隔離的測試存檔中進入港城、外圈、洞窟，再進閘廳。檢查切區、潮位、雨聲、音量歸零、切到背景、重返、彈反中斷預警、斷柱、浪牆經過耳側及勝利後迅速重試。手機瀏覽器與不同耳機的聽感需另外驗收。

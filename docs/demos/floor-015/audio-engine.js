@@ -264,7 +264,7 @@ export class Floor015AudioEngine {
 
   /* Physical water suction + wave crash */
   playWaterWave(isSuction = false) {
-    if (!this.ensure() || this.shared(isSuction ? 'swell' : 'surge')) return;
+    if (!this.ensure() || this.shared(isSuction ? 'swell' : 'surge', this.mix?.pos)) return;
     this._noise(isSuction ? 0.95 : 0.72, {
       filterType: 'bandpass',
       freq: isSuction ? 260 : 1250,
@@ -279,7 +279,7 @@ export class Floor015AudioEngine {
   playAnvilClang() {
     const ctx = this.ensure();
     if (!ctx) return;
-    if (this.shared('deflect', { pitch: 0.94 + Math.random() * 0.12 }) || this.shared('anvil', { pitch: 0.94 + Math.random() * 0.12 })) return;
+    if (this.shared('deflect', { ...this.mix?.pos, pitch: 0.94 + Math.random() * 0.12 }) || this.shared('anvil', { pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     [980, 1540, 2320].forEach((hz, i) => {
       const osc = ctx.createOscillator();
@@ -387,8 +387,8 @@ export class Floor015AudioEngine {
     if (!ctx) return;
     this.hits = ctx.currentTime-this.lastHit < 2.25 ? this.hits+1 : 1;
     this.lastHit = ctx.currentTime;
-    if (this.shared(heavy ? 'shell_heavy' : 'shell', { pitch: 0.94 + Math.random() * 0.12 })) { if (opening) this.shared('crit'); return; }
-    if (this.shared(heavy ? 'blunt' : 'hit', { pitch: 0.94 + Math.random() * 0.12 })) return;
+    if (this.shared(heavy ? 'shell_heavy' : 'shell', { ...this.mix?.pos, pitch: 0.94 + Math.random() * 0.12 })) { if (opening) this.shared('crit',this.mix?.pos); return; }
+    if (this.shared(heavy ? 'blunt' : 'hit', { ...this.mix?.pos, pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();

@@ -1,4 +1,5 @@
 // ai_assisted: true · human_reviewed: false
+import { SpatialField } from './spatial-field.js';
 import { DETAILS } from './interaction-sounds.js';
 import { ACTIONS } from './action-sounds.js';
 import { Acoustics, locate } from './acoustics.js';
@@ -131,6 +132,7 @@ export class TidalFoley {
     }
     this.air = bus(this.ctx, this.occlusion || engine.ambBus, hall ? .77 : 1);
     this.bed = new Channel(this.ctx, this.air);
+    this.spatial = new SpatialField(this.ctx);
     this.space = new Acoustics(this,this.occlusion || engine.ambBus);
     if (this.localOnly) {
       this.ready = Promise.resolve();
@@ -196,7 +198,8 @@ export class TidalFoley {
     if (!wall.audio) {
       if (this.voices.size >= 36 || wall.audioEnded) return;
       const src = ctx.createBufferSource(), volume = ctx.createGain();
-      const pan = ctx.createStereoPanner?.();
+      const emitter = this.spatial?.create('wave');
+      const pan = emitter ? null : ctx.createStereoPanner?.();
       volume.gain.value = 0;
       src.buffer = this.bank;
       src.playbackRate.value = .76;
@@ -207,17 +210,19 @@ export class TidalFoley {
         bass.frequency.value=148;
         src.connect(bass).connect(volume);
       } else src.connect(volume);
-      if (pan) volume.connect(pan).connect(this.out);
+      if (emitter) volume.connect(emitter.node).connect(this.out);
+      else if (pan) volume.connect(pan).connect(this.out);
       else volume.connect(this.out);
       const voice = {src,g:volume,group:'wave'};
       this.voices.add(voice);
-      wall.audio = {src,volume,pan,bass,next:t};
+      wall.audio = {src,volume,pan,bass,emitter,next:t};
       src.onended = () => {
         wall.audioEnded = true;
         wall.audio = null;
         this.voices.delete(voice);
         src.disconnect();
         bass?.disconnect();
+        emitter?.release();
         volume.disconnect();
         pan?.disconnect();
       };
@@ -229,7 +234,8 @@ export class TidalFoley {
     const {x,z,dx=0,dz=0,half=0}=wall;
     const offset=Math.max(-half,Math.min(half,(player.x-x)*dz-(player.z-z)*dx));
     const crest={x:x+offset*dz,z:z-offset*dx};
-    const {pan}=locate(player,crest,camera);
+    const {pan,anchor}=locate(player,crest,camera,false,1.35);
+    v.emitter?.aim(anchor);
     const d=Math.hypot(crest.x-player.x,crest.z-player.z);
     v.bass?.gain.setTargetAtTime(8/(1+.045*d*d),t,.075);
     v.pan?.pan.setTargetAtTime(pan,t,.045);
@@ -267,7 +273,7 @@ export class TidalFoley {
     return this.layers(FX[name],{...options,dry:name==='ui'});
   }
 
-  layers(layers, {gain=1,pitch=1,pan=0,endPan=pan,group='',dry=false,cutoff=0}={}) {
+  layers(layers, {gain=1,pitch=1,pan=0,endPan=pan,group='',dry=false,cutoff=0,anchor}={}) {
     if (!layers || this.closed || this.ctx.state !== 'running') return false;
     if (!this.bank) {
       if (group!=='detail') return false;
@@ -279,6 +285,14 @@ export class TidalFoley {
     // Keep the warning lane available through six-hit thrusts and crowds.
     if (this.voices.size + layers.length > (group==='tell' ? 44 : 36)) return true;
     if (!dry && group!=='tell' && this.shape==='submerged') cutoff=Math.min(cutoff||18000,1350);
+    // All layers of a physical event share a single binaural filter. Keep
+    // authored weapon sweeps and non-diegetic UI on their stereo path.
+    const emitter=anchor && !dry && layers.length ? this.spatial?.create(group,anchor) : null;
+    let pending=layers.length;
+    if(emitter) {
+      emitter.node.connect(this.out);
+      if(this.echo) emitter.node.connect(this.echo);
+    }
     const variation = dry ? 1 : .965+Math.random()*.07;
     for (const [name,amp,ratio=1,delay=0,from=pan,to=endPan,cap] of layers) {
       const local=name.startsWith('@');
@@ -303,13 +317,13 @@ export class TidalFoley {
         filter.Q.value = -3;
         last = g.connect(filter);
       }
-      if ((from || to) && ctx.createStereoPanner) {
+      if (!emitter && (from || to) && ctx.createStereoPanner) {
         last = last.connect(ctx.createStereoPanner());
         last.pan.setValueAtTime(from,t);
         if (from !== to) last.pan.linearRampToValueAtTime(to,t+duration);
       }
-      last.connect(this.out);
-      if (!dry && this.echo) last.connect(this.echo);
+      last.connect(emitter?.node ?? this.out);
+      if (!emitter && !dry && this.echo) last.connect(this.echo);
       const voice = {src,g,group};
       this.voices.add(voice);
       src.onended = () => {
@@ -318,6 +332,7 @@ export class TidalFoley {
         g.disconnect();
         filter?.disconnect();
         if (last !== g && last !== filter) last.disconnect();
+        if(emitter && --pending===0) emitter.release();
       };
       src.start(t,offset,length);
       if (cap) src.stop(t+duration);
@@ -341,6 +356,7 @@ export class TidalFoley {
     this.music.dispose();
     this.bed.dispose();
     this.hush();
+    this.spatial?.dispose();
     this.space.active.clear();
     this.space.bank = null;
     this.space.shore=null;
