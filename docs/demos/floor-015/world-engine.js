@@ -10,6 +10,7 @@ import { detail } from './interaction-sounds.js';
 import { surfaceAtFeet, WaterMotion } from './water-motion.js';
 import { guardEye } from './disc/scene-cliffs.js';
 import { liftFor } from './camera-lift.js';
+import { prepareWorld, trackAsset } from './arrival.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
@@ -532,7 +533,7 @@ export class Floor015WorldEngine {
     this._initScene();
     this._initPlayer();
     this._initWorld();
-    this._initSharedSkyAndWeather();
+    this.skyReady = this._initSharedSkyAndWeather();
     this._initAlmanac();
     this._initVfxPools();
     this._initFrameCost();
@@ -540,7 +541,7 @@ export class Floor015WorldEngine {
     this.setQuality(this.qualityMode, true);
     this._syncWorldFlagsVisuals();
     this._attachQaRig();
-    this._startWhenCompiled();
+    this.entryReady = this._startWhenCompiled();
   }
 
   _initRenderer() {
@@ -614,31 +615,32 @@ export class Floor015WorldEngine {
     };
   }
 
-  /**
-   * The environment map is part of every PBR program: drawing before it arrives compiled the whole
-   * set once without it and again with it, one blocking program at a time. Wait for it, compile in
-   * parallel, then start the loop. Both waits are capped so a slow network never blocks the floor.
-   */
-  async _startWhenCompiled() {
-    const cap = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    // Boot immediately on ground_lo; swap sharp 1024² ground in seamlessly when ready.
-    const groundReady = Promise.race([this.mats.ground.ready, cap(6000)]).catch(() => {});
-    this.mats.ground.ready?.then?.(() => { this.menuDirty = true; });
-    await Promise.race([this.warmupShaders(), cap(20000)]);
-    if (this._disposed) return;
+  // Keep the render loop and simulation idle behind the cover. A first
+  // synchronous draw must succeed before the title controls are enabled.
+  startPreview() {
     this.clock.getDelta();
-    this._running = true;
     this._animate();
-    // Stagger disc texture workers behind mats.ground workers so 8+ BC3/BC5 workers never contend.
-    groundReady.then(() => {
-      if (this._disposed) return;
+  }
+
+  _startWhenCompiled() {
+    this.programsReady = this.warmupShaders();
+    return prepareWorld(this, async progress => {
+      await this.programsReady;
+      if (this._disposed) return null;
+      this._running = true;
+      this._updateCamera(0);
+      this.townCrowd = createBrineholdCrowd(this);
+      this.townCrowd.preload();
+      // Stagger ground and disc decoders on memory-constrained devices.
+      await this.mats.ground.ready;
+      if (this._disposed) return null;
       this.disc = new DiscWorld(this);
-      this.disc.load().then((d) => {
-        if (d) {
-          sealField();
-          setOuterSurface((x, z, y, w, out) => d.surface(x, z, y, w, out));
-        }
-      });
+      const d = await this.disc.load(progress);
+      if (d && !this._disposed) {
+        sealField();
+        setOuterSurface((x, z, y, w, out) => d.surface(x, z, y, w, out));
+      }
+      return d;
     });
   }
 
@@ -1332,7 +1334,7 @@ export class Floor015WorldEngine {
       hammerG.add(shaft, head, capL, capR);
       return hammerG;
     };
-    loadFloor15Kirito({
+    this.heroReady = loadFloor15Kirito({
       form: 'combat',
       targetHeight: 1.78,
       weaponPreset: 'elucidator',
@@ -1353,26 +1355,27 @@ export class Floor015WorldEngine {
           for (const ch of avatar.sockets.rightHandSocket.children) ch.visible = false;
         }
         mountWeaponOnRig(avatar, 'hammer', buildHammerMesh(), Math.PI * 0.46, 0, -0.02, 0.05);
-        loadSharedGlb('weapon_straight_sword.glb', { targetHeight: 1.24, role: 'weapon_sword' }).then((w) => {
+        const sword = loadSharedGlb('weapon_straight_sword.glb', { targetHeight: 1.24, role: 'weapon_sword' }).then((w) => {
           if (w?.group) mountWeaponOnRig(avatar, 'sword', w.group, Math.PI * 0.46, 0, -0.02, 0.06);
         }).catch(() => {});
-        loadSharedGlb('weapon_rapier.glb', { targetHeight: 1.26, role: 'weapon_rapier' }).then((w) => {
+        const rapier = loadSharedGlb('weapon_rapier.glb', { targetHeight: 1.26, role: 'weapon_rapier' }).then((w) => {
           if (w?.group) mountWeaponOnRig(avatar, 'rapier', w.group, Math.PI * 0.48, 0, -0.02, 0.07);
         }).catch(() => {});
         // Use Floor 015's own Hunyuan3D Meshopt PBR Tide-Cleaver Falchion!
-        loadFloor15Model('tide_cleaver.glb', { targetHeight: 1.25, sinkY: 0, envMapIntensity: 1.38 }).then((w) => {
+        const cleaver = loadFloor15Model('tide_cleaver.glb', { targetHeight: 1.25, sinkY: 0, envMapIntensity: 1.38 }).then((w) => {
           if (w?.group) {
             mountWeaponOnRig(avatar, 'falchion', w.group, Math.PI * 0.44, 0, -0.04, 0.05);
           } else {
-            loadSharedGlb('weapon_nodachi.glb', { targetHeight: 1.32, role: 'weapon_nodachi', tintHex: 0x7dd3fc, tintStrength: 0.28 }).then((fb) => {
+            return loadSharedGlb('weapon_nodachi.glb', { targetHeight: 1.32, role: 'weapon_nodachi', tintHex: 0x7dd3fc, tintStrength: 0.28 }).then((fb) => {
               if (fb?.group) mountWeaponOnRig(avatar, 'falchion', fb.group, Math.PI * 0.46, 0, -0.02, 0.06);
             }).catch(() => {});
           }
         }).catch(() => {});
+        return Promise.all([sword, rapier, cleaver]);
       })
       .catch(() => {
         // Fallback to legacy 11-bone rig if Shared Avatar v2 fails to load
-        loadSharedGlb('player_swordsman.glb', { targetHeight: 1.78, role: 'player' })
+        return loadSharedGlb('player_swordsman.glb', { targetHeight: 1.78, role: 'player' })
           .then((rig) => {
             if (!rig || !rig.group) return;
             fallback.visible = false;
@@ -1787,10 +1790,10 @@ export class Floor015WorldEngine {
       onAsyncUpdate: () => { this._shadowDirty = true; this.menuDirty = true; }
     });
     this.colliders.push(...this.town.colliders, ...CORE_SOLIDS);
-    this.npcCore = createCoreNpcLife(this, { registry: this.npcRegistry, loadModel: (url, options) => loadNpcModel(npcUrl(url), options), getWalkableHeight: getFloor15WalkableHeight });
-    this.town.build();
+    this.npcCore = createCoreNpcLife(this, { registry: this.npcRegistry, loadModel: (url, options) => trackAsset(loadNpcModel(npcUrl(url), options)), getWalkableHeight: getFloor15WalkableHeight });
+    this.townReady = this.town.build();
     this.flames.build();
-    this.flora.build(this.renderer).then(assetReady);
+    this.floraReady = this.flora.build(this.renderer).then(assetReady);
     this.reflectedDetails.push(this.flora.batch, this.flora.grass);
     if (this.mapFill?.extraInteractables?.length) {
       this.interactables.push(...this.mapFill.extraInteractables);
@@ -2086,7 +2089,7 @@ export class Floor015WorldEngine {
       });
     } catch {}
     try {
-      loadSkyData().catch(() => {});
+      trackAsset(loadSkyData()).catch(() => {});
       const preset = await loadPreset('./sky-preset.json');
       const errs = validatePreset(preset);
       if (errs?.length) console.warn('[Floor015] sky-preset warnings:', errs);
@@ -6092,7 +6095,7 @@ export class Floor015WorldEngine {
     if (this.started) {
       this.npcRegistry.upsert('player', { group: 'player', x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z, yaw: this.playerYaw || 0, r: 0.38, priority: PRIO.PLAYER, moving: true, active: true });
       this.npcCore?.update(simDt);
-      (this.townCrowd ??= createBrineholdCrowd(this)).update(simDt);
+      this.townCrowd?.update(simDt);
       this._syncTownCrowdInteractables(simDt);
     }
     this.warnings?.sweep((m) => m.alive && m.isWindingUp);

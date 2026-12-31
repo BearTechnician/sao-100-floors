@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // S28 town-life: passers-by in the streets of Brinehold. (The outer ring has residents of its own, see disc/crowd.js.)
 // Bodies are floor 24's townspeople, loaded from there and never copied.
 import * as THREE from 'three';
@@ -301,6 +301,9 @@ export function createBrineholdCrowd(engine) {
 
   return {
     routes, meshes: town.meshes,
+    // S28 builds the current quality's bodies on the first update. Keep
+    // walkers hidden and advance neither the town clock nor their routes.
+    preload() { town.update(engine.playerPos, engine.aincradClock.time.hours, 0); },
     get around() { return here ? town.around() : 0; },
     /** Zero-GC read-only snapshot of currently active drawn Brinehold passers-by (for multi-group avoidance). */
     listAll() {

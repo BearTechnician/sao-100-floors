@@ -37,7 +37,7 @@ export class DiscWorld {
     this.engine = engine; this.ready = false; this.failed = null; this.progress = 0; this.places = new Map(); this.quality = 1; this.group = new THREE.Group(); this.group.name = 'disc';
   }
 
-  load() {
+  load(progress = () => {}) {
     if (this._loading) return this._loading;
     const guard = createCrashGuard();
     if (guard.skip) {
@@ -46,14 +46,14 @@ export class DiscWorld {
       return (this._loading = Promise.resolve(null));
     }
     guard.begin(); // 載入完再觀察 20 秒，居民與主場景也在這段時間進場
-    return (this._loading = this._load().finally(() => { setTimeout(guard.end, 20000); }).catch((err) => { this.failed = err; console.warn('[Floor015] outer disc unavailable, keeping the painted vista:', err); return null; }));
+    return (this._loading = this._load(progress).finally(() => { setTimeout(guard.end, 20000); }).catch((err) => { this.failed = err; console.warn('[Floor015] outer disc unavailable, keeping the painted vista:', err); return null; }));
   }
 
-  async _load() {
+  async _load(progress) {
     const e = this.engine, r = e.renderer, U = this.U = createKitUniforms();
-    const step = (v, label) => { this.progress = v; performance.mark(`disc:${label}`); e.cb.onDiscProgress?.(v, label); };
+    const step = (v, label) => { this.progress = v; progress(v); performance.mark(`disc:${label}`); e.cb.onDiscProgress?.(v, label); };
     step(0, '開始');
-    const [, tx, leaves] = await Promise.all([loadField(DATA), loadTextureArray({ renderer: r, base: TEX.href, names: KIT_LAYER_NAMES, size: 512, anisotropy: 4, onProgress: (k) => { this.progress = 0.45 * k; } }), loadLeaves(TEX.href, r)]);
+    const [, tx, leaves] = await Promise.all([loadField(DATA), loadTextureArray({ renderer: r, base: TEX.href, names: KIT_LAYER_NAMES, size: 512, anisotropy: 4, onProgress: (k) => { this.progress = 0.45 * k; progress(this.progress); } }), loadLeaves(TEX.href, r)]);
     if (e._disposed) return null;
     U.uKitA.value = tx.albedo; U.uKitN.value = tx.normal; this.textures = [tx.albedo, tx.normal, ...leaves]; this._sharp = LITE || !tx.compressed; // 沒有壓縮格式時，換上的會是同樣大小的另一份
     step(0.45, '紋理');
@@ -68,19 +68,42 @@ export class DiscWorld {
     for (const cinema of new Set([!!e.useCinemaPipeline, !!e.cinemaWanted])) await e.buildShaders(cinema, this.group); // 依目前畫質的繪製目標先編好著色器
     if (e._disposed) return null;
     this.core.tick(true); field.ready = true; // 從這裡開始接管外圈的高度與碰撞
-    { const c = field.meta.scenes.cave; U.uCaveP.value.set(c[0], c[1] + 6, c[2], 52); SCENE_KEYS.forEach((k, i) => { const p = field.meta.scenes[k]; airUniforms.uCloudS.value[i].set(p[0], p[2]); }); } this._registerPlaces(); this._takeOver(); this.ready = true; step(1, '完成'); this._people().then(() => this._sharpen()).then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch((err) => console.warn('[Floor015] disc detail pass stopped:', err)); return this;
+    { const c = field.meta.scenes.cave; U.uCaveP.value.set(c[0], c[1] + 6, c[2], 52); SCENE_KEYS.forEach((k, i) => { const p = field.meta.scenes[k]; airUniforms.uCloudS.value[i].set(p[0], p[2]); }); } this._registerPlaces(); this._takeOver(); this.ready = true; step(1, '完成'); this.peopleReady = this._people().then(() => this._sharpen()).then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch((err) => console.warn('[Floor015] disc detail pass stopped:', err)); return this;
+  }
+
+  // Match the streaming radius. Preload both the title view and the
+  // actual arrival (including a saved refuge), not the entire 8.6 km disc.
+  async arrivalScenes() {
+    const e = this.engine;
+    const arrivals = [e.camera.position, e.playerPos, LANDMARKS[e.state.safePoint]].filter(Boolean);
+    this.arrivalKeys = new Set(SCENE_KEYS.filter(k => {
+      const [x, , z] = field.meta.scenes[k];
+      return arrivals.some(p => (x-p.x)**2 + (z-p.z)**2 < 900**2);
+    }));
+    for (const key of this.arrivalKeys) {
+      if (e._disposed) return;
+      if (!await this.placer.loadScene(key)) throw new Error('Missing scene: ' + key);
+    }
+    this.setQuality(e.qualityMode);
   }
 
   /** 居民在地形就緒後才載入，失敗只是沒有路人 */
   async _people() {
     const e = this.engine; this.story = new DiscStory(this); this.story.assign(this.placer.npcs); this.group.add(this.story.group); this.marks = () => this.story.marks();
-    const h = new DiscHerd(e, DATA); h.load(this.placer.place, this.placer.farm).then(() => { if (e._disposed || !this.ready) { h.dispose(); return; } h.setQuality(e.qualityMode); this.group.add(h.group); this.herd = h; }).catch((err) => { h.dispose(); console.warn('[Floor015] livestock unavailable:', err); });
+    const h = new DiscHerd(e, DATA); const herd = h.load(this.placer.place, this.placer.farm).then(() => { if (e._disposed || !this.ready) { h.dispose(); return; } h.setQuality(e.qualityMode); this.group.add(h.group); this.herd = h; }).catch((err) => { h.dispose(); console.warn('[Floor015] livestock unavailable:', err); });
     const c = new DiscCrowd(e, this.placer.npcs, DATA, TEX.href);
     try { await c.load(); if (e._disposed || !this.ready) { c.dispose(); return; } c.setQuality(e.qualityMode); this.group.add(c.group); this.crowd = c; performance.mark('disc:居民'); } catch (err) { c.dispose(); console.warn('[Floor015] disc crowd unavailable:', err); }
+    await herd;
   }
 
   /** 先用 512² 紋理進場，僅在 cinema 畫質下才換成 1024²（避免 balanced 預設重複下載與純 JS BC3/BC5 壓縮） */
-  async _sharpen() {
+  _sharpen() {
+    if (this.sharpening) return this.sharpening;
+    this.sharpening = this._loadSharp().finally(() => { this.sharpening = null; });
+    return this.sharpening;
+  }
+
+  async _loadSharp() {
     const e = this.engine; if (this._sharp || e._disposed || e.qualityMode === 'fast' || (e.qualityMode !== 'cinema' && (navigator.deviceMemory ?? 8) < 8)) return; this._sharp = true;
     try {
       const tx = await loadTextureArray({ renderer: e.renderer, base: TEX.href, names: KIT_LAYER_NAMES, size: 1024, anisotropy: 8, threads: 3 }); if (e._disposed || !this.ready) { tx.albedo.dispose(); tx.normal.dispose(); return; }
@@ -235,7 +258,7 @@ export class DiscWorld {
   }
 
   // ---- 每幀 ----
-  setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'cinema' ? 1 : mode === 'fast' ? 0.20 : 0.20; b.minPx = mode === 'fast' ? 5 : 3.2; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); this.herd?.setQuality(mode); this.U.uRelief.value = LITE || mode === 'fast' ? 0 : 1; if (mode !== 'fast' && this.ready && !this._sharp) this._sharpen().then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch(() => {}); }
+  setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'cinema' ? 1 : mode === 'fast' ? 0.20 : 0.20; b.minPx = mode === 'fast' ? 5 : 3.2; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); this.herd?.setQuality(mode); this.U.uRelief.value = LITE || mode === 'fast' ? 0 : 1; if (mode !== 'fast' && this.ready && !this._sharp && !this.sharpening) this._sharpen().then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch(() => {}); }
 
   _sync() {
     const e = this.engine, U = this.U; U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0; const pp = e.playerPos; aimShelter(nearestShelter(this._shelters(), e.camera.position)); keepRainOut(e.nearWeather?.group); const cv = field.meta.scenes.cave, inCave = Math.hypot(pp.x - cv[0], pp.z - cv[2]) < 48 && pp.y < 70; const sky = e.aincradSky?.lighting, dark = e.lightingMood === 'warning' ? 0 : sky?.night ?? 0, L = Math.max(e.lightingMood === 'warning' ? 1.7 : lampLevel(sky?.sunDir.y ?? 0.5, e.aincradClock?.time?.hours ?? 13), inCave ? 1.5 : 0); this._lamps(e.camera.position); U.uLampPower.value += (L - U.uLampPower.value) * 0.08; U.uWindowGlow.value = 0.25 + (U.uLampPower.value - 0.35) * 1.3; skylight.uTownLamp.value = 10 * U.uPool.value * U.uLampPower.value * THREE.MathUtils.smoothstep(U.uLampPower.value, 0.3, 1.2); e.postPipeline?.setLamps?.(U.uLampP.value, (0.008 + 0.022 * dark) * Math.max(0, U.uLampPower.value - 0.5) / 1.5, dark);
@@ -264,11 +287,15 @@ export class DiscWorld {
     if (this.flora.imp) { const showImp = isOrbit || d2 >= 320 * 320; for (const m of this.flora.imp) m.visible = showImp; }
     const shadowDirty = shadowDirtyOverride !== undefined ? Boolean(shadowDirtyOverride) : (e._shadowPass !== false && (Boolean(e._shadowDirty) || Boolean(e.renderer?.shadowMap?.needsUpdate) || (e.playerPos && Number.isFinite(e._lastShadowX) ? Math.hypot(e.playerPos.x - e._lastShadowX, e.playerPos.z - e._lastShadowZ) > 5.5 : true)));
     this.placer.tick(e.elapsed, e.waterY, p); this.core.tick(); this.placer.update(cam, h, shadowDirty);
+    if (e.started && this.arrivalKeys && !e.travel?.moving) {
+      this.releaseAt ??= e.elapsed + 3;
+      if (e.elapsed >= this.releaseAt) this.arrivalKeys = null;
+    }
     for (const k of SCENE_KEYS) {
       const s = field.meta.scenes[k], sd2 = (s[0] - p.x) ** 2 + (s[2] - p.z) ** 2;
       if (!this.placer.scenes[k]) {
         if (sd2 < 900 ** 2) { this.placer.loadScene(k).then((sc) => { if (!sc || e._disposed) return; this.setQuality(e.qualityMode); e._shadowDirty = true; }).catch((err) => console.warn('[Floor015] scene', k, err)); break; }
-      } else if (sd2 > 1100 ** 2) {
+      } else if (sd2 > 1100 ** 2 && !this.arrivalKeys?.has(k)) {
         if (this.placer.disposeScene(k)) e._shadowDirty = true;
       }
     }

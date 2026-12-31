@@ -18,6 +18,7 @@ import { HEROES } from './hero-cast.js';
 import { glyph, paintGlyphs } from '../../shared/ui-skin/glyphs.js';
 import { floorSkin } from './floor-skin.js';
 import { createCraftDialog, enhanceLevel, enhanceMult, yieldOf, HAND_BONUS, MAX_ENHANCE } from './world-crafts.js';
+import { report, openWhenReady, showFailure } from './arrival-screen.js';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 import { initSaoVfx } from '../../sao-vfx.js';
 import { Floor015WorldEngine } from './world-engine.js';
@@ -647,6 +648,7 @@ try {
     canvas: $('world-canvas'),
     callbacks: {
     onToast: addToast,
+    onArrival: report,
     onDiscProgress: (v) => { if (v === 1) setTimeout(() => { if (sheet.open && page === 'map') show('map', true); }); },
     onFloatingDamage(x, y, text, color) {
       const el = dmgPoolNodes[dmgPoolCursor];
@@ -847,8 +849,10 @@ try {
     }
   }
   });
+  openWhenReady(engine);
 } catch (err) {
   engineInitError = err;
+  showFailure(err);
   console.error('[Floor015World] Engine init failed:', err);
   const heroBox = titleOverlay?.querySelector('.hero-box');
   if (heroBox) {
@@ -3448,7 +3452,6 @@ function enterWorldDirect(orbit = false) {
   titleOverlay.inert = true;
   hudLayer.inert = false;
   hudLayer.classList.add('visible');
-  engine.warmupShaders?.();
   engine.startWorld();
   syncPrefs({ applyQuality: false });
   if (orbit) engine.toggleCameraMode('orbit');
@@ -3456,8 +3459,6 @@ function enterWorldDirect(orbit = false) {
 
 $('btn-enter-world').addEventListener('click', () => {
   if (!engine) { location.reload(); return; }
-  // Pre-compile all world/combat shaders during LINK START overlay to eliminate first-slash stutter!
-  engine.warmupShaders?.();
   if (prefs.skip || !motion()) {
     enterWorldDirect(false);
     return;

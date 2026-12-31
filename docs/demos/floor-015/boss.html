@@ -35,6 +35,8 @@
   <meta name="twitter:description" content="SAO 100 Floors 第 15 層「潮汐鹽峽與懸索渡口（Brinehold）」守層 Boss 3D 實機決戰廳（層主：@Lun8211）：無魔法冷兵器對決、劍技軌跡與階段轉換機制。" />
   <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Floor 015 Boss 3D 實機試玩：斷潮重螯・克萊斯 | SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/boss.html","description":"SAO 100 Floors 第 15 層「潮汐鹽峽與懸索渡口（Brinehold）」守層 Boss 3D 實機決戰廳（層主：@Lun8211）：無魔法冷兵器對決、劍技軌跡與階段轉換機制。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+  <link rel="stylesheet" href="./arrival.css">
+  <script type="module" src="./arrival-screen.js"></script>
 </head>
 <body>
   <main>
@@ -295,7 +297,8 @@
     import { paintGlyphs } from '../../shared/ui-skin/glyphs.js';
     import { floorSkin } from './floor-skin.js';
     import { phoneReady } from './phone-ready.js';
-    import { Floor015BossGame } from './game.js?v=8';
+    import { report, openWhenReady, showFailure } from './arrival-screen.js';
+    import { Floor015BossGame } from './game.js?v=9';
     import { initSaoVfx } from '../../sao-vfx.js?v=3';
     import { createTouchHud } from '../../shared/aincrad-hud/hud.js?v=1';
     import { createActionBridge, bindKeyboard } from '../../shared/aincrad-hud/action-bridge.js?v=1';
@@ -587,6 +590,7 @@
     }
 
     const hud = {
+      onArrival: report,
       onQualityChange(mode) {
         const icons = { cinema: '🎬', balanced: '⚡\uFE0E', fast: '🪶' };
         const T = BOSS_I18N[lang];
@@ -809,8 +813,10 @@
         canvas: $('game-canvas'),
         hud
       });
+      openWhenReady(game);
     } catch (err) {
       initError = err;
+      showFailure(err);
       console.error('[Floor015Boss] Init failed:', err);
       const T = BOSS_I18N[lang];
       cardNotice(T.webglErr);

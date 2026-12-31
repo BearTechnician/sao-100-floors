@@ -2905,7 +2905,7 @@
       "name": "鹽殼寄居蟹",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:0993471658f29e98bafa35741782b3f509e69020596f5736a35d95295387225e",
+      "source_version": "sha256:899d9f30c3d8a8283e55fc7edd9b38bba4ecd816e4511f557de680c04d7cec9f",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -2949,12 +2949,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 3952,
+          "line": 3963,
           "anchor": "if (typeId === 'brine_hermit')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5265,
+          "line": 5268,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -2965,7 +2965,7 @@
       "name": "礁霧蜥",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:0993471658f29e98bafa35741782b3f509e69020596f5736a35d95295387225e",
+      "source_version": "sha256:899d9f30c3d8a8283e55fc7edd9b38bba4ecd816e4511f557de680c04d7cec9f",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3009,12 +3009,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 4004,
+          "line": 4015,
           "anchor": "if (typeId === 'reef_monitor')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5265,
+          "line": 5268,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3025,7 +3025,7 @@
       "name": "斷崖索翼鶚",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:0993471658f29e98bafa35741782b3f509e69020596f5736a35d95295387225e",
+      "source_version": "sha256:899d9f30c3d8a8283e55fc7edd9b38bba4ecd816e4511f557de680c04d7cec9f",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3069,12 +3069,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 4026,
+          "line": 4037,
           "anchor": "if (typeId === 'cable_osprey')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5265,
+          "line": 5268,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3085,7 +3085,7 @@
       "name": "潮穴巨螯蝦",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:0993471658f29e98bafa35741782b3f509e69020596f5736a35d95295387225e",
+      "source_version": "sha256:899d9f30c3d8a8283e55fc7edd9b38bba4ecd816e4511f557de680c04d7cec9f",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3129,12 +3129,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 4047,
+          "line": 4058,
           "anchor": "if (typeId === 'hollow_lobster')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5265,
+          "line": 5268,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3145,7 +3145,7 @@
       "name": "海閘重裝蟹衛",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:0993471658f29e98bafa35741782b3f509e69020596f5736a35d95295387225e",
+      "source_version": "sha256:899d9f30c3d8a8283e55fc7edd9b38bba4ecd816e4511f557de680c04d7cec9f",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3189,12 +3189,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 3919,
+          "line": 3930,
           "anchor": "function buildMonsterRig("
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 5265,
+          "line": 5268,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3265,7 +3265,7 @@
       "name": "斷潮重螯・克萊斯",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:c179cc66456d25834f61381aa418467048aa248bb5f828df451d3e9651f800eb",
+      "source_version": "sha256:ae127196ddf018dd194b6a295eedd4996f1157e945e27099f14de312c799987f",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3309,12 +3309,12 @@
       "sources": [
         {
           "path": "demos/floor-015/game.js",
-          "line": 269,
+          "line": 270,
           "anchor": "function buildCrassusBossRig("
         },
         {
           "path": "demos/floor-015/game.js",
-          "line": 1130,
+          "line": 1138,
           "anchor": "_updateBoss(dt) {"
         }
       ]
