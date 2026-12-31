@@ -27,10 +27,11 @@
 | `status-hud.css` | 模組自己建立的 `.sh-*` 元素的外觀。顏色用 `--sh-*` 變數。 |
 | `frame.js` | `createHudFrame(config)`：第 24 層樣式的介面外框與觸控操作。`buildHudFrame(config)` 只建節點。 |
 | `frame.css` | 外框的外觀（第 24 層原樣）。 |
+| `frame-skin.css` | 頁面開了[介面風格](../ui-skin/README.md)（S54）時外框的顏色。由 `frame.css` 載入，沒開時不作用。 |
 | `menu-frame.js` | `createMenuFrame(dialog,config)`：SAO 選單視窗外框（左側圖示列、關閉鈕、借放樓層面板）。 |
 | `keys.js` | `promptWords(鍵,動作)`、`byDevice(鍵盤的字,觸控的字)`：觸控螢幕寫按鈕，有鍵盤才寫按鍵。 |
 | `boss-bar.js`、`boss-bar.css` | `createBossBar(config)`：固定在上方的首領血條；`createFightFold(config)`：戰鬥中收起介面。 |
-| `example.html` | 不載入任何樓層的示範頁。`?hud=shared` 改用 aincrad-hud，`?bare=1` 只用狀態顯示。 |
+| `example.html` | 不載入任何樓層的示範頁。`?hud=shared` 改用 aincrad-hud，`?bare=1` 只用狀態顯示，`?skin=white`、`?skin=holo` 看介面風格。 |
 | `tests/` | `node --test "docs/shared/status-hud/tests/*.test.mjs"` |
 
 ## 用法
@@ -122,6 +123,13 @@ ui.render({ party, prompt: { label, item }, combat: { ready, skills: [{ slot: 'm
 `colors` 可用的名稱：`box`、`panel`、`key`、`line`、`text`、`bright`、`ink`、`accent`、`title`、`hero`、`off`、`hp`、`hpLow`、`exp`、`foe`、`foeWeak`，以及狀態效果 `poison`、`bleed`、`slow`、`stun`。文字全部以純文字寫入，設定裡的 HTML 不會被解析。
 
 離開時呼叫 `ui.dispose()`：放開按住的鍵，移除監聽、建立的節點與顏色變數，並還原 `guardZoom` 改過的 viewport。先呼叫 `status.dispose()`，再呼叫 `ui.dispose()`。
+
+### 介面風格（S54）
+
+`<html>` 有 `data-ui-skin` 時，外框、觸控鍵與選單外框改用 S54 的 `--us-*` 顏色，蓋過 `colors`；位置、大小、觸控範圍與按鍵不變。關掉風格就回到樓層的顏色。本模組不載入 S54。
+
+- 外框是自己寫的、只沿用同樣 id 的樓層：另外載入 `frame-skin.css`，並在 `header`、`nav`、`aside`、`output` 加上 `class="hf"`。
+- 樓層 CSS 用 id 寫的底色與字色（例如 `#menu #journal button`、`#bossbar`）會蓋過風格，要改成 `--us-*` 或移除。
 
 選單外框：`createMenuFrame(dialog,{rail:[[id,名稱,英文,圖示]],floor,send,visit,hosts})`，`show(id)` 換頁時回傳 `true`，頁面內容由樓層畫進 `body`。頁面要載入 `docs/shared/aincrad-ui/menu.css`。`dispose()` 把借放的面板還給 `hosts.home` 並清空 `dialog`。
 
