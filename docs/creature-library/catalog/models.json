@@ -501,12 +501,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 535,
+        "line": 540,
         "anchor": "function buildGulls("
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 562,
+        "line": 567,
         "anchor": "update(t, raining)"
       }
     ],
@@ -523,12 +523,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 843,
+        "line": 848,
         "anchor": "const crab = new THREE.Group()"
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 920,
+        "line": 925,
         "anchor": "update(t, state, anomaly)"
       }
     ],
@@ -545,12 +545,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 881,
+        "line": 886,
         "anchor": "const hound = new THREE.Group()"
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 920,
+        "line": 925,
         "anchor": "update(t, state, anomaly)"
       }
     ],
@@ -589,12 +589,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3969,
+        "line": 3952,
         "anchor": "if (typeId === 'brine_hermit')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5265,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -611,12 +611,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4021,
+        "line": 4004,
         "anchor": "if (typeId === 'reef_monitor')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5265,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -633,12 +633,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4043,
+        "line": 4026,
         "anchor": "if (typeId === 'cable_osprey')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5265,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -655,12 +655,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4064,
+        "line": 4047,
         "anchor": "if (typeId === 'hollow_lobster')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5265,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -677,12 +677,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3936,
+        "line": 3919,
         "anchor": "function buildMonsterRig("
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5265,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -699,12 +699,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-ecology.js",
-        "line": 304,
+        "line": 306,
         "anchor": "function buildSeabirdGeo()"
       },
       {
         "path": "demos/floor-015/world-ecology.js",
-        "line": 844,
+        "line": 846,
         "anchor": "const a = elapsed * birdSpd[i]"
       }
     ],
@@ -721,12 +721,12 @@
     "sources": [
       {
         "path": "demos/floor-015/game.js",
-        "line": 578,
+        "line": 269,
         "anchor": "function buildCrassusBossRig("
       },
       {
         "path": "demos/floor-015/game.js",
-        "line": 3054,
+        "line": 1130,
         "anchor": "_updateBoss(dt) {"
       }
     ],
@@ -1320,7 +1320,7 @@
       },
       {
         "path": "demos/floor-056/js/characters/geocrawler.js",
-        "line": 113,
+        "line": 122,
         "anchor": "function updateSnake("
       }
     ],
@@ -1342,7 +1342,7 @@
       },
       {
         "path": "demos/floor-056/js/systems/boss.js",
-        "line": 929,
+        "line": 932,
         "anchor": "function updateBoss("
       }
     ],
@@ -1364,7 +1364,7 @@
       },
       {
         "path": "demos/floor-056/js/systems/boss.js",
-        "line": 1097,
+        "line": 1100,
         "anchor": "function updateMinions("
       }
     ],
@@ -1672,7 +1672,7 @@
       },
       {
         "path": "demos/floor-047/js/systems/expansion.js",
-        "line": 697,
+        "line": 704,
         "anchor": "const np = kernel.ExpansionLogic.fishGather"
       }
     ],

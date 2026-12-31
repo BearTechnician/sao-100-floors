@@ -3,6 +3,8 @@ import { markThin } from '../../shared/camera/see-through.js';
 import { sight } from './sight.js';
 import { buildTree, loadLeaves } from './disc/flora.js';
 import { trackDistance } from './world-gorge.js';
+import { onWard } from './town-wards.js';
+import { townSd, onFarm } from './town-plan.js';
 import { getFloor15Height, getFloor15WalkableHeight, isOnWalkableRamp } from './world-assets.js';
 
 /**
@@ -166,7 +168,6 @@ export function createFlora(scene, ground) {
     return v;
   };
   const TOWNS = [
-    [-198, 0, 34, 34 * 34, 43 * 43],
     [216, 10, 34, 34 * 34, 43 * 43],
     [-195, 165, 28, 28 * 28, 37 * 37],
     [-243, 160, 24, 24 * 24, 33 * 33],
@@ -183,6 +184,9 @@ export function createFlora(scene, ground) {
     if (x > -138 && x < -70 && z > -49 && z < 52) return 0;
     if (x > 66 && x < 112 && z > -36 && z < 44) return 0;
     let d = 1;
+    if (onWard(x, z)) return 0;
+    if (z > 48 && z < 100 && x < -60 && x > -140 && onFarm(x, z)) return 0;
+    if (x < -124 && x > -290 && z > -106 && z < 103) { const s = townSd(x, z); if (s < 3) return 0; if (s < 12) d = (s - 3) / 9; }
     for (let t = 0; t < TOWNS.length; t++) {
       const tw = TOWNS[t];
       const dx = x - tw[0], dz = z - tw[1], d2 = dx * dx + dz * dz;
@@ -279,15 +283,21 @@ export function createFlora(scene, ground) {
           float above = smoothstep( 0.30, 0.95, toEye.y / length( toEye ) );
           lp.xz -= normalize( toEye.xz + 1e-4 ) * position.y * gk * above * 1.5;
           vec3 transformed = iSite.xyz + lp;
-          vG = vec3( iLook.x, ( 0.42 + 0.58 * clamp( position.y, 0.0, 1.0 ) ) * iLook.z, 0.0 ); vLf = uv;`);
+          vG = vec3( iLook.x, ( 0.42 + 0.58 * clamp( position.y, 0.0, 1.0 ) ) * iLook.z, fract( iLook.z * 17.3 ) ); vLf = uv;`);
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\nvarying vec3 vG; varying vec2 vLf;\n${LEAF_GLSL}`)
         .replace('#include <map_fragment>', /* glsl */ `{ vec4 a = leafTex( vLf, floor( vG.x + 0.5 ) );
-          float l = dot( a.rgb, vec3( 0.30, 0.59, 0.11 ) ); a.rgb = mix( vec3( l ), a.rgb, 0.60 ) * vec3( 1.10, 1.0, 0.86 ); a.rgb *= vG.x > 0.5 && vG.x < 1.5 ? 0.84 : vG.x > 13.0 ? 1.35 : 0.95;
+          float l = dot( a.rgb, vec3( 0.30, 0.59, 0.11 ) ); a.rgb = mix( vec3( l ), a.rgb, 0.66 ) * mix( vec3( 0.66, 0.92, 0.62 ), vec3( 1.12, 0.96, 0.78 ), vG.z ) * ( 0.70 + 0.40 * vG.y ); a.rgb *= vG.x > 0.5 && vG.x < 1.5 ? 0.84 : vG.x > 13.0 ? 1.35 : 0.95;
           diffuseColor = vec4( a.rgb * vG.y, a.a * smoothstep( -0.02, 0.20, 1.0 - vLf.y + ( fract( vLf.x * 7.3 ) - 0.5 ) * 0.10 ) ); }`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          // Thin blades: some skylight and sunlight comes through, tips first, so shade stays green instead of grey.
+          totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.95, 1.10, 0.50 ) * vG.y * 0.16;
+          #if NUM_DIR_LIGHTS > 0
+            totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 1.05, 0.45 ) * directionalLights[ 0 ].color * 0.20 * vG.y * pow( max( 0.0, dot( normalize( -vViewPosition ), -directionalLights[ 0 ].direction ) ), 3.0 );
+          #endif`)
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;');
     };
-    m.customProgramCacheKey = () => 'f015-grass-2';
+    m.customProgramCacheKey = () => 'f015-grass-4';
     grass = new THREE.Mesh(g, m);
     grass.name = 'f015_grass';
     grass.frustumCulled = false;

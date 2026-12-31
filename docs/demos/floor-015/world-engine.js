@@ -5,6 +5,7 @@
  * rideable high-altitude cableway, 5 NPCs, 5 quests (incl. @bruceko Lotti), 5 monster species,
  * 6 canonical items, tavern rumors, and seamless Boss Chamber portal -> ./boss.html.
  */
+import { contact, swingSurface, footwork } from './impact-sounds.js';
 import { detail } from './interaction-sounds.js';
 import { surfaceAtFeet, WaterMotion } from './water-motion.js';
 import { guardEye } from './disc/scene-cliffs.js';
@@ -16,7 +17,10 @@ import { createFloor15PostPipeline, BLOOM_LAYER } from './world-post.js';
 import { buildFloor15Ecology } from './world-ecology.js';
 import { createTownKit, createFlames } from './world-town.js';
 import { CORE_SOLIDS } from './core-solids.js';
+import { SPAWN, arrivalSpot } from './town-plan.js';
 import { createFlora } from './world-flora.js';
+import { Skylight } from './world-skylight.js';
+import { WalkerShadows } from './world-walkers.js';
 import { installFloor15Grade, setGradeMood, updateGrade } from './world-grade.js';
 import { loadSharedGlb } from './shared-rig-loader.js';
 import { loadFloor15Kirito } from './hero-kirito-loader.js';
@@ -60,9 +64,9 @@ import {
   isEn, say, WEAPON_EN, MATERIAL_EN, WEATHER_EN, LIGHTING_EN, PHASE_EN, LANDMARK_EN, OUTER_PLACE_NAMES_EN, trFrozen, trShrineLabel
 } from './i18n-en.js';
 import {
-  createFloor15Materials, createFloor15HeightTexture, getFloor15Height, solidAt, getFloor15WalkableHeight, getFloor15Surface,
+  createFloor15Materials, createFloor15HeightTexture, getFloor15Height, analyticFloor15Height, solidAt, getFloor15WalkableHeight, getFloor15Surface,
   buildFloor15Terrain, buildWorldArchitecture, buildNpcRig, buildMonsterRig, makeFloatingLabel, loadFloor15Model, loadExternalModel,
-  isOnWalkableRamp, WALKABLE_RAMPS, getFloor15ModelLoader, injectWorldWeathering, setOuterSurface
+  isOnWalkableRamp, stairHeightAt, WALKABLE_RAMPS, getFloor15ModelLoader, injectWorldWeathering, setOuterSurface
 } from './world-assets.js';
 import { buildFloor15Scene } from './world-scene.js';
 import { NICHES, NICHE_FLOOR_Y, HOLLOW, nicheById, deckHeightAt, deckBlocksAt, GATE_STAIRS } from './world-gorge.js';
@@ -83,7 +87,7 @@ import { createWorldAttackFx } from './attack-fx.js';
 import { createNpcRegistry, PRIO, NERYS_RADIUS } from './npc-walk.js';
 import { createCoreNpcLife, CORE_WALK_ROLES } from './npc-core.js';
 import { loadNpcModel } from './npc-loader.js';
-import { npcUrl } from './phone-lite.js';
+import { npcUrl, LITE } from './phone-lite.js';
 import { HERO_MOVES } from './hero-moves.js';
 import { WEAPON_PROFILES, WORLD_SKILL_FX, WORLD_ARC_SECONDS, WORLD_LIGHT_ARCS, arcBlade } from './attack-fx-config.js';
 
@@ -277,7 +281,10 @@ class ZeroGcVfxParticlePool {
 
 /** Tower-clock hour of the clear-day mood: the sun stands in the south-east and lights the west cliff. */
 const DODGE_TIME = HERO_MOVES.dodge.forward.dur; // seconds a roll lasts, and nothing hits meanwhile
-const CLEAR_DAY_HOUR = 10.2;
+const FINE = !LITE && (navigator.deviceMemory ?? 4) >= 8; // room for shadow maps of 4096
+const FAR_SHADOW_R = 430; // half the width of the town-wide shadow, metres
+const SKY_CLEAR = { crisp_fjord_sun: 1, brine_valley_fog: 0.5, squall_showers: 0.12, gale_overcast: 0.2 };
+const NIGHT_HOUR = 21.5, CLEAR_DAY_HOUR = 13.5; // the sun stands to the south-west and strikes the clock gate the player faces on arrival
 
 /** Named places of the central gorge (the outer ring keeps its own list) */
 const CORE_PLACES = Object.values(LANDMARKS).filter((l) => !l.disc);
@@ -334,8 +341,11 @@ export class Floor015WorldEngine {
     this.aincradClock = new AincradClock();
     this.aincradClock.setHours(CLEAR_DAY_HOUR);
     this.aincradSky = null;
+    this._skyFill = new THREE.Color(0x8fb6ea);
     this._overcastFill = new THREE.Color(0xa9b8c4);
-    this._breakSun = new THREE.Color(0xffd9a8);
+    this._clear = 1; // 1 = clear sky, 0 = closed cloud; follows the weather
+    this._lowSun = new THREE.Color(1, 0.56, 0.25);
+    this._breakSun = new THREE.Color(0xffe9cc);
     this._shadowDir = new THREE.Vector3();
     this.skySource = null;
     this.nearWeather = null;
@@ -379,7 +389,7 @@ export class Floor015WorldEngine {
       cast: (origin, dir, far) => this._castCameraRay(origin, dir, far)
     });
     this._camIdle = { px: 1e9, py: 1e9, pz: 1e9, yaw: 1e9, pitch: 1e9, dist: 1e9, h: 1e9, cut: false, discReady: false, lastArm: -1, at: -1e9 };
-    this.playerPos = new THREE.Vector3(-98.5, 32.10, 0.0);
+    this.playerPos = new THREE.Vector3(SPAWN.x, 32.10, SPAWN.z);
     this.playerVel = new THREE.Vector3();
     this.playerYaw = Math.PI * 0.5;
     this.playerRadius = 0.48;
@@ -544,7 +554,7 @@ export class Floor015WorldEngine {
     // GLSL validation reads every program log back and stalls the page; keep it for ?dev only.
     this.renderer.debug.checkShaderErrors = devMode;
     this.renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.04;
+    this.renderer.toneMappingExposure = 1.9;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
@@ -657,6 +667,7 @@ export class Floor015WorldEngine {
     if (!silent) this._qualityPinned = true;
     const applyShadowConfig = (size, halfExtent) => {
       if (!this.sun) return;
+      if (FINE && size === 2048) size = 4096;
       if (this.sun.shadow.mapSize.x !== size) {
         this.sun.shadow.mapSize.set(size, size);
         if (this.sun.shadow.map) {
@@ -673,13 +684,14 @@ export class Floor015WorldEngine {
     };
     if (mode === 'cinema') {
       this.drs?.configure(1.25, 2_600_000);
-      applyShadowConfig(2048, 124);
+      applyShadowConfig(4096, 124);
       this.useMirrorReflection = false;
       this._ensurePostPipeline();
     } else if (mode === 'balanced') {
       // Windows display scaling (125 %, 150 %) makes one CSS pixel cover more than one screen pixel: draw them all, up to 1080p in total.
       this.drs?.configure(1.0, 2_100_000, 2);
-      applyShadowConfig(1024, 88);
+      applyShadowConfig(LITE ? 1024 : 2048, 88);
+      if (!LITE && !this._postTooSlow) this._ensurePostPipeline(); // bloom, light shafts and contact shade are part of the normal picture on a computer
       this.useMirrorReflection = false;
     } else {
       this.drs?.configure(0.85);
@@ -689,7 +701,9 @@ export class Floor015WorldEngine {
     // (the page froze for 13-24 s once the outer disc is in). Fast mode keeps the shaders, fades the shadow out and skips the pass.
     this._shadowPass = mode !== 'fast';
     if (this.sun) this.sun.shadow.intensity = this._shadowPass ? 1 : 0;
-    this._setPipeline(mode === 'cinema' && !!this.postPipeline);
+    const film = mode === 'cinema' || (mode === 'balanced' && !LITE && !this._postTooSlow);
+    this.postPipeline?.setSamples?.(mode === 'cinema' ? 4 : 2);
+    this._setPipeline(film && !!this.postPipeline && !this.postPipeline.isBroken?.());
     if (this.waterUniforms?.uUseMirror) this.waterUniforms.uUseMirror.value = this.useMirrorReflection ? 1.0 : 0.0;
     this.disc?.setQuality(mode);
     this.worldAttackFx?.setQuality(mode);
@@ -888,8 +902,8 @@ export class Floor015WorldEngine {
   _initScene() {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xb4c2cc);
-    this.scene.fog = new THREE.FogExp2(0x9ca6aa, 0.0068);
-    this._moodFogColor.setHex(0x9ca6aa);
+    this.scene.fog = new THREE.FogExp2(0x7f9fc2, 0.0068);
+    this._moodFogColor.setHex(0x7f9fc2);
 
     this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.35, 12000);
     this.camera.position.set(-60, 58, 60); // the title view, see _updateCamera
@@ -943,7 +957,7 @@ export class Floor015WorldEngine {
     const rgbeLoader = new RGBELoader();
     withFileUrl(f15HdriUrl, (url) => rgbeLoader.loadAsync(url), { now: true }).then(
       // Use 2K Fjord HDRI strictly for rich PMREM IBL reflections while keeping our seamless horizon-matched sky dome!
-      (hdr) => { applyEnvHdri(hdr, 0.92, false); envSettled(); },
+      (hdr) => { applyEnvHdri(hdr, 0.62, false); envSettled(); },
       (err) => {
         if (err?.name === 'AbortError') { envSettled(); return; } // The player left the floor.
         rgbeLoader.load(`${PBR_BASE}aincrad_sky_1k.hdr`, (hdr) => { applyEnvHdri(hdr, 0.72, false); envSettled(); }, undefined, envSettled);
@@ -966,10 +980,24 @@ export class Floor015WorldEngine {
     this.sun.shadow.camera.right = d;
     this.sun.shadow.camera.top = d;
     this.sun.shadow.camera.bottom = -d;
-    this.sun.shadow.normalBias = 0.025;
-    this.sun.shadow.bias = -0.0003;
+    // The bias is a share of the 400 m depth range: a large one lets the sun in behind doors and under sills.
+    this.sun.shadow.normalBias = FINE ? 0.075 : 0.09;
+    this.sun.shadow.bias = -0.00006;
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
+
+    // Shadow of the whole town at a coarse grain (see FAR_SHADOW in world-grade.js). It gives no light of its own and is
+    // drawn again only after a long walk or a change of the sun, never per frame.
+    this.farSun = new THREE.DirectionalLight(0x000000, 0);
+    this.farSun.castShadow = true;
+    this.farSun.shadow.mapSize.set(LITE ? 1024 : FINE ? 4096 : 2048, LITE ? 1024 : FINE ? 4096 : 2048);
+    this.farSun.shadow.autoUpdate = false;
+    Object.assign(this.farSun.shadow.camera, { left: -FAR_SHADOW_R, right: FAR_SHADOW_R, top: FAR_SHADOW_R, bottom: -FAR_SHADOW_R, near: 20, far: 1400 });
+    this.farSun.shadow.camera.userData.far = true;
+    this.farSun.shadow.normalBias = 0.5;
+    this.farSun.shadow.bias = -0.0009;
+    this.scene.add(this.farSun, this.farSun.target);
+    if (!LITE) this.skylight = new Skylight(this.renderer);
 
     // Shared sky uniforms (used by water, vista, mood lighting & fallback dome).
     // On WebGL2, AincradSky renders the sky directly, so skip painting the 2048×512 legacy cumulus canvas!
@@ -1114,9 +1142,12 @@ export class Floor015WorldEngine {
           // 2. Refracted 1024px Fjord Seabed Parallax + Deep/Shallow Beer-Lambert Optical Gradient
           vec2 bedUv = (a * 0.012 + q * 0.014 - V.xz * 0.015);
           vec3 bed = texture2D(uShelf, bedUv).rgb;
-          float depthExt = smoothstep(0.10, 3.4, waterDepth + q.y * 0.55 + bed.g * 0.30);
+          float depthExt = smoothstep(0.05, 1.3, waterDepth + q.y * 0.55 + bed.g * 0.30);
           // Slate-green shallows over a dark channel
-          vec3 ocean = mix(vec3(0.175, 0.300, 0.290), vec3(0.055, 0.135, 0.158), depthExt);
+          vec3 ocean = mix(vec3(0.235, 0.500, 0.430), vec3(0.006, 0.070, 0.112), 1.0 - exp(-waterDepth * vec3(0.62, 0.20, 0.17)));
+          // Silt clouds and weed beds under the surface, tens of metres wide
+          float cloudB = texture2D(uNoise, a * 0.0062 + 0.31).r * 0.65 + texture2D(uNoise, a * 0.019 + 0.7).g * 0.35;
+          ocean *= mix(vec3(0.62, 0.74, 0.80), vec3(1.30, 1.22, 1.08), smoothstep(0.32, 0.68, cloudB));
           ocean += vec3(0.045, 0.072, 0.074) * (q.x + q.y) + vec3(0.018, 0.027, 0.029) * ripple * 0.35 * (0.35 + 0.65 * distFade);
 
           float clear = (1.0 - smoothstep(0.25, 2.6, waterDepth)) * min(1.0, abs(V.y) * 1.45 + 0.22);
@@ -1135,6 +1166,8 @@ export class Floor015WorldEngine {
 
           // 4. Real-Time Planar Reflection (mirrorRT) + Fine Capillary Breakup + Fresnel Blend
           vec3 mir;
+          // The cliffs and quays of the fjord stand in the height map: walk the mirrored ray through it.
+          vec3 bounceDir = reflect(-V, normalize(vec3((detailWave.r - 0.5) * 0.22 + q.x * 0.10, 1.0, (detailWave.g - 0.5) * 0.22 + q.y * 0.10))); bounceDir.y = abs(bounceDir.y);
           if (uUseMirror > 0.5) {
             vec4 ref = uMirrorVP * vec4(vWorldPos.x, uWaterLevel, vWorldPos.z, 1.0);
             vec2 mUv = ref.xy / max(ref.w, 0.001) * 0.5 + 0.5;
@@ -1144,19 +1177,33 @@ export class Floor015WorldEngine {
             vec3 mirGamma = vec3(uMirrorEncoded > 0.5 ? 1.0 : 0.455);
             mir = mix(pow(max(mirA, vec3(0.001)), mirGamma), pow(max(mirB, vec3(0.001)), mirGamma), 0.52);
           } else {
-            mir = mix(uHorizonCol, uZenithCol, smoothstep(0.0, 0.6, abs(V.y)));
+            mir = mix(uHorizonCol, uZenithCol, smoothstep(0.0, 0.6, bounceDir.y));
+            float walk = 2.0, was = 0.0;
+            for (int i = 0; i < 16; i++) {
+              vec3 at = vWorldPos + bounceDir * walk; vec2 huv = (at.xz + 340.0) / 680.0; if (max(abs(huv.x - 0.5), abs(huv.y - 0.5)) > 0.495) break;
+              float top = texture2D(uHeightMap, huv).r;
+              if (top > at.y) {
+                float bed = texture2D(uNoise, vec2((at.x + at.z) * 0.004, at.y * 0.045)).r, face = 0.62 + 0.38 * smoothstep(0.0, 24.0, at.y);
+                vec3 rock = mix(vec3(0.40, 0.35, 0.29), vec3(0.72, 0.64, 0.51), smoothstep(0.3, 0.7, bed)) * face; mir = mix(mir, rock, 0.8 * smoothstep(0.0, 30.0, top - at.y) * (1.0 - smoothstep(90.0, 240.0, walk))); break;
+              }
+              was = walk; walk *= 1.36;
+            }
           }
 
-          float fres = pow(1.0 - clamp(abs(V.y), 0.0, 1.0), 3.0);
-          vec3 col = mix(ocean, mir * vec3(0.88, 0.96, 1.0), 0.14 + fres * 0.58);
+          // Fresnel on the rippled surface: clear when looking down, a mirror of the sky towards the horizon
+          vec3 facet = normalize(vec3((detailWave.r - 0.5) * 0.62 + q.x * 0.26, 1.0, (detailWave.g - 0.5) * 0.62 + q.y * 0.26));
+          // Cat's paws: gusts roughen the sheet in long patches, the rest lies smooth and mirrors the sky.
+          float gust = smoothstep(0.42, 0.62, texture2D(uNoise, a * vec2(0.0085, 0.0034) + uWindDir * t * 0.004).b * 0.7 + texture2D(uNoise, a * vec2(0.031, 0.012) - uWindDir * t * 0.006).r * 0.3);
+          float fres = mix(0.16, 0.03, gust) + 0.97 * pow(1.0 - clamp(abs(dot(V, facet)), 0.0, 1.0), mix(2.6, 4.0, gust));
+          vec3 col = mix(ocean * vec3(0.62, 0.80, 0.86), mir * vec3(0.90, 0.97, 1.0), clamp(0.05 + fres * 0.95, 0.0, 1.0));
 
           // 5. Tide-Aware Shoreline Breaker Foam, Surge Whitecaps & Distance-Attenuated Sun Glitter
           float foamN = texture2D(uNoise, a * 0.095 + uWindDir * t * 0.045).g;
           float breaker = 0.42 + 0.18 * sin(a.x * 0.9 + a.y * 0.7 + t * 1.15 + q.y * 2.8) + q.x * 0.32;
-          float shoreSeam = 1.0 - smoothstep(0.02, 0.22, abs(waterDepth - breaker));
-          float shoreBand = 1.0 - smoothstep(0.04, 1.65 + uSurge * 1.35, waterDepth);
+          float shoreSeam = 1.0 - smoothstep(0.02, 0.13, abs(waterDepth - breaker));
+          float shoreBand = 1.0 - smoothstep(0.04, 1.75 + uSurge * 1.6, waterDepth);
           float surgeCaps = smoothstep(0.18, 0.52, vCrest + (foamN - 0.5) * 0.35) * (0.14 + uSurge * 0.72);
-          float foam = clamp(max((shoreSeam * 0.72 + smoothstep(0.30, 0.70, foamN + q.x * 0.25) * 0.58) * shoreBand * openSea, surgeCaps * openSea), 0.0, 0.94);
+          float foam = clamp(max((shoreSeam * 0.42 + smoothstep(0.30, 0.70, foamN + q.x * 0.25) * 0.58) * shoreBand * openSea, surgeCaps * openSea), 0.0, 0.94);
           // White water: surge breaking on cliffs, sea stacks and masonry, plus thin streaks along the current
           float lace = texture2D(uNoise, a * 0.21 + q * 0.10 - uWindDir * t * 0.03).r;
           float surf = fjord.g * (0.80 + 0.20 * sin(t * 1.1 + a.x * 0.31 + a.y * 0.23));
@@ -1164,7 +1211,14 @@ export class Floor015WorldEngine {
           float lane = texture2D(uNoise, a * vec2(0.041, 0.013) + vec2(q.x * 0.05, t * 0.006)).b;
           float streaks = smoothstep(0.60, 0.72, lane) * smoothstep(0.52, 0.70, lace) * smoothstep(0.35, 1.1, waterDepth) * 0.20;
           foam = clamp(max(foam, max(wash * 0.92, streaks)), 0.0, 0.94);
-          col = mix(col, uFoamCol, foam);
+          // Foam is a net of bubbles: it tears open as it thins, instead of lying on the water like a ribbon.
+          float net = texture2D(uNoise, a * 0.47 + q * 0.16 + uWindDir * t * 0.02).r * 0.6 + texture2D(uNoise, a * 1.13 - q * 0.1).g * 0.4;
+          foam *= smoothstep(0.62 - foam * 0.42, 0.80 - foam * 0.36, net + 0.12);
+          // Every wave has a side turned to the sun and one turned away.
+          vec3 sunN = normalize(uSunDir); col *= 1.0 + clamp((dot(facet, sunN) - sunN.y) * 2.1, -0.34, 0.60) * (0.45 + 0.55 * gust);
+          col = mix(col, uFoamCol, foam * 0.92);
+          vec3 half_ = normalize(V + normalize(uSunDir)); float glint = max(dot(facet, half_), 0.0);
+          col += vec3(1.0, 0.93, 0.80) * (pow(glint, 700.0) * 14.0 + pow(glint, 90.0) * 0.80 * (0.5 + gust)) * (1.0 - foam) * (1.0 - 0.6 * uDusk);
 
           // Sun Star Glitter & Capillary Sparkle
           float star = smoothstep(1.52, 1.96, ripple + q.y * 1.2) * smoothstep(0.02, 0.24, q.x + 0.16);
@@ -1183,7 +1237,7 @@ export class Floor015WorldEngine {
           // Soft dry-shore alpha feathering (eliminates rectangular heightmap texel edges on salt flats!)
           float edgeStart = mix(0.24, 0.02, openSea);
           float edgeAlpha = smoothstep(edgeStart, edgeStart + 0.34, waterDepth);
-          float alpha = clamp(mix(0.72, 0.96, depthExt) + foam * 0.16, 0.0, 0.96) * edgeAlpha;
+          float alpha = clamp(mix(0.42, 0.985, depthExt) + foam * 0.16, 0.0, 0.985) * edgeAlpha;
 
           vec3 outCol = max(vec3(0.0), col);
           // Display encoding comes before fog: three.js passes the fog colour already encoded on this path.
@@ -1458,7 +1512,7 @@ export class Floor015WorldEngine {
 
   _initWorld() {
     this.terrainMesh = buildFloor15Terrain(this.mats);
-    this.terrainMesh.matrixAutoUpdate = false;
+    this.terrainMesh.matrixAutoUpdate = false; this.terrainMesh.renderOrder = 1; // after houses and paving: most of it lies under them
     this.terrainMesh.updateMatrix();
     this.terrainUniforms = this.terrainMesh.userData.terrainUniforms || null;
     this.scene.add(this.terrainMesh);
@@ -1479,7 +1533,7 @@ export class Floor015WorldEngine {
       mats: this.mats,
       loader: getFloor15ModelLoader(),
       ramps: WALKABLE_RAMPS,
-      heightAt: getFloor15Height,
+      heightAt: getFloor15Height, planAt: analyticFloor15Height,
       terrainUniforms: this.terrainUniforms,
       bloomLayer: BLOOM_LAYER,
       decorateTrim: (m) => injectWorldWeathering(m, this.mats.noiseField, this.mats.duskUniform, this.mats.waterLevelUniform,
@@ -1787,9 +1841,9 @@ export class Floor015WorldEngine {
       { type: 'brine_hermit', x: -24,   z: -62, patrol: [[-30, -58], [-16, -64], [-26, -74]] },
       { type: 'brine_hermit', x: -18, z: -88, patrol: [[-24, -80], [-10, -90], [-18, -102]] },
       // Southwest Brine-Mist Fen: Reef-Mist Monitors (Lv.27)
-      { type: 'reef_monitor', x: -84,  z: 92, patrol: [[-88, 86], [-78, 94], [-86, 104]] },
-      { type: 'reef_monitor', x: -108, z: 112, patrol: [[-112, 106], [-102, 114], [-110, 120]] },
-      { type: 'reef_monitor', x: -78,  z: 124, patrol: [[-84, 120], [-72, 124], [-78, 130]] },
+      { type: 'reef_monitor', x: -84,  z: 148, patrol: [[-88, 142], [-78, 150], [-86, 160]] },
+      { type: 'reef_monitor', x: -108, z: 168, patrol: [[-112, 162], [-102, 170], [-110, 176]] },
+      { type: 'reef_monitor', x: -78,  z: 180, patrol: [[-84, 176], [-72, 180], [-78, 186]] },
       // East cliff tops: Cable-Ospreys (one over the village rim, two over the +48 m pasture)
       { type: 'cable_osprey', x: 72, z: -38, patrol: [[64, -34], [84, -42], [74, -32]] },
       { type: 'cable_osprey', x: 78, z: -78, patrol: [[74, -72], [90, -78], [80, -90]] },
@@ -1804,13 +1858,13 @@ export class Floor015WorldEngine {
       // Expanded Outer Circular Disc Ecology (distance-culled >125m for 60 FPS!)
       { type: 'fjord_perch', x: -12, z: 206, patrol: [[-18, 202], [-6, 210], [-14, 218]] },
       { type: 'fjord_perch', x: 18,  z: 222, patrol: [[12, 218], [24, 224], [18, 232]] },
-      { type: 'fjord_perch', x: -86, z: 120, patrol: [[-92, 114], [-80, 124], [-88, 128]] },
+      { type: 'fjord_perch', x: -86, z: 176, patrol: [[-92, 170], [-80, 180], [-88, 184]] },
       { type: 'sluice_scavenger', x: -108, z: -196, patrol: [[-116, -192], [-102, -198], [-112, -206]] },
       { type: 'sluice_scavenger', x: -126, z: -214, patrol: [[-132, -208], [-120, -218], [-128, -224]] },
-      { type: 'highland_wolf', x: 142, z: 86, patrol: [[134, 80], [150, 88], [142, 98]] },
-      { type: 'highland_wolf', x: 208, z: 178, patrol: [[200, 170], [216, 178], [208, 188]] },
-      { type: 'highland_wolf', x: -166, z: -78, patrol: [[-174, -72], [-158, -80], [-168, -90]] },
-      { type: 'highland_wolf', x: 176, z: -96, patrol: [[168, -90], [184, -98], [176, -108]] },
+      { type: 'highland_wolf', x: -70, z: 196, patrol: [[-78, 200], [-64, 190], [-72, 184]] },
+      { type: 'highland_wolf', x: -112, z: 194, patrol: [[-118, 188], [-104, 198], [-96, 190]] },
+      { type: 'highland_wolf', x: -112, z: 140, patrol: [[-118, 146], [-106, 136], [-100, 144]] },
+      { type: 'highland_wolf', x: -64, z: 128, patrol: [[-70, 134], [-58, 126], [-60, 140]] },
       { type: 'ruin_sentinel', x: -115, z: -200, patrol: [[-118, -198], [-112, -204]] }
     ];
     spawns.forEach((sp, idx) => this._spawnMonster(sp, idx));
@@ -1824,10 +1878,10 @@ export class Floor015WorldEngine {
       { txt: '白殼鹽灘', sub: 'CRUSTFLAT 0m', x: 0, y: 12, z: -16, col: '#e2e8f0' },
       { txt: '鋼柱潮穴 (6×8m 鋼柱)', sub: '68Hz -> 132Hz', x: HOLLOW.x, y: 39, z: HOLLOW.z, col: '#f87171' },
       { txt: '隱藏：沉鐵淬火室', sub: 'LOW TIDE < 1.2m', x: -46, y: 11, z: 56, col: '#f59e0b' },
-      { txt: '海霧鹽沼', sub: 'BRINE-MIST FEN', x: -96, y: 16, z: 108, col: '#34e0a1' },
+      { txt: '海霧鹽沼', sub: 'BRINE-MIST FEN', x: -96, y: 16, z: 164, col: '#34e0a1' },
       { txt: '北岬前哨・錨石站', sub: 'ANCHORPOST +22m', x: 44, y: 35, z: -124, col: '#fde68a' },
       { txt: '沉潮海閘塔 / BOSS 廳', sub: 'SUNKEN SLUICE', x: 0, y: 36, z: -166, col: '#fb7185' },
-      { txt: '海風市集・西崖貿易廣場', sub: 'WEST BAZAAR +32m', x: -198, y: 54, z: 0, col: '#fde68a' },
+      { txt: '布萊恩港・轉移門廣場', sub: 'BRINEHOLD +32m', x: -186, y: 62, z: 0, col: '#fde68a' },
       { txt: '東台風車鹽田鎮', sub: 'WINDMILL TOWN +30m', x: 216, y: 56, z: 10, col: '#34e0a1' },
       { txt: '北西古閘遺跡群', sub: 'NW RUINS +19m', x: -115, y: 42, z: -212, col: '#c4b5fd' },
       { txt: '礁灣漁村碼頭', sub: 'REEF COVE +18m', x: -195, y: 40, z: 165, col: '#7dd3fc' },
@@ -1997,8 +2051,9 @@ export class Floor015WorldEngine {
     const share = this.started && this.isPlayCam() ? covered : 0;
     if (share === (this._menuShot || 0)) return;
     this._menuShot = share;
-    if (share) { this.playerGroup.rotation.y = this.playerYaw; this.playerGroup.visible = true; if (this.playerRig?.group) this.playerRig.group.visible = true; }
-    else { this._syncPlayerAvatarVisibility(); this.camera.clearViewOffset(); }
+    if (share) { this.playerGroup.rotation.y = this.playerYaw; this.followCam.setOptions({ distance: 3.5, height: 1.12 }); }
+    else this.camera.clearViewOffset();
+    this._syncPlayerAvatarVisibility();
     this.followCam.reset?.();
     this.menuDirty = true;
   }
@@ -2043,7 +2098,7 @@ export class Floor015WorldEngine {
           camera: this.camera,
           preset,
           reduceFlicker: 'auto',
-          quality: this.qualityMode === 'cinema' ? 'low' : 'mobile',
+          quality: LITE ? 'mobile' : 'medium',
           progressive: true
         });
         this.skySource = createSkySource(this.aincradSky);
@@ -2319,7 +2374,7 @@ export class Floor015WorldEngine {
   }
 
   _syncPlayerAvatarVisibility() {
-    const showAvatar = this.camMode !== 'first';
+    const showAvatar = this.camMode !== 'first' || !!this._menuShot; // the menu shows the hero in first person too
     if (this.playerRig?.group) {
       this.playerRig.group.visible = showAvatar;
       if (this.playerFallback) this.playerFallback.visible = false;
@@ -2426,6 +2481,7 @@ export class Floor015WorldEngine {
     this.camMode = next;
     if (next === 'first' || next === 'third') this.playCamMode = next;
     this.orbit.enabled = this.camMode === 'orbit';
+    if (this._menuShot && !this.isPlayCam()) this.setMenuShot(0); // the view from above is not shifted for the menu
     this._syncPlayerAvatarVisibility();
     this._priorCamMat.makeScale(0, 0, 0);
 
@@ -2501,20 +2557,53 @@ export class Floor015WorldEngine {
   _applySkyLight(withEnvironment = false) {
     this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, ...(withEnvironment ? { scene: this.scene } : null) });
     updateGrade(this.aincradSky.lighting.keyDir, this.waterY);
-    if (this.lightingMood !== 'afternoon') return;
-    // The preset's heavy cloud deck dims the key light; the floor plays in a break of that deck.
-    this.sun.intensity = 4.7;
-    this.sun.color.lerp(this._breakSun, 0.62);
-    this.hemi.intensity *= 0.58;
-    this.hemi.color.lerp(this._overcastFill, 0.6);
+    this._followWeather();
+    if (this.lightingMood === 'dusk' || this.lightingMood === 'dawn') {
+      const L = this.aincradSky.lighting, up = L.isMoon ? 0 : THREE.MathUtils.smoothstep(L.keyDir.y, 0.02, 0.12) * (0.25 + 0.75 * this._clear);
+      if (up > 0) { // golden hour: a low, strong sun against violet shade
+        this.sun.intensity = Math.max(this.sun.intensity, 5.6 * up);
+        this.sun.color.lerp(this._lowSun, 0.75 * up);
+        this.hemi.intensity = Math.max(this.hemi.intensity, 0.55);
+      }
+      return;
+    }
+    if (this.lightingMood !== 'warning' && this.aincradSky.lighting.night > 0.5) { this.sun.intensity = Math.min(this.sun.intensity, 0.55); this.hemi.intensity = 0.30; return; } if (this.lightingMood !== 'afternoon') return;
+    // Clear sky: strong warm sun, blue shade. Closed sky: the sun fades and grey light comes from everywhere.
+    const k = this._clear;
+    this.sun.intensity = (1.1 + 5.5 * k) * THREE.MathUtils.smoothstep(this.aincradSky.lighting.sunDir.y, -0.04, 0.12); // the evening sun fades as it sets
+    this.sun.color.lerp(this._breakSun, 0.8);
+    this.hemi.intensity = 1.25 - 0.45 * k;
+    this.hemi.color.copy(this._overcastFill).lerp(this._skyFill, k);
+  }
+
+  /** The hour nearest to `from` at which the sun still stands above the hills; sunrise and sunset move with the season. */
+  _lowSunHour(from, step) {
+    const sky = this.aincradSky; if (!sky) return from;
+    for (let i = 0, h = from; i < 14; i++, h += step) {
+      this.aincradClock.setHours(h); sky.update(this.aincradClock.ms, 0); sky.refreshLighting?.({ environment: false });
+      if (!sky.lighting.isMoon && sky.lighting.keyDir.y > 0.15) return h;
+    }
+    return from;
+  }
+
+  /** The clouds of the shared sky and the strength of the sun follow the weather of the floor. */
+  _followWeather() {
+    const want = SKY_CLEAR[WEATHERS[this.weatherIdx]?.id] ?? 1, was = this._clear;
+    this._clear = Math.abs(want - was) < 0.004 || !this._running ? want : was + (want - was) * 0.02;
+    const u = this.aincradSky.uniforms, k = this._clear;
+    if (!u?.uCloudCov || this._cloudK === k) return;
+    this._cloudK = k;
+    u.uCloudCov.value = 0.86 - 0.40 * k;
+    u.uCloudDen.value = 2.2 - 1.0 * k;
+    u.uCloudColor.value.set(0.30 + 0.70 * k, 0.34 + 0.66 * k, 0.40 + 0.60 * k);
   }
 
   setLightingMood(mood = 'afternoon') {
     const MOODS = {
-      afternoon: { zh: '北歐冷光', dusk: 0.0, warn: 0.0, zenith: 0x3a546b, mid: 0x7490a6, horizon: 0xb8c6d0, fog: 0x9ca6aa, sun: 0xeaf3ff, sunInt: 2.95, hemiSky: 0x9fb8cc, hemiGnd: 0x2b323b, hemiInt: 0.78, sunDir: [0.52, 0.42, 0.74] },
+      afternoon: { zh: '晴朗午後', dusk: 0.0, warn: 0.0, zenith: 0x3a546b, mid: 0x7490a6, horizon: 0xb8c6d0, fog: 0x7f9fc2, sun: 0xeaf3ff, sunInt: 2.95, hemiSky: 0x9fb8cc, hemiGnd: 0x2b323b, hemiInt: 0.78, sunDir: [0.52, 0.42, 0.74] },
       dawn:      { zh: '晨曦薄霧', dusk: 0.42, warn: 0.0, zenith: 0x1a3366, mid: 0x6b84b8, horizon: 0xf0b58e, fog: 0xc29c8c, sun: 0xffcc96, sunInt: 2.85, hemiSky: 0xf4c7a8, hemiGnd: 0x4a403a, hemiInt: 0.58, sunDir: [-0.68, 0.258, -0.58] },
-      dusk:      { zh: '黃昏金雲', dusk: 1.0, warn: 0.0, zenith: 0x12183c, mid: 0x4f3d78, horizon: 0xe87448, fog: 0x52456b, sun: 0xff8d52, sunInt: 2.60, hemiSky: 0x7a96e0, hemiGnd: 0x2d2438, hemiInt: 0.52, sunDir: [0.58, 0.225, 0.72] },
-      warning:   { zh: '紅蓮警戒', dusk: 0.72, warn: 1.0, zenith: 0x24070e, mid: 0x56101e, horizon: 0x8a1524, fog: 0x52121d, sun: 0xff4c5e, sunInt: 2.55, hemiSky: 0xd9384a, hemiGnd: 0x281218, hemiInt: 0.52, sunDir: [0.0, 0.34, -0.88] }
+      dusk:      { zh: '黃昏金雲', dusk: 1.0, warn: 0.0, zenith: 0x1c2850, mid: 0x5d678e, horizon: 0xe08a5c, fog: 0x8c7a88, sun: 0xff8d52, sunInt: 2.60, hemiSky: 0x7a96e0, hemiGnd: 0x2d2438, hemiInt: 0.52, sunDir: [0.58, 0.225, 0.72] },
+      warning:   { zh: '紅蓮警戒', dusk: 0.72, warn: 1.0, zenith: 0x24070e, mid: 0x56101e, horizon: 0x8a1524, fog: 0x52121d, sun: 0xff4c5e, sunInt: 2.55, hemiSky: 0xd9384a, hemiGnd: 0x281218, hemiInt: 0.52, sunDir: [0.0, 0.34, -0.88] }, night: { zh: '入夜燈火', dusk: 1.0, warn: 0.0, zenith: 0x04070f, mid: 0x0b1424, horizon: 0x1b2636, fog: 0x141c28, sun: 0x8fa8d8, sunInt: 0.55, hemiSky: 0x33456a, hemiGnd: 0x0c0d12, hemiInt: 0.30, sunDir: [0.40, 0.62, 0.60] } // the lamps light the town; hours and moon come from the shared sky
     };
     const m = MOODS[mood] || MOODS.afternoon;
     this.lightingMood = mood;
@@ -2537,7 +2626,7 @@ export class Floor015WorldEngine {
       this.scene.backgroundIntensity = 0.92;
       if (this.skyMesh) this.skyMesh.visible = false;
     }
-    const hourMap = { afternoon: CLEAR_DAY_HOUR, dawn: 6.2, dusk: 17.6, warning: 20.5 };
+    const hourMap = { afternoon: CLEAR_DAY_HOUR, dawn: mood === 'dawn' ? this._lowSunHour(6.2, 0.3) : 6.2, dusk: mood === 'dusk' ? this._lowSunHour(17.9, -0.3) : 17.6, warning: 20.5, night: NIGHT_HOUR };
     if (hourMap[mood] != null) {
       this.aincradClock.setHours(hourMap[mood]);
       if (this.aincradSky) {
@@ -2574,7 +2663,7 @@ export class Floor015WorldEngine {
     this.ridingCage = null;
     this.waitingForCage = null;
     this.onNiche = null;
-    let tx = lm.x, tz = lm.z;
+    let { x: tx, z: tz } = landmarkId === 'plaza' ? arrivalSpot(Math.floor(Math.random() * 12)) : lm;
     let y = getFloor15WalkableHeight(tx, tz, lm.y);
     // Push cleanly out of any nearby building/pillar/NPC collider on arrival
     const res = this._resolveHorizontalColliders(tx, tz, y, this.playerRadius, true);
@@ -3006,7 +3095,7 @@ export class Floor015WorldEngine {
     sky.copy(this.sun.position).sub(this.sun.target.position);
     const ground = this.waterSplash.ground = getFloor15WalkableHeight(p.x, p.z, p.y);
     this.waterSplash.update(dt, p, this.playerVel, surfaceAtFeet(this), bright);
-    const S = this.softShadows, G = getFloor15WalkableHeight, k = 0.35 + 0.65 * bright;
+    const S = this.softShadows, G = getFloor15WalkableHeight, k = (0.35 + 0.65 * bright) * (this.walkerShadows?.on.value ? 0.45 : 1); // real silhouettes take over where the film pipeline runs
     S.begin(sky);
     if (this.playerGroup.visible && this.camMode !== 'first' && this.waterY < ground + 0.3) {
       const up = Math.max(0, p.y - ground);
@@ -3014,13 +3103,13 @@ export class Floor015WorldEngine {
     }
     const near = (x, z, R) => (x - p.x) ** 2 + (z - p.z) ** 2 < R * R;
     for (const m of this.monsters) if (m.alive && m.mesh?.visible && near(m.pos.x, m.pos.z, 45)) S.add(m.pos.x, m.pos.y, m.pos.z, 0.75, 1.3, k, G);
-    for (const q of this.disc?.crowd?.active || []) if (near(q.wx ?? q.x, q.wz ?? q.z, 42)) S.add(q.wx ?? q.x, q.wy ?? q.y0, q.wz ?? q.z, 0.33, q.milk ? 0.9 : 1.65, k);
+    for (const q of this.disc?.crowd?.active || []) if (near(q.wx ?? q.x, q.wz ?? q.z, 42)) S.add(q.wx ?? q.x, q.wy ?? q.y0, q.wz ?? q.z, 0.33, q.milk ? 0.9 : 1.65, k); for (const q of this.townCrowd?.listAll() || []) if (near(q.x, q.z, 42)) S.add(q.x, q.y, q.z, q.kid ? 0.25 : 0.33, q.kid ? 1.15 : 1.65, k);
     for (const q of this.disc?.herd?.live || []) if (near(q.x, q.z, 50)) S.add(q.x, q.y, q.z, q.K.r * q.s, q.K.h * q.s * 0.8, k, G);
     S.end();
   }
 
   _evaluateDummyHits(reach, mult, { isSkill = false, heavy = false, skillColor = '#fde047', glyph = 'lens', glyphParam = 0, glyphScale = 2.6, bonusShell = 1.0 } = {}) {
-    this.disc?.breakables?.strike(this.playerPos, this.playerYaw, reach);
+    this._hitProps=!!this.disc?.breakables?.strike(this.playerPos, this.playerYaw, reach);
     if (!this.trainingDummies?.dummies) return 0;
     const wep = WEAPONS[this.state.weaponId] || WEAPONS.hammer;
     const fwdX = Math.sin(this.playerYaw), fwdZ = Math.cos(this.playerYaw);
@@ -3072,7 +3161,7 @@ export class Floor015WorldEngine {
         `${dmg}${isCrit ? '!' : ''}${dm.armored && wep.dmgType === 'blunt' ? say(' 破殼!', ' BREAK!') : ''}`,
         isCrit ? '#7deaff' : skillColor
       );
-      this.audio.playHit(dm.armored && wep.dmgType !== 'blunt');
+      this.audio.playHit(dm.armored && wep.dmgType !== 'blunt',contact(this,dm));
     }
     return hits;
   }
@@ -3288,10 +3377,13 @@ export class Floor015WorldEngine {
             this._spawnSign(h.glyph, this._tmpGlyphPos, this._tmpGlyphDir, this._trailColorHex, (h.scale || 2.8) * scMul, h.param ?? h.rot ?? 0);
           }
           this._spawnFloatingText(m.pos.x, m.pos.y + 2.25 + i * 0.18, m.pos.z, `${dmg} ${note}`.trim(), isClash ? '#7deaff' : sk.color);
-          this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
+          if(isClash) this.audio.playParryClash?.(contact(this,m.pos));
+          else if(!(dot<.17 || dist>reach*.93) || !detail(this.audio,'graze',contact(this,m.pos))) this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt',contact(this,m.pos));
+          if(this.state.durability<25) detail(this.audio,'worn');
           if (m.hp <= 0) this._killMonster(m);
         }
 
+        if (!dummyHits && !mobHits && !this._hitProps) swingSurface(this,reach);
         if (dummyHits === 0 && mobHits === 0 && hasSign(h.glyph)) {
           const scMul = WORLD_SKILL_FX[sk.id]?.glyphScale ?? 0.74;
           this._tmpGlyphPos.set(this.playerPos.x + fwdX * 1.9, this.playerPos.y + 1.15, this.playerPos.z + fwdZ * 1.9);
@@ -3364,6 +3456,7 @@ export class Floor015WorldEngine {
     this.combatPhase = 'startup';
     this.combatPhaseTimer = 0;
     this._hitMonstersThisSwing.clear();
+    this._surfaceTested=false;
     this.activeSkillSpec = {
       isSkill: false,
       wep,
@@ -3478,8 +3571,9 @@ export class Floor015WorldEngine {
       this._tmpGlyphPos.set(hitPt ? hitPt.x : m.pos.x, hitPt ? hitPt.y : (m.pos.y + 1.15), hitPt ? hitPt.z : m.pos.z);
       if (hasSign(lightGlyph)) this._spawnSign(lightGlyph, this._tmpGlyphPos, this._tmpGlyphDir, wep.trailHex, 1.58, (this.comboStep - 1) * 0.65);
 
-      if (isClashParry) this.audio.playParryClash?.();
-      else this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
+      if (isClashParry) this.audio.playParryClash?.(contact(this,m.pos));
+      else if (!(dot<.17 || dist>(wep.range+(isSkill ? 1.8 : .85))*.93) || !detail(this.audio,'graze',contact(this,m.pos))) this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt',contact(this,m.pos));
+      if(this.state.durability<25) detail(this.audio,'worn');
 
       this._spawnFloatingText(
         m.pos.x, m.pos.y + 2.25, m.pos.z,
@@ -3510,6 +3604,10 @@ export class Floor015WorldEngine {
         glyphParam: (this.comboStep - 1) * 0.65,
         glyphScale: this.state.weaponId === 'rapier' ? 1.8 : 2.1
       });
+      if (!dHits && !this._hitMonstersThisSwing.size && !this._hitProps && !this._surfaceTested) {
+        swingSurface(this,wep.range+.85);
+        this._surfaceTested=true;
+      }
       if (dHits > 0) {
         this._hitMonstersThisSwing.add('__dummies__');
         hitAny = true;
@@ -3775,6 +3873,8 @@ export class Floor015WorldEngine {
     if (this._insideCage(toX, toZ, feet) && !this._insideCage(fromX, fromZ, feet)) return true;
     const rawTo = getFloor15Height(toX, toZ);
     const deckTo = Math.max(deckHeightAt(toX, toZ, feet), deckAt(toX, toZ, feet));
+    const stair = stairHeightAt(fromX, fromZ); // the rope along the cliff stairs holds, also in a jump
+    if (isAirborne && feet > stair - 0.5 && feet < stair + 4 && Math.max(rawTo, deckTo) < stair - 3) return true;
     if (deckTo > rawTo - 0.3) return feet - deckTo > 1.2 && !isAirborne; // planks carry the step
     if (feet - rawTo > 0.9 && Math.max(deckHeightAt(fromX, fromZ, feet), deckAt(fromX, fromZ, feet)) > feet - 0.4) {
       // Rope rails: walk off a deck only where the ground is level; a jump may clear a low jetty.
@@ -4629,7 +4729,7 @@ export class Floor015WorldEngine {
     const px = this.playerPos.x;
     const py = this.playerPos.y;
     const pz = this.playerPos.z;
-    const fenDist = Math.hypot((px + 96) * 0.90, (pz - 104) * 0.84);
+    const fenDist = Math.hypot((px + 96) * 0.90, (pz - 160) * 0.84);
     const fenRadial = 1.0 - THREE.MathUtils.smoothstep(fenDist, 26.0, 88.0);
     const fenElev = 1.0 - THREE.MathUtils.smoothstep(py, 5.5, 26.0);
     const fenFactor = THREE.MathUtils.clamp(
@@ -5106,6 +5206,7 @@ export class Floor015WorldEngine {
     const horizSpd = Math.hypot(this.playerVel.x, this.playerVel.z);
     const water = surfaceAtFeet(this);
     this.waterMotion.update(this.audio,this.playerPos,this.playerPos.y,water,fallSpeed,horizSpd,dt);
+    footwork(this,horizSpd,landed,fallSpeed,dt);
     if (landed && !this.waterMotion.wet) this.audio.jump?.(true, getFloor15Surface(this.playerPos.x,this.playerPos.z,this.playerPos.y,this.waterY).surface,false);
     if (this.onGround && horizSpd > 1.4) {
       this.stepTimer -= dt * (horizSpd / 6.5);
@@ -5264,7 +5365,7 @@ export class Floor015WorldEngine {
                 this._tmpGlyphPos.set(this.playerPos.x + Math.sin(this.playerYaw) * 0.8, this.playerPos.y + 1.2, this.playerPos.z + Math.cos(this.playerYaw) * 0.8);
                 this.combatFx?.spawnGlyph('hex', this._tmpGlyphPos, null, 0xfde047, 2.2, 0, 0.24);
                 this.worldAttackFx?.onGuardParry({ playerPos: this.playerPos, yaw: this.playerYaw });
-                this.audio.playParryClash?.();
+                this.audio.playParryClash?.(contact(this,m.pos));
                 this._spawnFloatingText(this.playerPos.x, this.playerPos.y + 2.35, this.playerPos.z, 'JUST PARRY! +30%', '#7deaff');
                 this._emitHud();
                 continue;
@@ -5273,7 +5374,8 @@ export class Floor015WorldEngine {
               const rawDmg = Math.max(18, Math.round(m.def.atk * (this.state.hasCoat ? 0.84 : 1.0)));
               const dmg = guarded ? Math.max(5, Math.round(rawDmg * 0.30)) : rawDmg;
               this.state.hp = Math.max(0, this.state.hp - dmg);
-              if (guarded) this.audio.block(); else this.audio.playHit(false);
+              const incoming=contact(this,m.pos);
+              if (guarded) this.audio.block(incoming); else this.audio.playHit(false,incoming);
               this.feel.emit(guarded ? 'guard' : 'hurt');
               if (!guarded) this.playerAvatar?.hurt?.();
               this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.0, this.playerPos.z, guarded ? 16 : 20, guarded ? 0xffd27a : 0xff4d6d, 0.9);
@@ -5789,6 +5891,26 @@ export class Floor015WorldEngine {
    * Floor-041-style 640x360 Real-Time Planar Sea Reflection with dynamic tide clipping plane,
    * ~20Hz throttling, stationary reuse & reflectedDetails culling (zero per-frame allocations).
    */
+  /** Draws the coarse shadow of everything within FAR_SHADOW_R, at most every two seconds. */
+  _bakeFarShadow() {
+    this.skylight?.update(this.scene, this.camera, this.farSun, THREE.MathUtils.smoothstep(this._shadowDir.y, 0.02, 0.3));
+    const p = this.playerPos, f = this._farAt ??= { x: 1e9, z: 1e9, t: -9, sun: new THREE.Vector3() };
+    const moved = Math.hypot(p.x - f.x, p.z - f.z) > FAR_SHADOW_R * 0.35;
+    const built = this.disc?.placer?.batches.length ?? 0, dir = this._shadowDir;
+    if (!moved && f.built === built && dir.distanceToSquared(f.sun) < 0.0004) return;
+    if (!moved && this.elapsed - f.t < 2) return;
+    Object.assign(f, { x: p.x, z: p.z, t: this.elapsed, built }); f.sun.copy(dir);
+    const base = outside(p.x, p.z) ? p.y : 24;
+    this.farSun.target.position.set(p.x, base, p.z);
+    this.farSun.target.updateMatrixWorld();
+    this.farSun.position.copy(this.farSun.target.position).addScaledVector(dir, 700);
+    this.farSun.updateMatrixWorld();
+    for (const b of this.disc?.placer?.batches ?? []) b.listFar(p.x, p.z, FAR_SHADOW_R * 1.3);
+    this.farSun.shadow.needsUpdate = true;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.skylight?.request(p.x, p.z, FAR_SHADOW_R, this.disc?.placer?.lights);
+  }
+
   _updateMirrorReflection() {
     if (!this.useMirrorReflection) return;
     if (!this.mirrorRT) {
@@ -5941,6 +6063,9 @@ export class Floor015WorldEngine {
           } else {
             this._lowFpsStreak = 0;
           }
+        } else if (this.started && !this._qualityPinned && this.qualityMode === 'balanced' && this.useCinemaPipeline) {
+          this._lowFpsStreak = this.currentFps < 28 ? this._lowFpsStreak + 1 : 0;
+          if (this._lowFpsStreak >= 4) { this._lowFpsStreak = 0; this._postTooSlow = true; this.setQuality('balanced', true); this._qualityPinned = false; }
         }
       }
     }
@@ -6047,6 +6172,7 @@ export class Floor015WorldEngine {
         calmCasters([this.playerGroup, this.disc?.crowd?.group, ...this.monsters.map((m) => m.mesh)]);
         this.renderer.shadowMap.needsUpdate = true;
       }
+      this._bakeFarShadow();
     }
 
     this._updateFeet(simDt);
@@ -6075,6 +6201,11 @@ export class Floor015WorldEngine {
     this.renderer.info.reset();
     let mainDrawCalls = 0;
     if (this.useCinemaPipeline && this.postPipeline && !this.postPipeline.isBroken?.()) {
+      if (!LITE && this.sun) {
+        const w = this.walkerShadows ??= new WalkerShadows(this.renderer), on = this._shadowPass ? THREE.MathUtils.smoothstep(this.sun.intensity, 0.2, 1.2) : 0;
+        w.draw(this.camera, this.playerPos, this._shadowDir, on, [this.playerGroup, this.disc?.crowd?.group, ...(this.townCrowd?.casters || []), ...this.monsters.map((m) => m.mesh)]);
+        this.postPipeline.setWalkers(w);
+      }
       mainDrawCalls = this.postPipeline.render();
       if (this.postPipeline.isBroken?.()) {
         this.useCinemaPipeline = false;
@@ -6157,8 +6288,8 @@ export class Floor015WorldEngine {
     const presets = {
       orbit_disc:     { pos: [-310, 275, 340],  lookAt: [0, 14, 0] },
       training_grounds: { pos: [-114.2, 35.1, 4.9], lookAt: [-120.6, 33.4, -0.3] },
-      brinehold_plaza:{ pos: [-106, 38.8, 16],  lookAt: [-88, 34.8, -2] },
-      west_bazaar:    { pos: [-178, 39.5, 16],  lookAt: [-202, 34.5, -2] },
+      brinehold_plaza:{ pos: [-206, 41, 17],    lookAt: [-168, 38, -6] },
+      west_bazaar:    { pos: [-189, 38, 33],    lookAt: [-185, 35, 64] },
       east_saltledge: { pos: [62, 35.0, 20],    lookAt: [82, 30.0, -4] },
       windmill_town:  { pos: [176, 44.5, 32],   lookAt: [222, 34.0, 10] },
       nw_ruins:       { pos: [-106, 26.5, -192],lookAt: [-115, 22.0, -212] },
@@ -6166,7 +6297,7 @@ export class Floor015WorldEngine {
       se_lighthouse:  { pos: [184, 52.0, 182],  lookAt: [225, 44.0, 212] },
       boss_gate:      { pos: [4.5, 11.5, -124], lookAt: [0, 10.0, -162] },
       dusk_vista:     { pos: [-152, 54.0, 48],  lookAt: [40, 22.0, -20] },
-      hero_spawn:     { pos: [-112, 40.5, 34],  lookAt: [-70, 37.0, 12] },
+      hero_spawn:     { pos: [-184, 36, 3],     lookAt: [-150, 42, 0] },
       ground_contact: { pos: [-96, 33.4, 3.5],  lookAt: [-104, 32.6, 2.0] },
       boss_vista:     { pos: [6.2, 9.2, -121],  lookAt: [0, 9.2, -154] },
       hud_ring_menu:  { pos: [-82, 42.0, -28],  lookAt: [-78, 36.0, 26] },
@@ -6218,7 +6349,7 @@ export class Floor015WorldEngine {
         this.camera.lookAt(p.lookAt[0], p.lookAt[1], p.lookAt[2]);
         this.camera.updateMatrixWorld(true);
         if (this.aincradSky) {
-          const targetHr = id === 'dusk_vista' ? 18.1 : (this.lightingMood === 'dusk' ? 18.1 : (this.lightingMood === 'dawn' ? 6.4 : CLEAR_DAY_HOUR));
+          const targetHr = id === 'dusk_vista' || this.lightingMood === 'dusk' ? this._lowSunHour(17.9, -0.3) : this.lightingMood === 'dawn' ? this._lowSunHour(6.2, 0.3) : this.lightingMood === 'night' ? NIGHT_HOUR : CLEAR_DAY_HOUR;
           this.aincradClock.setHours(targetHr);
           this.aincradSky.update(this.aincradClock.ms, 0);
           this.aincradSky.refreshLighting?.({ environment: false });

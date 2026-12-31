@@ -21,6 +21,8 @@ import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js'
 import { getFloor15Height, extractGlbInstancedAsset, extractFloor15InstancedModel } from './world-assets.js';
 import { dressAsGorgeRock } from './world-scene.js';
 import { coreSwapInstances } from './disc/core-swap.js';
+import { onWard } from './town-wards.js';
+import { inTown, onGateRoad, onFarm } from './town-plan.js';
 
 // Deterministic seeded PRNG (Mulberry32) so biome layouts are repeatable & stratified
 function createSeededRng(seed = 15015) {
@@ -100,7 +102,7 @@ function isExcludedPlacement(x, z, allowShore = false) {
   // 2. East Saltledge Village, Caravan Hall, Smokehouse & Salt Pans (+28m East)
   if (x > 50 && x < 96 && z > -24 && z < 36) return true;
   // 2b. Outer Circular Disc Towns, Markets, Windmills, Ruins & Roads (R<=320m)
-  if (Math.hypot(x + 198, z) < 42) return true;
+  if (inTown(x, z, 9) || onGateRoad(x, z) || onFarm(x, z) || onWard(x, z, 2)) return true;
   if (Math.hypot(x + 258, z + 36) < 22) return true;
   if (Math.hypot(x + 285, z - 34) < 16) return true;
   if (Math.hypot(x + 170, z + 135) < 30) return true;
@@ -424,9 +426,9 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
     }
   }
 
-  // B. Brine-Mist Fen (Southwest Wetland: x < -50, z > 58, y < 12) — Saltwater Reeds & Driftwood
+  // B. Brine-Mist Fen (Southwest Wetland: x < -50, z > 114, y < 12) — Saltwater Reeds & Driftwood
   for (let gx = -168; gx <= -50; gx += 5.5) {
-    for (let gz = 58; gz <= 168; gz += 5.5) {
+    for (let gz = 114; gz <= 224; gz += 5.5) {
       const x = gx + (rng() - 0.5) * 4.6;
       const z = gz + (rng() - 0.5) * 4.6;
       if (isExcludedPlacement(x, z, true)) continue;
