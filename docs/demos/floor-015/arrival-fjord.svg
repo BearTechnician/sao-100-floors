@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900">
-<!-- ai_assisted: true · human_reviewed: false -->
+<!-- ai_assisted: true · human_reviewed: true -->
 <defs>
   <linearGradient id="sky" x2="0" y2="1">
     <stop stop-color="#142d49"/><stop offset=".4" stop-color="#49758a"/><stop offset=".77" stop-color="#d5b69a"/><stop offset="1" stop-color="#f6d9a5"/>

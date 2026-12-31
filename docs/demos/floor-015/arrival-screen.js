@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // A separate module so the cover can paint while Three and the engine load.
 const hall = location.pathname.endsWith('/boss.html');
 const param = new URLSearchParams(location.search).get('lang');

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 /**
  * SAO 100 Floors — Floor 015 Boss fight: Crassus the Tide-Breaker (斷潮重螯・克萊斯) in the drowned sluice.
  *
