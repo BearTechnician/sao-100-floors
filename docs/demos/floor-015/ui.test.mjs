@@ -63,5 +63,7 @@ test('conversations wear the shared looks, and what stands near them makes way',
   const css = read('world-ui.css'), talk = read('../../shared/ui-skin/talk.css');
   assert.ok(world.indexOf('ui-skin/talk.css') > world.indexOf('ui-skin/holo.css'));
   for (const [, names] of read('talk-view.js').matchAll(/class(?:Name = `|=")(us-[\w -]+)/g)) assert.ok(talk.includes(`.${names.trim().split(' ')[0]}`), names);
+  // on a phone the stick leaves with the buttons, and the thumb on it lets go
+  assert.match(css, /body\.talking \.th-root :is\([^{]*\.th-stick\) \{[^}]*visibility: hidden/); assert.match(css, /body\.talking \.th-zone \{[^}]*pointer-events: none/); assert.match(read('world-ui.js'), /classList\.add\('talking'\);\s*if \([^\n]*has-touch[^\n]*touchHud\?\.reset\('talk'\)/);
   assert.match(css, /#interact-prompt\.talk \{[^}]*bottom/); assert.match(css, /body\.talking #toast-feed \{[^}]*top/);
 });

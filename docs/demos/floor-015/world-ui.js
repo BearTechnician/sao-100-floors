@@ -1766,6 +1766,7 @@ function openTalk() {
   engine.audio.playUiPing(first ? 780 : 920);
   if (!first) return;
   document.body.classList.add('talking');
+  if (document.body.classList.contains('has-touch')) touchHud?.reset('talk'); // the stick goes away under the thumb: let go of it, or he walks on by himself
   engine.talkingNpcId = activeNpcId;
   interactBtn.disabled = true;
   let hp = engine.state.hp;
