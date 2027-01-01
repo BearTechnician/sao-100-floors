@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 /**
  * SAO 100 Floors — Floor 015 light and film pipeline
  *   Pass 1: the world into a linear half-float target (MSAA where the driver allows it) + depth
@@ -277,7 +277,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
 
       // Contact shadow: a short walk through the depth picture towards the sun closes the gap that the shadow map's bias
       // leaves under feet, benches, sills and doors. Only where the map says the sun arrives.
-      float touching(vec3 p, float facing) {
+      float touching(vec3 p, float facing, float fine) { // fine 0: only people and beasts, no blade against blade
         float z = -p.z; if (uSunView.w <= 0.0 || z > 60.0 || facing <= 0.0) return 1.0;
         vec3 q = (nearM * toWorld * vec4(p, 1.0)).xyz;
         float lit = 1.0; // the map's own shade already took the sun away here
@@ -287,7 +287,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         }
         if (lit <= 0.0) return 1.0;
         float len = 0.28 + z * 0.018, jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), hit = 0.0;
-        for (int i = 0; i < 12; i++) {
+        if (fine > 0.0) for (int i = 0; i < 12; i++) {
           float k = (float(i) + 0.35 + jitter * 0.65) / 12.0; vec3 s = p + uSunView.xyz * len * k; if (s.z > -0.1) break;
           vec2 uv = s.xy / (-s.z) / stretch + 0.5; if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
           float gap = -s.z - zAt(uv), least = 0.012 + z * 0.0035;
@@ -309,11 +309,12 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
             );
           }
         }
-        return 1.0 - max(hit * (1.0 - smoothstep(40.0, 60.0, z)), body * uWalk) * lit * mix(0.86,0.76,uEvening) * facing;
+        return 1.0 - max(hit * fine * (1.0 - smoothstep(40.0, 60.0, z)), body * uWalk) * lit * mix(0.86,0.76,uEvening) * facing;
       }
 
       void main() {
-        vec3 c = max(texture2D(picture, coord).rgb, vec3(0.0));
+        vec4 seen = texture2D(picture, coord); vec3 c = max(seen.rgb, vec3(0.0));
+        float turf = clamp(2.0 - 2.0 * seen.a, 0.0, 1.0); // grass and the ground under it (disc/blades.js)
         float d0 = texture2D(depth, centre(coord)).r;
         bool sky_ = d0 > 0.99999;
         float z0 = frustum.x * frustum.y / (frustum.y + d0 * (frustum.x - frustum.y));
@@ -338,12 +339,14 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
           vec3 rx = eye(coord + vec2(texel.x, 0.0)) - here, lx = here - eye(coord - vec2(texel.x, 0.0)), uy = eye(coord + vec2(0.0, texel.y)) - here, dy = here - eye(coord - vec2(0.0, texel.y));
           float crease = max(abs(rx.z - lx.z), abs(uy.z - dy.z)) / (0.004 * -here.z + 0.004);
           vec3 face = normalize(cross(abs(rx.z) < abs(lx.z) ? rx : lx, abs(uy.z) < abs(dy.z) ? uy : dy));
-          float touch = mix(touching(here, smoothstep(0.02, 0.22, dot(face, uSunView.xyz))), 1.0, smoothstep(1.0, 3.0, crease)); c *= mix(vec3(1.0), mix(vec3(0.80, 0.95, 1.18), vec3(1.0), 0.3) * touch, 1.0 - smoothstep(0.6, 1.0, touch));
+          float touch = turf > 0.5 ? touching(here, 1.0, 0.0) : mix(touching(here, smoothstep(0.02, 0.22, dot(face, uSunView.xyz)), 1.0), 1.0, smoothstep(1.0, 3.0, crease)); c *= mix(vec3(1.0), mix(vec3(0.80, 0.95, 1.18), vec3(1.0), 0.3) * touch, 1.0 - smoothstep(0.6, 1.0, touch));
           vec4 near_ = around(z0, -vec2(abs(rx.z) < abs(lx.z) ? rx.z : lx.z, abs(uy.z) < abs(dy.z) ? uy.z : dy.z));
           // Occlusion belongs to the sky's light: sunlit surfaces keep most of their brightness.
           float peak = max(c.r, max(c.g, c.b)), ao = mix(pow(clamp(near_.a, 0.0, 1.0), mix(3.2,2.8,uEvening)), 1.0, 0.40 * smoothstep(0.14, 0.60, peak));
           // Its reach grows with distance; over several metres the materials already know their own shade, so far hollows keep some light.
           ao = mix(mix(0.14 * uEvening, 0.34, smoothstep(8.0, 40.0, -here.z)), 1.0, ao);
+          // Blade by blade, the half-size shade only makes black specks that jump with every step.
+          ao = mix(ao, max(ao, 0.90), turf);
           // Under water the depth picture shows the sea bed, so its shade must not be drawn on the surface.
           float dry = smoothstep(-0.35, 0.35, (toWorld * vec4(here, 1.0)).y - uWaterline); ao = mix(1.0, ao, dry); near_.rgb *= dry;
           c = c * ao + near_.rgb * c / (peak + 0.10) * uBounce;

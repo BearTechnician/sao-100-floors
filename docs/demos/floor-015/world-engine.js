@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 /**
  * SAO 100 Floors — Floor 015 Full Playable 3D Open-World Engine
  * Combines Floor 001's PBR 3D RPG immersion + Floor 080's full-floor survival & orbit telemetry
@@ -12,6 +12,7 @@ import { surfaceAtFeet, WaterMotion } from './water-motion.js';
 import { guardEye } from './disc/scene-cliffs.js';
 import { liftFor } from './camera-lift.js';
 import { prepareWorld, trackAsset } from './arrival.js';
+import { Tread } from './disc/tread.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
@@ -624,6 +625,7 @@ export class Floor015WorldEngine {
   // Keep the render loop and simulation idle behind the cover. A first
   // synchronous draw must succeed before the title controls are enabled.
   startPreview() {
+    this._shown = true;
     this.clock.getDelta();
     this._animate();
   }
@@ -645,7 +647,7 @@ export class Floor015WorldEngine {
         setOuterSurface((x, z, y, w, out) => d.surface(x, z, y, w, out));
       }
       return d;
-    }, undefined, { backgroundDisc: true });
+    });
   }
 
   _ensurePostPipeline() {
@@ -768,9 +770,9 @@ export class Floor015WorldEngine {
 
   /**
    * Builds the shaders `root` (default: the whole floor) needs on one pipeline and resolves when the driver has finished.
-   * In play the work is handed over a few milliseconds per frame, objects on show first.
+   * In play the work is handed over a few milliseconds per frame, objects on show first. Behind the arrival screen the steps are longer.
    */
-  async buildShaders(cinema, root = null, { slice = this._running ? 6 : 1e9, shownOnly = false } = {}) {
+  async buildShaders(cinema, root = null, { slice = this._shown ? 6 : this._running ? 60 : 1e9, shownOnly = false } = {}) {
     const r = this.renderer, shown = [], hidden = [], nothing = () => {};
     const collect = (o, on) => {
       on = on && o.visible;
@@ -6190,6 +6192,7 @@ export class Floor015WorldEngine {
     this.mapFill?.update?.(simDt, this.elapsed, this.waterY, this.state, this.playerPos, this.camera.position);
     this.gorgeScene.update(this.elapsed, this.waterY);
     this.vista?.update?.(this.elapsed, this.waterY, this.scene.fog);
+    this._treadGrass();
     this.disc?.update();
     this.updateFootContact();
     this.expansion?.update?.(simDt, this.elapsed, this.waterY, this.playerPos, this.camera.position);
@@ -6828,6 +6831,18 @@ export class Floor015WorldEngine {
   }
 
   /** 每 0.25 秒整理主城可見行人互動點（最多 2 個；任務對象與固定設施優先，不搶 E 鍵） */
+  /** 草在主角與身旁路人的腳邊倒下，走過後彈回 */
+  _treadGrass() {
+    const p = this.playerPos, near = (this._treadNear ??= []);
+    near.length = 0;
+    for (const q of this.disc?.crowd?.active || []) {
+      const x = q.wx ?? q.x, z = q.wz ?? q.z, d = (x - p.x) ** 2 + (z - p.z) ** 2;
+      if (d < 400) near.push({ x, y: q.wy ?? q.y0, z, d });
+    }
+    near.sort((a, b) => a.d - b.d);
+    (this._tread ??= new Tread()).update(p, this.elapsed, near);
+  }
+
   _syncTownCrowdInteractables(dt) {
     this._townCrowdSyncT = (this._townCrowdSyncT || 0) - dt;
     if (this._townCrowdSyncT > 0) return;
