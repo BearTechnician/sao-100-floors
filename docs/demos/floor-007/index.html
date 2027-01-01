@@ -247,6 +247,7 @@
   #f007Menu summary{cursor:pointer;font-size:14px;font-weight:700;min-height:32px;display:flex;align-items:center}
   #f007Menu summary:focus-visible{outline:3px solid #d9a441;outline-offset:2px}
   #f007Menu .notes{margin:8px 0 2px;padding-left:18px;font-size:13px;line-height:1.55;max-height:32vh;overflow:auto}
+  @media(max-width:640px){#f007Menu .notes{max-height:26dvh}#f007Menu{padding:12px}#f007Menu .box{max-height:calc(100dvh - 24px);padding:20px 16px 16px}}
   #f007Menu .notes li{margin:0 0 6px}
   #f007Menu .notes time{font-weight:700;color:#146c7e;margin-right:6px}
   #f007Menu .back{font-size:13px;margin:12px 0 0}
@@ -400,7 +401,7 @@
   <p class="hint" id="f007MenuEco" hidden>eco 輕量模式：不載入共用天空與天空反射（PMREM），改用漸層天空，屬刻意降級。</p>
   <div class="other">
     <h2 id="f007MenuOtherTitle">其他</h2>
-    <details id="f007MenuNotesBox">
+    <details id="f007MenuNotesBox" open>
       <summary id="f007MenuNotesTitle">最近更新</summary>
       <ul class="notes" id="f007MenuNotes"></ul>
     </details>
@@ -423,14 +424,12 @@
         hint: '場景會在背景載入；選好語言，按開始才進入 LINK START 登入。', back: '← 回到樓層',
         other: '其他', notesTitle: '最近更新',
         notes: [
-          ['#1182', '🌊 中央廣場水道內環與跨渠橋上線；賭場門口改白大理石＋金飾高架橋連中央廣場，圓頂同步白金化；市集只留海邊 4 攤；劇場／聖堂／馬場穿模淨空；地圖可玩區 1:1 公尺、遠景地標標示意。'],
-          ['#1173', '⚡ 分批進場與戶外 v2：電影級光影、海岸水面、分區美術，首幀更快；實機 FPS 持續驗證中。'],
+          ['#1182', '🌊 中央廣場水道內環與跨渠橋；賭場門口改白大理石＋金飾高架橋連中央廣場，圓頂同步白金化；市集只留海邊 4 攤；劇場／聖堂／馬場穿模淨空；地圖可玩區 1:1 公尺、遠景地標標示意。'],
+          ['#1173', '⚡ 戶外 v2：電影級光影、海岸水面、分區美術，分批進場改善首幀。'],
           ['#1167', '🐺 染紋競技戰棋：地下鬥技場怪物廄舍入口，主角潛行查染紋、支配種狼對撞牽制、守衛情報與白天指認；競技積分＋Col，無下注。'],
           ['#1159', '📖 圖鑑資料層：條目 slug／region／faction／links 與 POI 四欄補齊，篩選無結果有空狀態提示。'],
           ['#1157', '🗺️ 新地圖：山城主堡石階、西南白崖步道與燈塔潮池、沃爾普塔南歐建築（馬場／聖堂／露天劇場／咖啡館／提燈小屋）、萊克西奧三級台地連山城軍港，eco 減量同步。'],
           ['#1145', '📋 賭場去賭博化：改委託與情報、無下注預測，確定收入合計 1900，兌換抗火裝打 Boss。'],
-          ['#604', 'SVG 規劃圖地圖（中英）、外圈遠景融合、生物署名與芽角兔試接。'],
-          ['#430', '完整地圖設定與拓撲圖、Demo 效能分級（手機 mobile tier 與 FPS 逐級降檔）。'],
         ],
         docTitle: 'Floor 007 — 常夏鬥技場與探索委託 3D Demo（機制原型）', loading: '載入場景模組…' },
       en: { title: 'Main Menu', sub: 'Floor 7 · Eternal-Summer Colosseum & Exploration Commissions', langLabel: 'Choose language', start: 'Start login',
@@ -438,13 +437,11 @@
         other: 'Other', notesTitle: 'Recent updates',
         notes: [
           ['#1182', '🌊 Canal ring around the central plaza with crossing bridges; casino entrance rebuilt as a white-marble, gold-trim viaduct to the plaza, domes now white-and-gold; market reduced to 4 seaside stalls; theatre/chapel/riding-ring clipping cleared; map is 1:1 metres in the playable area, distant landmarks marked schematic.'],
-          ['#1173', '⚡ Staged loading and outdoor v2: cinematic lighting, coastal water, district art, faster first frame; real-device FPS still being verified.'],
+          ['#1173', '⚡ Staged loading and outdoor v2: cinematic lighting, coastal water, district art, staged loading for the first frame.'],
           ['#1167', '🐺 Dye-mark arena tactics: enter from the monster stable under the colosseum — infiltrate to check dye marks, command the wolf dominator, read guard intel and accuse by day; arena points + Col, no betting.'],
           ['#1159', '📖 Gallery data layer: entry slug/region/faction/links and four POI fields completed, with an empty-state hint when filters match nothing.'],
           ['#1157', '🗺️ New map: keep steps at Harbour Hill, white-cliff walk with lighthouse and tide pools, Southern-European Volupta (riding ring, chapel, open-air theatre, café, lantern hut), Lectio terraces linking to the military port, with eco cuts.'],
           ['#1145', '📋 Casino de-gambling: commissions and intel instead of betting, deterministic income totalling 1900, redeem fire gear for the boss.'],
-          ['#604', 'SVG planning-map (zh/en), distant-scenery fusion, creature credits and bud-hare trial.'],
-          ['#430', 'Complete map settings with topology map, plus demo performance tiers (mobile tier and step-down FPS scaling).'],
         ],
         docTitle: 'Floor 007 — Eternal-Summer Colosseum & Exploration Commissions 3D Demo', loading: 'Loading scene modules…' },
     };
