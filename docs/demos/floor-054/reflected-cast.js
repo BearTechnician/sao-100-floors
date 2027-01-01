@@ -57,11 +57,12 @@ export function reflectedCast(scene,group){
   for(const root of roots){
     // The native body, then the stitched skin and shield of a restyled actor
     // with their painted tone. `update` leaves out whichever is hidden.
-    const native=root.children.find(o=>o.isSkinnedMesh),first=bones.length;
+    const native=root.children.find(o=>o.name==='SwordsmanV4')??
+      root.children.find(o=>o.isSkinnedMesh),first=bones.length;
     if(!native)continue;
     bones.push(...native.skeleton.bones);
     inverses.push(...native.skeleton.boneInverses);
-    for(const body of root.children.filter(o=>o.isSkinnedMesh&&(o===native||o.geometry.attributes.tone))){
+    for(const body of root.children.filter(o=>o.isSkinnedMesh&&(o===native||o.name==='SwordsmanV4_Back'||o.geometry.attributes.tone))){
       const {position,skinIndex,skinWeight,tone}=body.geometry.attributes,color=tone??body.geometry.attributes.color;
       const base=positions.length/3;
       const {source,faces}=simplify(body.geometry,root.name==='f054-hero'?.056:.105,base);

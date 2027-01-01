@@ -1193,8 +1193,18 @@ def i4(run, opt):
 # --- I2.5 ------------------------------------------------------------------
 BLUR = "()=>{window.dispatchEvent(new Event('blur'))}"
 BACK = "()=>{window.dispatchEvent(new Event('focus'))}"
-HIDE = """h=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>h});
-  Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>h?'hidden':'visible'});
+# Returning from the synthetic case must restore the native getters.
+# Leaving a constant false on document.hidden masks a real tab switch.
+HIDE = """h=>{
+  if(h){
+    if(Object.hasOwn(document,'hidden')||Object.hasOwn(document,'visibilityState'))
+      throw Error('Expected native visibility getters before simulating a hidden page');
+    Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
+    Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>'hidden'});
+  }else{
+    delete document.hidden;
+    delete document.visibilityState;
+  }
   document.dispatchEvent(new Event('visibilitychange'))}"""
 
 
@@ -1244,11 +1254,14 @@ def i5(run, opt):
 
     def away_hidden():
         run.js(HIDE, True)
-        page.wait_for_timeout(600)
-        t = run.state()["t"]
-        page.wait_for_timeout(300)
-        frozen = abs(run.state()["t"] - t) < .001
-        run.js(HIDE, False)
+        try:
+            page.wait_for_timeout(600)
+            t = run.state()["t"]
+            page.wait_for_timeout(300)
+            frozen = abs(run.state()["t"] - t) < .001
+        finally:
+            run.js(HIDE, False)
+        assert run.js("()=>!Object.hasOwn(document,'hidden')&&!Object.hasOwn(document,'visibilityState')"), "visibility mock leaked"
         return "改寫 document.hidden 並發 visibilitychange", SIM, frozen
 
     def away_tab():
@@ -1261,7 +1274,7 @@ def i5(run, opt):
         other.close()
         page.bring_to_front()
         page.wait_for_timeout(300)
-        return f"另開分頁並切到前面（hidden={hidden[0]}, hasFocus={hidden[1]}）", SIM, hidden[0]
+        return f"另開分頁並切到前面（hidden={hidden[0]}, hasFocus={hidden[1]}）", REAL if hidden[0] else SIM, hidden[0]
 
     def away_menu():
         kb.press("Escape")

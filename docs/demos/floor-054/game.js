@@ -1,4 +1,5 @@
 // MIT · ai_assisted: true · human_reviewed: true
+import {prepareSwordsman} from './swordsman.js';
 import {prepareZhou} from './zhou.js';
 import {selectRain} from './rain.js';
 import {starlight} from './starlight.js';
@@ -18,7 +19,7 @@ import {streetCamera,streetPivot} from './street-camera.js';
 import {southView} from './south-camera.js';
 import {createBossCue} from './boss-cue.js';
 import {wayfinder} from './signpost.js';
-// ai_assisted: true · human_reviewed: false · vertical slice, F054
+// Vertical slice, F054
 import * as T from 'three';
 import {createSeeThrough} from '../../shared/camera/see-through.js';
 import {createFollowCamera} from '../../shared/camera/follow-camera.js';
@@ -49,7 +50,8 @@ import {createHud,$,L} from './hud.js';
 async function start(){
   const params=new URLSearchParams(location.search);
   selectRain(params.get('rain'));
-  await prepareZhou(params.get('zhou')||'knight').catch(() => console.warn('054: using fallback shield bearer'));
+  await Promise.all([prepareSwordsman(params.get('hero')),
+    await prepareZhou(params.get('zhou')||'knight').catch(() => console.warn('054: using fallback shield bearer'))]);
   const [journal,audio,rules]=await Promise.all([journey(),soundtrack(),
     fetch('../../shared/stats/stats-rules.json').then(r=>{
       if(!r.ok)throw new Error('stats-rules.json HTTP '+r.status);
