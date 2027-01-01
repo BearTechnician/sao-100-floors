@@ -24,13 +24,14 @@ const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
 
 // Weights are milestones, independent of asset size or connection speed.
 // Only the UI marks 100%, after a complete frame has been submitted.
-export async function prepareWorld(e, startDisc, nextFrame = frame) {
+export async function prepareWorld(e, startDisc, nextFrame = frame, { backgroundDisc = false } = {}) {
   const progress = e.cb.onArrival ?? (() => {});
   let done = 0;
   let outer = 0;
+  const scale = backgroundDisc ? 92 / 54 : 1;
   const advance = (n, name) => {
     done += n;
-    progress(done + outer, name);
+    progress(Math.min(96, done * scale + outer), name);
   };
   const stage = (promise, weight, name) => Promise.resolve(promise).then(result => {
     advance(weight, name);
@@ -45,23 +46,32 @@ export async function prepareWorld(e, startDisc, nextFrame = frame) {
     stage(e.programsReady, 6, 'light')
   ];
   const outskirts = (async () => {
-    const disc = await startDisc(value => { outer = 24 * value; progress(done + outer, 'disc'); });
+    const disc = await startDisc(value => {
+      if (!backgroundDisc) { outer = 24 * value; progress(done + outer, 'disc'); }
+    });
     outer = 0;
     if (!disc) return false;
-    advance(24, 'disc');
+    if (!backgroundDisc) advance(24, 'disc');
     await Promise.all([
-      stage(disc.arrivalScenes(), 8, 'harbour'),
-      stage(disc.peopleReady, 6, 'people')
+      backgroundDisc ? Promise.resolve(disc.arrivalScenes?.()).catch(() => {}) : stage(disc.arrivalScenes(), 8, 'harbour'),
+      backgroundDisc ? Promise.resolve(disc.peopleReady).catch(() => {}) : stage(disc.peopleReady, 6, 'people')
     ]);
     return true;
   })();
-  const [full] = await Promise.all([outskirts, ...core]);
+  let full = true;
+  if (backgroundDisc) {
+    outskirts.catch(() => {});
+    await Promise.all(core);
+  } else {
+    [full] = await Promise.all([outskirts, ...core]);
+  }
   if (e._disposed) return;
   // Include streamed batches, accessory requests spawned from a hero load,
   // and callbacks which install the final materials on the next turn.
   await assetsIdle();
   if (e._disposed) return;
-  advance(4, 'frame');
+  if (backgroundDisc) progress(96, 'frame');
+  else advance(4, 'frame');
   await e.buildShaders(!!e.useCinemaPipeline, null, { shownOnly: true });
   await nextFrame();
   await assetsIdle();
@@ -72,7 +82,7 @@ export async function prepareWorld(e, startDisc, nextFrame = frame) {
   e.startPreview();
   await nextFrame();
   if (e._disposed) return;
-  return { limited: !full || !e.gorgeScene.status.layout || e.gorgeScene.status.failed.length > 0 ||
+  return { limited: (!backgroundDisc && !full) || !e.gorgeScene.status.layout || e.gorgeScene.status.failed.length > 0 ||
     (await e.mats.ground.ready) === false || !e.town.batch || !e.playerRig };
 }
 

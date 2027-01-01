@@ -51,12 +51,6 @@ vec3 f015Film( vec3 c ) {
 const NEAR_SHADOW = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]';
 const FAR_SHADOW = /* glsl */ `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
-	float f015Lit( vec2 at, float z, vec2 size, vec2 d ) {
-		vec2 t = at * size - 0.5, f = fract( t ), uv = ( floor( t ) + 0.5 ) * d;
-		return mix(
-			mix( texture2DCompare( directionalShadowMap[ 1 ], uv, z ), texture2DCompare( directionalShadowMap[ 1 ], uv + vec2( d.x, 0.0 ), z ), f.x ),
-			mix( texture2DCompare( directionalShadowMap[ 1 ], uv + vec2( 0.0, d.y ), z ), texture2DCompare( directionalShadowMap[ 1 ], uv + d, z ), f.x ), f.y );
-	}
 	float f015FarSun() {
 		vec3 n = abs( vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w - 0.5 );
 		float w = smoothstep( 0.42, 0.49, max( n.x, n.y ) );
@@ -66,20 +60,23 @@ const FAR_SHADOW = /* glsl */ `
 		w *= ( 1.0 - smoothstep( 0.46, 0.5, max( e.x, e.y ) ) ) * directionalLightShadows[ 0 ].shadowIntensity;
 		if ( w <= 0.0 || p.z > 1.0 ) return 1.0;
 		p.z += directionalLightShadows[ 1 ].shadowBias;
-		vec2 size0 = directionalLightShadows[ 1 ].shadowMapSize, d0 = 2.5 / size0;
-		// Most of the town is wholly lit or wholly shaded: ask the corners first and do the soft edge only where they differ.
-		float hit = texture2DCompare( directionalShadowMap[ 1 ], p.xy, p.z ) + texture2DCompare( directionalShadowMap[ 1 ], p.xy + d0, p.z ) + texture2DCompare( directionalShadowMap[ 1 ], p.xy - d0, p.z )
-			+ texture2DCompare( directionalShadowMap[ 1 ], p.xy + vec2( d0.x, - d0.y ), p.z ) + texture2DCompare( directionalShadowMap[ 1 ], p.xy + vec2( - d0.x, d0.y ), p.z );
-		if ( hit < 0.5 ) return 1.0 - w;
-		if ( hit > 4.5 ) return 1.0;
-		// Nine taps with tent weights over 5 x 5 texels: a slanted roof line falls as a soft line, not as a staircase.
-		vec2 size = directionalLightShadows[ 1 ].shadowMapSize, d = 1.0 / size, c = p.xy * size + 0.5, b = floor( c ), f = c - b; b = ( b - 0.5 ) * d;
-		vec3 wu = vec3( 4.0 - 3.0 * f.x, 7.0, 1.0 + 3.0 * f.x ), wv = vec3( 4.0 - 3.0 * f.y, 7.0, 1.0 + 3.0 * f.y );
-		vec3 pu = vec3( ( 3.0 - 2.0 * f.x ) / wu.x - 2.0, ( 3.0 + f.x ) / 7.0, f.x / wu.z + 2.0 ) * d.x, pv = vec3( ( 3.0 - 2.0 * f.y ) / wv.x - 2.0, ( 3.0 + f.y ) / 7.0, f.y / wv.z + 2.0 ) * d.y;
-		float s = 0.0;
-		for ( int j = 0; j < 3; j ++ ) for ( int i = 0; i < 3; i ++ ) s += wu[ i ] * wv[ j ] * f015Lit( b + vec2( pu[ i ], pv[ j ] ), p.z, size, d );
-		s /= 144.0;
-		return mix( 1.0, s, w );
+		vec2 d0 = 2.4 / directionalLightShadows[ 1 ].shadowMapSize;
+		// Most of the town is wholly lit or wholly shaded: ask 4 corners first and do rotated Vogel-disk PCF only on penumbra.
+		float hit = texture2DCompare( directionalShadowMap[ 1 ], p.xy + d0, p.z )
+			+ texture2DCompare( directionalShadowMap[ 1 ], p.xy - d0, p.z )
+			+ texture2DCompare( directionalShadowMap[ 1 ], p.xy + vec2( d0.x, - d0.y ), p.z )
+			+ texture2DCompare( directionalShadowMap[ 1 ], p.xy + vec2( - d0.x, d0.y ), p.z );
+		if ( hit < 0.25 ) return 1.0 - w;
+		if ( hit > 3.75 ) return 1.0;
+		// 5-tap rotated Vogel-disk PCF (9 taps total on penumbra vs 41 previously).
+		float phi = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2831853;
+		float s = hit;
+		for ( int i = 0; i < 5; i ++ ) {
+			float r = sqrt( ( float( i ) + 0.5 ) / 5.0 );
+			float a = float( i ) * 2.3999632 + phi;
+			s += texture2DCompare( directionalShadowMap[ 1 ], p.xy + vec2( cos( a ), sin( a ) ) * r * d0, p.z );
+		}
+		return mix( 1.0, s / 9.0, w );
 	}
 #endif`;
 
