@@ -1031,7 +1031,12 @@ function garland(rain,guest,age) {
   // transition frame when the circlet becomes a child of the guest.
   const radius=rain.root.userData.rain==='laurel'?lerp(.675,guest.scale/rain.scale,f):1;
   const center=root.worldToLocal(position).addScaledVector(forward,-.066*radius);
-  return s=>center.clone().addScaledVector(across,s*.157*radius);
+  // The five-finger gloves extend inwards past the palm targets. Start
+  // on the outer petals, with extra clearance for Rain's right fringe,
+  // then close onto the rim as soon as it clears her hair.
+  const liftOff=root.userData.rain==='laurel' ? 1-ease(f,.02,.34) : 0;
+  center.addScaledVector(normal,.028*liftOff);
+  return s=>center.clone().addScaledVector(across,s*(.157*radius+(s<0 ? .05 : .034)*liftOff));
 }
 
 function poseDancer(actor,t,mode,age,guest) {
@@ -1142,6 +1147,8 @@ function poseDancer(actor,t,mode,age,guest) {
         ? point(-.043+.035*fidget,1.315+.034*fidget,.199+.011*inhale)
         : point(-.32+.016*fidget,.791+.019*inhale,.121-.039*glancing))
         : point(.026+s*.011+.031*fidget,1.027+.033*inhale+.028*fidget-s*.018,.263-.015*s);
+      // The long chest curl swings past the clasp before her first step.
+      if(offer&&root.userData.rain==='laurel'){quiet.x+=.012;quiet.z+=.017}
       palm.lerp(quiet,atEase);
     }
     if (suspend>0) {

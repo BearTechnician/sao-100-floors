@@ -294,9 +294,13 @@ export function createPortrait({renderer,scene,camera,ball=false,hero,english=()
         keep.setAttribute('aria-disabled','true');
         keep.textContent=L('收藏中…','Saving…');
         try{
-          const result=await onKeep(shot.blob,title);
-          keep.textContent=result||L('已收藏','Saved');
-          state='done';
+          const result=await onKeep(shot.blob,title,{receipt:true});
+          keep.textContent=result?.message||result||L('已收藏','Saved');
+          if(result?.saved===false){
+            // A second tab can free a slot while this preview stays open.
+            keep.removeAttribute('aria-disabled');
+            state='idle';
+          }else state='done';
         }catch{
           keep.removeAttribute('aria-disabled');
           keep.textContent=L('無法收藏，重試','Retry saving');
