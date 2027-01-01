@@ -1,5 +1,6 @@
 // ai_assisted: true · human_reviewed: true · MIT
 import {articulate} from './knight-hands.js';
+import {createGuestHead} from './ball-hero.js';
 import {styleRain,enabledRain} from './rain.js';
 import {styleZhou} from './zhou.js';
 // Floor 054. Formal wear for the three local player roles from actors.js.
@@ -241,8 +242,9 @@ function accessories(actor,kit) {
   }
 }
 
+const arc = (a,r,y,w,d=w) => [r*sin(a),y,r*cos(a),w,d];
 function portrait(actor, kit) {
-  const {rain, boat, colors, head, eyes, mouth, locks, crown} = actor;
+  const {rain, boat, colors, head, eyes, mouth, locks} = actor;
   const [, dark, hair, glint, skin, iris] = colors;
   const style=actor.style;
   const fringe=style ? [1,0,-1,-.5,.45,-.9][style.index] : 0;
@@ -297,7 +299,6 @@ function portrait(actor, kit) {
     p.y+=max(0,cos(a))**2 * max(0,1-j/3)*.175;
     return .77+.26*sin(13*a+j*.38)+.09*j;
   });
-  const arc = (a,r,y,w,d=w) => [r*sin(a),y,r*cos(a),w,d];
   for (let i=0; i<21; ++i) {
     const a = .91+(turn-1.82)*i/20;
     const dir = a<PI ? 1 : -1;
@@ -357,8 +358,9 @@ function portrait(actor, kit) {
     }
     gem(locks,gold,-.045,1.638,-.203,.035,.028,.028);
   }
+}
 
-  if (!crown) return;
+function weaveCirclet(crown, {cloth,trim,gem}) {
   // A circlet of laurel leaves and flowers passes from Rain to the guest.
   cloth(crown,'#4c824a',[[1.68,.155,.161],[1.699,.158,.16]],32);
   for (let j=0; j<16; ++j) {
@@ -681,12 +683,18 @@ function dancer(role, scene, shadow, style=null) {
   if((boat&&!style)||newRain)actor.fingers=articulate(limbs,joint,true,newRain);
   const kit=pattern(bones,!!style);
   costume(actor,kit);
-  portrait(actor,kit);
+  if(role==='guest')actor.guestHead=createGuestHead(actor);
+  if(!actor.guestHead)portrait(actor,kit);
+  if(crown)weaveCirclet(crown,kit);
   if(role==='squire'){
     actor.shield=joint(limbs[0].elbow,'PracticeShield',-.018,-.145,0);
     trainingShield(actor,kit);
   }
   actor.mesh=kit.finish(root);
+  if(actor.guestHead){
+    actor.guestHead.bind(actor.mesh.skeleton,new THREE.Matrix4());
+    root.add(actor.guestHead);
+  }
   if(boat&&!style){
     // Tailor the formal trouser suit around its existing dance rig. Narrow
     // sleeve sections relative to the arm pivot, preserving all hand contacts.
@@ -1271,9 +1279,13 @@ function contactShadows() {
   return {add,map,plane};
 }
 
-function releaseDancer({root,mesh,look}) {
+function releaseDancer({root,mesh,look,guestHead}) {
   look?.dispose();
   root.removeFromParent();
+  if(guestHead){
+    guestHead.geometry.dispose();
+    guestHead.material.map.dispose();
+  }
   mesh.skeleton.dispose();
   mesh.geometry.dispose();
   root.traverse(child=>child.material?.dispose());

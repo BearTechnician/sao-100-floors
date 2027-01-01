@@ -131,7 +131,11 @@ export function fitStill(camera,marks,{safe=SAFE,room=Infinity}={}){
 export function marksOf(object){
   object.updateMatrixWorld(true);
   const tall=object.scale.y,list=[];
-  const at=name=>object.getObjectByName(name).getWorldPosition(new THREE.Vector3());
+  // Frame the visible double. The original controller still has its own hands.
+  const rig=object.getObjectByName('SwordsmanV4')?.skeleton;
+  const names={Head:'Head',RightHand:'HandR',LeftHand:'HandL',RightForeArm:'ForearmR',LeftForeArm:'ForearmL'};
+  const at=name=>(rig?.getBoneByName(names[name])??object.getObjectByName(name))
+    .getWorldPosition(new THREE.Vector3());
   const head=at('Head');
   head.y+=.13*tall;
   list.push({at:head,r:.19*tall,head:true});

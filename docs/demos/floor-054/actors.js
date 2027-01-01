@@ -6,6 +6,7 @@ import {styleZhou} from './zhou.js';
 // coordinates (metres, forward +Z). Bind-space grain follows the skin.
 import * as T from 'three';
 import {weave} from './actor-laurel.js';
+import {wearSwordsman} from './swordsman.js';
 import {features,gestures} from './actor-gesture.js';
 
 const {sin, cos, PI, pow} = Math;
@@ -905,6 +906,8 @@ export function createActor(kind='hero',guest=null) {
   head.scale.setScalar(hero?.8:.837);
   root.scale.set(heightScale*(shuo?1.09:1),heightScale,heightScale);
 
+  const suit=lead&&!guest?wearSwordsman({root,body,blade,sword,head,chest,spine,hips,limbs,eyes,wink,mouth,pupils}):null;
+
   // The arm drives the sword, including anticipation, contact and recovery.
   // All animation lives below the root so physics never gains a second writer.
   const q = new T.Quaternion(), target = new T.Euler(0,0,0,'YXZ');
@@ -1275,16 +1278,19 @@ export function createActor(kind='hero',guest=null) {
         }
       }
     }
+    suit?.update(clock,dt,gait,walk,state,wave,faceWeights);
   }
   // Gear collapses at its own attachment in bind space. This does not
   // spawn another draw call or change bounds and quest state owns the flags.
   function equip({cuffs:laurel,shawl:half,crown}={}) {
+    suit?.equip(laurel,crown);
     if(crown!==undefined)chooseCrown?.(crown,body.geometry.attributes.color);
     if(laurel!==undefined) for(const b of cuffs) b.scale.setScalar(laurel?1:.00001);
     if(half!==undefined && shawl) shawl.scale.setScalar(half?1:.00001);
   }
   equip({cuffs:false,shawl:false,crown:''});
   function dispose() {
+    suit?.dispose();
     look?.dispose();
     for (const mesh of [body,blade]) if(mesh) {
       mesh.geometry.dispose();
@@ -1299,6 +1305,7 @@ export function createActor(kind='hero',guest=null) {
     limbs[1].hand.userData.shield?.scale.setScalar(.00001);
     limbs[1].hand.rotation.x=0;
     social?.pose(p,frame);
+    suit?.pose();
     if(look&&(root.userData.zhou==='knight'||root.userData.rain==='laurel')){
       look.carry?.(false);
       const rising=smooth(frame.since,.0,.37),left=frame.slot==='right';
@@ -1316,5 +1323,5 @@ export function createActor(kind='hero',guest=null) {
       fingers({time:frame.time,shield:false,left:left?main:other,right:left?other:main});
     }
   }
-  return {root,equip,update,blade,base,tip,dispose,pose,fingers,face:look?((...args)=>look.refresh(expression.face(...args))):expression.face};
+  return {root,equip,update,blade,base,tip,dispose,pose,fingers,face:suit?(...args)=>suit.face(expression.face(...args)):look?((...args)=>look.refresh(expression.face(...args))):expression.face};
 }
