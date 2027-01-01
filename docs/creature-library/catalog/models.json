@@ -589,12 +589,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3963,
+        "line": 4042,
         "anchor": "if (typeId === 'brine_hermit')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5268,
+        "line": 5308,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -611,12 +611,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4015,
+        "line": 4094,
         "anchor": "if (typeId === 'reef_monitor')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5268,
+        "line": 5308,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -633,12 +633,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4037,
+        "line": 4116,
         "anchor": "if (typeId === 'cable_osprey')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5268,
+        "line": 5308,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -655,12 +655,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4058,
+        "line": 4137,
         "anchor": "if (typeId === 'hollow_lobster')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5268,
+        "line": 5308,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -677,12 +677,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3930,
+        "line": 4009,
         "anchor": "function buildMonsterRig("
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5268,
+        "line": 5308,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -704,7 +704,7 @@
       },
       {
         "path": "demos/floor-015/world-ecology.js",
-        "line": 846,
+        "line": 851,
         "anchor": "const a = elapsed * birdSpd[i]"
       }
     ],
@@ -726,7 +726,7 @@
       },
       {
         "path": "demos/floor-015/game.js",
-        "line": 1138,
+        "line": 1152,
         "anchor": "_updateBoss(dt) {"
       }
     ],
