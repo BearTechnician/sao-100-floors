@@ -1,5 +1,6 @@
 // s06-save.js — S06 共用存檔接入（最小）：舊鍵一次遷移進 floor007_world，舊鍵保留不刪。
 // 對照 docs/shared/aincrad-save/MIGRATION.md 第 7 層；lang/ui 留本地。
+import { migrateBagData } from './bag.js';
 export const S06_OLD_KEYS = {
   bag: 'f007_bag_v1', life: 'f007_life_v1', discovery: 'f007_discovery_v1',
   explore: 'f007_explore_v1', casino: 'floor007-casino-v1',
@@ -32,8 +33,7 @@ export async function initS06Save({ storage, openSaveFn } = {}) {
       }
       if (old.bag != null && next.bag_legacy == null) next.bag_legacy = old.bag;
       w.setWorld(next);
-      const bag = Array.isArray(old.bag) ? old.bag : [];
-      if (bag.includes('la_wyrm_reverse_scale')) w.clearBoss();
+      if (migrateBagData(old.bag).la_wyrm_reverse_scale > 0) w.clearBoss();
     });
     w.enterFloor({ scene: 'volupta', safePoint: 'spawn' });
   });
