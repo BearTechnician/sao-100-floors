@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 /**
  * SAO 100 Floors — Floor 015 skylight map
  * The town seen from straight above, once per long walk: height of the topmost surface, and whether the sun reaches it.

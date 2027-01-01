@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Light, fire, sea and weather of the hall, and the three looks it goes through.
 import * as THREE from 'three';
 import { createFrame, FIRES } from './frame.js';

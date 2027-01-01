@@ -1,4 +1,4 @@
-// human_reviewed: false
+// human_reviewed: true
 // 外圈圓盤（核心峽谷 338 m 以外到半徑 4300 m）：載入、逐幀更新、行走與碰撞、地點與避潮。
 // 引擎只透過這個類別接觸外圈；載入失敗時引擎維持原本的遠景。
 // ai_assisted: true

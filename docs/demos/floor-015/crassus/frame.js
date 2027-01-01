@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // How one frame of the hall is put together:
 //   stone and flesh -> half-size pass (shade in corners, light hanging in the air) -> water and haze -> splashes and dust -> glow -> film.
 // The water is worked out per pixel from the depth of the finished picture, so it lies against every broken stone exactly.
