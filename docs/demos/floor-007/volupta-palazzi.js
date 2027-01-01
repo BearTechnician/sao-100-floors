@@ -5,7 +5,7 @@ import { createStyleKit } from './style-kit.js';
 import { VOLUPTA } from './volupta-piazza.js';
 
 const rngOf = (x, z) => { let s = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; return () => (s = (s * 9301 + .49297) % 1); };
-const WALLS = [0xf4f0e6, 0xefe8d8, 0xf6f3ec, 0xeae2d0], AWN = [0x23509c, 0x7a1f2b, 0x4f6b41];
+const WALLS = [0xf4f0e6, 0xefe8d8, 0xf6f3ec, 0xeae2d0], AWN = [0x24232a, 0x7a1f2b, 0xc9a562]; // 雨棚：黑、酒紅、古金（點綴色，建物不動）
 export const FAMILY = { nachtoy: { name_zh: '那庫特伊', dark: 0x1f3a34, light: 0x3f7a66 }, corloy: { name_zh: '柯爾羅伊', dark: 0x6a1620, light: 0xb0404a } }; // 旗色為本層設計，非原作設定
 
 /** 一棟府邸。b：{x,y,z,w,d,h,rot}；grade 0–1 決定裝飾密度。 */
@@ -43,7 +43,7 @@ export function buildPalazzi(THREE, scene, M, houses, { eco = false } = {}) {
   const group = new THREE.Group(); group.name = 'volupta-palazzi'; scene.add(group);
   const K = createStyleKit(THREE, group, M, { eco });
   houses.forEach((h, i) => putPalazzo(K, h, { eco, sicilian: i % 3 === 1, dome: i % 7 === 3 }));
-  K.flush({ reach: 80, bake: true, noShadow: ['pane', 'roundPane', 'baluster', 'balusterLo', 'bombe', 'swag', 'drape', 'gable', 'segment', 'shell', 'urn', 'volute', 'arch', 'broken', 'rocaille', 'finial', 'leaf', 'ribs', 'column'] });
+  K.flush({ reach: 80, far: 90, bake: true, noShadow: ['pane', 'roundPane', 'baluster', 'balusterLo', 'bombe', 'swag', 'drape', 'gable', 'segment', 'shell', 'urn', 'volute', 'arch', 'broken', 'rocaille', 'finial', 'leaf', 'ribs', 'column'] });
   return group;
 }
 

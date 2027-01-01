@@ -5,12 +5,12 @@
 import { FLOOR_RIM } from './map-sites.js';
 import { buildCrystalRing, buildCrystalRingLegacy, parseCoreFlags } from './emissive-core.js';
 
-export function applyWeathering(materials) {
+export function applyWeathering(materials, noise) {
   for (const [material, strength, tint, groundY = 0] of materials) {
     if (!material || material.userData.weathered) continue;
     material.userData.weathered = true;
     material.onBeforeCompile = (shader) => {
-      shader.uniforms.uWeather = { value: strength };
+      shader.uniforms.uWeather = { value: strength }; shader.uniforms.uWeatherNoise = { value: noise };
       shader.uniforms.uWeatherTint = { value: tint };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWeatherWorld;')
@@ -23,10 +23,7 @@ export function applyWeathering(materials) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
           varying vec3 vWeatherWorld; uniform float uWeather; uniform vec3 uWeatherTint;
-          float wHash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
-          float wNoise(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-            return mix(mix(mix(wHash(i),wHash(i+vec3(1,0,0)),f.x),mix(wHash(i+vec3(0,1,0)),wHash(i+vec3(1,1,0)),f.x),f.y),
-                       mix(mix(wHash(i+vec3(0,0,1)),wHash(i+vec3(1,0,1)),f.x),mix(wHash(i+vec3(0,1,1)),wHash(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
+          uniform sampler2D uWeatherNoise; float wNoise(vec3 p){ return texture2D(uWeatherNoise, vec2(p.x + .47 * p.z, p.y + .37 * p.z) / 64.0).r; } // 查共用雜訊圖，取代逐像素算 32 次雜湊`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           float salt = wNoise(vWeatherWorld * 1.7) * .55 + wNoise(vWeatherWorld * 6.5) * .45;
           float streak = smoothstep(.72, .96, wNoise(vec3(vWeatherWorld.x * 2.4, vWeatherWorld.y * .18, vWeatherWorld.z * 2.4)));
@@ -38,7 +35,7 @@ export function applyWeathering(materials) {
           float grain = fract(sin(dot(floor(vWeatherWorld.xz * 28.0 + vWeatherWorld.y * 19.0), vec2(12.9898, 78.233))) * 43758.5453);
           diffuseColor.rgb *= groundAO * (0.95 + 0.08 * grain);`);
     };
-    material.customProgramCacheKey = () => 'floor007-weathering-ground-v3-' + groundY.toFixed(2); // groundY 烘入 shader 字串，鍵必須含之，否則不同接地高度共用錯 program
+    material.customProgramCacheKey = () => 'floor007-weathering-ground-v4-' + groundY.toFixed(2); // groundY 烘入 shader 字串，鍵必須含之，否則不同接地高度共用錯 program
     material.needsUpdate = true;
   }
 }
@@ -101,12 +98,12 @@ export function buildCasino(THREE, mat, mesh) {
     mesh(new THREE.BoxGeometry(FS.halfW * 2, topY, tread + .04), i % 6 === 5 ? mat.white : mat.stone,
       0, topY / 2 - 4, wz + 78, casino); // 實心到地面，側面成階梯剖面
   }
-  // 中央藍毯＋金邊：逐級貼踏面（舊斜面毯被每級梯鼻埋住 .19m，只剩條紋露面）。
+  // 中央酒紅毯＋金邊：逐級貼踏面（舊斜面毯被每級梯鼻埋住 .19m，只剩條紋露面）。
   // InstancedMesh 2 calls：毯面 18 段＋金邊 36 段，頂面高出踏面 .02 不共面閃爍。
   const slope = Math.atan2(FS.topY - FS.baseY, run), slopeLen = Math.hypot(run, FS.topY - FS.baseY);
   {
     const dummy = new THREE.Object3D();
-    const carpetIM = new THREE.InstancedMesh(new THREE.BoxGeometry(3.2, .04, tread + .02), mat.cobalt, FS.steps);
+    const carpetIM = new THREE.InstancedMesh(new THREE.BoxGeometry(3.2, .04, tread + .02), mat.wine, FS.steps);
     const trimIM = new THREE.InstancedMesh(new THREE.BoxGeometry(.16, .05, tread + .02), mat.gold, FS.steps * 2);
     for (let i = 0; i < FS.steps; i++) {
       const topY = FS.baseY + (i + 1) / FS.steps * (FS.topY - FS.baseY);
@@ -339,13 +336,6 @@ export function buildSea(THREE, mat, mesh, scene, { depthMap, eco = false }) {
         vec3 shallowCol = mix(vec3(0.60, 0.72, 0.58), vec3(0.14, 0.58, 0.58), smoothstep(0.05, 0.9, depthM));
         vec3 deepCol = vec3(0.01, 0.16, 0.34);
         diffuseColor.rgb = mix(shallowCol, deepCol, absorb) * (0.55 + 0.9 * seaLum);
-        // 淺灘焦散：三道正弦干涉，吸收越強（越深）越淡，
-        // 只在近岸透光帶出現，不另加幾何與段數。
-        float caustic = sin(vSeaWorld.x * 1.4 + uSeaTime * 1.3)
-          * sin(vSeaWorld.z * 1.7 - uSeaTime * 1.1)
-          + sin((vSeaWorld.x + vSeaWorld.z) * 0.9 - uSeaTime * 0.7);
-        caustic = pow(max(caustic / 3.0, 0.0), 3.0);
-        diffuseColor.rgb += caustic * (1.0 - absorb) * vec3(0.35, 0.42, 0.40);
         // 動態泡沫：依海岸距離 shore 產生波紋帶，取代長方形白浪條。
         float foamBand = smoothstep(17.0, 2.0, shoreD) * 0.6;
         float foamWave = .5 + .5 * sin(shoreD * 0.95 + uSeaTime * 1.15 + sin(vSeaWorld.x * .11 + vSeaWorld.z * .07) * 2.4);
@@ -366,7 +356,7 @@ export function buildSea(THREE, mat, mesh, scene, { depthMap, eco = false }) {
         float fade = smoothstep(0.4, 3.2, seaDepth(vec2(position.x, position.z + ${cz.toFixed(1)}))); // 近岸浪高隨水深收小
         transformed.y += (sin(position.x * .11 + uSeaTime * 1.15) * .16 + cos(position.z * .17 + uSeaTime * .8) * .13) * fade;`);
   };
-  mat.sea.customProgramCacheKey = () => 'floor007-sea-gpu-v3-baked-depth';
+  mat.sea.customProgramCacheKey = () => 'floor007-sea-gpu-v4-baked-depth';
   // 岸邊濕沙帶：地面圓盤南向岸緣（r 84→96）壓暗並降低粗糙度，
   // 與海面泡沫線同一岸線敘事；同一 wet 係數同時驅動顏色與反射。
   if (mat.beach) {
@@ -762,11 +752,11 @@ export function buildSky(THREE, scene) {
   };
 }
 
-// 高台大道：鬥技場北出口到大賭場階梯的抬高迎賓大道，石欄＋水晶燈柱＋藍色中軸。
+// 高台大道：鬥技場北出口到大賭場階梯的抬高迎賓大道，石欄＋水晶燈柱＋酒紅中軸。
 export function buildTerraceAvenue(THREE, mat, mesh, scene) {
   const g = new THREE.Group(); scene.add(g);
   mesh(new THREE.BoxGeometry(12, .55, 22), mat.stone, 0, .28, -44, g);            // 高台台面（延長銜接賭場正面樓梯南端 -54.6）
-  mesh(new THREE.BoxGeometry(3.2, .08, 21.6), mat.cobalt, 0, .6, -44, g);        // 藍色中軸地毯
+  mesh(new THREE.BoxGeometry(3.2, .08, 21.6), mat.wine, 0, .6, -44, g);          // 酒紅中軸地毯
   for (const sx of [-6.05, 6.05]) mesh(new THREE.BoxGeometry(.18, .62, 22), mat.gold, sx, .3, -44, g);
   for (let s = 0; s < 3; s++)                                                      // 南端三階梯
     mesh(new THREE.BoxGeometry(8 - s * .8, .18, .9), mat.stone, 0, .46 - s * .18, -33.1 + s * .85, g);
@@ -978,7 +968,7 @@ export function buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBak
     const capGeo = new THREE.SphereGeometry(.21, 10, 8);
     const put = (x, z, color) => {
       ropeBaker.add(bollardGeo, { matrix: new THREE.Matrix4().makeTranslation(x, .46, z), color });
-      ropeBaker.add(capGeo, { matrix: new THREE.Matrix4().makeTranslation(x, .98, z), color: 0x2456a6, aoStrength: .2 });
+      ropeBaker.add(capGeo, { matrix: new THREE.Matrix4().makeTranslation(x, .98, z), color: 0x24232a, aoStrength: .2 });
     };
     for (const sx of [-6.9, 6.9]) for (let z = -44; z <= -33; z += 2.75) put(sx, z, 0xf2ead6);
     for (let x = -40; x <= 40; x += 8) put(x, 57.6, 0xe8dcc2);
@@ -1049,7 +1039,7 @@ export function buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBak
 export function buildBakedArchitecture(THREE, scene, createGeometryBaker) {
   const M = (x,y,z,ry=0,rx=0,rz=0)=>new THREE.Matrix4().compose(
     new THREE.Vector3(x,y,z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz)), new THREE.Vector3(1,1,1));
-  // 賭場迎賓藍白條紋垂墜帆布棚：連續曲面 panel 網格（共用取樣函式，零方塊拼湊、零懸空）。
+  // 賭場迎賓酒紅米白條紋垂墜帆布棚：連續曲面 panel 網格（共用取樣函式，零方塊拼湊、零懸空）。
   const awningBaker = createGeometryBaker(THREE);
   const V = THREE.Vector3;
   for (const side of [-1, 1]) {
@@ -1077,7 +1067,7 @@ export function buildBakedArchitecture(THREE, scene, createGeometryBaker) {
     const idx = (i, j) => j * (NU + 1) + i;
     for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
       const stripe = Math.floor(i / 4), k = i % 4;
-      const opts = { color: stripe % 2 ? 0xfff4d8 : 0x2456a6,
+      const opts = { color: stripe % 2 ? 0xf2e6cc : 0x7a1f2b,
         shade: j < 6 ? .95 + .05 * Math.sin(k) : .9 };
       awningBaker.addPanel(top[idx(i, j)], top[idx(i + 1, j)], top[idx(i + 1, j + 1)], top[idx(i, j + 1)], opts);
       awningBaker.addPanel(bot[idx(i, j)], bot[idx(i, j + 1)], bot[idx(i + 1, j + 1)], bot[idx(i + 1, j)],

@@ -486,6 +486,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null, sur
       const steps = Math.max(2, Math.round(Math.hypot(bx - ax, bz - az) / 3.2));
       for (let k = 0; k < steps; k++) {
         const x = ax + (bx - ax) * k / steps, z = az + (bz - az) * k / steps;
+        if (x < -80 && z < -93) continue; // 接合處：村口鋪面由 tribula.js 接手，這裡再鋪會浮出地面半公尺
         slabPts.push({ x, z, h: grounded(x, z, field.fieldsAt(x, z)).height, rot: Math.atan2(bx - ax, bz - az) });
       }
     }
@@ -549,7 +550,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null, sur
     goodsIM.setColorAt(i, new THREE.Color().setHSL([0.08, 0.33, 0.58, 0.95][i % 4], 0.6, 0.5));
     dummy.rotation.set(0, pt.rot + pt.jitter - Math.PI / 4, 0);
     dummy.position.set(pt.x, 1.85, pt.z); dummy.updateMatrix(); canopyIM2.setMatrixAt(i, dummy.matrix);
-    canopyIM2.setColorAt(i, new THREE.Color().setHSL([0.02, 0.58, 0.13, 0.75][i % 4], 0.55, 0.55));
+    canopyIM2.setColorAt(i, new THREE.Color([0x7a1f2b, 0xece4d2, 0xc9a562, 0x34323a][i % 4]));
   });
   stallIM.castShadow = canopyIM2.castShadow = true;
   group.add(stallIM, canopyIM2, goodsIM);
