@@ -1,5 +1,5 @@
 // 場景水體：滷水池（半透明、鹽殼斑、漣漪）與落水（捲動條紋）。噴泉、水槽、階梯鹽田與崖頂瀑布共用。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 import { applyAir } from './air.js';
 import { FALL_GLSL } from './cataract.js';

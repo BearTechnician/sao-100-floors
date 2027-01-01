@@ -302,6 +302,21 @@ body:has(#dialog.meeting[open]) #hud{visibility:hidden}
   #hud nav{gap:4px}
   #hud nav button{width:30px;height:30px;padding:5px}
 }
+/* Five 30px tools take 166px. Under 376px the plaque cannot sit beside them
+   with both 16px edges and a 6px gap, so where the flower or camera is offered
+   it takes the width that is left. Field and boss room keep the full bars. */
+@media(max-width:380px){
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #player{width:min(260px,calc((100vw - 204px)/.66))}
+  /* Keep the level intact and let the name take the remaining space. */
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #handle{max-width:none;min-width:0}
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #level{flex:none;white-space:nowrap}
+}
+/* Narrower still, the numbers need the room the slanted end was using. */
+@media(max-width:340px){
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #plaque{padding-right:6px;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #plaque>div:first-child{gap:8px}
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #vitals{margin-right:8px;letter-spacing:.2px}
+}
 
 /* South window. One mark lights up for each tap, even with audio muted. */
 #south-reply{display:flex;align-items:center;gap:10px;color:#ffe2a2;font:600 16px/1.6 Georgia,"Noto Serif TC",serif}
@@ -328,6 +343,18 @@ body:has(#dialog.meeting[open]) #hud{visibility:hidden}
 }
 @media(min-width:568px) and (max-height:480px){
   #hud:has(#south-reply) #toast{top:14px;padding-inline:16px}
+}
+/* The two short landscape layouts have different controls at 610px.
+   Keep the quest above the camera and the reply below the quest. */
+@media(min-width:491px) and (max-width:610px) and (max-height:340px){
+  #quest.street{top:60px}
+}
+@media(min-width:611px) and (max-width:740px) and (max-height:359px){
+  #controls>#south-reply{margin-bottom:5px;padding-block:3px;line-height:1.4}
+}
+/* From 601px the flower button shows its name and reaches the centred reward. */
+@media(min-width:601px) and (max-width:630px) and (max-height:480px){
+  #hud:has(#south-reply) #toast{left:calc(50% - 22px)}
 }
 /* At the steps Hemo and the lake guide coexist. Keep the guide below the
    button so it cannot push the subtitle back over the quest or beacon. */
