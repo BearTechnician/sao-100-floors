@@ -17,12 +17,12 @@ export async function initS06Save({ storage, openSaveFn } = {}) {
   const open = openSaveFn ?? (await import('../../shared/aincrad-save/save.js')).openSave;
   const save = open({ floor: 7, onReplaced: () => location.reload() });
   const loaded = await save.load();
-  if (loaded.status === 'unavailable') return { save, status: loaded.status };
+  if (loaded.status !== 'ok' && loaded.status !== 'empty') return { save, status: loaded.status };
   let old;
   try { old = readOldKeys(storage ?? localStorage); }
   catch { return { save, status: 'old-unreadable' }; }
-  if (Object.keys(old).length) {
-    await save.patch((w) => w.once('f007-old-keys-v1', () => {
+  await save.patch((w) => {
+    if (Object.keys(old).length) w.once('f007-old-keys-v1', () => {
       const now = w.world() ?? {};
       const next = { ...now };
       for (const k of ['life', 'discovery', 'explore']) if (old[k] != null && next[k] == null) next[k] = old[k];
@@ -34,8 +34,8 @@ export async function initS06Save({ storage, openSaveFn } = {}) {
       w.setWorld(next);
       const bag = Array.isArray(old.bag) ? old.bag : [];
       if (bag.includes('la_wyrm_reverse_scale')) w.clearBoss();
-    }));
-  }
-  await save.enterFloor?.({ scene: 'volupta', safePoint: 'spawn' });
+    });
+    w.enterFloor({ scene: 'volupta', safePoint: 'spawn' });
+  });
   return { save, status: loaded.status, migrated: Object.keys(old) };
 }
