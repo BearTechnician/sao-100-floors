@@ -213,20 +213,22 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
     `,
     { picture: { value: surface.texture }, depth: { value: surface.depthTexture }, texel, halfTexel, frustum, stretch }
   );
+  const cleanDir = { value: new THREE.Vector2(1 / 640, 0) };
   const cleanPassObj = makePass(
     /* glsl */ `
       ${VIEW}
       uniform sampler2D raw;
+      uniform vec2 uDir;
       void main() {
         float z = zAt(coord); vec4 sum = texture2D(raw, coord) * 0.05; float w = 0.05;
-        for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
-          vec2 uv = coord + (vec2(float(x), float(y)) - 1.5 + 0.001) * halfTexel;
+        for (int i = 0; i < 4; i++) {
+          vec2 uv = coord + (float(i) - 1.5 + 0.001) * uDir;
           float g = exp(-abs(zAt(uv) - z) / (0.012 * z + 0.03)); sum += texture2D(raw, uv) * g; w += g;
         }
         gl_FragColor = sum / w;
       }
     `,
-    { raw: { value: rawBounce.texture }, depth: { value: surface.depthTexture }, texel, halfTexel, frustum, stretch }
+    { raw: { value: rawBounce.texture }, uDir: cleanDir, depth: { value: surface.depthTexture }, texel, halfTexel, frustum, stretch }
   );
 
   // Pass 4: light around each point, shafts, bloom and the film curve
@@ -259,9 +261,9 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         vec2 q = coord / halfTexel - 0.5, i = floor(q), f = q - i; vec4 sum = vec4(0.0), best = vec4(0.0, 0.0, 0.0, 1.0); float w = 0.0, nearest = 1e9, lo = 1.0;
         for (int k = 0; k < 4; k++) {
           vec2 o = vec2(float(k - (k / 2) * 2), float(k / 2)), uv = (i + o + 0.5) * halfTexel, b = mix(1.0 - f, f, o);
-          float far = abs(zAt(uv) - z), g = (b.x * b.y + 0.02) * exp(-far / (0.02 * z + 0.02)); vec4 v = texture2D(bounce, uv);
+          float zu = zAt(uv), far = abs(zu - z), g = (b.x * b.y + 0.02) * exp(-far / (0.02 * z + 0.02)); vec4 v = texture2D(bounce, uv);
           // A sample down in a crack knows the shade of the crack, not of the slate or block beside it.
-          bool sunk = zAt(uv) - z - dot(slope, floor(uv / texel) - floor(coord / texel)) > 0.006 + 0.0006 * z; if (sunk) g *= 0.06;
+          bool sunk = zu - z - dot(slope, floor(uv / texel) - floor(coord / texel)) > 0.006 + 0.0006 * z; if (sunk) g *= 0.06;
           sum += v * g; w += g; if (far < nearest) { nearest = far; best = v; } if (!sunk && far < 0.12 + 0.02 * z) lo = min(lo, v.a);
         }
         // Thin things may have no half-size sample of their own: take the one closest in depth, never an invented value.
@@ -288,14 +290,20 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
           float gap = -s.z - zAt(uv), least = 0.012 + z * 0.0035;
           if (gap > least && gap < 0.10 + len * 0.7) { hit = max(hit, (1.0 - k * 0.55) * smoothstep(least, least * 2.2, gap)); if (hit > 0.5) break; }
         }
-        // People and beasts: their own small map, nine soft taps.
+        // People and beasts: their own small map, 4-tap rotated-grid PCF (works for 512 or 1024).
         float body = 0.0;
         if (uWalk > 0.0) {
           q = (walkM * toWorld * vec4(p, 1.0)).xyz;
-          if (max(abs(q.x - 0.5), abs(q.y - 0.5)) < 0.49) for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) {
-            vec2 t = q.xy * 1024.0 - 0.5 + vec2(float(x), float(y)) * 0.9, f = fract(t), u = (floor(t) + 0.5) / 1024.0; float b = q.z - 0.0006;
-            body += mix(mix(step(unpackRGBAToDepth(texture2D(walk, u)), b), step(unpackRGBAToDepth(texture2D(walk, u + vec2(1.0 / 1024.0, 0.0))), b), f.x),
-              mix(step(unpackRGBAToDepth(texture2D(walk, u + vec2(0.0, 1.0 / 1024.0))), b), step(unpackRGBAToDepth(texture2D(walk, u + 1.0 / 1024.0)), b), f.x), f.y) / 9.0;
+          if (max(abs(q.x - 0.5), abs(q.y - 0.5)) < 0.49) {
+            vec2 wTexel = 1.45 / vec2(textureSize(walk, 0));
+            float ang = jitter * 6.2831853, ca = cos(ang), sa = sin(ang), b = q.z - 0.0006;
+            mat2 rot = mat2(ca, -sa, sa, ca);
+            body = 0.25 * (
+              step(unpackRGBAToDepth(texture2D(walk, q.xy + rot * vec2(-0.62, -0.26) * wTexel)), b) +
+              step(unpackRGBAToDepth(texture2D(walk, q.xy + rot * vec2( 0.26, -0.62) * wTexel)), b) +
+              step(unpackRGBAToDepth(texture2D(walk, q.xy + rot * vec2( 0.62,  0.26) * wTexel)), b) +
+              step(unpackRGBAToDepth(texture2D(walk, q.xy + rot * vec2(-0.26,  0.62) * wTexel)), b)
+            );
           }
         }
         return 1.0 - max(hit * smoothstep(60.0, 40.0, z), body * uWalk) * lit * 0.86 * facing;
@@ -303,6 +311,10 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
 
       void main() {
         vec3 c = max(texture2D(picture, coord).rgb, vec3(0.0));
+        float d0 = texture2D(depth, centre(coord)).r;
+        bool sky_ = d0 > 0.99999;
+        float z0 = frustum.x * frustum.y / (frustum.y + d0 * (frustum.x - frustum.y));
+        vec3 here = vec3((coord - 0.5) * stretch, -1.0) * z0;
 
         // Tight glow around the light, then a wide one from the mipmaps that fills the lens.
         vec4 halo = texture2D(light, coord) * 2.0;
@@ -315,28 +327,32 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         }
         halo /= 12.0;
 
-        // Corners of a surface that turns its edge to the camera are left out: one depth sample cannot tell its two sides apart.
-        vec3 here = eye(coord), rx = eye(coord + vec2(texel.x, 0.0)) - here, lx = here - eye(coord - vec2(texel.x, 0.0)), uy = eye(coord + vec2(0.0, texel.y)) - here, dy = here - eye(coord - vec2(0.0, texel.y));
-        float crease = max(abs(rx.z - lx.z), abs(uy.z - dy.z)) / (0.004 * -here.z + 0.004);
-        vec3 face = normalize(cross(abs(rx.z) < abs(lx.z) ? rx : lx, abs(uy.z) < abs(dy.z) ? uy : dy));
-        float touch = mix(touching(here, smoothstep(0.02, 0.22, dot(face, uSunView.xyz))), 1.0, smoothstep(1.0, 3.0, crease)); c *= mix(vec3(1.0), mix(vec3(0.80, 0.95, 1.18), vec3(1.0), 0.3) * touch, smoothstep(1.0, 0.6, touch) * 0.999 + 0.001 * step(touch, 0.999));
-        vec4 near_ = around(zAt(coord), -vec2(abs(rx.z) < abs(lx.z) ? rx.z : lx.z, abs(uy.z) < abs(dy.z) ? uy.z : dy.z));
-        // Occlusion belongs to the sky's light: sunlit surfaces keep most of their brightness.
-        float peak = max(c.r, max(c.g, c.b)), ao = mix(pow(near_.a, 3.2), 1.0, 0.40 * smoothstep(0.14, 0.60, peak));
-        // Its reach grows with distance; over several metres the materials already know their own shade, so far hollows keep some light.
-        ao = mix(0.34 * smoothstep(8.0, 40.0, -here.z), 1.0, ao);
-        // Under water the depth picture shows the sea bed, so its shade must not be drawn on the surface.
-        float dry = smoothstep(-0.35, 0.35, (toWorld * vec4(here, 1.0)).y); ao = mix(1.0, ao, dry); near_.rgb *= dry;
-        if (texture2D(depth, coord).r > 0.99999) { ao = 1.0; near_.rgb = vec3(0.0); } // the sky takes no light from what stands before it
-        c = c * ao + near_.rgb * c / (peak + 0.10) * uBounce;
-
-        // The sky around the sun keeps its drawing: its brightest part is folded back before the film curve.
-        if (texture2D(depth, coord).r > 0.99999) { float over = max(0.0, max(c.r, max(c.g, c.b)) - 0.55); c /= 1.0 + 0.62 * over; vec3 v = normalize(eye(coord)); float s = max(dot(v, uSunView.xyz), 0.0);
+        if (!sky_) {
+          // Soft HDR firefly clamp before shading/AO (replaces separate full-res firefly pass when MSAA is active).
+          float cPeak = max(c.r, max(c.g, c.b));
+          if (cPeak > 14.0) c *= (14.0 + log2(1.0 + cPeak - 14.0)) / cPeak;
+          // Corners of a surface that turns its edge to the camera are left out: one depth sample cannot tell its two sides apart.
+          vec3 rx = eye(coord + vec2(texel.x, 0.0)) - here, lx = here - eye(coord - vec2(texel.x, 0.0)), uy = eye(coord + vec2(0.0, texel.y)) - here, dy = here - eye(coord - vec2(0.0, texel.y));
+          float crease = max(abs(rx.z - lx.z), abs(uy.z - dy.z)) / (0.004 * -here.z + 0.004);
+          vec3 face = normalize(cross(abs(rx.z) < abs(lx.z) ? rx : lx, abs(uy.z) < abs(dy.z) ? uy : dy));
+          float touch = mix(touching(here, smoothstep(0.02, 0.22, dot(face, uSunView.xyz))), 1.0, smoothstep(1.0, 3.0, crease)); c *= mix(vec3(1.0), mix(vec3(0.80, 0.95, 1.18), vec3(1.0), 0.3) * touch, smoothstep(1.0, 0.6, touch) * 0.999 + 0.001 * step(touch, 0.999));
+          vec4 near_ = around(z0, -vec2(abs(rx.z) < abs(lx.z) ? rx.z : lx.z, abs(uy.z) < abs(dy.z) ? uy.z : dy.z));
+          // Occlusion belongs to the sky's light: sunlit surfaces keep most of their brightness.
+          float peak = max(c.r, max(c.g, c.b)), ao = mix(pow(near_.a, 3.2), 1.0, 0.40 * smoothstep(0.14, 0.60, peak));
+          // Its reach grows with distance; over several metres the materials already know their own shade, so far hollows keep some light.
+          ao = mix(0.34 * smoothstep(8.0, 40.0, -here.z), 1.0, ao);
+          // Under water the depth picture shows the sea bed, so its shade must not be drawn on the surface.
+          float dry = smoothstep(-0.35, 0.35, (toWorld * vec4(here, 1.0)).y); ao = mix(1.0, ao, dry); near_.rgb *= dry;
+          c = c * ao + near_.rgb * c / (peak + 0.10) * uBounce;
+        } else {
+          // The sky around the sun keeps its drawing: its brightest part is folded back before the film curve.
+          float over = max(0.0, max(c.r, max(c.g, c.b)) - 0.55); c /= 1.0 + 0.62 * over; vec3 v = normalize(here); float s = max(dot(v, uSunView.xyz), 0.0);
           // Clouds have a lit side: compare each point with the picture a little nearer to the sun.
           vec2 toSun = uSunView.xy / max(0.2, abs(uSunView.z)) - v.xy / -v.z * sign(-uSunView.z); toSun = normalize(toSun * sign(-uSunView.z) + 1e-4);
           vec3 L3 = vec3(0.3, 0.5, 0.2); float here_ = dot(c, L3), ahead = 0.0; for (int i = 1; i < 5; i++) { vec2 q = coord + toSun * texel * float(i * i) * 2.6; ahead += 0.25 * (texture2D(depth, q).r > 0.99999 ? dot(min(texture2D(picture, q).rgb, vec3(3.0)), L3) : here_); } // only sky is compared with sky: a gap between dark leaves is no cloud edge
           float white = smoothstep(0.50, 0.92, min(c.r, c.b) / max(0.01, max(c.r, max(c.g, c.b)))), form = clamp((here_ - ahead / (1.0 + 0.62 * max(0.0, ahead - 0.55))) * 2.6, -0.26, 0.46);
-          c *= mix(vec3(1.0), form > 0.0 ? 1.0 + form * vec3(1.0, 0.90, 0.72) : 1.0 + form * vec3(1.0, 0.85, 0.62), white * step(v.y, 0.95)); c = c * (1.0 - 0.54 * smoothstep(0.84, 0.985, s)) + vec3(1.0, 0.86, 0.62) * (smoothstep(0.99965, 0.99988, s) * 5.0 + 1.3 * exp(-(1.0 - s) * 1500.0)) * step(0.05, uSunView.w); }
+          c *= mix(vec3(1.0), form > 0.0 ? 1.0 + form * vec3(1.0, 0.90, 0.72) : 1.0 + form * vec3(1.0, 0.85, 0.62), white * step(v.y, 0.95)); c = c * (1.0 - 0.54 * smoothstep(0.84, 0.985, s)) + vec3(1.0, 0.86, 0.62) * (smoothstep(0.99965, 0.99988, s) * 5.0 + 1.3 * exp(-(1.0 - s) * 1500.0)) * step(0.05, uSunView.w);
+        }
         // Damp evening air around a lantern: light scattered along the eye ray, solved exactly for each of the six nearest lamps.
         if (uLampAir > 0.0) {
           float reach = length(here); vec3 dir = mat3(toWorld) * (here / reach); float glow = 0.0;
@@ -348,7 +364,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         c += (halo.rgb * 0.42 + wide * 0.036) * (uBloomStrength + 0.16 * dusk);
 
         // A clear day is exposed for the sunlit walls: streets in the shade stay a good stop darker. The sky keeps its own blue.
-        bool sky_ = texture2D(depth, coord).r > 0.99999; float day_ = (1.0 - smoothstep(0.0, 0.4, dusk)) * (1.0 - uNight);
+        float day_ = (1.0 - smoothstep(0.0, 0.4, dusk)) * (1.0 - uNight);
         float night_ = uNight, l_ = dot(c, vec3(0.3, 0.55, 0.15));
         if (sky_) { c = mix(c, mix(vec3(l_), c, 0.75) * vec3(0.36, 0.41, 0.50), night_); }
         else {
@@ -372,14 +388,14 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
           c = mix(c, vec3(0.76, 0.06, 0.12), edge * uDangerPulse * 0.62);
         }
 
-        gl_FragColor = vec4(clamp(c, 0.0, 1.0), step(texture2D(depth, coord).r, 0.99999));
+        gl_FragColor = vec4(clamp(c, 0.0, 1.0), sky_ ? 0.0 : 1.0);
       }
     `,
     {
       picture: { value: surface.texture },
       depth: { value: surface.depthTexture },
       light: { value: light.texture },
-      bounce: { value: bounce.texture }, halfTexel, uBounce, uSunView, near: air.near, nearM: air.nearM, toWorld: air.toWorld, ...walkers,
+      bounce: { value: rawBounce.texture }, halfTexel, uBounce, uSunView, near: air.near, nearM: air.nearM, toWorld: air.toWorld, ...walkers,
       frustum,
       dusk: uDusk,
       texel,
@@ -431,8 +447,10 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
     renderer.getDrawingBufferSize(drawSize);
     const w = Math.max(2, Math.floor(drawSize.x));
     const h = Math.max(2, Math.floor(drawSize.y));
-    if (surface.width !== w || surface.height !== h) {
-      surface.setSize(w, h); flat.setSize(w, h);
+    const useEdge = surface.samples < 2;
+    if (surface.width !== w || surface.height !== h || (useEdge && (flat.width !== w || flat.height !== h))) {
+      surface.setSize(w, h);
+      if (useEdge) flat.setSize(w, h);
       light.setSize(Math.max(2, Math.ceil(w / 4)), Math.max(2, Math.ceil(h / 4)));
       const hw = Math.max(2, Math.ceil(w / 2)), hh = Math.max(2, Math.ceil(h / 2)); rawBounce.setSize(hw, hh); bounce.setSize(hw, hh); halfTexel.value.set(1 / hw, 1 / hh);
       texel.value.set(1 / w, 1 / h);
@@ -536,13 +554,25 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         renderer.render(bloomPassObj.passScene, orthoCam);
         renderer.setRenderTarget(rawBounce);
         renderer.render(bouncePassObj.passScene, orthoCam);
+        // Separable 4+4 bilateral clean-up (16 taps vs 34): rawBounce -> bounce (H) -> rawBounce (V).
+        cleanPassObj.mat.uniforms.raw.value = rawBounce.texture;
+        cleanDir.value.set(halfTexel.value.x, 0);
         renderer.setRenderTarget(bounce);
         renderer.render(cleanPassObj.passScene, orthoCam);
+        cleanPassObj.mat.uniforms.raw.value = bounce.texture;
+        cleanDir.value.set(0, halfTexel.value.y);
+        renderer.setRenderTarget(rawBounce);
+        renderer.render(cleanPassObj.passScene, orthoCam);
 
-        renderer.setRenderTarget(flat);
-        renderer.render(compositePassObj.passScene, orthoCam);
-        renderer.setRenderTarget(null);
-        renderer.render(edgePassObj.passScene, orthoCam);
+        if (surface.samples >= 2) {
+          renderer.setRenderTarget(null);
+          renderer.render(compositePassObj.passScene, orthoCam);
+        } else {
+          renderer.setRenderTarget(flat);
+          renderer.render(compositePassObj.passScene, orthoCam);
+          renderer.setRenderTarget(null);
+          renderer.render(edgePassObj.passScene, orthoCam);
+        }
 
         renderer.toneMapping = prevTone;
         return mainDrawCalls;

@@ -13,7 +13,7 @@ export const KIT_UV_RANGE = 64;
 export function createKitUniforms() {
   return {
     uKitA: { value: null }, uKitN: { value: null }, uTide: { value: 0.25 }, uLampPower: { value: 0.35 }, uPool: { value: 0.12 }, uLampColor: { value: new THREE.Color(1.0, 0.56, 0.24) }, uGlow: { value: 1.0 }, uWindowGlow: { value: 0.25 }, uWet: { value: 0 }, uTime: { value: 0 }, uLampP: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uCaveP: { value: new THREE.Vector4(0, -1e4, 0, 1) },
-    uKitS: { value: KIT_SCAN.map((l) => new THREE.Vector3(...l)) }, uRelief: { value: LITE ? 0 : 1 }, uShade: { value: 1 },
+    uKitS: { value: KIT_SCAN.map((l) => new THREE.Vector3(...l)) }, uRelief: { value: 0 }, uShade: { value: 1 },
     uKitP: { value: KIT_LAYERS.map((l, i) => new THREE.Vector4(l[2], l[3], l[4], KIT_CLASS[i])) },
   };
 }
@@ -59,7 +59,7 @@ const RELIEF = /* glsl */`
 // The offset comes from the surface gradient of the uv, so any mesh works without tangents.
 vec3 gemSky(vec3 d, vec3 sun) { vec3 up = mix(vec3(0.95, 0.94, 0.90), vec3(0.20, 0.40, 0.78), smoothstep(0.0, 0.75, d.y)); return mix(vec3(0.075, 0.072, 0.070), up, smoothstep(-0.14, 0.08, d.y)) + vec3(3.0, 2.6, 2.0) * pow(max(dot(d, sun), 0.0), 48.0); }
 vec2 kRelief(vec2 uv, float layer, float depth, vec2 gx, vec2 gy, float range) {
-  float fade = uRelief * (1.0 - smoothstep(16.0, 30.0, range));
+  float fade = uRelief * (1.0 - smoothstep(10.0, 18.0, range));
   if (fade <= 0.0) return uv;
   vec3 n = normalize(vKNrm), v = (cameraPosition - vKPos) / range, q0 = dFdx(vKPos), q1 = dFdy(vKPos), a = cross(q1, n), b = cross(n, q0);
   float det = dot(q0, a), nv = dot(n, v); if (abs(det) < 1e-14 || nv <= 0.02) return uv;
@@ -67,15 +67,15 @@ vec2 kRelief(vec2 uv, float layer, float depth, vec2 gx, vec2 gy, float range) {
   vec3 slide = (n * nv - v) / max(nv, 0.24) * depth * fade; vec2 d = vec2(dot(gu, slide), dot(gv, slide));
   // Heights need no slanted filtering: one plain level for the whole walk costs a fraction of it.
   float lod = max(0.0, 0.5 * log2(max(min(dot(gx, gx), dot(gy, gy)) * 4.0, 1e-12)) + log2(float(textureSize(uKitA, 0).x)));
-  float count = ceil(mix(15.0, 6.0, nv)), dt = 1.0 / count, t = 0.0, h = textureLod(uKitA, vec3(uv, layer), lod).a, was = 1.0 - h, now = was;
-  for (int i = 0; i < 18; i++) { if (now <= t || t >= 1.0) break; was = now - t; t += dt; now = 1.0 - textureLod(uKitA, vec3(uv + d * t, layer), lod).a; }
+  float count = ceil(mix(8.0, 4.0, nv)), dt = 1.0 / count, t = 0.0, h = textureLod(uKitA, vec3(uv, layer), lod).a, was = 1.0 - h, now = was;
+  for (int i = 0; i < 8; i++) { if (now <= t || t >= 1.0) break; was = now - t; t += dt; now = 1.0 - textureLod(uKitA, vec3(uv + d * t, layer), lod).a; }
   float over = t - now; t = clamp(t - dt * over / max(over + was, 1e-4), 0.0, 1.0); uv += d * t;
 #if NUM_DIR_LIGHTS > 0
   vec3 sun = directionalLights[0].direction * mat3(viewMatrix); float nl = dot(n, sun);
   if (nl > 0.02) {
     slide = (sun - n * nl) / max(nl, 0.16) * depth; d = vec2(dot(gu, slide), dot(gv, slide));
     float base = textureLod(uKitA, vec3(uv, layer), lod).a, up = 1.0 - base, block = 0.0;
-    for (int i = 1; i < 8; i++) { float s = float(i) / 8.0; s *= s; block = max(block, (textureLod(uKitA, vec3(uv + d * up * s, layer), lod).a - base - up * s) * (1.0 - 0.5 * s)); }
+    for (int i = 1; i <= 4; i++) { float s = float(i) / 4.0; s *= s; block = max(block, (textureLod(uKitA, vec3(uv + d * up * s, layer), lod).a - base - up * s) * (1.0 - 0.5 * s)); }
     kSun = 1.0 - smoothstep(0.03, 0.20, block) * 0.85 * fade;
   }
 #endif
@@ -87,7 +87,7 @@ const FRAG_MAP = /* glsl */`
   kCover = roofed(vKPos);
   kRain = uWet * (1. - kCover); // 屋頂下的石板與木板不被雨打濕
   float kl = floor(vKLayer + 0.5), kd = distance(cameraPosition, vKPos); kFar = step(70.0, kd); vec3 ks = uKitS[int(kl)]; bool scan = ks.z > 0.5;
-  vec2 kUv = vKUv * ks.x, kdx = dFdx(kUv), kdy = dFdy(kUv); if (ks.y > 0.0) kUv = kRelief(kUv, kl, ks.y, kdx, kdy, kd);
+  vec2 kUv = vKUv * ks.x, kdx = dFdx(kUv), kdy = dFdy(kUv); if (ks.y > 0.0 && uRelief > 0.0 && kd < 18.0) kUv = kRelief(kUv, kl, ks.y, kdx, kdy, kd);
 #ifdef DOUBLE_SIDED
   // Cracks between a pane and its arch look into the hollow house: show the dark inside of the far wall, not the sky
   // behind it. Under a roof, or close by, inner sides stay open so the camera never gets stuck behind them.
@@ -550,7 +550,7 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'f015-disc-kit-79'; return m;
+  m.customProgramCacheKey = () => 'f015-disc-kit-80'; return m;
 }
 /** 將 kit GLB 的一個 mesh 轉成執行期幾何：位置還原成 float32，其餘維持壓縮格式。 */
 export function toKitGeometry(mesh) {

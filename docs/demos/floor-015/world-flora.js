@@ -121,35 +121,56 @@ export function createFlora(scene, ground) {
   }
 
   function buildPlants() {
-    const geos = {}, ids = {}, col = new THREE.Color();
-    let v = 0, n = 0;
-    for (const k in SHAPES) { const g = geos[k] = SHAPES[k](); markThin(g, TALL.has(k), THREE.BufferAttribute); v += g.attributes.position.count; n += g.index.count; }
-    batch = new THREE.BatchedMesh(plants.length, v, n, sight.patch(plantMaterial(false), true));
-    batch.name = 'f015_flora_batch';
-    for (const k in geos) { ids[k] = batch.addGeometry(geos[k]); geos[k].dispose(); }
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
-    for (const t of plants) {
-      t.id = batch.addInstance(ids[t.kind]);
-      batch.setMatrixAt(t.id, m.compose(p.set(t.x, t.y, t.z), q.setFromEuler(e.set(0, t.ry, 0)), s.set(t.s, t.sy, t.s)));
-      const k = 0.80 + 0.32 * ((t.x * 12.9 + t.z * 78.2) % 1 + 1) % 1;
-      batch.setColorAt(t.id, col.setRGB(k * (t.kind === 'pine_dead' ? 1.15 : 1), k, k * 0.95));
+    const geos = {}, col = new THREE.Color();
+    const litMat = sight.patch(plantMaterial(false), true);
+    const tallPlants = [], lowPlants = [];
+    for (const t of plants) (TALL.has(t.kind) ? tallPlants : lowPlants).push(t);
+    let vTall = 0, nTall = 0, vLow = 0, nLow = 0;
+    for (const k in SHAPES) {
+      const g = geos[k] = SHAPES[k]();
+      const tall = TALL.has(k);
+      markThin(g, tall, THREE.BufferAttribute);
+      if (tall) { vTall += g.attributes.position.count; nTall += g.index.count; }
+      else { vLow += g.attributes.position.count; nLow += g.index.count; }
     }
-    batch.computeBoundingBox();
-    batch.computeBoundingSphere();
-    batch.castShadow = batch.receiveShadow = true;
-    batch.customDepthMaterial = plantMaterial(true);
-    scene.add(batch);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
+    const fillBatch = (list, vCount, nCount, name, cast) => {
+      if (!list.length) return null;
+      const b = new THREE.BatchedMesh(list.length, vCount, nCount, litMat);
+      b.name = name;
+      const ids = {};
+      for (const k in geos) if (TALL.has(k) === cast) ids[k] = b.addGeometry(geos[k]);
+      for (const t of list) {
+        t.id = b.addInstance(ids[t.kind]);
+        b.setMatrixAt(t.id, m.compose(p.set(t.x, t.y, t.z), q.setFromEuler(e.set(0, t.ry, 0)), s.set(t.s, t.sy, t.s)));
+        const k = 0.80 + 0.32 * ((t.x * 12.9 + t.z * 78.2) % 1 + 1) % 1;
+        b.setColorAt(t.id, col.setRGB(k * (t.kind === 'pine_dead' ? 1.15 : 1), k, k * 0.95));
+      }
+      b.computeBoundingBox();
+      b.computeBoundingSphere();
+      b.castShadow = cast;
+      b.receiveShadow = true;
+      if (cast) b.customDepthMaterial = plantMaterial(true);
+      scene.add(b);
+      return b;
+    };
+    batch = fillBatch(tallPlants, vTall, nTall, 'f015_flora_batch', true);
+    fillBatch(lowPlants, vLow, nLow, 'f015_flora_low_batch', false);
+    for (const k in geos) geos[k].dispose();
   }
 
   /* ---- grass ring ---- */
   const N = 150, CELL = 0.52, HALF = N * CELL / 2, TOTAL = N * N;
   const OUTER_HIDE_R2 = (330 + HALF) * (330 + HALF);
   const site = new Float32Array(TOTAL * 4), look = new Float32Array(TOTAL * 4), tilt = new Float32Array(TOTAL * 2);
+  const gpuSite = new Float32Array(TOTAL * 4), gpuLook = new Float32Array(TOTAL * 4), gpuTilt = new Float32Array(TOTAL * 2);
   const owner = new Int32Array(TOTAL * 2).fill(1 << 30);
   const dirtyI = new Int32Array(TOTAL), dirtyJ = new Int32Array(TOTAL);
   let siteAttr = null, lookAttr = null, tiltAttr = null;
   let lastCi = 1 << 30, lastCj = 1 << 30, lastTickTime = -1e9;
   let dirtyFull = true, fullScan = 0, dirtyHead = 0, dirtyTail = 0, dirtyLen = 0;
+  let compactDirty = true, lastPackX = 1e9, lastPackZ = 1e9, lastPackFx = 0, lastPackFz = 0;
+  const _frustum = new THREE.Frustum(), _vp = new THREE.Matrix4();
   const hash = (i, j) => { let h = (Math.imul(i + 65536, 374761393) + Math.imul(j + 65536, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
   // Same value noise as the terrain shader, so dry tufts stand on dry ground and heather on heath.
   const frac = (v) => v - Math.floor(v), smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -257,13 +278,13 @@ export function createFlora(scene, ground) {
     const cards = clumpGeometry(0, 2, 0, 1, 1), g = new THREE.InstancedBufferGeometry();
     g.index = cards.index;
     for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, cards.attributes[k]);
-    siteAttr = new THREE.InstancedBufferAttribute(site, 4).setUsage(THREE.DynamicDrawUsage);
-    lookAttr = new THREE.InstancedBufferAttribute(look, 4).setUsage(THREE.DynamicDrawUsage);
+    siteAttr = new THREE.InstancedBufferAttribute(gpuSite, 4).setUsage(THREE.DynamicDrawUsage);
+    lookAttr = new THREE.InstancedBufferAttribute(gpuLook, 4).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('iSite', siteAttr);
     g.setAttribute('iLook', lookAttr);
-    tiltAttr = new THREE.InstancedBufferAttribute(tilt, 2).setUsage(THREE.DynamicDrawUsage);
+    tiltAttr = new THREE.InstancedBufferAttribute(gpuTilt, 2).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('iTilt', tiltAttr);
-    g.instanceCount = N * N;
+    g.instanceCount = 0;
     const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, alphaTest: 0.42, roughness: 1, metalness: 0 });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms);
@@ -305,6 +326,54 @@ export function createFlora(scene, ground) {
     scene.add(grass);
   }
 
+  function compactGrass(camera, force = false) {
+    if (!grass) return;
+    let useFrustum = false;
+    if (camera) {
+      const e = camera.matrixWorld.elements;
+      const cx = e[12], cz = e[14], fx = e[8], fz = e[10];
+      const camDelta = (cx - lastPackX) * (cx - lastPackX) + (cz - lastPackZ) * (cz - lastPackZ);
+      const dotF = fx * lastPackFx + fz * lastPackFz;
+      if (!force && !compactDirty && camDelta < 0.25 && dotF > 0.9994) return;
+      lastPackX = cx; lastPackZ = cz; lastPackFx = fx; lastPackFz = fz;
+      _vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      _frustum.setFromProjectionMatrix(_vp);
+      useFrustum = true;
+    } else if (!force && !compactDirty) {
+      return;
+    }
+    compactDirty = false;
+    const planes = _frustum.planes;
+    let out = 0;
+    for (let k = 0; k < TOTAL; k++) {
+      const o = k * 4;
+      const w = site[o + 3];
+      if (w <= 0) continue;
+      const x = site[o], y = site[o + 1], z = site[o + 2];
+      if (useFrustum) {
+        let vis = true;
+        for (let p = 0; p < 6; p++) {
+          const pl = planes[p], n = pl.normal;
+          if (n.x * x + n.y * y + n.z * z + pl.constant < -2.6) { vis = false; break; }
+        }
+        if (!vis) continue;
+      }
+      const d4 = out * 4, d2 = out * 2, s2 = k * 2;
+      gpuSite[d4] = x; gpuSite[d4 + 1] = y; gpuSite[d4 + 2] = z; gpuSite[d4 + 3] = w;
+      gpuLook[d4] = look[o]; gpuLook[d4 + 1] = look[o + 1]; gpuLook[d4 + 2] = look[o + 2]; gpuLook[d4 + 3] = look[o + 3];
+      gpuTilt[d2] = tilt[s2]; gpuTilt[d2 + 1] = tilt[s2 + 1];
+      out++;
+    }
+    grass.geometry.instanceCount = out;
+    if (out > 0) {
+      siteAttr.clearUpdateRanges(); lookAttr.clearUpdateRanges(); tiltAttr.clearUpdateRanges();
+      siteAttr.addUpdateRange(0, out * 4);
+      lookAttr.addUpdateRange(0, out * 4);
+      tiltAttr.addUpdateRange(0, out * 2);
+      siteAttr.needsUpdate = lookAttr.needsUpdate = tiltAttr.needsUpdate = true;
+    }
+  }
+
   return {
     get batch() { return batch; },
     get grass() { return grass; },
@@ -323,7 +392,7 @@ export function createFlora(scene, ground) {
       }).catch((e) => console.warn('[Floor015] leaf atlas unavailable:', e?.message || e));
     },
     /** Replants the cells that wrapped around the viewer, a slice per frame (`all` finishes at once). */
-    update(viewer, time, all = false) {
+    update(viewer, time, all = false, camera = null) {
       uniforms.uTime.value = time;
       if (!grass) return;
       const hide = viewer.y > 105 || (viewer.x * viewer.x + viewer.z * viewer.z) > OUTER_HIDE_R2;
@@ -331,7 +400,6 @@ export function createFlora(scene, ground) {
       if (hide) return;
       const ci = Math.floor(viewer.x / CELL) - N / 2, cj = Math.floor(viewer.z / CELL) - N / 2;
       if (all) {
-        let changed = false;
         for (let b = 0; b < N; b++) {
           const j = cj + b;
           const row = ((j % N + N) % N) * N;
@@ -339,16 +407,13 @@ export function createFlora(scene, ground) {
             const i = ci + a;
             const k = row + ((i % N + N) % N);
             if (owner[k * 2] === i && owner[k * 2 + 1] === j) continue;
-            if (plantTuft(i, j) >= 0) changed = true;
+            plantTuft(i, j);
           }
         }
         lastCi = ci; lastCj = cj; lastTickTime = time;
         dirtyFull = false; fullScan = 0; dirtyHead = dirtyTail = dirtyLen = 0;
-        if (changed) {
-          siteAttr.clearUpdateRanges(); lookAttr.clearUpdateRanges(); tiltAttr.clearUpdateRanges();
-          siteAttr.addUpdateRange(0, TOTAL * 4); lookAttr.addUpdateRange(0, TOTAL * 4); tiltAttr.addUpdateRange(0, TOTAL * 2);
-          siteAttr.needsUpdate = lookAttr.needsUpdate = tiltAttr.needsUpdate = true;
-        }
+        compactDirty = true;
+        compactGrass(camera, true);
         return;
       }
 
@@ -366,11 +431,17 @@ export function createFlora(scene, ground) {
         lastCi = ci; lastCj = cj;
       }
 
-      if (!dirtyFull && dirtyLen === 0) return;
-      if (time >= lastTickTime && (time - lastTickTime) < 0.04) return;
+      if (!dirtyFull && dirtyLen === 0) {
+        compactGrass(camera, false);
+        return;
+      }
+      if (time >= lastTickTime && (time - lastTickTime) < 0.04) {
+        compactGrass(camera, false);
+        return;
+      }
       lastTickTime = time;
 
-      let budget = 240, kMin = TOTAL, kMax = -1;
+      let budget = 240, anyChanged = false;
       if (dirtyFull) {
         const limit = Math.min(TOTAL, fullScan + 2250);
         for (; fullScan < limit && budget > 0; fullScan++) {
@@ -378,7 +449,7 @@ export function createFlora(scene, ground) {
           const i = ci + (((a - ci) % N) + N) % N, j = cj + (((b - cj) % N) + N) % N;
           if (owner[k * 2] === i && owner[k * 2 + 1] === j) continue;
           const ck = plantTuft(i, j);
-          if (ck >= 0) { if (ck < kMin) kMin = ck; if (ck > kMax) kMax = ck; budget--; }
+          if (ck >= 0) { anyChanged = true; budget--; }
         }
         if (fullScan >= TOTAL) dirtyFull = false;
       } else {
@@ -391,17 +462,11 @@ export function createFlora(scene, ground) {
           const k = ((j % N + N) % N) * N + ((i % N + N) % N);
           if (owner[k * 2] === i && owner[k * 2 + 1] === j) continue;
           const ck = plantTuft(i, j);
-          if (ck >= 0) { if (ck < kMin) kMin = ck; if (ck > kMax) kMax = ck; budget--; }
+          if (ck >= 0) { anyChanged = true; budget--; }
         }
       }
-      if (kMax >= kMin) {
-        const cnt = kMax - kMin + 1;
-        siteAttr.clearUpdateRanges(); lookAttr.clearUpdateRanges(); tiltAttr.clearUpdateRanges();
-        siteAttr.addUpdateRange(kMin * 4, cnt * 4);
-        lookAttr.addUpdateRange(kMin * 4, cnt * 4);
-        tiltAttr.addUpdateRange(kMin * 2, cnt * 2);
-        siteAttr.needsUpdate = lookAttr.needsUpdate = tiltAttr.needsUpdate = true;
-      }
+      if (anyChanged) compactDirty = true;
+      compactGrass(camera, false);
     }
   };
 }
