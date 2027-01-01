@@ -1,7 +1,7 @@
 // 腳邊的草皮：一根根彎曲的草葉，不用透明貼圖，俯視時不會看到卡片邊緣和黑洞。
 // 一叢共用一份形狀；uv 放每根草葉的根部位置，踩壓時才能各倒各的。
 // aV＝(葉面朝向, 高度 0～1, 半寬)：寬度在著色器裡才展開，遠處不會細到比一個像素還窄而閃爍。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 /** 畫面的透明度頻道記下「這是草皮」：後製的接觸陰影只有半解析度，逐根草葉去算會在草縫灑出跳動的黑點 */
 export const TURF_MARK = (amount) => `#include <opaque_fragment>\ngl_FragColor.a = 1.0 - 0.5 * clamp(${amount}, 0.0, 1.0);`;

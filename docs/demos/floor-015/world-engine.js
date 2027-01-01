@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 /**
  * SAO 100 Floors — Floor 015 Full Playable 3D Open-World Engine
  * Combines Floor 001's PBR 3D RPG immersion + Floor 080's full-floor survival & orbit telemetry

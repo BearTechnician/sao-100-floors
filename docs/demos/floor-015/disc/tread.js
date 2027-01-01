@@ -1,6 +1,6 @@
 // 草被踩過的痕跡：人站的地方草往外倒、壓低，走過的路徑約一秒半內彈回。不做隨風搖擺。
 // 全圖的草共用同一組位置；只改頂點，不新增繪製次數。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 export const BODIES = 4, TRAIL = 9, STEP = 0.2, NONE = -9; // 主角＋三個最近的路人；足跡點；每隔幾秒留一點；空位記號
 export const treadUniforms = { uTread: { value: Array.from({ length: BODIES + TRAIL }, () => new THREE.Vector4(0, 0, 0, NONE)) } };

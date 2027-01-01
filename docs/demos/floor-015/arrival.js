@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // This floor has one engine per document. Track only its model/texture jobs,
 // not unrelated network requests, optional audio or future streaming.
 const pending = new Set();
